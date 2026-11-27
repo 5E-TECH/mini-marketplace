@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Admin panel — sozlamalar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1F3A2E}a:hover{color:#16181D}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 1240px; background: #F6F5F2; font-family: Inter, system-ui, sans-serif; color: #16181D; display: flex; flex-wrap: wrap; align-items: stretch">
+
+  <div style="flex: 1 1 232px; max-width: 100%; background: #16181D; display: flex; flex-direction: column">
+    <dc-import name="AdminSidebar" active="settings" hint-size="232px,900px"></dc-import>
+  </div>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 24px 32px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+
+    <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+      <div>
+        <h1 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 26px; line-height: 32px">Sozlamalar</h1>
+        <p style="margin: 4px 0 0; font-size: 14px; color: #5B6070">Faqat Administrator rolida koʻrinadi</p>
+      </div>
+      <button type="button" style="height: 42px; padding: 0 20px; border-radius: 10px; border: 0; background: #1F3A2E; color: #FFFFFF; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer">Oʻzgarishlarni saqlash</button>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+      <div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+
+        <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Doʻkon maʼlumotlari</h2>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Doʻkon nomi<input type="text" value="Nafis" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0"></label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Telefon<input type="tel" value="+998 XX XXX XX XX" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0"></label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Instagram<input type="text" value="@nafis" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0"></label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Telegram<input type="text" value="@nafis_shop" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0"></label>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Manzil<input type="text" value="Toshkent sh., [manzil]" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box"></label>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; overflow: hidden">
+          <div style="padding: 20px 20px 12px">
+            <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Toʻlov va yetkazish shartlari · umumiy matn</h2>
+            <p style="margin: 4px 0 0; font-size: 13px; line-height: 19px; color: #5B6070">Barcha mahsulot sahifalarida chiqadi. Mahsulotda alohida matn yozilsa, oʻsha ishlatiladi.</p>
+          </div>
+          <div role="toolbar" aria-label="Matn asboblari" style="display: flex; flex-wrap: wrap; gap: 2px; padding: 6px 12px; border-top: 1px solid #ECEAE4; border-bottom: 1px solid #ECEAE4; background: #FBFAF8">
+            <button type="button" aria-label="Qalin" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; font-family: Inter, sans-serif; font-size: 15px; font-weight: 800; cursor: pointer">B</button>
+            <button type="button" aria-label="Kursiv" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; font-family: Georgia, serif; font-size: 16px; font-style: italic; cursor: pointer">I</button>
+            <button type="button" aria-label="Belgili roʻyxat" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"></path><circle cx="4.5" cy="6" r="1"></circle><circle cx="4.5" cy="12" r="1"></circle><circle cx="4.5" cy="18" r="1"></circle></svg></button>
+            <button type="button" aria-label="Eslatma bloki" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="M12 9v4M12 16h.01"></path></svg></button>
+            <button type="button" aria-label="Havola" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg></button>
+            <span style="flex: 1"></span>
+            <div role="tablist" aria-label="Til" style="display: flex; padding: 2px; border-radius: 8px; background: #F1EFEA">
+              <button type="button" role="tab" aria-selected="true" style="height: 28px; padding: 0 10px; border-radius: 6px; border: 0; background: #FFFFFF; color: #16181D; font-family: Inter, sans-serif; font-size: 12px; font-weight: 600; cursor: pointer">UZ</button>
+              <button type="button" role="tab" aria-selected="false" style="height: 28px; padding: 0 10px; border-radius: 6px; border: 0; background: transparent; color: #5B6070; font-family: Inter, sans-serif; font-size: 12px; font-weight: 600; cursor: pointer">RU</button>
+            </div>
+          </div>
+          <div style="padding: 18px 24px 22px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 24px; color: #2C3038">
+            <p style="margin: 0"><strong style="color: #16181D">Toʻlov:</strong> naqd yoki karta orqali, mahsulotni qabul qilganda.</p>
+            <p style="margin: 0"><strong style="color: #16181D">Yetkazib berish:</strong> Toshkent boʻylab 1 kun, viloyatlarga 2–4 kun.</p>
+            <p style="margin: 0"><strong style="color: #16181D">Almashtirish:</strong> 14 kun ichida, yorligʻi saqlangan boʻlsa.</p>
+          </div>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px">
+            <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Adminlar</h2>
+            <button type="button" style="height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 6px; border-radius: 10px; border: 0; background: #F4F3EF; color: #1F3A2E; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Admin qoʻshish</button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #F1EFEA">
+            <span style="width: 36px; height: 36px; border-radius: 18px; background: #1F3A2E; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">A</span>
+            <div style="flex: 1; min-width: 0"><div style="font-size: 14px; font-weight: 600">Administrator</div><div style="font-size: 12px; color: #5B6070">Hamma boʻlimlar va sozlamalar</div></div>
+            <span style="height: 24px; padding: 0 8px; border-radius: 999px; background: #E6EEE9; color: #1F3A2E; font-size: 12px; font-weight: 600; display: flex; align-items: center">Administrator</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0">
+            <span style="width: 36px; height: 36px; border-radius: 18px; background: #E4E2DC; color: #16181D; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">M</span>
+            <div style="flex: 1; min-width: 0"><div style="font-size: 14px; font-weight: 600">Menejer</div><div style="font-size: 12px; color: #5B6070">Mahsulotlar, aksiyalar, buyurtmalar</div></div>
+            <span style="height: 24px; padding: 0 8px; border-radius: 999px; background: #F4F3EF; color: #4E535E; font-size: 12px; font-weight: 600; display: flex; align-items: center">Menejer</span>
+          </div>
+          <a href="AdminLog.dc.html" style="margin-top: 6px; height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 10px; border-radius: 10px; background: #FBFAF8; border: 1px solid #ECEAE4; color: #16181D; font-size: 14px; font-weight: 600; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 8v4l3 2"></path><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"></path><path d="M3.5 4v4.5H8"></path></svg><span style="flex: 1">Harakatlar jurnali</span><span style="font-size: 12px; font-weight: 500; color: #5B6070">kim nimani oʻzgartirdi</span></a>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+          <div>
+            <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Yetkazib berish narxlari</h2>
+            <p style="margin: 4px 0 0; font-size: 13px; line-height: 18px; color: #5B6070">«Yetkazib berish va toʻlov» sahifasidagi jadval va savatdagi eslatma shu yerdan olinadi. Narx boʻsh qolsa, savatda «Menejer bilan kelishiladi» chiqadi.</p>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Toshkent shahri, soʻm<input type="text" value="25 000" style="height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0"></label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Toshkent viloyati, soʻm<input type="text" value="35 000" style="height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0"></label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Boshqa viloyatlar<input type="text" placeholder="Pochta tarifi" style="height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0"></label>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Bepul yetkazish, soʻmdan yuqori<input type="text" value="300 000" style="height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0"></label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Olib ketish manzili<input type="text" value="Toshkent sh., [manzil]" style="height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0"></label>
+          </div>
+        </section>
+      </div>
+
+      <div style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+
+        <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+            <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Meta · Instagram va Facebook</h2>
+            <span style="height: 24px; padding: 0 8px; border-radius: 999px; background: #E6F2EB; color: #1A6942; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 4px">Ulangan</span>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Pixel ID<input type="text" placeholder="[Pixel ID]" style="height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box"></label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Conversions API tokeni
+            <span style="display: flex; gap: 8px">
+              <input type="password" value="tokenqiymati" aria-label="Conversions API tokeni" style="flex: 1; min-width: 0; height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box">
+              <button type="button" style="height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #16181D; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer">Almashtirish</button>
+            </span>
+          </label>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 13px; font-weight: 600">Katalog feed manzili</span>
+            <div style="display: flex; gap: 8px">
+              <span style="flex: 1; min-width: 0; height: 42px; padding: 0 12px; border-radius: 10px; background: #F4F3EF; display: flex; align-items: center; font-family: ui-monospace, Menlo, monospace; font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">nafis.uz/feeds/meta.xml</span>
+              <button type="button" aria-label="Feed manzilini nusxalash" style="width: 42px; height: 42px; border-radius: 10px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h8"></path></svg></button>
+            </div>
+          </div>
+          <dl style="margin: 0; padding: 12px; border-radius: 12px; background: #FBFAF8; border: 1px solid #ECEAE4; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; font-size: 13px">
+            <dt style="color: #5B6070">Domen tasdiqlangan</dt><dd style="margin: 0; font-weight: 600; color: #1A6942">Ha</dd>
+            <dt style="color: #5B6070">Katalogdagi mahsulotlar</dt><dd style="margin: 0; font-weight: 600">41</dd>
+            <dt style="color: #5B6070">Oxirgi hodisa</dt><dd style="margin: 0; font-weight: 600">Purchase · 2 daqiqa oldin</dd>
+          </dl>
+          <button type="button" style="height: 40px; border-radius: 10px; border: 1px solid #1F3A2E; background: #FFFFFF; color: #1F3A2E; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer">Test hodisa yuborish</button>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Telegram bildirishnomalar</h2>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Bot tokeni<input type="password" value="bottokeni" style="height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box"></label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Guruh (chat ID)<input type="text" placeholder="[chat ID]" style="height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box"></label>
+          <label style="display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px">Yangi buyurtma<input type="checkbox" checked style="width: 20px; height: 20px; accent-color: #1F3A2E"></label>
+          <label style="display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px">Mahsulot qoldigʻi 3 tadan kam<input type="checkbox" checked style="width: 20px; height: 20px; accent-color: #1F3A2E"></label>
+          <button type="button" style="height: 40px; border-radius: 10px; border: 1px solid #1F3A2E; background: #FFFFFF; color: #1F3A2E; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer">Test xabar yuborish</button>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Tillar</h2>
+          <label style="display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px"><span>Oʻzbekcha <span style="color: #5B6070">· asosiy</span></span><input type="checkbox" checked disabled style="width: 20px; height: 20px; accent-color: #1F3A2E"></label>
+          <label style="display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px">Русский<input type="checkbox" checked style="width: 20px; height: 20px; accent-color: #1F3A2E"></label>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

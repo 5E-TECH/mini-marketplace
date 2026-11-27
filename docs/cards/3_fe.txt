@@ -1,0 +1,283 @@
+@FE-01|P0|DZ-03, BE-01
+M: Saytning poydevori: SSR, ikki til va UI-kit komponentlari tayyor, keyingi sahifalar shulardan yig'iladi.
+Q: Next.js SSR ishlaydi, /uz va /ru yo'llari bor
+Q: UI-kitdagi hamma komponent kodda bor va maket bilan bir xil
+Q: Rang va shriftlar bitta joyda (token), kodda tarqoq rang yo'q
+Q: Xato va 404 sahifalari ulangan
+T: TC1: /uz va /ru ni ochish → til mos, `<html lang>` to'g'ri
+T: TC2: JavaScript o'chirilgan holda sahifani ochish → asosiy matn ko'rinadi (SSR)
+T: TC3: Komponentlar sahifasini UI-kit bilan solishtirish → rang, o'lcham, holatlar bir xil
+T: TC4: Tilni almashtirish → shu sahifaning boshqa tildagi nusxasi ochiladi, bosh sahifaga otmaydi
+T: TC5: Narx komponenti 1250000 → «1 250 000 soʻm», ruscha «1 250 000 сум»
+T: TC6: API o'chgan holda → tushunarli xato sahifasi, oq ekran emas
+S: 360 px da komponentlar sahifasi → gorizontal skroll yo'q
+S: Tugma va nishonlar ≥ 44 px, bosilganda 300 ms kechikish yo'q
+C: Noto'g'ri til (/en) → /uz ga yo'naltiriladi yoki 404
+C: Tarjima kaliti yetishmasa → kalit nomi ko'rinmaydi, o'zbekchasi chiqadi
+C: Sekin shrift → matn ko'rinib turadi, sakrash kam
+
+@FE-02|P0|FE-01, BE-07, BE-12
+M: Mijoz istalgan sahifadan kategoriya, qidiruv, savat va aloqaga yetadi.
+Q: Header, footer, mobil menyu va suzuvchi tugma maketga mos
+Q: Savat soni va til holati hamma sahifada to'g'ri
+Q: Kontakt va havolalar admindagi sozlamalardan olinadi
+Q: Telefon va Telegram tugmasi Contact hodisasini yuboradi
+T: TC1: Menyuni ochish → kategoriyalar 2 darajada, soni bilan; tashqarini yoki × ni bosish → yopiladi
+T: TC2: «Kiyim»ni ochish → 5 bola kategoriya; bosilsa o'sha katalog
+T: TC3: Savatga 2 ta mahsulot → hamma sahifada «2», yangilangandan keyin ham
+T: TC4: Tilni Русский ga o'tkazish → shu sahifa ruscha, tanlov eslab qolinadi
+T: TC5: Telefonni bosish → qo'ng'iroq ochiladi; Telegram → do'kon akkaunti
+T: TC6: Admin telefonni o'zgartirsa → footer yangilanadi
+T: TC7: Footerdagi har bir havola → to'g'ri sahifa, o'lik havola yo'q
+S: Menyu ochiq paytda orqadagi sahifa surilmaydi
+S: Suzuvchi tugma «Savatga»/«Buyurtma» tugmasini yopib qo'ymaydi
+S: iPhone pastki chizig'i (safe area) tugmani yopmaydi
+C: 30 ta kategoriya → menyu suriladi, header buzilmaydi
+C: Klaviatura: Tab bilan menyu, Esc bilan yopish
+C: Ijtimoiy tarmoq kiritilmagan → bo'sh ikonka chiqmaydi
+C: Savatda 120 ta → «99+»
+
+@FE-03|P0|FE-02, BE-05, BE-08, BE-12
+M: Bosh sahifa aksiya va yangi mahsulotlarni tez ko'rsatadi, hammasi admindan boshqariladi.
+Q: Banner, aksiyalar (taymer bilan), kategoriyalar, yangi va xit bloklari maketga mos
+Q: Bloklar tartibi admindagidek
+Q: Taymer tugaganda narx va blok yangilanadi
+Q: Mobil Lighthouse ≥ 85
+T: TC1: Sahifani ochish → banner, aksiyalar, kategoriyalar, yangi bloklar tartibda
+T: TC2: Bannerni bosish → admindagi havola; slayder barmoq va tugma bilan o'tadi
+T: TC3: Aksiya kartochkasi → foiz, yangi va eski narx; bosilsa detail
+T: TC4: Taymer tugashini kutish → aksiya bloki yo'qoladi, narx oddiy
+T: TC5: Adminda bloklar tartibini almashtirish → saytda ham almashadi
+T: TC6: «Barchasi» havolalari → mos katalog yoki aksiyalar sahifasi
+T: TC7: Afzalliklar matni → sozlamadagi kelishuvga mos («Ko'rib, keyin to'laysiz»)
+S: 390 px: maket bilan bir xil, mahsulot qatori barmoq bilan suriladi
+S: Banner matni 360 px da o'qiladi
+C: Banner yo'q → joyi yopiladi; aksiya yo'q → blok ko'rinmaydi
+C: Rasmsiz mahsulot → o'rnini bosuvchi fon
+C: Taymer boshqa vaqt zonasidagi telefonda → Toshkent vaqti bo'yicha to'g'ri
+C: API sekin (3 s) → skeleton ko'rinadi
+
+@FE-04|P0|FE-01, BE-05, BE-07
+M: Mijoz kerakli mahsulotni filtr va saralash bilan tez topadi.
+Q: Filtr, saralash, «Yana yuklash» to'g'ri ishlaydi
+Q: Filtrlar URL'da saqlanadi va ulashilganda ochiladi
+Q: Kartochkada narx, eski narx, foiz va holat to'g'ri
+Q: Mobilda filtr oynasi maketga mos
+T: TC1: Narx 100 000–200 000 → faqat shu oraliq, chegirmali narx bo'yicha
+T: TC2: «Faqat chegirmada» + «Mavjud» → ikkala shart birga
+T: TC3: Filtr chipini × bilan olib tashlash → natija va URL yangilanadi
+T: TC4: Saralash «Avval arzon» → narxlar o'sish tartibida
+T: TC5: «Yana yuklash» → yangi mahsulotlar, takror yo'q, son to'g'ri («28 tadan 12»)
+T: TC6: Mahsulotga kirib orqaga qaytish → filtr va joy saqlanadi
+T: TC7: URL'ni boshqa telefonda ochish → xuddi shu natija
+S: Filtr oynasi: chip tanlanganda tugmadagi son o'zgaradi, «Ko'rsatish» bosilsa yopiladi
+S: Filtr oynasini orqaga tugmasi bilan yopish → sahifadan chiqib ketmaydi
+S: 2 ustun, nom 2 qatordan oshsa kesiladi
+C: Natija yo'q → bo'sh holat va «Filtrni tozalash»
+C: «dan» 500 000, «gacha» 100 000 → xabar yoki o'zi almashtiradi
+C: Tugagan mahsulot → belgi bor, oxirida
+C: Internet uzilsa «Yana yuklash» → xabar va qayta urinish, yuklangani yo'qolmaydi
+
+@FE-05|P1|FE-02, BE-15
+M: Mijoz yozishni boshlashi bilan to'g'ri takliflarni ko'radi.
+Q: Takliflar yozish paytida chiqadi: so'rov, kategoriya, mahsulot
+Q: Natijalar sahifasi, saralash va filtr ishlaydi
+Q: Topilmasa yordam yo'li ko'rsatiladi
+T: TC1: «fut» yozish → 300 ms ichida takliflar, mos qism ajratilgan
+T: TC2: Taklifdagi mahsulotni bosish → detail; kategoriyani bosish → katalog
+T: TC3: Enter → «futbolka bo'yicha N ta natija», son ro'yxatga teng
+T: TC4: Artikul NF-1042 → aynan o'sha mahsulot
+T: TC5: «velosiped» → «Hech narsa topilmadi», mashhur kategoriyalar, Telegram tugmasi
+T: TC6: Kirillda «футболка» → topadi
+T: TC7: Natija havolasini yangilash → so'rov saqlanadi
+S: Klaviatura ochilganda takliflar ko'rinadi, oxirigacha suriladi
+S: Maydonni tozalash (×) va orqaga qaytish ishlaydi
+C: Tez yozib o'chirish → eski takliflar miltillamaydi
+C: Bo'sh yoki faqat bo'sh joy → qidiruv ketmaydi
+C: `<script>` yozish → matn sifatida, bajarilmaydi
+C: Klaviaturada ↑ ↓ Enter Esc ishlaydi
+
+@FE-06|P1|FE-04, BE-08
+M: Hozir faol hamma chegirma bitta sahifada.
+Q: Faqat faol aksiyadagi mahsulotlar chiqadi
+Q: Aksiya kartasi nomi, foizi va muddati admin bilan bir xil
+Q: Aksiya bo'yicha filtr va «Tez orada» bloki ishlaydi
+T: TC1: Sahifa → mahsulot soni faol aksiyalar yig'indisiga teng
+T: TC2: «Kuzgi aksiya» filtri → faqat shu aksiya mahsulotlari
+T: TC3: Aksiyani adminda o'chirish → sahifadan yo'qoladi
+T: TC4: Rejalashtirilgan aksiya → «Tez orada» blokida sanasi bilan
+T: TC5: Kartochkadagi foiz, narx → detail sahifadagi bilan bir xil
+T: TC6: Taymer → detail sahifadagi taymer bilan bir xil vaqt
+S: 390 px: aksiya kartalari va chiplar suriladi, 2 ustun
+S: Filtr chiplari ≥ 44 px
+C: Faol aksiya yo'q → bo'sh holat va katalogga havola
+C: Mahsulot ikki aksiyada → bir marta, katta chegirma bilan
+C: Sahifa ochiq turganda aksiya tugasa → narx yangilanadi yoki xabar chiqadi
+
+@FE-07|P0|FE-01, BE-05, BE-08, BE-13
+M: Reklamadan kelgan mijoz bir qarashda narx, holat va buyurtma tugmasini ko'radi.
+Q: TZ 4-bo'limdagi hamma element bor va maketga mos
+Q: Sahifa serverda tayyorlanadi, LCP ≤ 2.5 s (mobil 4G)
+Q: Narx, chegirma, taymer va qoldiq savat bilan bir xil
+Q: Instagram, Facebook va Telegram ichki brauzerida hamma tugma ishlaydi
+T: TC1: Sahifa manbasida (view source) nom, narx va tavsif bor → SSR ishlaydi
+T: TC2: 10 rasm: surish, kattalashtirish, hisoblagich → to'g'ri; video bo'lsa ijro etiladi
+T: TC3: Chegirmali mahsulot → eski narx chizilgan, foiz va taymer; aksiya tugasa yangilanadi
+T: TC4: Mavjudlik 4 holati → matn, rang va tugmalar holatga mos
+T: TC5: Miqdor 2, «Savatga» → savat soni +2, toast chiqadi, AddToCart ketadi
+T: TC6: Tavsif: jadval, galereya, savol-javob, tugma → maketdek
+T: TC7: To'lov matni: umumiy va alohida matnli mahsulot → to'g'risi chiqadi
+T: TC8: Non ushoqlari va o'xshash mahsulotlar → to'g'ri kategoriya, o'zi yo'q
+T: TC9: Eski slug bilan ochish → yangisiga o'tadi, utm saqlanadi
+T: TC10: «Telegramda yozish» → xabarda mahsulot havolasi
+S: Birinchi ekranda (390×844) rasm, nom va narx ko'rinadi
+S: Galereyani barmoq bilan surish sahifani yon tomonga siljitmaydi
+S: O'lchamlar jadvali gorizontal suriladi, sahifa emas
+S: Ichki brauzerda (Instagram) orqaga tugmasi ishlaydi
+C: 1 ta rasm → nuqta va hisoblagich chiqmaydi
+C: Nomi 120 belgi, narxi 12 500 000 → buzilmaydi
+C: Qoldiq 1, miqdor 2 → cheklaydi
+C: Yashirilgan mahsulot → 404 sahifa, aksiyalar bilan
+C: JavaScript yuklanmasa → narx va telefon baribir ko'rinadi
+
+@FE-08|P0|FE-07, BE-10
+M: Reklamadan kelgan mijoz boshqa sahifaga o'tmasdan 30 soniyada buyurtma beradi.
+Q: Havola bitta mahsulot uchun doimiy ishlaydi, SSR
+Q: Menyu, qidiruv va savat yo'q; aloqa, oferta va maxfiylik bor
+Q: Forma faqat ism va telefon bilan yuboriladi
+Q: Rahmat sahifasi alohida manzilda, Purchase bir marta
+Q: Mahsulot tugasa 404 emas, tugagan holat
+Q: LCP ≤ 2.5 s, Lighthouse ≥ 85 (mobil)
+T: TC1: Havolani utm bilan Instagram ichki brauzerida ochish → sahifa to'liq, narx va taymer to'g'ri
+T: TC2: Ism + telefon kiritib yuborish → rahmat sahifasi, raqam; adminda va Telegram'da «Buyurtma sahifasi» manbasi bilan
+T: TC3: Bo'sh yuborish → ism va telefon ostida xato, fokus birinchi xatoga
+T: TC4: Telefon 90 123 45 6 → «To'liq kiriting»; 901234567 → qabul
+T: TC5: Miqdor 3 → jami 567 000; buyurtmada ham shu
+T: TC6: Rahmat sahifasini yangilash (3 marta) → Purchase 1 ta, yangi buyurtma yo'q
+T: TC7: Pastdagi doimiy tugma → formaga olib boradi; forma ko'ringanda xalaqit bermaydi
+T: TC8: Ulashish ko'rinishi (Telegram, Facebook) → rasm, nom, narx; manzil buyurtma sahifasi
+T: TC9: Eski slug + utm → yangisiga o'tadi, utm buyurtmada saqlanadi
+T: TC10: Mahsulot qoldig'i 0 → «Tugadi», Telegram va boshqa mahsulotlar
+T: TC11: Desktop 1440 → forma o'ngda, sahifa surilganda ko'rinib turadi
+S: Klaviatura ochilganda faol maydon va «Buyurtma berish» tugmasi ko'rinadi
+S: Telefon maydonida raqamli klaviatura, ism avtomatik to'ldiriladi
+S: 360 px da matn kesilmaydi; safe area hisobga olingan
+C: «Buyurtma berish»ni 3 marta tez bosish → bitta buyurtma
+C: Internet uzilsa → xabar, kiritilgan ma'lumot yo'qolmaydi, qayta yuborsa bitta buyurtma
+C: Sahifa ochiq turganda aksiya tugasa → yuborishda yangi narx ko'rsatilib tasdiq so'raladi
+C: Reklama bloklovchi yoqilgan → buyurtma baribir ishlaydi
+C: Ruscha havola → hammasi ruscha
+
+@FE-09|P1|FE-07, BE-09
+M: Mijoz savatga o'tmasdan buyurtma beradi va mahsulotni oson ulashadi.
+Q: Mobilda pastki oyna, desktopda modal, maketga mos
+Q: Buyurtma raqami bilan tasdiq chiqadi, Purchase ketadi
+Q: Nusxalash, Telegram, WhatsApp va QR ishlaydi
+T: TC1: Bir klikda: ism + telefon → tasdiq va raqam, adminda bor
+T: TC2: Xato telefon → maydon ostida xabar, oyna yopilmaydi
+T: TC3: Miqdor o'zgarsa → tugmadagi jami o'zgaradi
+T: TC4: «Havolani nusxalash» → buferda to'g'ri havola, «Nusxalandi»
+T: TC5: Telegram va WhatsApp → nom va havola bilan oyna ochiladi
+T: TC6: QR-kodni telefon kamerasida skanerlash → mahsulot ochiladi; yuklab olish ishlaydi
+T: TC7: Esc, × va tashqarini bosish → yopiladi, fokus tugmaga qaytadi
+S: Oyna klaviatura bilan ustma-ust tushmaydi
+S: Orqaga tugmasi oynani yopadi, sahifani emas
+C: Ikki marta tez bosish → bitta buyurtma
+C: Nusxalashga ruxsat yo'q brauzer → havola matni tanlab olinadi
+C: Oyna ochiq paytda mahsulot tugasa → tushunarli xabar
+
+@FE-10|P0|FE-07, BE-09
+M: Savatdan buyurtmagacha yo'l uzilmaydi, narx har doim to'g'ri.
+Q: Savat brauzerda saqlanadi, narx serverdan yangilanadi
+Q: Forma tekshiruvi va xatolari maketga mos
+Q: Tasdiqda raqam va keyingi qadamlar
+Q: InitiateCheckout va Purchase bir marta ketadi
+T: TC1: 2 mahsulot → 568 000, chegirma −100 000, jami 468 000
+T: TC2: Miqdorni oshirish/kamaytirish, o'chirish → summa darhol yangilanadi
+T: TC3: Sahifani yopib qayta ochish → savat saqlangan
+T: TC4: Kuryer → manzil majburiy; olib ketish → manzil o'rniga do'kon manzili
+T: TC5: Bo'sh yuborish → har xato maydon ostida, yuqorida umumiy xabar
+T: TC6: To'g'ri yuborish → tasdiq, raqam, savat bo'shaydi
+T: TC7: Admin narxni o'zgartirsa → savat ochilganda yangi narx va xabar
+T: TC8: Oferta havolasi → sahifa ochiladi, savat yo'qolmaydi
+S: Telefon maydoni raqamli klaviatura, +998 o'zgarmaydi
+S: «Buyurtma berish» tugmasi klaviatura ostida qolmaydi
+S: 390 px maket bilan bir xil
+C: Bo'sh savat → bo'sh holat va aksiyalarga havola
+C: Savatdagi mahsulot tugasa → belgilanadi, buyurtma qolgani bilan ketadi
+C: Tez 3 marta bosish → bitta buyurtma
+C: Internet uzilsa → forma tozalanmaydi
+C: Izohda 1000 belgi va emoji → saqlanadi
+
+@FE-11|P1|FE-02, BE-12, BE-13
+M: Do'kon haqidagi sahifalar va 404 mijozni boshi berk yo'lga olib bormaydi.
+Q: 5 statik sahifa bitta shablonda, uz/ru
+Q: Aloqa sahifasida ishlaydigan xarita
+Q: 404 HTTP kodi 404, takliflar bilan
+T: TC1: 5 sahifani ochish → matn admindagi bilan bir xil, yon menyuda faol band
+T: TC2: Aloqa: xarita → do'kon nuqtasi, «Xaritada ochish» → Yandex yoki Google
+T: TC3: Telefon, Telegram, Instagram → to'g'ri ochiladi
+T: TC4: Yetkazish jadvali → sozlamadagi narxlar bilan bir xil
+T: TC5: Mavjud bo'lmagan manzil → 404 sahifa, server kodi 404, qidiruv va aksiyalar
+T: TC6: Qoralama sahifa → 404
+S: Jadval 360 px da gorizontal suriladi
+S: Xarita sahifa surilishini ushlab qolmaydi
+C: Ruscha matn yo'q → o'zbekcha matn
+C: Xarita yuklanmasa → manzil matni ko'rinadi
+C: Juda uzun oferta (20 sahifa) → tez ochiladi
+
+@FE-12|P0|FE-07, BE-13
+M: Admin muharrirda nima ko'rsa, mijoz saytda shuni ko'radi.
+Q: 6.1 dagi hamma blok saytda chiqadi
+Q: Mobilda har blok moslashadi
+Q: Rasm va video sahifani sekinlashtirmaydi
+T: TC1: Hamma blokli namuna mahsulot → muharrir va sayt yonma-yon bir xil
+T: TC2: H2–H4, qalin, rang, tekislash, havola → to'g'ri
+T: TC3: Birlashgan katakli jadval → buzilmaydi
+T: TC4: 2, 3, 4 rasmli galereya → to'g'ri joylashadi, bosilsa kattalashadi
+T: TC5: YouTube, Reels, fayl video → ijro etiladi, o'zi boshlanmaydi
+T: TC6: Tugmalar → Telegram, qo'ng'iroq, WhatsApp, havola to'g'ri ochiladi
+T: TC7: Savol-javob → ochilib yopiladi, klaviaturada ham
+S: Jadval gorizontal suriladi, chegarasi ko'rinadi
+S: Keng rasm 100% ga moslashadi, matn o'qiladi
+C: Bo'sh tavsif → bo'sh joy qolmaydi
+C: Video o'chirilgan bo'lsa → xabar, sahifa buzilmaydi
+C: Alt-matnsiz rasm → mahsulot nomi bilan
+C: Zararli HTML → bajarilmaydi
+
+@FE-13|P1|FE-04, FE-07, FE-10
+M: Har qanday holatda mijoz nima bo'layotganini tushunadi va keyingi qadamni ko'radi.
+Q: Bo'sh, xato, yuklanish, tugagan holatlari maketga mos
+Q: Toastlar o'qiladi va o'zi yopiladi
+Q: Internet uzilganda ma'lumot yo'qolmaydi
+T: TC1: Savatga qo'shish → toast «Savatga qo'shildi» va «Savatga o'tish»
+T: TC2: Sekin internet (Slow 4G) → skeleton, sakrash yo'q
+T: TC3: Internetni o'chirish → «Internet aloqasi yo'q», yoqilganda qayta urinish ishlaydi
+T: TC4: API 500 → xato holati, «Qayta urinish» ishlaydi
+T: TC5: Tugagan mahsulot → tugma «Telegramda so'rash»
+T: TC6: Bo'sh savat va qidiruv → maketdek, havolalar ishlaydi
+S: Toast pastki tugmani yopmaydi
+S: Skeleton 390 px da kartochka o'lchamida
+C: 5 ta toast ketma-ket → ustma-ust tushmaydi
+C: Ekran o'qigich toast va xatoni o'qiydi
+C: «Harakatni kamaytirish» yoqilgan → animatsiya o'chadi
+
+@FE-14|P0|FE-03, FE-04, FE-07, FE-08
+M: Sayt tez ochiladi va Google hamda Meta uni to'g'ri o'qiydi.
+Q: Mobil Lighthouse Performance ≥ 85: bosh sahifa, katalog, detail, buyurtma sahifasi
+Q: LCP ≤ 2.5 s, CLS ≤ 0.1
+Q: Har sahifada title, description, canonical, hreflang
+Q: schema.org Product xatosiz
+Q: sitemap.xml va robots.txt to'g'ri
+T: TC1: 4 sahifada Lighthouse (mobil) 3 marta → o'rtacha ≥ 85
+T: TC2: Rich Results Test → Product xatosiz, narx va mavjudlik to'g'ri
+T: TC3: hreflang uz ↔ ru → bir-biriga ishora qiladi
+T: TC4: Buyurtma sahifasi canonical → mahsulot sahifasi; og:url → buyurtma sahifasi
+T: TC5: sitemap → faqat nashr qilingan mahsulot, kategoriya, sahifa; staging indekslanmaydi
+T: TC6: Filtrli katalog URL → canonical asosiy kategoriya
+T: TC7: Rasmlar → WebP/AVIF, lazy, o'lchami berilgan; birinchi rasm lazy emas
+S: Haqiqiy o'rta darajali Android, 4G → detail 2.5 s ichida
+S: Surishda qotish yo'q
+C: Chegirma tugasa → schema narxi ham yangilanadi
+C: 5,000 mahsulotli sitemap → bo'linadi, 50 MB dan kichik
+C: Tarjimasiz sahifa → noto'g'ri hreflang yo'q

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Katalog filtri — mobil</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1F3A2E}a:hover{color:#16181D}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #16181D">
+
+  <div aria-hidden="true" style="display: flex; flex-direction: column">
+    <div style="height: 56px; display: flex; align-items: center; padding: 0 16px; border-bottom: 1px solid #ECEAE4; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 24px">nafis<span style="color: #C73E15">.</span></div>
+    <div style="padding: 14px 16px 0; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 26px">Kiyim</div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; padding: 16px">
+      <div style="height: 200px; border-radius: 14px; background: #EDE7DF"></div>
+      <div style="height: 200px; border-radius: 14px; background: #E6E3EE"></div>
+      <div style="height: 200px; border-radius: 14px; background: #EFE9DF"></div>
+      <div style="height: 200px; border-radius: 14px; background: #E1E8E3"></div>
+    </div>
+  </div>
+
+  <div style="position: absolute; inset: 0; background: rgba(22, 24, 29, 0.48)"></div>
+
+  <section role="dialog" aria-modal="true" aria-labelledby="filter-title" style="position: absolute; left: 0; right: 0; bottom: 0; height: 620px; box-sizing: border-box; background: #FFFFFF; border-radius: 24px 24px 0 0; display: flex; flex-direction: column">
+    <div style="display: flex; justify-content: center; padding: 10px 0 4px" aria-hidden="true"><span style="width: 40px; height: 5px; border-radius: 3px; background: #DAD7CF"></span></div>
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 8px 16px">
+      <h2 id="filter-title" style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 20px; line-height: 26px">Filtr</h2>
+      <a href="Catalog.dc.html" aria-label="Yopish" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 12px; color: #16181D"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></a>
+    </div>
+
+    <div style="flex: 1; overflow: hidden; padding: 4px 16px 0; display: flex; flex-direction: column; gap: 22px">
+      <div>
+        <h3 style="margin: 0 0 10px; font-size: 15px; font-weight: 600">Turi</h3>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <sc-for list="{{types}}" as="t" hint-placeholder-count="6">
+            <button type="button" aria-pressed="{{t.pressed}}" onClick="{{t.toggle}}" style="height: 38px; padding: 0 14px; border-radius: 999px; border: {{t.border}}; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer">{{t.label}} <span style="font-weight: 500; opacity: 0.75">{{t.count}}</span></button>
+          </sc-for>
+        </div>
+      </div>
+
+      <div>
+        <h3 style="margin: 0 0 10px; font-size: 15px; font-weight: 600">Narx, soʻm</h3>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+          <input type="text" value="100 000" aria-label="Narx, dan" style="height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 15px; color: #16181D; box-sizing: border-box; min-width: 0">
+          <input type="text" value="600 000" aria-label="Narx, gacha" style="height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 15px; color: #16181D; box-sizing: border-box; min-width: 0">
+        </div>
+        <div style="position: relative; height: 28px; margin-top: 10px" aria-hidden="true">
+          <div style="position: absolute; left: 0; right: 0; top: 13px; height: 3px; border-radius: 2px; background: #E4E2DC"></div>
+          <div style="position: absolute; left: 12%; right: 22%; top: 13px; height: 3px; border-radius: 2px; background: #1F3A2E"></div>
+          <span style="position: absolute; left: calc(12% - 12px); top: 2px; width: 24px; height: 24px; border-radius: 12px; background: #FFFFFF; border: 2px solid #1F3A2E; box-sizing: border-box"></span>
+          <span style="position: absolute; right: calc(22% - 12px); top: 2px; width: 24px; height: 24px; border-radius: 12px; background: #FFFFFF; border: 2px solid #1F3A2E; box-sizing: border-box"></span>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column">
+        <sc-for list="{{switches}}" as="s" hint-placeholder-count="2">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-top: 1px solid #ECEAE4">
+            <span style="font-size: 15px">{{s.label}}</span>
+            <button type="button" role="switch" aria-checked="{{s.checked}}" aria-label="{{s.label}}" onClick="{{s.toggle}}" style="width: 52px; height: 32px; padding: 3px; border-radius: 16px; border: 0; background: {{s.track}}; display: flex; justify-content: {{s.side}}; box-sizing: border-box; cursor: pointer"><span style="width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(22, 24, 29, 0.25)"></span></button>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 10px; padding: 12px 16px 24px; border-top: 1px solid #ECEAE4">
+      <button type="button" onClick="{{reset}}" style="height: 52px; border-radius: 14px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #16181D; font-family: Inter, sans-serif; font-size: 15px; font-weight: 600; cursor: pointer">Tozalash</button>
+      <a href="Catalog.dc.html" style="height: 52px; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: #1F3A2E; color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none">{{cta}}</a>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { picked: ['fut'], inStock: true, onSale: false };
+  }
+  renderVals() {
+    const list = [['fut', 'Futbolkalar', 8], ['shim', 'Shimlar', 6], ['sviter', 'Sviterlar', 5], ['kurtka', 'Kurtkalar', 4], ['koylak', 'Koʻylaklar', 3], ['hudi', 'Hudilar', 2]];
+    const picked = this.state.picked;
+    const toggleType = (k) => this.setState({ picked: picked.indexOf(k) >= 0 ? picked.filter((x) => x !== k) : picked.concat([k]) });
+    let n = picked.length ? list.filter((t) => picked.indexOf(t[0]) >= 0).reduce((a, t) => a + t[2], 0) : 28;
+    if (this.state.inStock) n = Math.max(0, n - Math.round(n * 0.1));
+    if (this.state.onSale) n = Math.round(n * 0.45);
+    const sw = (key, label) => {
+      const on = this.state[key];
+      return {
+        label: label,
+        checked: on ? 'true' : 'false',
+        track: on ? '#1F3A2E' : '#CFCCC4',
+        side: on ? 'flex-end' : 'flex-start',
+        toggle: () => this.setState({ [key]: !on })
+      };
+    };
+    return {
+      types: list.map((t) => {
+        const on = picked.indexOf(t[0]) >= 0;
+        return {
+          label: t[1], count: t[2],
+          pressed: on ? 'true' : 'false',
+          border: on ? '1.5px solid #1F3A2E' : '1px solid #DAD7CF',
+          bg: on ? '#1F3A2E' : '#FFFFFF',
+          ink: on ? '#FFFFFF' : '#16181D',
+          toggle: () => toggleType(t[0])
+        };
+      }),
+      switches: [sw('inStock', 'Faqat mavjudlar'), sw('onSale', 'Faqat aksiyadagilar')],
+      cta: n + ' ta mahsulotni koʻrsatish',
+      reset: () => this.setState({ picked: [], inStock: false, onSale: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

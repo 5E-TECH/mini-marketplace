@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Admin panel — reklama havolalari</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1F3A2E}a:hover{color:#16181D}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 1480px; background: #F6F5F2; font-family: Inter, system-ui, sans-serif; color: #16181D; display: flex; flex-wrap: wrap; align-items: stretch">
+
+  <div style="flex: 1 1 232px; max-width: 100%; background: #16181D; display: flex; flex-direction: column">
+    <dc-import name="AdminSidebar" active="links" hint-size="232px,900px"></dc-import>
+  </div>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 24px 32px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+
+    <div>
+      <h1 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 26px; line-height: 32px">Reklama havolalari</h1>
+      <p style="margin: 4px 0 0; font-size: 14px; color: #5B6070">Mahsulotning buyurtma sahifasi havolasini oling, Meta reklamasiga qoʻying va natijasini kuzating</p>
+    </div>
+
+    <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+      <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Yangi havola</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px">
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Qaysi sahifaga
+          <select style="height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid #DAD7CF; background: #FFFFFF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D"><option>Mahsulot: Paxta futbolka, oversize</option><option>Kategoriya: Kiyim</option><option>Aksiya: Kuzgi aksiya</option><option>Bosh sahifa</option></select>
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Kampaniya nomi
+          <input type="text" value="kuzgi_aksiya" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0">
+        </label>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 13px; font-weight: 600">Mijoz qayerga tushadi</span>
+        <div role="group" aria-label="Mijoz qayerga tushadi" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px">
+          <sc-for list="{{kinds}}" as="k" hint-placeholder-count="2">
+            <button type="button" aria-pressed="{{k.pressed}}" onClick="{{k.pick}}" style="padding: 12px 14px; border-radius: 12px; border: {{k.border}}; background: {{k.bg}}; color: #16181D; text-align: left; font-family: Inter, sans-serif; cursor: pointer; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">{{k.label}}</span><span style="font-size: 13px; line-height: 18px; color: #5B6070">{{k.hint}}</span></button>
+          </sc-for>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 13px; font-weight: 600">Manba</span>
+        <div role="group" aria-label="Manba" style="display: flex; flex-wrap: wrap; gap: 8px">
+          <sc-for list="{{sources}}" as="s" hint-placeholder-count="3">
+            <button type="button" aria-pressed="{{s.pressed}}" onClick="{{s.pick}}" style="height: 40px; padding: 0 16px; border-radius: 10px; border: {{s.border}}; background: {{s.bg}}; color: {{s.ink}}; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer">{{s.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+      <label style="display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 20px">
+        <input type="checkbox" checked="{{dyn}}" onChange="{{toggleDyn}}" style="width: 18px; height: 18px; margin: 1px 0 0; accent-color: #1F3A2E">
+        <span>Eʼlon nomini avtomatik qoʻshish <span style="color: #5B6070">— Meta har bir eʼlon nomini {{dynToken}} oʻrniga oʻzi qoʻyadi</span></span>
+      </label>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 13px; font-weight: 600">Tayyor havola</span>
+        <div style="padding: 12px 14px; border-radius: 12px; background: #F4F3EF; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 20px; color: #2C3038; word-break: break-all">{{link}}</div>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center">
+        <button type="button" style="height: 42px; padding: 0 16px; display: flex; align-items: center; gap: 8px; border-radius: 10px; border: 0; background: #1F3A2E; color: #FFFFFF; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h8"></path></svg>Nusxalash va saqlash</button>
+        <button type="button" style="height: 42px; padding: 0 16px; display: flex; align-items: center; gap: 8px; border-radius: 10px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #16181D; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M20 20h-3"></path></svg>QR-kod</button>
+      </div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px">
+      <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap"><h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Reklamaga tayyorlik</h2><span style="height: 24px; padding: 0 8px; border-radius: 999px; background: #E6F2EB; color: #1A6942; font-size: 12px; font-weight: 600; display: flex; align-items: center">Tayyor</span></div>
+        <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 20px">
+          <sc-for list="{{checks}}" as="c" hint-placeholder-count="5"><li style="display: flex; gap: 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1A6942" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 18px; margin-top: 1px"><path d="M5 12l5 5 9-10"></path></svg><span>{{c}}</span></li></sc-for>
+        </ul>
+        <a href="MobileOrderPage.dc.html" style="font-size: 14px; font-weight: 600">Buyurtma sahifasini koʻrish</a>
+      </section>
+      <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Ads Managerʼda target yoqish</h2>
+        <ol style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 21px">
+          <li>Tayyor havolani nusxalang.</li>
+          <li>Ads Managerʼda «Sales» maqsadli kampaniya oching.</li>
+          <li>Konversiya joyi — Website, hodisa — Purchase. Pixel oʻzi koʻrinadi.</li>
+          <li>Eʼlonda havolani «Website URL» maydoniga qoʻying.</li>
+          <li>Buyurtmalar shu sahifadagi jadvalda va dashboardda koʻrinadi.</li>
+        </ol>
+      </section>
+    </div>
+
+    <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px 0 8px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 20px; flex-wrap: wrap">
+        <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Havolalar va natijalar</h2>
+        <select aria-label="Davr" style="height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid #DAD7CF; background: #FFFFFF; font-family: Inter, sans-serif; font-size: 13px; color: #16181D"><option>Soʻnggi 7 kun</option><option>Soʻnggi 30 kun</option></select>
+      </div>
+      <div style="overflow-x: auto">
+        <table style="width: 100%; min-width: 760px; border-collapse: collapse; font-size: 14px">
+          <thead>
+            <tr style="color: #5B6070; font-size: 12px; text-align: left">
+              <th scope="col" style="padding: 8px 20px; font-weight: 600">Sahifa va kampaniya</th>
+              <th scope="col" style="padding: 8px; font-weight: 600">Manba</th>
+              <th scope="col" style="padding: 8px; font-weight: 600; text-align: right">Bosishlar</th>
+              <th scope="col" style="padding: 8px; font-weight: 600; text-align: right">Buyurtmalar</th>
+              <th scope="col" style="padding: 8px; font-weight: 600; text-align: right">Tushum</th>
+              <th scope="col" style="padding: 8px 20px 8px 8px; font-weight: 600; text-align: right">Konversiya</th>
+            </tr>
+          </thead>
+          <tbody>
+            <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+              <tr style="border-top: 1px solid #F1EFEA">
+                <td style="padding: 12px 20px"><div style="font-weight: 600">{{r.page}}</div><div style="font-size: 12px; line-height: 18px; color: #2C3038">{{r.kind}}</div><div style="font-size: 12px; color: #5B6070; font-family: ui-monospace, Menlo, monospace">{{r.campaign}}</div></td>
+                <td style="padding: 12px 8px">{{r.source}}</td>
+                <td style="padding: 12px 8px; text-align: right">{{r.clicks}}</td>
+                <td style="padding: 12px 8px; text-align: right; font-weight: 600">{{r.orders}}</td>
+                <td style="padding: 12px 8px; text-align: right; white-space: nowrap">{{r.revenue}}</td>
+                <td style="padding: 12px 20px 12px 8px; text-align: right; font-weight: 600; color: {{r.convInk}}">{{r.conv}}</td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+      <span style="padding: 0 20px 8px; font-size: 12px; line-height: 18px; color: #5B6070">Bosishlar saytga kirishlar boʻyicha; buyurtmalar UTM belgisi saqlangan buyurtmalar. Reklama xarajati Meta Ads Manager'da koʻrinadi.</span>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1480}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { src: 'instagram', dyn: true, kind: 'order' };
+  }
+  renderVals() {
+    const src = this.state.src;
+    const dyn = this.state.dyn;
+    const kind = this.state.kind;
+    const kindList = [['order', 'Buyurtma sahifasi', 'Bitta mahsulot va forma — target uchun tavsiya etiladi'], ['product', 'Mahsulot sahifasi', 'Doʻkon menyusi, savat va toʻliq tavsif bilan']];
+    const token = '{' + '{ad.name}' + '}';
+    const list = [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['telegram', 'Telegram']];
+    const medium = src === 'telegram' ? 'social' : 'paid_social';
+    const link = 'https://nafis.uz/uz/' + kind + '/paxta-futbolka-oversize?utm_source=' + src + '&utm_medium=' + medium + '&utm_campaign=kuzgi_aksiya' + (dyn && src !== 'telegram' ? '&utm_content=' + token : '');
+    return {
+      dyn: dyn,
+      dynToken: token,
+      toggleDyn: () => this.setState({ dyn: !dyn }),
+      link: link,
+      kinds: kindList.map((k) => ({
+        label: k[1], hint: k[2],
+        pressed: k[0] === kind ? 'true' : 'false',
+        border: k[0] === kind ? '2px solid #1F3A2E' : '1px solid #DAD7CF',
+        bg: k[0] === kind ? '#F3F7F4' : '#FFFFFF',
+        pick: () => this.setState({ kind: k[0] })
+      })),
+      checks: ['Mahsulot sotuvda — 12 dona', 'Rasm, nom va narx havolada chiqadi (Open Graph)', 'Meta Pixel va Conversions API ulangan', 'Domen Meta Business Managerʼda tasdiqlangan', 'Sahifada aloqa, oferta va maxfiylik siyosati bor'],
+      sources: list.map((s) => ({
+        label: s[1],
+        pressed: s[0] === src ? 'true' : 'false',
+        border: s[0] === src ? '1.5px solid #1F3A2E' : '1px solid #DAD7CF',
+        bg: s[0] === src ? '#1F3A2E' : '#FFFFFF',
+        ink: s[0] === src ? '#FFFFFF' : '#16181D',
+        pick: () => this.setState({ src: s[0] })
+      })),
+      rows: [
+        { page: 'Paxta futbolka, oversize', kind: 'Buyurtma sahifasi', campaign: 'kuzgi_aksiya', source: 'Instagram', clicks: '1 240', orders: 41, revenue: '4 080 000 soʻm', conv: '3,3%', convInk: '#1A6942' },
+        { page: 'Charm sumka, qora', kind: 'Mahsulot sahifasi', campaign: 'kuzgi_aksiya', source: 'Facebook', clicks: '610', orders: 18, revenue: '1 760 000 soʻm', conv: '3,0%', convInk: '#1A6942' },
+        { page: 'Klassik krossovka, oq', kind: 'Mahsulot sahifasi', campaign: 'yangi_kolleksiya', source: 'Instagram', clicks: '520', orders: 14, revenue: '1 420 000 soʻm', conv: '2,7%', convInk: '#16181D' },
+        { page: 'Jun sviter, bej', kind: 'Mahsulot sahifasi', campaign: 'kanal_post', source: 'Telegram', clicks: '0', orders: 0, revenue: '—', conv: 'Bugun yaratildi', convInk: '#5B6070' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

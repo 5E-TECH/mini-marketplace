@@ -1,0 +1,274 @@
+@META-01|P0|FE-07, FE-08, BE-06
+M: Havola ulashilganda rasm, nom va narx to'g'ri chiqadi.
+Q: TZ 7.1 dagi hamma teg serverdan keladi
+Q: Mahsulot, buyurtma sahifasi, kategoriya, bosh sahifa va aksiyalar uchun ishlaydi
+Q: Chegirma va qoldiq o'zgarsa teglar yangilanadi
+T: TC1: Sharing Debugger: mahsulot havolasi → xato va ogohlantirishsiz, 1200×630 rasm
+T: TC2: Sharing Debugger: buyurtma sahifasi → og:url buyurtma sahifasi, narx to'g'ri
+T: TC3: Telegram, Instagram Direct, Facebook, WhatsApp'ga yuborish → karta to'liq
+T: TC4: product:price:amount → chegirmali narx, currency UZS
+T: TC5: Mahsulot tugasa → availability «out of stock»
+T: TC6: Ruscha havola → ruscha nom va tavsif
+T: TC7: retailer_item_id → katalog feed id bilan bir xil
+C: Rasmsiz mahsulot → do'kon logotipli standart rasm
+C: Nomida qo'shtirnoq, & → teg buzilmaydi
+C: Narx o'zgargandan keyin «Scrape Again» → yangi narx
+C: Meta boti rate limit yoki geo-blokka tushmaydi
+
+@META-02|P0|FE-07, FE-08, FE-10
+M: Brauzerdagi har bir muhim harakat Meta'ga to'g'ri parametr bilan yetadi.
+Q: 6 hodisa o'z vaqtida va bir marta ketadi
+Q: content_ids katalog id bilan bir xil, value so'mda, currency UZS
+Q: Har hodisada serverdagi bilan bir xil event_id
+Q: Pixel ID sozlamalardan olinadi
+T: TC1: Pixel Helper: bosh sahifa → PageView 1 ta
+T: TC2: Detail → ViewContent, content_ids va value to'g'ri
+T: TC3: Savatga qo'shish → AddToCart 1 ta; miqdor 2 → value 2 baravar
+T: TC4: Savat formasi → InitiateCheckout; buyurtma sahifasida → forma to'ldirila boshlaganda 1 marta
+T: TC5: Buyurtma (savat, bir klikda, buyurtma sahifasi) → Purchase 1 ta, order_id va value to'g'ri
+T: TC6: Telegram va qo'ng'iroq tugmasi → Contact
+T: TC7: Rahmat sahifasini yangilash → Purchase takrorlanmaydi
+T: TC8: Sahifalar orasida o'tish (SPA) → PageView har sahifada 1 ta
+C: Reklama bloklovchi → sayt xatosiz ishlaydi
+C: Chegirmali narx → value chegirmali narx
+C: Pixel ID bo'sh → skript yuklanmaydi, xato yo'q
+C: Instagram ichki brauzerida hodisalar keladi
+C: Adminda va stagingda production Pixel'ga hodisa ketmaydi
+
+@META-03|P0|META-02, BE-09
+M: iOS va bloklovchilarda yo'qolgan hodisalar serverdan to'ldiriladi, dublikat bo'lmaydi.
+Q: Rasmiy SDK, navbat va qayta urinish bilan
+Q: Pixel bilan bir xil event_id — deduplikatsiya ishlaydi
+Q: Telefon va ism SHA-256 bilan hash, ochiq yuborilmaydi
+Q: Xato bo'lsa buyurtma to'xtamaydi
+T: TC1: Test Events: buyurtma → Browser va Server Purchase, «Deduplicated»
+T: TC2: Bloklovchi bilan buyurtma → faqat Server Purchase keladi
+T: TC3: Telefon 901234567 → 998901234567 ko'rinishida hash
+T: TC4: fbp, fbc, IP, user agent → yuborilgan; fbclid bo'lsa fbc to'g'ri
+T: TC5: Event Match Quality → Purchase uchun Events Manager'da ko'rsatkich bor, ogohlantirish yo'q
+T: TC6: event_time → buyurtma vaqti, kelajakda emas
+T: TC7: Token noto'g'ri → navbat qayta urinadi, adminda ogohlantirish
+C: Meta 500 yoki timeout → 5 marta qayta, keyin xato ro'yxatida
+C: Server qayta ishga tushsa → navbatdagi hodisa yo'qolmaydi
+C: Bekor qilingan buyurtma → takror Purchase ketmaydi
+C: Loglarda telefon va token yo'q
+
+@META-04|P0|BE-05, BE-08, BE-06
+M: Katalog Meta'da xatosiz yangilanadi, dinamik reklama ishlaydi.
+Q: /feeds/meta.xml faqat faol mahsulotlar bilan
+Q: Narx, sale_price, muddat, mavjudlik saytdagi bilan bir xil
+Q: id Pixel content_ids bilan bir xil
+Q: Commerce Manager soatlik yangilaydi
+T: TC1: Feed XML tekshiruvi → yaroqli, majburiy maydonlar to'liq
+T: TC2: Commerce Manager'ga yuklash → 0 xato
+T: TC3: 41 nashr mahsulot → feedda 41 ta; yashirilgan va qoralama yo'q
+T: TC4: Aksiya boshlanishi → sale_price va sale_price_effective_date to'g'ri (+05:00)
+T: TC5: Qoldiq 0 → «out of stock»
+T: TC6: Havola va rasm → 200, https
+T: TC7: Events Manager katalog mosligi → ViewContent mahsulotga bog'langan
+C: Tavsifda HTML va & → tozalangan, XML buzilmaydi
+C: 5,000 mahsulot → 30 soniyadan kam, kesh bilan
+C: Rasmsiz mahsulot → feedga tushmaydi va ro'yxati adminda
+C: Feed xato bersa → monitoring xabar beradi
+
+@META-05|P0|FE-01, BE-09
+M: Har buyurtmaning qaysi reklamadan kelgani aniq.
+Q: UTM va fbclid birinchi kirishda saqlanadi va buyurtmaga yoziladi
+Q: Yangi UTM bilan kelsa kelishilgan qoida (oxirgi manba) ishlaydi
+Q: Dashboard va havolalar jadvali shu ma'lumotdan
+T: TC1: utm bilan kirib, 3 sahifa aylanib buyurtma → UTM to'liq buyurtmada
+T: TC2: Ertasi kuni UTMsiz qaytib buyurtma → kelishilgan muddat ichida manba saqlangan
+T: TC3: Ikkinchi reklamadan kelish → oxirgi manba yoziladi
+T: TC4: ad.name o'rniga Meta qo'ygan e'lon nomi → utm_content da to'g'ri
+T: TC5: Bir klikda va buyurtma sahifasi buyurtmasida ham UTM bor
+T: TC6: 301 yo'naltirishda va til almashganda UTM yo'qolmaydi
+C: utm ichida skript yoki 2000 belgi → tozalanadi/kesiladi
+C: Cookie o'chirilgan → sessiya ichida ishlaydi, xato yo'q
+C: UTMsiz → «To'g'ridan-to'g'ri»
+C: Ichki havolalar UTM ni o'chirmaydi
+
+@META-06|P0|FE-08, META-02, META-03, ADM-12
+M: Targetolog buyurtma sahifasi havolasi bilan reklama yoqa oladi va buyurtmani Meta ko'radi.
+Q: 3 hodisa buyurtma sahifasida o'z vaqtida
+Q: Bitta buyurtma = bitta Purchase
+Q: Ads Manager havolani xatosiz qabul qiladi
+Q: Buyurtma kampaniya nomi bilan adminda ko'rinadi
+T: TC1: Test Events ochiq holda sahifani ochish → ViewContent 1 (Browser+Server, dedup)
+T: TC2: Formaga birinchi harf → InitiateCheckout 1 marta, keyingi maydonlarda takrorlanmaydi
+T: TC3: Buyurtma → Purchase 1, value = narx × miqdor, UZS, order_id
+T: TC4: Ads Manager'da qoralama e'lon: Sales, Website, Purchase, havola → xato yo'q, ko'rinishda rasm va narx
+T: TC5: E'lon ko'rinishidan telefonda bosish → Instagram ichki brauzerida sahifa, buyurtma o'tadi
+T: TC6: Buyurtma adminda → kampaniya va e'lon nomi bilan
+T: TC7: Custom conversion: URL ichida /success → buyurtma sanaladi
+C: Bloklovchi → Server Purchase bor
+C: Rahmat sahifasiga to'g'ridan-to'g'ri kirish → Purchase ketmaydi
+C: Mahsulot tugagan → ViewContent bor, Purchase imkonsiz
+C: Test hodisalari va test buyurtma keyin tozalangan
+
+@META-07|P0|OPS-01, PM-03
+M: Mijozning Meta hisobi reklama uchun to'liq sozlangan.
+Q: Domen tasdiqlangan
+Q: Pixel va Conversions API mijoz hisobida ulangan
+Q: Katalog Pixel bilan bog'langan
+Q: Hisob egasi mijoz, bizning rolimiz cheklangan
+T: TC1: Business Manager → Domenlar → «Verified»
+T: TC2: Events Manager → Pixel faol, oxirgi hodisa 1 soat ichida
+T: TC3: CAPI ulanishi → «Active», xato yo'q
+T: TC4: Commerce Manager → katalog, soatlik jadval, xatosiz
+T: TC5: Instagram va Facebook sahifasi reklama hisobiga ulangan
+T: TC6: Har sahifa turi Sharing Debugger'da → toza
+T: TC7: Mijoz o'z hisobidan hammasini ko'radi
+C: Domen boshqa hisobda tasdiqlangan → ozod qilish yo'li yozilgan
+C: Reklama hisobi cheklangan → mijozga xabar va apellyatsiya qadami
+C: Token muddati tugashi → qachon va kim yangilashi yozilgan
+
+@OPS-01|P0|PM-03
+M: Staging va production xavfsiz serverda, bir buyruq bilan yangilanadi.
+Q: Server O'zbekistonda, staging va production ajratilgan
+Q: Hamma xizmat Docker'da, qayta ishga tushganda o'zi turadi
+Q: Faqat HTTPS, SSL o'zi yangilanadi
+Q: Faqat 80, 443 va cheklangan SSH ochiq
+Q: Staging parol bilan yopiq va indekslanmaydi
+T: TC1: `curl -I http://domen` → 301 https; https → 200, sertifikat yaroqli
+T: TC2: admin.domen va API → ishlaydi, boshqa domendan CORS rad
+T: TC3: Tashqaridan port tekshiruvi → baza, Redis, MinIO paneli yopiq
+T: TC4: Serverni qayta yoqish → 5 daqiqada hammasi o'zi ishlaydi
+T: TC5: SSH parol bilan kirish → rad, faqat kalit
+T: TC6: `certbot renew --dry-run` → muvaffaqiyatli
+T: TC7: SSL Labs → A yoki yuqori; xavfsizlik sarlavhalari bor
+T: TC8: Yangilash buyrug'i → sayt 10 soniyadan ko'p to'xtamaydi
+C: Disk 90% to'lsa → ogohlantirish
+C: Bitta konteyner yiqilsa → o'zi qayta turadi
+C: Noto'g'ri versiya → bir buyruq bilan orqaga
+C: .env fayllari faqat serverda, huquqi 600
+
+@OPS-02|P0|OPS-01, BE-01
+M: Kod o'zi tekshiriladi va xavfsiz chiqariladi.
+Q: PR'da lint, build va test majburiy
+Q: Staging avtomatik, production qo'lda tasdiq bilan
+Q: Migratsiya zaxiradan keyin ishlaydi
+Q: Maxfiy kalitlar kodda va logda yo'q
+T: TC1: Xato testli PR → CI qizil, merge yopiq
+T: TC2: Merge → 10 daqiqada stagingda yangi versiya
+T: TC3: Production → tasdiqsiz chiqmaydi
+T: TC4: Migratsiyali deploy → avval zaxira, keyin migratsiya
+T: TC5: Xato versiyani orqaga qaytarish → 5 daqiqada eski versiya
+T: TC6: Repo tarixini kalitlar bo'yicha tekshirish (secret scan) → topilmadi
+C: Migratsiya yiqilsa → eski versiya ishlab turadi, xabar keladi
+C: Ikki deploy birga → navbatda
+C: GitHub ishlamasa → qo'lda deploy yo'riqnomasi bor
+
+@OPS-03|P0|OPS-01
+M: Server yo'qolsa ham ma'lumot tiklanadi.
+Q: Baza va rasmlar har kuni, 14 kun, boshqa joyda
+Q: Zaxira shifrlangan
+Q: Tiklash sinovdan o'tgan va hujjatlangan
+Q: Zaxira olinmasa xabar keladi
+T: TC1: Kunlik vazifa → fayl bor, hajmi 0 emas, sana bugungi
+T: TC2: Toza serverda tiklash → sayt ishlaydi; mahsulot, buyurtma soni va rasmlar bir xil
+T: TC3: Tiklash vaqti o'lchandi → hujjatda yozilgan
+T: TC4: 15-kuni → eng eski nusxa o'chadi, 14 ta qoladi
+T: TC5: Vazifani ataylab yiqitish → Telegram'ga xabar
+C: Zaxira xotirasi to'lsa → xabar
+C: Zaxira paytida sayt sekinlashmaydi
+C: Shifr kaliti serverdan tashqarida ham saqlangan
+
+@OPS-04|P1|OPS-01
+M: Muammoni mijozdan oldin biz bilamiz.
+Q: Sayt, admin, API, feed va navbat kuzatiladi
+Q: Xatolar Sentry'da, shaxsiy ma'lumotsiz
+Q: Ogohlantirish Telegram'ga 2 daqiqada
+T: TC1: API konteynerini to'xtatish → 2 daqiqada xabar, yoqilganda «tiklandi»
+T: TC2: Sun'iy xato (FE, BE, ADM) → Sentry'da, versiya va joyi bilan
+T: TC3: Sentry hodisasida telefon, ism, token → yo'q
+T: TC4: SSL tugashiga 14 kun → ogohlantirish
+T: TC5: Navbatda 100+ kutayotgan vazifa → ogohlantirish
+T: TC6: Feed 500 qaytarsa → xabar
+C: Bir xil xato 1000 marta → bitta guruh, spam yo'q
+C: Monitoring o'zi yiqilsa → qo'shimcha tashqi tekshiruv bor
+C: Reja bo'yicha to'xtatish → ogohlantirish o'chirib turiladi
+
+@QA-01|P0|FE-10, FE-08, ADM-08, ADM-09, BE-11
+M: TZdagi har bir funksiya qo'lda tekshirilgan va ishlaydi.
+Q: TZ bandlari bo'yicha test jadvali 100% bajarilgan
+Q: Kritik va yuqori xato 0 ta
+Q: Qolgan xatolar ro'yxati va qarori yozilgan
+Q: Har xato uchun alohida karta bor
+T: TC1: To'liq zanjir: admin mahsulot qo'shadi → aksiya → saytda narx → savat → buyurtma → Telegram → holatlar → dashboard
+T: TC2: Reklama zanjiri: havola olish → buyurtma sahifasi → buyurtma → UTM adminda → Meta'da Purchase
+T: TC3: Bir xil mahsulot narxi 7 joyda (katalog, detail, buyurtma sahifasi, savat, Telegram, OG, feed) → bir xil
+T: TC4: Aksiya boshlanishi va tugashi → hamma joyda bir vaqtda
+T: TC5: uz va ru: hamma sahifa → tarjima to'liq
+T: TC6: Administrator va Menejer bilan hamma bo'lim → huquqlar to'g'ri
+T: TC7: Muharrirdagi har blok → saytda to'g'ri
+T: TC8: XSS: ism, izoh, qidiruv, muharrir, utm → bajarilmaydi
+T: TC9: API'ga tokensiz va boshqa rol bilan so'rovlar → 401/403
+T: TC10: Har «Qabul mezonlari» punkti kartalarda belgilangan
+C: 3 marta tez bosish hamma formada → bitta yozuv
+C: Internet uzilishi hamma formada → ma'lumot yo'qolmaydi
+C: 00:00 (Toshkent) chegarasida aksiya va hisobot
+C: Bo'sh baza bilan sayt va admin ochiladi
+
+@QA-02|P0|QA-01
+M: Sayt mijozning telefonida va reklama ochiladigan brauzerlarda ishlaydi.
+Q: Ro'yxatdagi hamma qurilma va brauzer tekshirilgan
+Q: Ichki brauzerlarda buyurtma o'tadi
+Q: Kritik vizual xato yo'q
+T: TC1: iPhone Safari (iOS 15 va oxirgi) → to'liq buyurtma zanjiri
+T: TC2: Android Chrome (o'rta darajali telefon) → to'liq zanjir
+T: TC3: Instagram ichki brauzeri (iOS va Android) → buyurtma sahifasida buyurtma
+T: TC4: Facebook va Telegram ichki brauzeri → buyurtma
+T: TC5: Chrome, Firefox, Edge, Yandex desktop → asosiy sahifalar
+T: TC6: 360, 390, 768, 1280, 1440 px → gorizontal skroll yo'q
+T: TC7: Admin telefonda → buyurtmani tasdiqlash, mahsulot narxini o'zgartirish
+T: TC8: Klaviatura, orqaga tugmasi, safe area → formalarda muammo yo'q
+C: Katta shrift (telefon sozlamasi 130%) → matn kesilmaydi
+C: Qorong'i rejim → o'qiladi
+C: Yotiq holat → ishlaydi
+C: Sekin 3G → buyurtma o'tadi
+
+@QA-03|P0|META-01, META-02, META-03, META-04, META-06
+M: Meta tomonidagi qabul mezonlari dalil bilan tasdiqlangan.
+Q: TZ 14 dagi Meta mezonlari bajarilgan
+Q: Har tekshiruvning skrinshoti kartaga qo'yilgan
+T: TC1: Sharing Debugger: 5 sahifa turi → xatosiz
+T: TC2: Test Events: 6 hodisa → Browser + Server, dedup
+T: TC3: 5 ta test buyurtma → 5 Purchase, jami value to'g'ri
+T: TC4: Commerce Manager → 0 xato, 3 ta narx va mavjudlik sayt bilan bir xil
+T: TC5: UTM bilan 3 buyurtma → adminda kampaniya bo'yicha 3
+T: TC6: Purchase content_ids → katalog id bilan mos (100%)
+T: TC7: Buyurtma sahifasi qoralama e'loni → xatosiz
+C: iOS + bloklovchi → Server hodisa bor
+C: Bekor qilingan buyurtma → qo'shimcha hodisa yo'q
+C: Staging hodisalari productionga tushmagan
+
+@QA-04|P0|FE-14, OPS-01
+M: Reklama cho'qqisida sayt sekinlashmaydi va yiqilmaydi.
+Q: Lighthouse (mobil) ≥ 85, LCP ≤ 2.5 s
+Q: 300 bir vaqtdagi foydalanuvchida xato < 1%
+Q: 5,000 mahsulotda katalog va qidiruv tez
+T: TC1: Lighthouse 3 marta: bosh sahifa, katalog, detail, buyurtma sahifasi → o'rtacha ≥ 85
+T: TC2: 300 foydalanuvchi 10 daqiqa (stagingda) → xato < 1%, p95 < 1 s
+T: TC3: 300 foydalanuvchi ichida 50 buyurtma → hammasi saqlanadi, takror yo'q
+T: TC4: 5,000 mahsulot: katalog filtri < 500 ms, takliflar < 200 ms
+T: TC5: Yuklama paytida admin → ishlaydi
+T: TC6: Yuklamadan keyin xotira va navbat → odatdagi holatga qaytadi
+C: 10 daqiqada 10 baravar sakrash → sayt tiklanadi
+C: Redis o'chsa → sayt sekinroq, lekin ishlaydi
+C: Katta rasmli mahsulot → LCP buzilmaydi
+C: Yuklama testi faqat stagingda, productionga tegmaydi
+
+@QA-05|P0|QA-01
+M: Mijoz test serverda hammasini ko'rib, qabul qilgan.
+Q: TZ 14 dagi 7 qabul mezoni birma-bir ko'rsatilgan
+Q: Mijoz izohlari yopilgan
+Q: Akt imzolangan, 3-to'lov $1,620 tushgan
+T: TC1: Mijoz bilan TZ bo'yicha yurish → har funksiya ishlaydi
+T: TC2: Mijoz o'z telefonida buyurtma beradi → Telegram'ida ko'radi
+T: TC3: Mijoz o'zi mahsulot va aksiya yaratadi → saytda chiqadi
+T: TC4: Mijoz buyurtma sahifasi havolasini oladi va ochadi
+T: TC5: Izohlar ro'yxati → har biri qilingan yoki kelishilgan
+T: TC6: Tuzatishlar qayta ko'rsatilgan → tasdiq
+C: TZdan tashqari so'rov → alohida narx va muddat bilan yozilgan
+C: Mijoz ko'rigi kechiksa → sana surilishi yozma
+C: Ko'rik paytida xato chiqsa → karta ochiladi va muddat qo'yiladi

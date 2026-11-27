@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Admin panel — mahsulot tahrirlash</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1F3A2E}a:hover{color:#16181D}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 1800px; background: #F6F5F2; font-family: Inter, system-ui, sans-serif; color: #16181D; display: flex; flex-wrap: wrap; align-items: stretch">
+
+  <div style="flex: 1 1 232px; max-width: 100%; background: #16181D; display: flex; flex-direction: column">
+    <dc-import name="AdminSidebar" active="products" hint-size="232px,900px"></dc-import>
+  </div>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 24px 32px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+
+    <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+      <div>
+        <nav aria-label="Joylashuv" style="font-size: 13px; color: #5B6070"><a href="AdminProducts.dc.html" style="color: #5B6070; text-decoration: none">Mahsulotlar</a> › Tahrirlash</nav>
+        <div style="display: flex; align-items: center; gap: 12px; margin-top: 6px; flex-wrap: wrap">
+          <h1 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 26px; line-height: 32px">Paxta futbolka, oversize</h1>
+          <span style="height: 26px; padding: 0 10px; border-radius: 999px; background: #E6F2EB; color: #1A6942; font-size: 12px; font-weight: 600; display: flex; align-items: center">Nashr etilgan</span>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+        <span style="font-size: 13px; color: #5B6070; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1F7A4D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Avtosaqlandi · 12:04</span>
+        <a href="Product.dc.html" style="height: 42px; padding: 0 16px; display: flex; align-items: center; gap: 8px; border-radius: 10px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #16181D; font-size: 14px; font-weight: 600; text-decoration: none; box-sizing: border-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>Saytda koʻrish</a>
+        <button type="button" style="height: 42px; padding: 0 20px; border-radius: 10px; border: 0; background: #1F3A2E; color: #FFFFFF; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer">Saqlash</button>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+      <div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+
+        <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+            <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Asosiy maʼlumot</h2>
+            <div role="tablist" aria-label="Til" style="display: flex; padding: 3px; border-radius: 10px; background: #F4F3EF">
+              <button type="button" role="tab" aria-selected="true" style="height: 32px; padding: 0 14px; border-radius: 8px; border: 0; background: #FFFFFF; color: #16181D; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; box-shadow: 0 1px 2px rgba(22, 24, 29, 0.12); cursor: pointer">Oʻzbekcha</button>
+              <button type="button" role="tab" aria-selected="false" style="height: 32px; padding: 0 14px; border-radius: 8px; border: 0; background: transparent; color: #5B6070; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer">Русский</button>
+            </div>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Mahsulot nomi
+            <input type="text" value="Paxta futbolka, oversize" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box">
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">
+            <span style="display: flex; justify-content: space-between">Qisqa tavsif <span style="font-weight: 400; color: #5B6070">86 / 160</span></span>
+            <textarea rows="2" style="padding: 10px 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; line-height: 21px; color: #16181D; resize: vertical; box-sizing: border-box">Zich paxta matodan erkin bichimdagi futbolka — har kuni kiyish uchun.</textarea>
+          </label>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; overflow: hidden">
+          <div style="padding: 16px 20px 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+            <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Toʻliq tavsif</h2>
+            <div style="display: flex; gap: 4px" role="group" aria-label="Oldindan koʻrish">
+              <button type="button" aria-label="Desktop koʻrinishi" aria-pressed="true" style="width: 34px; height: 34px; border-radius: 8px; border: 1px solid #DAD7CF; background: #F4F3EF; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"></rect><path d="M8 20h8M12 16v4"></path></svg></button>
+              <button type="button" aria-label="Telefon koʻrinishi" aria-pressed="false" style="width: 34px; height: 34px; border-radius: 8px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #5B6070; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"></rect><path d="M11 18h2"></path></svg></button>
+            </div>
+          </div>
+
+          <div role="toolbar" aria-label="Matn muharriri asboblari" style="display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px 12px; border-top: 1px solid #ECEAE4; border-bottom: 1px solid #ECEAE4; background: #FBFAF8">
+            <button type="button" aria-label="Matn turi" style="height: 32px; padding: 0 8px; display: flex; align-items: center; gap: 6px; border-radius: 8px; border: 0; background: transparent; color: #16181D; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer">Sarlavha 2<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+            <span style="width: 1px; height: 20px; background: #E4E2DC; margin: 0 6px" aria-hidden="true"></span>
+            <button type="button" aria-label="Qalin" aria-pressed="true" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: #E6EEE9; color: #1F3A2E; font-family: Inter, sans-serif; font-size: 15px; font-weight: 800; cursor: pointer">B</button>
+            <button type="button" aria-label="Kursiv" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; font-family: Georgia, serif; font-size: 16px; font-style: italic; cursor: pointer">I</button>
+            <button type="button" aria-label="Tagiga chizilgan" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; font-family: Inter, sans-serif; font-size: 15px; text-decoration: underline; cursor: pointer">U</button>
+            <button type="button" aria-label="Ustidan chizilgan" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; font-family: Inter, sans-serif; font-size: 15px; text-decoration: line-through; cursor: pointer">S</button>
+            <button type="button" aria-label="Matn rangi" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; font-family: Inter, sans-serif; font-size: 15px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px">A<span style="width: 16px; height: 3px; border-radius: 2px; background: #C73E15"></span></button>
+            <button type="button" aria-label="Fon rangi" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l6-6 4 4-6 6z"></path><path d="M9 11l-4 4v3h3l4-4"></path><path d="M3 21h18" stroke="#E8B33A" stroke-width="3"></path></svg></button>
+            <span style="width: 1px; height: 20px; background: #E4E2DC; margin: 0 6px" aria-hidden="true"></span>
+            <button type="button" aria-label="Chapga tekislash" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 10h10M4 14h16M4 18h10"></path></svg></button>
+            <button type="button" aria-label="Markazga tekislash" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 10h10M4 14h16M7 18h10"></path></svg></button>
+            <span style="width: 1px; height: 20px; background: #E4E2DC; margin: 0 6px" aria-hidden="true"></span>
+            <button type="button" aria-label="Belgili roʻyxat" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"></path><circle cx="4.5" cy="6" r="1"></circle><circle cx="4.5" cy="12" r="1"></circle><circle cx="4.5" cy="18" r="1"></circle></svg></button>
+            <button type="button" aria-label="Raqamli roʻyxat" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10M4 5h1.5v4M4 9h3M4 15h3l-3 4h3"></path></svg></button>
+            <button type="button" aria-label="Iqtibos" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5v14M10 8h10M10 12h10M10 16h6"></path></svg></button>
+            <button type="button" aria-label="Eslatma bloki" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="M12 9v4M12 16h.01"></path></svg></button>
+            <button type="button" aria-label="Savol-javob bloki" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path><path d="M17 4.5l1.5 1.5L20 4.5"></path></svg></button>
+            <span style="width: 1px; height: 20px; background: #E4E2DC; margin: 0 6px" aria-hidden="true"></span>
+            <button type="button" aria-label="Jadval" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 10h18M3 15h18M10 4v16"></path></svg></button>
+            <button type="button" aria-label="Rasm" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="2"></circle><path d="M21 16l-5-5-9 9"></path></svg></button>
+            <button type="button" aria-label="Video" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M10 9l5 3-5 3z"></path></svg></button>
+            <button type="button" aria-label="Tugma" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="5"></rect><path d="M8 12h8"></path></svg></button>
+            <button type="button" aria-label="Havola" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg></button>
+            <span style="width: 1px; height: 20px; background: #E4E2DC; margin: 0 6px" aria-hidden="true"></span>
+            <button type="button" style="height: 32px; padding: 0 10px; display: flex; align-items: center; gap: 6px; border-radius: 8px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #16181D; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M8 8h8M8 12h8M8 16h4"></path></svg>Shablonlar</button>
+            <span style="flex: 1"></span>
+            <button type="button" aria-label="Bekor qilish" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #5B6070; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"></path><path d="M4 9h10a6 6 0 0 1 0 12h-3"></path></svg></button>
+            <button type="button" aria-label="Qaytarish" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #5B6070; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5"></path><path d="M20 9H10a6 6 0 0 0 0 12h3"></path></svg></button>
+          </div>
+
+          <div style="padding: 24px 28px 28px; display: flex; flex-direction: column; gap: 14px; max-width: 760px">
+            <h3 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 22px; line-height: 30px">Har kuni kiyishga qulay</h3>
+            <p style="margin: 0; font-size: 15px; line-height: 24px; color: #2C3038">Zich <strong>paxta matodan</strong> tikilgan erkin bichimdagi futbolka. Jinsi, sport shim va kurtka bilan birga yaxshi uygʻunlashadi.</p>
+            <ul style="margin: 0; padding-left: 22px; font-size: 15px; line-height: 24px; color: #2C3038">
+              <li>100% paxta, teriga yoqimli</li>
+              <li>Yuvgandan keyin shaklini saqlaydi</li>
+              <li>Unisex bichim, S dan XL gacha</li>
+            </ul>
+            <div style="display: flex; gap: 10px; padding: 14px 16px; border-radius: 12px; background: #E6F2EB; outline: 2px solid #1F3A2E; outline-offset: 2px; position: relative">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F7A4D" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: 0 0 20px; margin-top: 2px"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
+              <span style="font-size: 15px; line-height: 23px"><strong>Oldindan toʻlov yoʻq:</strong> mahsulotni koʻrib, yoqsa toʻlaysiz.</span>
+              <span style="position: absolute; top: -13px; right: 12px; height: 22px; padding: 0 8px; border-radius: 6px; background: #1F3A2E; color: #FFFFFF; font-size: 11px; font-weight: 600; display: flex; align-items: center; gap: 8px">Eslatma bloki · Yashil ▾</span>
+            </div>
+            <div style="position: relative">
+              <p style="margin: 0; font-size: 15px; line-height: 24px; color: #2C3038">/jad<span style="display: inline-block; width: 1.5px; height: 18px; background: #16181D; vertical-align: -3px; margin-left: 1px"></span></p>
+              <div role="listbox" aria-label="Blok qoʻshish" style="position: absolute; top: 30px; left: 0; z-index: 2; width: 320px; padding: 6px; border-radius: 14px; background: #FFFFFF; border: 1px solid #E4E2DC; box-shadow: 0 12px 32px rgba(22, 24, 29, 0.16); display: flex; flex-direction: column; gap: 2px">
+                <span style="padding: 6px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5B6070">Blok qoʻshish</span>
+                <div role="option" aria-selected="true" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: #E6EEE9">
+                  <span style="width: 32px; height: 32px; border-radius: 8px; background: #FFFFFF; border: 1px solid #DAD7CF; display: flex; align-items: center; justify-content: center; color: #1F3A2E"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 10h18M3 15h18M10 4v16"></path></svg></span>
+                  <span style="font-size: 14px; line-height: 18px"><strong style="font-weight: 600">Jadval</strong><br><span style="font-size: 12px; color: #5B6070">Qator va ustunlar, oʻlchamlar uchun</span></span>
+                </div>
+                <div role="option" aria-selected="false" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px">
+                  <span style="width: 32px; height: 32px; border-radius: 8px; background: #FFFFFF; border: 1px solid #DAD7CF; display: flex; align-items: center; justify-content: center; color: #1F3A2E"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="2"></circle><path d="M21 16l-5-5-9 9"></path></svg></span>
+                  <span style="font-size: 14px; line-height: 18px"><strong style="font-weight: 600">Rasm yoki galereya</strong><br><span style="font-size: 12px; color: #5B6070">Sudrab tashlang yoki nusxalab qoʻying</span></span>
+                </div>
+                <div role="option" aria-selected="false" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px">
+                  <span style="width: 32px; height: 32px; border-radius: 8px; background: #FFFFFF; border: 1px solid #DAD7CF; display: flex; align-items: center; justify-content: center; color: #1F3A2E"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M10 9l5 3-5 3z"></path></svg></span>
+                  <span style="font-size: 14px; line-height: 18px"><strong style="font-weight: 600">Video</strong><br><span style="font-size: 12px; color: #5B6070">YouTube, Instagram Reels yoki fayl</span></span>
+                </div>
+                <div role="option" aria-selected="false" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px">
+                  <span style="width: 32px; height: 32px; border-radius: 8px; background: #FFFFFF; border: 1px solid #DAD7CF; display: flex; align-items: center; justify-content: center; color: #1F3A2E"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="5"></rect><path d="M8 12h8"></path></svg></span>
+                  <span style="font-size: 14px; line-height: 18px"><strong style="font-weight: 600">Tugma</strong><br><span style="font-size: 12px; color: #5B6070">Telegram, qoʻngʻiroq yoki havola</span></span>
+                </div>
+                <div role="option" aria-selected="false" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px">
+                  <span style="width: 32px; height: 32px; border-radius: 8px; background: #FFFFFF; border: 1px solid #DAD7CF; display: flex; align-items: center; justify-content: center; color: #1F3A2E"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M8 8h8M8 12h8M8 16h4"></path></svg></span>
+                  <span style="font-size: 14px; line-height: 18px"><strong style="font-weight: 600">Shablon: Toʻlov va yetkazish</strong><br><span style="font-size: 12px; color: #5B6070">Saqlangan umumiy blok</span></span>
+                </div>
+              </div>
+            </div>
+            <div style="height: 210px" aria-hidden="true"></div>
+          </div>
+          <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 20px; border-top: 1px solid #ECEAE4; background: #FBFAF8; font-size: 12px; color: #5B6070">
+            <span>1 248 belgi · Avtosaqlandi 12:04</span>
+            <span>«/» — blok qoʻshish · Word va Google Docs formati avtomatik tozalanadi</span>
+          </div>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+            <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Rasmlar <span style="font-weight: 500; color: #5B6070; font-size: 14px">4 / 10</span></h2>
+            <span style="font-size: 13px; color: #5B6070">Birinchi rasm — asosiy va reklama havolasida chiqadi. Tartibni sudrab oʻzgartiring.</span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px">
+            <div role="img" aria-label="Asosiy rasm" style="position: relative; height: 150px; border-radius: 12px; background: #EDE7DF; outline: 2px solid #1F3A2E; outline-offset: -2px"><span style="position: absolute; left: 8px; bottom: 8px; height: 22px; padding: 0 8px; border-radius: 6px; background: #1F3A2E; color: #FFFFFF; font-size: 11px; font-weight: 600; display: flex; align-items: center">Asosiy</span></div>
+            <div role="img" aria-label="Rasm 2" style="height: 150px; border-radius: 12px; background: #E5DED4"></div>
+            <div role="img" aria-label="Rasm 3" style="height: 150px; border-radius: 12px; background: #E9E4DC"></div>
+            <div role="img" aria-label="Rasm 4" style="height: 150px; border-radius: 12px; background: #DED7CC"></div>
+            <button type="button" style="height: 150px; border-radius: 12px; border: 1.5px dashed #B9B6AE; background: #FBFAF8; color: #1F3A2E; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"></path><path d="M4 16v4h16v-4"></path></svg>Rasm qoʻshish</button>
+          </div>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Xususiyatlar</h2>
+          <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 40px; gap: 8px; align-items: center">
+            <input type="text" value="Material" aria-label="Xususiyat nomi" style="height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0">
+            <input type="text" value="100% paxta" aria-label="Qiymati" style="height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0">
+            <button type="button" aria-label="Qatorni oʻchirish" style="width: 40px; height: 40px; border-radius: 10px; border: 0; background: transparent; color: #5B6070; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+            <input type="text" value="Zichlik" aria-label="Xususiyat nomi" style="height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0">
+            <input type="text" value="220 g/m²" aria-label="Qiymati" style="height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0">
+            <button type="button" aria-label="Qatorni oʻchirish" style="width: 40px; height: 40px; border-radius: 10px; border: 0; background: transparent; color: #5B6070; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+            <input type="text" value="Mavsum" aria-label="Xususiyat nomi" style="height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0">
+            <input type="text" value="Bahor, yoz, kuz" aria-label="Qiymati" style="height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0">
+            <button type="button" aria-label="Qatorni oʻchirish" style="width: 40px; height: 40px; border-radius: 10px; border: 0; background: transparent; color: #5B6070; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+          </div>
+          <button type="button" style="align-self: flex-start; height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 6px; border-radius: 10px; border: 0; background: #F4F3EF; color: #1F3A2E; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Qator qoʻshish</button>
+        </section>
+      </div>
+
+      <div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+
+        <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Holat</h2>
+          <select aria-label="Holat" style="height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid #DAD7CF; background: #FFFFFF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D">
+            <option>Nashr etilgan</option>
+            <option>Qoralama</option>
+            <option>Yashirilgan</option>
+          </select>
+          <label style="display: flex; justify-content: space-between; align-items: center; font-size: 14px">«Yangi» belgisi<input type="checkbox" checked style="width: 20px; height: 20px; accent-color: #1F3A2E"></label>
+          <label style="display: flex; justify-content: space-between; align-items: center; font-size: 14px">«Xit» belgisi<input type="checkbox" style="width: 20px; height: 20px; accent-color: #1F3A2E"></label>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Narx</h2>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Narx, soʻm
+              <input type="text" value="239 000" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0">
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Tannarx, soʻm
+              <input type="text" value="120 000" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0">
+            </label>
+          </div>
+          <span style="font-size: 12px; color: #5B6070">Tannarx faqat admin panelda koʻrinadi</span>
+          <div style="padding: 14px; border-radius: 12px; background: #FBEDE7; display: flex; flex-direction: column; gap: 6px">
+            <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 600; color: #8F2A0B">Kuzgi aksiya · −20%</span><span style="height: 22px; padding: 0 8px; border-radius: 999px; background: #C73E15; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center">Faol</span></div>
+            <span style="font-size: 13px; color: #5B3A2E">1-noyabr — 30-noyabr · saytdagi narx <strong>189 000 soʻm</strong></span>
+            <a href="AdminPromoList.dc.html" style="font-size: 13px; font-weight: 600; color: #8F2A0B">Aksiyalar boʻlimida tahrirlash</a>
+          </div>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Kategoriya va qoldiq</h2>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Kategoriya
+            <select style="height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid #DAD7CF; background: #FFFFFF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D"><option>Kiyim › Futbolkalar</option></select>
+          </label>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Artikul
+              <input type="text" value="NF-1042" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0">
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Qoldiq, dona
+              <input type="text" value="12" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0">
+            </label>
+          </div>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Toʻlov va yetkazish shartlari</h2>
+          <label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 20px"><input type="radio" name="terms" checked style="width: 18px; height: 18px; margin: 1px 0 0; accent-color: #1F3A2E"><span><strong style="font-weight: 600">Umumiy matn</strong><br><span style="font-size: 13px; color: #5B6070">Sozlamalardagi matn barcha mahsulotlarda chiqadi</span></span></label>
+          <label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 20px"><input type="radio" name="terms" style="width: 18px; height: 18px; margin: 1px 0 0; accent-color: #1F3A2E"><span><strong style="font-weight: 600">Shu mahsulot uchun alohida</strong><br><span style="font-size: 13px; color: #5B6070">Matn muharririda yoziladi</span></span></label>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Reklama havolasi</h2>
+          <div role="group" aria-label="Mijoz qayerga tushadi" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 12px; background: #F4F3EF">
+            <sc-for list="{{kinds}}" as="k" hint-placeholder-count="2"><button type="button" aria-pressed="{{k.pressed}}" onClick="{{k.pick}}" style="min-height: 36px; padding: 4px 8px; border: 0; border-radius: 9px; background: {{k.bg}}; color: {{k.ink}}; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer">{{k.label}}</button></sc-for>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Manba
+              <select style="height: 40px; padding: 0 8px; border-radius: 10px; border: 1px solid #DAD7CF; background: #FFFFFF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D"><option>Instagram</option><option>Facebook</option></select>
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Kampaniya
+              <input type="text" value="kuzgi_aksiya" style="height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; box-sizing: border-box; min-width: 0">
+            </label>
+          </div>
+          <div style="padding: 10px 12px; border-radius: 10px; background: #F4F3EF; font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 18px; color: #2C3038; word-break: break-all">{{adLink}}</div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+            <button type="button" style="height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 10px; border: 0; background: #1F3A2E; color: #FFFFFF; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h8"></path></svg>Nusxalash</button>
+            <button type="button" style="height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 10px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #16181D; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M20 20h-3"></path></svg>QR-kod</button>
+          </div>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 16px">Qidiruv va ulashishda koʻrinishi</h2>
+          <div style="display: flex; gap: 12px; padding: 12px; border-radius: 12px; border: 1px solid #E4E2DC">
+            <div role="img" aria-label="Ulashish rasmi" style="width: 72px; height: 72px; flex: 0 0 72px; border-radius: 8px; background: #EDE7DF"></div>
+            <div style="min-width: 0; display: flex; flex-direction: column; gap: 2px">
+              <span style="font-size: 12px; color: #5B6070">nafis.uz</span>
+              <span style="font-size: 14px; font-weight: 600; line-height: 19px">Paxta futbolka, oversize — 189 000 soʻm</span>
+              <span style="font-size: 12px; line-height: 17px; color: #5B6070">Zich paxta matodan erkin bichimdagi futbolka — har kuni kiyish uchun.</span>
+            </div>
+          </div>
+          <span style="font-size: 12px; color: #5B6070">Instagram, Telegram va Google’da shu koʻrinishda chiqadi</span>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1800}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { kind: 'order' };
+  }
+  renderVals() {
+    const kind = this.state.kind;
+    const list = [['order', 'Buyurtma sahifasi'], ['product', 'Mahsulot sahifasi']];
+    return {
+      adLink: 'nafis.uz/uz/' + kind + '/paxta-futbolka-oversize?utm_source=instagram&utm_medium=paid_social&utm_campaign=kuzgi_aksiya',
+      kinds: list.map((k) => ({
+        label: k[1],
+        pressed: k[0] === kind ? 'true' : 'false',
+        bg: k[0] === kind ? '#FFFFFF' : 'transparent',
+        ink: k[0] === kind ? '#16181D' : '#5B6070',
+        pick: () => this.setState({ kind: k[0] })
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

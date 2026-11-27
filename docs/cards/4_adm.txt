@@ -1,0 +1,258 @@
+@ADM-01|P0|DZ-05, BE-01, BE-03
+M: Admin panel asosi: menyu, rollar va telefon ko'rinishi tayyor, har bo'lim shu ichiga qo'yiladi.
+Q: Alohida manzilda, o'zbek tilida, faqat kirgan odamga ochiq
+Q: Menyu va sahifalar rolga qarab ko'rinadi
+Q: Telefonda pastki menyu va «Yana» ishlaydi
+Q: Sessiya tugaganda tushunarli xabar
+T: TC1: Kirmasdan /orders ochish → kirish sahifasi, kirgandan keyin /orders ga qaytadi
+T: TC2: Administrator → 9 ta bo'lim; Menejer → faqat mahsulot, aksiya, buyurtma, dashboard
+T: TC3: Menejer /settings manzilini qo'lda yozsa → «Ruxsat yo'q»
+T: TC4: Yangi buyurtma kelganda → menyudagi son yangilanadi
+T: TC5: Har menyu bandi → o'z sahifasi, faol band ajralgan, yangilanganda saqlanadi
+T: TC6: Boshqa oynada chiqish → bu oynada keyingi amalda kirish so'raladi
+S: 390 px: pastki menyu 4 band, kontent ustiga tushmaydi
+S: Jadvallar kartaga aylanadi yoki gorizontal suriladi
+S: Nishonlar ≥ 44 px
+C: Mavjud bo'lmagan manzil → 404, menyu bilan
+C: API ishlamasa → xabar, oq ekran yo'q
+C: Saqlanmagan formadan chiqish → ogohlantirish
+
+@ADM-02|P0|ADM-01, BE-03
+M: Admin xavfsiz kiradi va parolini o'zi tiklaydi.
+Q: Kirish va 3 qadamli tiklash maketga mos
+Q: Xato va blok xabarlari tushunarli
+Q: Parol talablari ko'rinib turadi
+T: TC1: To'g'ri login → dashboard
+T: TC2: Xato parol → «Login yoki parol xato», maydon tozalanmaydi (login)
+T: TC3: 5 xato → blok xabari va qolgan vaqt
+T: TC4: Tiklash: login → Telegram kod → yangi parol → muvaffaqiyat → yangi parol bilan kirish
+T: TC5: Xato kod → xabar, qayta kiritish; qayta yuborish 0:45 dan keyin faol
+T: TC6: Parol 7 belgi yoki raqamsiz → talab belgilanmaydi, tugma faol emas
+T: TC7: «Eslab qolish» → brauzer yopilib ochilganda kirgan holat
+S: Kod maydonlariga barmoq bilan ketma-ket kiritish, nusxadan qo'yish ishlaydi
+S: Klaviatura tugmani yopmaydi
+C: Enter bilan yuborish ishlaydi
+C: Ikki parol mos emas → xabar
+C: Tugmani 3 marta bosish → bitta so'rov
+C: Kirgan odam /login ochsa → dashboard
+
+@ADM-03|P1|ADM-01, BE-14
+M: Admin bir qarashda bugungi ish va reklama natijasini ko'radi.
+Q: Raqamlar buyurtmalar ro'yxati bilan bir xil
+Q: Davr almashganda hammasi yangilanadi
+Q: Kartalar tegishli sahifaga olib boradi
+T: TC1: Bugungi buyurtma soni → ro'yxat filtri bilan teng
+T: TC2: Davr 30 kun → grafik, manbalar va tushum o'zgaradi
+T: TC3: Manbalar yig'indisi → jami buyurtma va tushumga teng
+T: TC4: «Javob kutayotgan 3» ni bosish → «Yangi» filtrli ro'yxat
+T: TC5: Grafik ustuniga olib borish → kun va son
+T: TC6: Yangi buyurtma → yangilanganda +1
+S: 390 px: kartalar 2×2, grafik sig'adi
+S: Kutayotgan buyurtma tugmasi birinchi ekranda
+C: Buyurtma yo'q kun → 0, grafik buzilmaydi
+C: Katta tushum 1 250 000 000 → sig'adi
+C: API xatosi → bitta blok xatosi, qolgani ishlaydi
+
+@ADM-04|P0|ADM-01, BE-05
+M: Admin yuzlab mahsulotni tez topadi va birga boshqaradi.
+Q: Qidiruv, filtr, saralash va sahifalash ishlaydi
+Q: Ommaviy amallar tasdiq bilan
+Q: Excel eksport filtrga mos
+Q: Telefonda tez tahrirlash
+T: TC1: «NF-1042» qidirish → bitta mahsulot
+T: TC2: «Qoralama» tabi → son va ro'yxat mos
+T: TC3: 5 ta tanlab «Yashirish» → tasdiq → holati o'zgaradi, saytda yo'q
+T: TC4: Tanlab «Chegirma berish» → aksiya formasi shu mahsulotlar bilan
+T: TC5: Nusxa olish → qoralama, artikul bo'sh yoki yangi
+T: TC6: Excel → ochiladi, harflar to'g'ri, qatorlar soni teng
+T: TC7: Filtr bilan 2-sahifaga o'tish, tahrirlab qaytish → filtr va sahifa saqlanadi
+S: Qatorni bosish → «Tez tahrirlash»: narx, qoldiq, holat saqlanadi
+S: Qidiruv klaviaturasi ro'yxatni yopmaydi
+C: 5,000 mahsulot → sahifa 1 soniyada ochiladi
+C: Natija yo'q → bo'sh holat
+C: Ommaviy amalda bittasi xato → qaysi biri ekani
+C: Qoldiq 0 va ≤ 5 → «Tugagan», «Kam qoldi»
+
+@ADM-05|P0|ADM-04, BE-05, BE-06
+M: Admin mahsulotni yordamsiz to'liq kiritadi va saytda xatosiz ko'radi.
+Q: Hamma maydon uz/ru bilan saqlanadi
+Q: Rasm yuklash, tartiblash, asosiy rasm ishlaydi
+Q: Majburiy maydon va xatolar maydon ostida
+Q: Avtosaqlash va «Saytda ko'rish» ishlaydi
+Q: Buyurtma va mahsulot sahifasi havolasi shu yerdan olinadi
+T: TC1: Yangi mahsulotni to'ldirib nashr qilish → 1 daqiqada saytda, hamma maydon to'g'ri
+T: TC2: Majburiy maydonsiz nashr → xatolar ro'yxati, birinchisiga o'tadi
+T: TC3: 10 rasm sudrab yuklash, tartibini almashtirish → saytda shu tartib, birinchisi asosiy
+T: TC4: Qisqa tavsif 160 belgidan oshsa → cheklaydi, son ko'rinadi
+T: TC5: Ruscha tabga o'zbekchadan nusxalash → ko'chadi
+T: TC6: Narx tannarxdan past → ogohlantirish
+T: TC7: Aksiyadagi mahsulot → saytdagi narx va aksiya muddati ko'rinadi
+T: TC8: Reklama havolasi: «Buyurtma sahifasi» ↔ «Mahsulot sahifasi» → havola o'zgaradi, nusxalanadi
+T: TC9: Brauzerni yopib qaytish → qoralama saqlangan
+T: TC10: Ulashish ko'rinishi → saytdagi OG bilan bir xil
+S: 390 px: forma bir ustun, «Saqlash» doim ko'rinadi
+S: Telefondan kamera yoki galereyadan rasm yuklash ishlaydi
+C: Narxga harf, manfiy, 0 → xabar
+C: Band artikul → xabar
+C: Rasm yuklanayotganda saqlash → kutadi yoki ogohlantiradi
+C: Internet uzilsa → yozilgani yo'qolmaydi
+C: Ikki admin bir mahsulotni ochsa → ogohlantirish
+
+@ADM-06|P0|ADM-05, BE-13
+M: Admin dasturchisiz chiroyli tavsif yozadi, saytda aynan shunday chiqadi.
+Q: 6.1 dagi har bir guruh ishlaydi
+Q: Saqlab qayta ochganda kontent o'zgarmaydi
+Q: Word, Google Docs va Telegram'dan toza ko'chadi
+Q: Bekor qilish/qaytarish va avtosaqlash ishonchli
+T: TC1: H2–H4, qalin, kursiv, chiziqlar, rang, tekislash, havola → saytda bir xil
+T: TC2: Ro'yxat, iqtibos, ajratuvchi, eslatma, savol-javob → saqlanadi
+T: TC3: Jadval: qator/ustun qo'shish-o'chirish, sarlavha, birlashtirish, ajratish → buzilmaydi
+T: TC4: Rasmni sudrash va buferdan qo'yish → yuklanadi, o'lcham va joylashuv o'zgaradi
+T: TC5: 2, 3, 4 rasmli galereya; izoh va alt-matn → saytda bor
+T: TC6: YouTube, Reels va fayl → ko'rinadi; noto'g'ri havola → xabar
+T: TC7: Tugma: Telegram, qo'ng'iroq, WhatsApp, havola → saytda ishlaydi
+T: TC8: Shablon saqlash, qo'yish, umumiy blokni o'zgartirish → hamma mahsulotda
+T: TC9: «/jad» → jadval taklif qilinadi, Enter bilan qo'shiladi
+T: TC10: Word'dan jadvalli matn qo'yish → tuzilma qoladi, begona shrift yo'q
+T: TC11: 20 marta Ctrl+Z, keyin Ctrl+Shift+Z → holat to'liq qaytadi
+T: TC12: Desktop/mobil oldindan ko'rish → sayt bilan bir xil
+S: Telefonda matn yozish, rasm qo'yish va saqlash mumkin
+S: Asboblar paneli klaviatura ustida ko'rinadi
+C: 100 000 belgi → sekinlashmaydi
+C: Zararli HTML qo'yish → tozalanadi
+C: Bo'sh jadval yoki galereya → saytda bo'sh joy qolmaydi
+C: Saqlash paytida internet uzilsa → matn lokal saqlanadi va qayta yuboriladi
+
+@ADM-07|P1|ADM-01, BE-07
+M: Kategoriyalar daraxti oson tartiblanadi.
+Q: Qo'shish, tahrirlash, sudrab tartiblash ishlaydi
+Q: O'zgarish saytda ko'rinadi
+Q: Band kategoriya himoyalangan
+T: TC1: Ota va bola qo'shish → daraxtda va sayt menyusida
+T: TC2: Sudrab tartib o'zgartirish → yangilanganda saqlangan, saytda ham
+T: TC3: Bolani boshqa otaga ko'chirish → mahsulotlar soni yangilanadi
+T: TC4: Mahsulotli kategoriyani o'chirish → ogohlantirish va ko'chirish taklifi
+T: TC5: URL band → xabar
+T: TC6: Ruscha nom → ru saytda
+S: Telefonda tahrirlash paneli ochiladi, tartib tugmalar bilan o'zgaradi
+C: 3-darajaga sudrash → ruxsat yo'q
+C: Bo'sh nom → xabar
+C: Ikonkasiz kategoriya → standart ikonka
+C: Klaviatura bilan ham tartiblash mumkin
+
+@ADM-08|P0|ADM-04, BE-08
+M: Admin aksiyani xatosiz e'lon qiladi va oldindan natijani ko'radi.
+Q: 3 tur, 3 qamrov va muddat ishlaydi
+Q: Nechta mahsulotga tegishi va saytdagi ko'rinishi oldindan ko'rsatiladi
+Q: Tannarx va to'qnashuv ogohlantirishlari chiqadi
+Q: Ro'yxat holatlari server bilan bir xil
+T: TC1: 20% aksiya, 10 mahsulot, hozirdan → saqlangach 1 daqiqada saytda
+T: TC2: Summa va yangi narx turlari → oldindan ko'rish to'g'ri hisoblaydi
+T: TC3: Kategoriya qamrovi → «N ta mahsulotga qo'llanadi» to'g'ri
+T: TC4: Tannarxdan past 2 mahsulot → ro'yxati ko'rsatiladi
+T: TC5: Boshqa aksiyadagi mahsulot → to'qnashuv xabari
+T: TC6: «Saytda» tugmasini o'chirish → holat «O'chirilgan», saytda narx qaytadi
+T: TC7: Holat tablari → sonlar va ro'yxat mos
+T: TC8: Nusxa olish → qoralama, sanalar bo'sh
+T: TC9: «Bosh sahifa bloki» va «taymer» belgilari → saytda shunday
+S: 390 px: forma va sana tanlash qulay
+S: Natija bloki saqlash tugmasidan oldin ko'rinadi
+C: Tugash < boshlanish, foiz 0 yoki 100 → xabar
+C: Faol aksiyani tahrirlash → saytda darhol yangilanadi
+C: Mahsulotsiz saqlash → xabar
+C: O'chirishda tasdiq so'raladi
+
+@ADM-09|P0|ADM-01, BE-09
+M: Menejer buyurtmani bir necha bosishda qayta ishlaydi.
+Q: Ro'yxat, filtr, tafsilot va holatlar ishlaydi
+Q: Reklama manbasi va «Buyurtma sahifasi» belgisi ko'rinadi
+Q: Holat faqat to'g'ri tartibda o'zgaradi
+Q: Telefonda qo'ng'iroq va tasdiqlash bir qo'l bilan
+T: TC1: Yangi buyurtma → yangilamasdan yoki 30 s ichida ro'yxatda
+T: TC2: Tafsilot → mijoz, mahsulot, jami, yetkazish, izoh, UTM to'g'ri
+T: TC3: Yangi → Tasdiqlandi → Yuborildi → Yetkazildi → rang va jurnal yangilanadi
+T: TC4: Bekor qilish → sabab so'raladi, qoldiq qaytadi
+T: TC5: Filtr: holat + sana + manba → son to'g'ri
+T: TC6: Telefon bo'yicha qidirish (oxirgi 4 raqam) → topadi
+T: TC7: Excel → summa va son ro'yxat bilan bir xil
+S: «Qo'ng'iroq qilish» → telefon ilovasi; Telegram → chat
+S: Kartani bosish → tafsilot, orqaga → ro'yxat joyida
+S: Tasdiqlash tugmasi pastda, tasodifiy bosishdan himoya
+C: Ikki menejer bitta buyurtmani o'zgartirsa → ikkinchisiga xabar
+C: O'chirilgan mahsulotli eski buyurtma → nomi va narxi ko'rinadi
+C: Izoh 1000 belgi → sig'adi
+C: 10,000 buyurtma → ro'yxat tez
+
+@ADM-10|P1|ADM-01, BE-12
+M: Banner va bosh sahifa tartibi dasturchisiz o'zgaradi.
+Q: E'lon satri va slayder boshqariladi
+Q: Desktop va mobil rasm alohida
+Q: Muddat va holat ishlaydi
+T: TC1: Banner qo'shish (uz/ru, 2 rasm, havola, muddat) → saytda ikkala tilda
+T: TC2: Muddati kelajakda → «Rejalashtirilgan», saytda yo'q
+T: TC3: Tartibni sudrash → saytda shu tartib
+T: TC4: Bloklar tartibini almashtirish → bosh sahifada
+T: TC5: Fon rangi va tugma matni → saytda, kontrast yetarli
+T: TC6: E'lon satrini o'chirish → saytda joyi yopiladi
+S: Telefonda rasm yuklash va saqlash ishlaydi
+C: Noto'g'ri havola → xabar
+C: Noto'g'ri o'lchamdagi rasm → ogohlantirish va qirqish ko'rinishi
+C: Hamma banner o'chsa → bosh sahifa buzilmaydi
+C: Ruscha matnsiz → o'zbekchasi va ogohlantirish
+
+@ADM-11|P1|ADM-06, BE-12
+M: Statik sahifalar muharrirda oson yangilanadi.
+Q: Ro'yxat, tillar, holat va footer boshqaruvi ishlaydi
+Q: Muharrir mahsulotdagi bilan bir xil
+T: TC1: «Yetkazib berish»ni o'zgartirib nashr qilish → saytda yangilanadi
+T: TC2: Qoralama → saytda eski matn yoki 404
+T: TC3: Ruscha yo'q sahifa → «RU yo'q» belgisi va ogohlantirish
+T: TC4: Footer belgisi → saytda paydo bo'ladi/yo'qoladi
+T: TC5: «Saytda ko'rish» → to'g'ri sahifa yangi oynada
+T: TC6: Yangi sahifa → URL va menyuda chiqadi
+S: 390 px: ro'yxat karta ko'rinishida, tahrirlash ishlaydi
+C: Band URL → xabar
+C: Oferta sahifasini o'chirish → himoyalangan yoki tasdiq
+C: Saqlanmagan o'zgarish bilan chiqish → ogohlantirish
+
+@ADM-12|P0|ADM-01, BE-14, META-05, FE-08
+M: Admin buyurtma sahifasi havolasini olib, target uchun tayyorligini biladi va natijani ko'radi.
+Q: Mahsulot, sahifa turi, manba va kampaniya bo'yicha havola to'g'ri yig'iladi
+Q: Havola saytda ochiladi va UTM buyurtmaga tushadi
+Q: «Reklamaga tayyorlik» haqiqiy holatni ko'rsatadi
+Q: Natijalar dashboard bilan bir xil
+T: TC1: «Buyurtma sahifasi» + Instagram + kuzgi_aksiya → /uz/order/...?utm_source=instagram&utm_medium=paid_social&utm_campaign=kuzgi_aksiya
+T: TC2: «Mahsulot sahifasi»ga o'tish → /uz/product/...; qolgani o'zgarmaydi
+T: TC3: «E'lon nomini avtomatik» → utm_content ad.name parametri aynan ikki qavsli ko'rinishda, kodlanmagan
+T: TC4: Telegram manbasi → utm_medium=social, utm_content yo'q
+T: TC5: Nusxalash → bufer matni ekrandagi bilan bir xil; telefonda ochilsa ishlaydi
+T: TC6: QR-kod → skanerlanadi, havola to'g'ri
+T: TC7: Havola bilan buyurtma berish → jadvalda bosish +1, buyurtma +1, tushum to'g'ri
+T: TC8: Mahsulotni yashirish → tayyorlik «Tayyor emas», sababi ko'rsatiladi
+T: TC9: Pixel o'chirilgan → tayyorlikda xato belgisi
+T: TC10: Havolani Ads Manager «Website URL» ga qo'yish → qabul qiladi, ko'rinishi to'g'ri
+S: 390 px: havola to'liq ko'rinadi, nusxalash tugmasi qulay
+C: Kampaniya nomida bo'sh joy, kirill yoki & → xavfsiz ko'rinishga o'tadi
+C: Kategoriya yoki bosh sahifa tanlansa → sahifa turi tanlovi yashirinadi
+C: Bir xil havola ikkinchi marta → takror yozuv yaratilmaydi
+C: 0 bosish → konversiya «—», xato yo'q
+
+@ADM-13|P0|ADM-01, BE-04, BE-12
+M: Do'kon sozlamalari va jurnal bitta joyda, faqat Administratorga.
+Q: Sozlamalar saqlanadi va saytda qo'llanadi
+Q: Token va parollar yashirin
+Q: Test tugmalari haqiqiy natija beradi
+Q: Jurnal filtr va eksport bilan ishlaydi
+T: TC1: Telefon va manzilni o'zgartirish → sayt footer va aloqada
+T: TC2: Umumiy to'lov matni → alohida matnsiz mahsulotlarda
+T: TC3: Yetkazish narxlari → savat va statik sahifada; bo'sh → «Menejer bilan kelishiladi»
+T: TC4: Admin qo'shish (Menejer) → kiradi, huquqi cheklangan; bloklash → kira olmaydi
+T: TC5: «Test hodisa yuborish» → Events Manager test bo'limida ko'rinadi
+T: TC6: «Test xabar» → Telegram guruhida
+T: TC7: Jurnal: kim + bo'lim + sana → to'g'ri; qatorni bosish → eski va yangi qiymat
+T: TC8: Menejer bu sahifani ochsa → «Ruxsat yo'q»
+S: 390 px: bo'limlar ketma-ket, saqlash tugmasi qulay
+C: Noto'g'ri Pixel ID yoki token → tushunarli xabar, eski qiymat saqlanadi
+C: Oxirgi Administratorni o'chirish → ruxsat yo'q
+C: Saqlanmagan o'zgarish bilan chiqish → ogohlantirish
+C: Token nusxalab olinmaydi, faqat almashtiriladi

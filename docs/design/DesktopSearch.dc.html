@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Qidiruv natijalari — desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1F3A2E}a:hover{color:#16181D}
+</style>
+</helmet>
+<div style="position: relative; width: 100%; min-height: 1560px; display: flex; flex-direction: column; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #16181D">
+
+  <div style="min-height: 36px; display: flex; align-items: center; justify-content: center; padding: 6px 16px; box-sizing: border-box; background: #1F3A2E; color: #FFFFFF; font-size: 13px; font-weight: 500; text-align: center">Kuzgi aksiya: tanlangan mahsulotlarga −30% gacha · Toshkent va viloyatlarga yetkazib berish</div>
+
+  <header style="position: relative; z-index: 10; background: #FFFFFF; border-bottom: 1px solid #ECEAE4">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 14px 32px; box-sizing: border-box; display: flex; align-items: center; gap: 16px 32px; flex-wrap: wrap">
+      <a href="Desktop.dc.html" style="text-decoration: none; color: #16181D; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 28px; letter-spacing: -0.02em">nafis<span style="color: #C73E15">.</span></a>
+      <nav aria-label="Kategoriyalar" style="display: flex; gap: 4px 22px; flex-wrap: wrap; font-size: 15px; font-weight: 500">
+        <a href="DesktopCatalog.dc.html" style="color: #16181D; text-decoration: none">Kiyim</a>
+        <a href="DesktopCatalog.dc.html" style="color: #16181D; text-decoration: none">Poyabzal</a>
+        <a href="DesktopCatalog.dc.html" style="color: #16181D; text-decoration: none">Sumkalar</a>
+        <a href="DesktopCatalog.dc.html" style="color: #16181D; text-decoration: none">Aksessuarlar</a>
+        <a href="DesktopCatalog.dc.html" style="color: #16181D; text-decoration: none">Uy uchun</a>
+        <a href="DesktopPromo.dc.html" style="color: #C73E15; text-decoration: none; font-weight: 600">Aksiyalar</a>
+      </nav>
+      <div style="position: relative; flex: 1 1 240px; min-width: 0">
+        <label style="display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 6px 0 14px; border-radius: 12px; border: 2px solid #1F3A2E; background: #FFFFFF; color: #5B6070; box-sizing: border-box">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+          <input type="search" value="futbolka" onClick="{{reopen}}" aria-label="Mahsulot yoki artikul qidirish" aria-expanded="{{expanded}}" aria-controls="qidiruv-takliflari" style="flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-family: Inter, sans-serif; font-size: 15px; color: #16181D">
+          <button type="button" aria-label="Qidiruvni tozalash" style="width: 32px; height: 32px; flex: 0 0 32px; border: 0; border-radius: 8px; background: #F4F3EF; color: #5B6070; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+        </label>
+        <sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+          <div id="qidiruv-takliflari" aria-label="Qidiruv takliflari" style="position: absolute; top: 52px; left: 0; width: max(100%, 560px); max-width: calc(100vw - 32px); box-sizing: border-box; background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; box-shadow: 0 18px 48px rgba(22, 24, 29, 0.18); padding: 8px 0; color: #16181D; z-index: 12">
+            <div style="padding: 6px 16px 4px; font-size: 12px; font-weight: 600; color: #5B6070; text-transform: uppercase; letter-spacing: 0.06em">Soʻrovlar</div>
+            <sc-for list="{{queries}}" as="q" hint-placeholder-count="4">
+              <button type="button" onClick="{{close}}" style="width: 100%; height: 40px; padding: 0 16px; display: flex; align-items: center; gap: 12px; border: 0; background: {{q.bg}}; color: #16181D; font-family: Inter, sans-serif; font-size: 15px; text-align: left; cursor: pointer"><span style="color: #5B6070; display: flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg></span><span><span style="font-weight: 700">{{q.bold}}</span>{{q.rest}}</span></button>
+            </sc-for>
+            <div style="height: 1px; margin: 8px 16px; background: #ECEAE4" aria-hidden="true"></div>
+            <div style="padding: 2px 16px 4px; font-size: 12px; font-weight: 600; color: #5B6070; text-transform: uppercase; letter-spacing: 0.06em">Kategoriyalar</div>
+            <sc-for list="{{cats}}" as="c" hint-placeholder-count="2">
+              <a href="DesktopCatalog.dc.html" style="height: 44px; padding: 0 16px; display: flex; align-items: center; gap: 12px; text-decoration: none; color: #16181D; font-size: 15px">
+                <span style="width: 30px; height: 30px; flex: 0 0 30px; border-radius: 8px; background: #F4F3EF; color: #1F3A2E; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg></span>
+                <span style="flex: 1"><span style="color: #5B6070">{{c.path}} </span>{{c.name}}</span>
+                <span style="font-size: 13px; color: #5B6070">{{c.count}}</span>
+              </a>
+            </sc-for>
+            <div style="height: 1px; margin: 8px 16px; background: #ECEAE4" aria-hidden="true"></div>
+            <div style="padding: 2px 16px 4px; font-size: 12px; font-weight: 600; color: #5B6070; text-transform: uppercase; letter-spacing: 0.06em">Mahsulotlar</div>
+            <sc-for list="{{prods}}" as="r" hint-placeholder-count="3">
+              <a href="DesktopProduct.dc.html" style="padding: 8px 16px; display: flex; align-items: center; gap: 12px; text-decoration: none; color: #16181D">
+                <span role="img" aria-label="{{r.alt}}" style="width: 44px; height: 54px; flex: 0 0 44px; border-radius: 8px; background: {{r.tint}}"></span>
+                <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 500; line-height: 20px">{{r.name}}</span><span style="font-size: 12px; color: #5B6070">Artikul: {{r.sku}}</span></span>
+                <span style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px"><span style="font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 15px; color: {{r.priceColor}}">{{r.price}}</span><sc-if value="{{r.hasOld}}" hint-placeholder-val="{{ true }}"><span style="font-size: 12px; color: #5B6070; text-decoration: line-through">{{r.old}}</span></sc-if></span>
+              </a>
+            </sc-for>
+            <div style="height: 1px; margin: 8px 0 0; background: #ECEAE4" aria-hidden="true"></div>
+            <button type="button" onClick="{{close}}" style="width: 100%; height: 48px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; border: 0; background: transparent; color: #1F3A2E; font-family: Inter, sans-serif; font-size: 15px; font-weight: 600; cursor: pointer">Barcha natijalar ({{count}})<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+            <div style="padding: 0 16px 8px; font-size: 12px; line-height: 18px; color: #5B6070">Artikul boʻyicha ham qidirsa boʻladi, masalan: NF-1042</div>
+          </div>
+        </sc-if>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px">
+        <button type="button" aria-label="Tilni tanlash" style="height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #16181D; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer">UZ · RU</button>
+        <a href="DesktopCart.dc.html" aria-label="Savat, 2 ta mahsulot" style="height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 8px; border-radius: 12px; background: #1F3A2E; color: #FFFFFF; font-size: 14px; font-weight: 600; text-decoration: none">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg>
+          Savat
+          <span style="min-width: 20px; height: 20px; border-radius: 10px; background: #C73E15; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+    <div aria-hidden="true" onClick="{{close}}" style="position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: rgba(22, 24, 29, 0.22); z-index: 5"></div>
+  </sc-if>
+
+  <main style="flex: 1 0 auto; width: 100%; max-width: 1280px; margin: 0 auto; padding: 20px 32px 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+    <div>
+      <nav aria-label="Joylashuv" style="font-size: 13px; color: #5B6070"><a href="Desktop.dc.html" style="color: #5B6070; text-decoration: none">Bosh sahifa</a> › Qidiruv</nav>
+      <div style="display: flex; align-items: baseline; gap: 14px; margin-top: 6px; flex-wrap: wrap">
+        <h1 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 34px; line-height: 42px">«{{query}}» boʻyicha natijalar</h1>
+        <span style="font-size: 15px; color: #5B6070">{{count}} ta mahsulot</span>
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+      <div role="group" aria-label="Natijalarni ajratish" style="display: flex; gap: 8px; flex-wrap: wrap">
+        <button type="button" aria-pressed="true" style="height: 38px; padding: 0 14px; display: flex; align-items: center; gap: 6px; border-radius: 999px; border: 1px solid #16181D; background: #16181D; color: #FFFFFF; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer">Hammasi<span style="font-size: 12px; color: #C9CDD4">6</span></button>
+        <button type="button" aria-pressed="false" style="height: 38px; padding: 0 14px; display: flex; align-items: center; gap: 6px; border-radius: 999px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #16181D; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer">Futbolkalar<span style="font-size: 12px; color: #5B6070">5</span></button>
+        <button type="button" aria-pressed="false" style="height: 38px; padding: 0 14px; display: flex; align-items: center; gap: 6px; border-radius: 999px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #16181D; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer">Toʻplamlar<span style="font-size: 12px; color: #5B6070">1</span></button>
+        <button type="button" aria-pressed="false" style="height: 38px; padding: 0 14px; display: flex; align-items: center; gap: 6px; border-radius: 999px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #C73E15; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer">Aksiyadagilar<span style="font-size: 12px; color: #5B6070">2</span></button>
+      </div>
+      <label style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #5B6070">Saralash
+        <select style="height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid #DAD7CF; background: #FFFFFF; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; color: #16181D"><option>Mosligi boʻyicha</option><option>Avval arzonlari</option><option>Avval qimmatlari</option><option>Yangilari</option></select>
+      </label>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 28px 20px">
+      <sc-for list="{{items}}" as="p" hint-placeholder-count="6">
+            <a href="DesktopProduct.dc.html" style="display: flex; flex-direction: column; gap: 10px; text-decoration: none; color: #16181D">
+              <div role="img" aria-label="{{p.alt}}" style="position: relative; height: 300px; border-radius: 18px; background: {{p.tint}}; display: flex; align-items: center; justify-content: center; color: #8A8F99">
+                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="2"></circle><path d="M21 16l-5-5-9 9"></path></svg>
+                <sc-if value="{{p.hasBadge}}" hint-placeholder-val="{{ true }}">
+                  <span style="position: absolute; top: 14px; left: 14px; height: 28px; padding: 0 10px; border-radius: 999px; background: {{p.badgeBg}}; color: #FFFFFF; font-size: 13px; font-weight: 700; display: flex; align-items: center">{{p.badge}}</span>
+                </sc-if>
+              </div>
+              <div style="font-size: 15px; font-weight: 500; line-height: 22px">{{p.name}}</div>
+              <div style="display: flex; align-items: baseline; gap: 10px">
+                <span style="font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 18px; color: {{p.priceColor}}">{{p.price}}</span>
+                <sc-if value="{{p.hasOld}}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; color: #5B6070; text-decoration: line-through">{{p.old}}</span></sc-if>
+              </div>
+            </a>
+      </sc-for>
+    </div>
+
+    <section style="margin-top: 8px; border-radius: 20px; background: #F4F3EF; padding: 24px 28px; display: flex; align-items: center; gap: 16px 24px; flex-wrap: wrap">
+      <span style="width: 52px; height: 52px; flex: 0 0 52px; border-radius: 16px; background: #FFFFFF; color: #1F3A2E; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4 20-7z"></path></svg></span>
+      <div style="flex: 1 1 320px">
+        <div style="font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 18px; line-height: 26px">Kerakli narsani topmadingizmi?</div>
+        <div style="margin-top: 2px; font-size: 15px; line-height: 22px; color: #5B6070">Yozing — omborda bor-yoʻqligini aytib beramiz. Rasm yoki artikul yuborsangiz, tezroq topamiz.</div>
+      </div>
+      <button type="button" style="height: 48px; padding: 0 20px; display: flex; align-items: center; gap: 8px; border-radius: 12px; border: 0; background: #1F3A2E; color: #FFFFFF; font-family: Inter, sans-serif; font-size: 15px; font-weight: 600; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4 20-7z"></path></svg>Telegramda yozish</button>
+    </section>
+  </main>
+
+  <footer style="margin-top: 64px; background: #16181D; color: #FFFFFF">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 48px 32px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 32px">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 32px">
+        <div>
+          <div style="font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 28px; letter-spacing: -0.02em">nafis<span style="color: #F08A65">.</span></div>
+          <p style="margin: 10px 0 0; font-size: 14px; line-height: 21px; color: #B4B9C2; max-width: 260px">Kundalik kiyim va aksessuarlar — toʻgʻridan-toʻgʻri sotuvchidan.</p>
+        </div>
+        <nav aria-label="Katalog" style="display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+          <span style="font-weight: 600; color: #9298A3; text-transform: uppercase; font-size: 12px; letter-spacing: 0.08em">Katalog</span>
+          <a href="DesktopCatalog.dc.html" style="color: #FFFFFF; text-decoration: none">Kiyim</a>
+          <a href="DesktopCatalog.dc.html" style="color: #FFFFFF; text-decoration: none">Poyabzal</a>
+          <a href="DesktopCatalog.dc.html" style="color: #FFFFFF; text-decoration: none">Sumkalar</a>
+          <a href="DesktopPromo.dc.html" style="color: #FFFFFF; text-decoration: none">Aksiyalar</a>
+        </nav>
+        <nav aria-label="Xaridorlarga" style="display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+          <span style="font-weight: 600; color: #9298A3; text-transform: uppercase; font-size: 12px; letter-spacing: 0.08em">Xaridorlarga</span>
+          <a href="DesktopContact.dc.html" style="color: #FFFFFF; text-decoration: none">Biz haqimizda</a>
+          <a href="DesktopContact.dc.html" style="color: #FFFFFF; text-decoration: none">Yetkazib berish va toʻlov</a>
+          <a href="DesktopContact.dc.html" style="color: #FFFFFF; text-decoration: none">Aloqa</a>
+          <a href="DesktopContact.dc.html" style="color: #FFFFFF; text-decoration: none">Ommaviy oferta</a>
+          <a href="DesktopContact.dc.html" style="color: #FFFFFF; text-decoration: none">Maxfiylik siyosati</a>
+        </nav>
+        <div style="display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+          <span style="font-weight: 600; color: #9298A3; text-transform: uppercase; font-size: 12px; letter-spacing: 0.08em">Aloqa</span>
+          <span>+998 XX XXX XX XX</span>
+          <span style="color: #B4B9C2">Toshkent sh., [manzil]</span>
+          <div style="display: flex; gap: 8px; margin-top: 4px">
+            <button type="button" aria-label="Instagram" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #3A3F48; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.5" cy="6.5" r="0.8"></circle></svg></button>
+            <button type="button" aria-label="Telegram" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #3A3F48; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4 20-7z"></path></svg></button>
+          </div>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 20px; border-top: 1px solid #2E323A; font-size: 13px; color: #9298A3">
+        <span>© 2026 Nafis</span>
+        <span>Oʻzbekcha · Русский</span>
+      </div>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1560}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { open: true };
+  }
+  renderVals() {
+    const sale = '#C73E15', ink = '#16181D';
+    const mk = (name, price, old, badge, badgeBg, tint) => ({
+      name, price: price + ' soʻm', old: old ? old + ' soʻm' : '', hasOld: !!old,
+      badge, hasBadge: !!badge, badgeBg, priceColor: old ? sale : ink, tint, alt: 'Rasm: ' + name
+    });
+    const items = [
+      mk('Paxta futbolka, oversize', '189 000', '239 000', '−20%', sale, '#EDE7DF'),
+      mk('Basic futbolka, qora', '129 000', '', '', ink, '#E4E3E1'),
+      mk('Polo futbolka, oq', '159 000', '', 'Yangi', ink, '#EEF0F2'),
+      mk('Sport futbolka, kulrang', '139 000', '169 000', '−18%', sale, '#E6E3EE'),
+      mk('Uzun yengli futbolka, bej', '179 000', '', '', ink, '#EFE9DF'),
+      mk('Futbolkalar toʻplami, 3 dona', '349 000', '', 'Xit', '#1F3A2E', '#E1E8E3')
+    ];
+    const open = this.state.open;
+    const prod = (name, sku, price, old, tint) => ({
+      name, sku, tint, alt: 'Rasm: ' + name,
+      price: price + ' soʻm', old: old ? old + ' soʻm' : '', hasOld: !!old,
+      priceColor: old ? sale : ink
+    });
+    return {
+      query: 'futbolka',
+      count: items.length,
+      items: items,
+      open: open,
+      expanded: open ? 'true' : 'false',
+      close: () => this.setState({ open: false }),
+      reopen: () => this.setState({ open: true }),
+      queries: [['futbolka', ' oversize'], ['futbolka', ' oq'], ['futbolka', 'lar toʻplami'], ['futbolka', ' uzun yengli']].map((q, i) => ({
+        bold: q[0], rest: q[1], bg: i === 0 ? '#F4F3EF' : 'transparent'
+      })),
+      cats: [
+        { path: 'Kiyim ›', name: 'Futbolkalar', count: '8 ta mahsulot' },
+        { path: 'Kiyim ›', name: 'Toʻplamlar', count: '2 ta mahsulot' }
+      ],
+      prods: [
+        prod('Paxta futbolka, oversize', 'NF-1042', '189 000', '239 000', '#EDE7DF'),
+        prod('Basic futbolka, qora', 'NF-1011', '129 000', '', '#E4E3E1'),
+        prod('Polo futbolka, oq', 'NF-1027', '159 000', '', '#EEF0F2')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

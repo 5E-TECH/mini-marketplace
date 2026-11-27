@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Qidiruv natijalari — mobil</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1F3A2E}a:hover{color:#16181D}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 1180px; overflow: hidden; display: flex; flex-direction: column; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #16181D; box-sizing: border-box">
+
+  <header style="flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 10px 12px 10px 4px; border-bottom: 1px solid #ECEAE4">
+    <a href="Main.dc.html" aria-label="Orqaga" style="width: 44px; height: 44px; flex: 0 0 44px; display: flex; align-items: center; justify-content: center; color: #16181D; border-radius: 12px">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+    </a>
+    <label style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 6px 0 14px; border-radius: 12px; border: 2px solid #1F3A2E; box-sizing: border-box; color: #5B6070">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <input type="search" value="futbolka" aria-label="Mahsulot yoki artikul qidirish" style="flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-family: Inter, sans-serif; font-size: 15px; color: #16181D">
+      <button type="button" aria-label="Tozalash" style="width: 32px; height: 32px; border: 0; border-radius: 16px; background: #F4F3EF; color: #5B6070; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    </label>
+  </header>
+
+  <div style="flex: 0 0 auto; display: flex; gap: 8px; padding: 12px 0 0 16px; overflow: hidden">
+    <sc-for list="{{tags}}" as="t" hint-placeholder-count="5">
+      <button type="button" aria-pressed="{{t.pressed}}" style="flex: 0 0 auto; height: 34px; padding: 0 14px; border-radius: 999px; border: {{t.border}}; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer">{{t.label}}</button>
+    </sc-for>
+  </div>
+
+  <div style="flex: 0 0 auto; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 18px 16px 0">
+    <h1 style="margin: 0; font-size: 15px; font-weight: 500; color: #5B6070">«<span style="color: #16181D; font-weight: 700">{{query}}</span>» boʻyicha {{count}} ta natija</h1>
+    <a href="MobileFilter.dc.html" style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; text-decoration: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>Filtr</a>
+  </div>
+
+  <div style="flex: 0 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; padding: 14px 16px 0">
+    <sc-for list="{{items}}" as="p" hint-placeholder-count="6">
+      <a href="Product.dc.html" style="display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: #16181D">
+        <div role="img" aria-label="{{p.alt}}" style="position: relative; height: 180px; border-radius: 14px; background: {{p.tint}}; display: flex; align-items: center; justify-content: center; color: #8A8F99">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="2"></circle><path d="M21 16l-5-5-9 9"></path></svg>
+          <sc-if value="{{p.hasBadge}}" hint-placeholder-val="{{ true }}">
+            <span style="position: absolute; top: 10px; left: 10px; height: 24px; padding: 0 8px; border-radius: 999px; background: {{p.badgeBg}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center">{{p.badge}}</span>
+          </sc-if>
+        </div>
+        <div style="font-size: 14px; font-weight: 500; line-height: 20px; height: 40px; overflow: hidden">{{p.name}}</div>
+        <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap">
+          <span style="font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 16px; color: {{p.priceColor}}">{{p.price}}</span>
+          <sc-if value="{{p.hasOld}}" hint-placeholder-val="{{ true }}"><span style="font-size: 12px; color: #5B6070; text-decoration: line-through">{{p.old}}</span></sc-if>
+        </div>
+      </a>
+    </sc-for>
+  </div>
+
+  <section style="flex: 0 0 auto; margin: 28px 16px 0; padding: 18px; border-radius: 16px; background: #F4F3EF; display: flex; flex-direction: column; gap: 12px">
+    <div>
+      <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 17px; line-height: 24px">Kerakli narsani topmadingizmi?</h2>
+      <p style="margin: 4px 0 0; font-size: 14px; line-height: 21px; color: #2C3038">Yozing — omborda bor-yoʻqligini aytib beramiz.</p>
+    </div>
+    <button type="button" style="height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; border: 0; background: #1F3A2E; color: #FFFFFF; font-family: Inter, sans-serif; font-size: 15px; font-weight: 600; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4 20-7z"></path></svg>Telegramda yozish</button>
+  </section>
+  <div style="flex: 1 0 24px"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { tag: 'futbolka' };
+  }
+  renderVals() {
+    const sale = '#C73E15', ink = '#16181D';
+    const tagList = ['futbolka', 'sviter', 'krossovka', 'sumka', 'kurtka'];
+    const tag = this.state.tag;
+    const mk = (name, price, old, badge, badgeBg, tint) => ({
+      name, price: price + ' soʻm', old: old ? old + ' soʻm' : '', hasOld: !!old,
+      badge, hasBadge: !!badge, badgeBg, priceColor: old ? sale : ink, tint, alt: 'Rasm: ' + name
+    });
+    const items = [
+      mk('Paxta futbolka, oversize', '189 000', '239 000', '−20%', sale, '#EDE7DF'),
+      mk('Basic futbolka, qora', '129 000', '', '', ink, '#E4E3E1'),
+      mk('Polo futbolka, oq', '159 000', '', 'Yangi', ink, '#EEF0F2'),
+      mk('Sport futbolka, kulrang', '139 000', '169 000', '−18%', sale, '#E6E3EE'),
+      mk('Uzun yengli futbolka, bej', '179 000', '', '', ink, '#EFE9DF'),
+      mk('Futbolkalar toʻplami, 3 dona', '349 000', '', 'Xit', '#1F3A2E', '#E1E8E3')
+    ];
+    return {
+      query: tag,
+      count: items.length,
+      tags: tagList.map((t) => ({
+        label: t,
+        pressed: t === tag ? 'true' : 'false',
+        border: t === tag ? '1px solid #16181D' : '1px solid #DAD7CF',
+        bg: t === tag ? '#16181D' : '#FFFFFF',
+        ink: t === tag ? '#FFFFFF' : '#16181D'
+      })),
+      items: items
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# Bog'liqliklar va build
+node_modules/
+dist/
+build/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Muhit fayllari (namunasi .env.example da)
+.env
+.env.*
+!.env.example
+
+# Loglar
+*.log
+npm-debug.log*
+
+# OS / muharrir
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Mahalliy ma'lumotlar (docker volume'lar)
+.data/

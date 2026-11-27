@@ -1,0 +1,555 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-23T09:00:00Z"
+  },
+  "title": "Marketplace UI dizayn",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 2160,
+      "title": "Bosh sahifa · mobil",
+      "is_interactive": true
+    },
+    "Catalog.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 1360,
+      "title": "Katalog · mobil",
+      "is_interactive": true
+    },
+    "Product.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 2960,
+      "title": "Mahsulot sahifasi · mobil",
+      "is_interactive": true
+    },
+    "Cart.dc.html": {
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 1340,
+      "title": "Savat va buyurtma · mobil",
+      "is_interactive": true
+    },
+    "UiKit.dc.html": {
+      "x": 1880,
+      "y": 0,
+      "w": 1200,
+      "h": 1120,
+      "title": "UI-kit: ranglar, shriftlar, komponentlar"
+    },
+    "MobileFilter.dc.html": {
+      "x": 3160,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Katalog filtri · mobil",
+      "is_interactive": true
+    },
+    "MobileSearch.dc.html": {
+      "x": 3630,
+      "y": 0,
+      "w": 390,
+      "h": 1180,
+      "title": "Qidiruv natijalari · mobil",
+      "is_interactive": true
+    },
+    "MobileInfo.dc.html": {
+      "x": 4100,
+      "y": 0,
+      "w": 390,
+      "h": 1640,
+      "title": "Yetkazib berish va toʻlov · mobil",
+      "is_interactive": true
+    },
+    "Mobile404.dc.html": {
+      "x": 4570,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "404 · mobil",
+      "is_interactive": true
+    },
+    "Desktop.dc.html": {
+      "x": 0,
+      "y": 3380,
+      "w": 1440,
+      "h": 2400,
+      "title": "Bosh sahifa · desktop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "AdminProduct.dc.html": {
+      "x": 1520,
+      "y": 3380,
+      "w": 1440,
+      "h": 1860,
+      "title": "Admin panel · mahsulot tahrirlash",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "DesktopCatalog.dc.html": {
+      "x": 3040,
+      "y": 3380,
+      "w": 1440,
+      "h": 1760,
+      "title": "Katalog · desktop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "DesktopProduct.dc.html": {
+      "x": 4560,
+      "y": 3380,
+      "w": 1440,
+      "h": 2500,
+      "title": "Mahsulot sahifasi · desktop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "AdminLogin.dc.html": {
+      "x": 0,
+      "y": 6300,
+      "w": 1440,
+      "h": 900,
+      "title": "Admin · kirish",
+      "expand": "fill"
+    },
+    "AdminDashboard.dc.html": {
+      "x": 1520,
+      "y": 6300,
+      "w": 1440,
+      "h": 1360,
+      "title": "Admin · dashboard",
+      "expand": "fill"
+    },
+    "AdminProducts.dc.html": {
+      "x": 3040,
+      "y": 6300,
+      "w": 1440,
+      "h": 1000,
+      "title": "Admin · mahsulotlar roʻyxati",
+      "expand": "fill"
+    },
+    "AdminOrders.dc.html": {
+      "x": 4560,
+      "y": 6300,
+      "w": 1440,
+      "h": 1120,
+      "title": "Admin · buyurtmalar",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "AdminPromo.dc.html": {
+      "x": 6080,
+      "y": 6300,
+      "w": 1440,
+      "h": 1160,
+      "title": "Admin · yangi aksiya",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "AdminSettings.dc.html": {
+      "x": 7600,
+      "y": 6300,
+      "w": 1440,
+      "h": 1540,
+      "title": "Admin · sozlamalar",
+      "expand": "fill"
+    },
+    "AdminSidebar.dc.html": {
+      "x": 9120,
+      "y": 6300,
+      "w": 232,
+      "h": 900,
+      "title": "Komponent · admin yon menyusi"
+    },
+    "AdminCategories.dc.html": {
+      "x": 0,
+      "y": 8080,
+      "w": 1440,
+      "h": 1000,
+      "title": "Admin · kategoriyalar",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "AdminBanners.dc.html": {
+      "x": 1520,
+      "y": 8080,
+      "w": 1440,
+      "h": 1080,
+      "title": "Admin · bannerlar",
+      "expand": "fill"
+    },
+    "AdminPages.dc.html": {
+      "x": 3040,
+      "y": 8080,
+      "w": 1440,
+      "h": 900,
+      "title": "Admin · sahifalar",
+      "expand": "fill"
+    },
+    "AdminLinks.dc.html": {
+      "x": 4560,
+      "y": 8080,
+      "w": 1440,
+      "h": 1480,
+      "title": "Admin · reklama havolalari",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "MobileMenu.dc.html": {
+      "x": 5040,
+      "y": 0,
+      "w": 390,
+      "h": 1340,
+      "title": "Menyu · mobil",
+      "is_interactive": true
+    },
+    "MobilePromo.dc.html": {
+      "x": 5510,
+      "y": 0,
+      "w": 390,
+      "h": 1960,
+      "title": "Aksiyalar · mobil",
+      "is_interactive": true
+    },
+    "MobileQuickOrder.dc.html": {
+      "x": 5980,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Bir klikda buyurtma · mobil",
+      "is_interactive": true
+    },
+    "MobileShare.dc.html": {
+      "x": 6450,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Ulashish · mobil",
+      "is_interactive": true
+    },
+    "SiteStates.dc.html": {
+      "x": 6920,
+      "y": 0,
+      "w": 1200,
+      "h": 1600,
+      "title": "Holatlar: boʻsh, xato, yuklanish, tugagan"
+    },
+    "DesktopPromo.dc.html": {
+      "x": 6080,
+      "y": 3380,
+      "w": 1440,
+      "h": 2280,
+      "title": "Aksiyalar · desktop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "DesktopSearch.dc.html": {
+      "x": 7600,
+      "y": 3380,
+      "w": 1440,
+      "h": 1560,
+      "title": "Qidiruv natijalari · desktop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "DesktopCart.dc.html": {
+      "x": 9120,
+      "y": 3380,
+      "w": 1440,
+      "h": 1540,
+      "title": "Savat va buyurtma · desktop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "DesktopContact.dc.html": {
+      "x": 10640,
+      "y": 3380,
+      "w": 1440,
+      "h": 1740,
+      "title": "Statik sahifa shabloni (Aloqa) · desktop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Desktop404.dc.html": {
+      "x": 12160,
+      "y": 3380,
+      "w": 1440,
+      "h": 1450,
+      "title": "404 · desktop",
+      "expand": "fill"
+    },
+    "AdminPromoList.dc.html": {
+      "x": 6080,
+      "y": 8080,
+      "w": 1440,
+      "h": 1000,
+      "title": "Admin · aksiyalar roʻyxati",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "AdminLog.dc.html": {
+      "x": 7600,
+      "y": 8080,
+      "w": 1440,
+      "h": 1080,
+      "title": "Admin · harakatlar jurnali",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "AdminReset.dc.html": {
+      "x": 9120,
+      "y": 8080,
+      "w": 1440,
+      "h": 900,
+      "title": "Admin · parolni tiklash",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "AdminMobile.dc.html": {
+      "x": 10640,
+      "y": 8080,
+      "w": 390,
+      "h": 844,
+      "title": "Admin · telefonda buyurtmalar",
+      "is_interactive": true
+    },
+    "DesktopQuickOrder.dc.html": {
+      "x": 13680,
+      "y": 3380,
+      "w": 1440,
+      "h": 900,
+      "title": "Bir klikda buyurtma · desktop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "DesktopShare.dc.html": {
+      "x": 15200,
+      "y": 3380,
+      "w": 1440,
+      "h": 900,
+      "title": "Ulashish · desktop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "AdminMobileDashboard.dc.html": {
+      "x": 11110,
+      "y": 8080,
+      "w": 390,
+      "h": 1460,
+      "title": "Admin · telefonda dashboard",
+      "is_interactive": true
+    },
+    "AdminMobileProducts.dc.html": {
+      "x": 11580,
+      "y": 8080,
+      "w": 390,
+      "h": 844,
+      "title": "Admin · telefonda mahsulotlar",
+      "is_interactive": true
+    },
+    "AdminMobileMore.dc.html": {
+      "x": 12050,
+      "y": 8080,
+      "w": 390,
+      "h": 844,
+      "title": "Admin · telefonda «Yana» menyusi"
+    },
+    "Moodboard.dc.html": {
+      "x": 0,
+      "y": 10200,
+      "w": 1200,
+      "h": 1780,
+      "title": "Moodboard va uslub yoʻnalishi"
+    },
+    "Wireframes.dc.html": {
+      "x": 1280,
+      "y": 10200,
+      "w": 1200,
+      "h": 1380,
+      "title": "Wireframe: asosiy oqim"
+    },
+    "MainStyleB.dc.html": {
+      "x": 2560,
+      "y": 10200,
+      "w": 390,
+      "h": 2900,
+      "title": "Bosh sahifa · mobil, B uslub"
+    },
+    "DesktopStyleB.dc.html": {
+      "x": 3030,
+      "y": 10200,
+      "w": 1440,
+      "h": 2850,
+      "title": "Bosh sahifa · desktop, B uslub",
+      "expand": "fill"
+    },
+    "MainRu.dc.html": {
+      "x": 4630,
+      "y": 10200,
+      "w": 390,
+      "h": 2200,
+      "title": "Bosh sahifa · mobil · RU"
+    },
+    "ProductRu.dc.html": {
+      "x": 5100,
+      "y": 10200,
+      "w": 390,
+      "h": 3080,
+      "title": "Mahsulot sahifasi · mobil · RU",
+      "is_interactive": true
+    },
+    "CartRu.dc.html": {
+      "x": 5570,
+      "y": 10200,
+      "w": 390,
+      "h": 1400,
+      "title": "Savat va buyurtma · mobil · RU",
+      "is_interactive": true
+    },
+    "MobileOrderPage.dc.html": {
+      "x": 8200,
+      "y": 0,
+      "w": 390,
+      "h": 2640,
+      "title": "Buyurtma sahifasi (reklama uchun) · mobil",
+      "is_interactive": true
+    },
+    "MobileOrderThanks.dc.html": {
+      "x": 8670,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Rahmat sahifasi · mobil"
+    },
+    "MobileOrderSoldout.dc.html": {
+      "x": 9140,
+      "y": 0,
+      "w": 390,
+      "h": 1180,
+      "title": "Buyurtma sahifasi: mahsulot tugagan · mobil"
+    },
+    "DesktopOrderPage.dc.html": {
+      "x": 16720,
+      "y": 3380,
+      "w": 1440,
+      "h": 1880,
+      "title": "Buyurtma sahifasi (reklama uchun) · desktop",
+      "expand": "fill",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Catalog.dc.html",
+    "Product.dc.html",
+    "Cart.dc.html",
+    "UiKit.dc.html",
+    "MobileFilter.dc.html",
+    "MobileSearch.dc.html",
+    "MobileInfo.dc.html",
+    "Mobile404.dc.html",
+    "Desktop.dc.html",
+    "AdminProduct.dc.html",
+    "DesktopCatalog.dc.html",
+    "DesktopProduct.dc.html",
+    "AdminLogin.dc.html",
+    "AdminDashboard.dc.html",
+    "AdminProducts.dc.html",
+    "AdminOrders.dc.html",
+    "AdminPromo.dc.html",
+    "AdminSettings.dc.html",
+    "AdminSidebar.dc.html",
+    "AdminCategories.dc.html",
+    "AdminBanners.dc.html",
+    "AdminPages.dc.html",
+    "AdminLinks.dc.html",
+    "MobileMenu.dc.html",
+    "MobilePromo.dc.html",
+    "MobileQuickOrder.dc.html",
+    "MobileShare.dc.html",
+    "SiteStates.dc.html",
+    "DesktopPromo.dc.html",
+    "DesktopSearch.dc.html",
+    "DesktopCart.dc.html",
+    "DesktopContact.dc.html",
+    "Desktop404.dc.html",
+    "AdminPromoList.dc.html",
+    "AdminLog.dc.html",
+    "AdminReset.dc.html",
+    "AdminMobile.dc.html",
+    "DesktopQuickOrder.dc.html",
+    "DesktopShare.dc.html",
+    "AdminMobileDashboard.dc.html",
+    "AdminMobileProducts.dc.html",
+    "AdminMobileMore.dc.html",
+    "Moodboard.dc.html",
+    "Wireframes.dc.html",
+    "MainStyleB.dc.html",
+    "DesktopStyleB.dc.html",
+    "MainRu.dc.html",
+    "ProductRu.dc.html",
+    "CartRu.dc.html",
+    "MobileOrderPage.dc.html",
+    "MobileOrderThanks.dc.html",
+    "MobileOrderSoldout.dc.html",
+    "DesktopOrderPage.dc.html"
+  ],
+  "notes": {
+    "rowMobile": {
+      "x": 0,
+      "y": -300,
+      "text": "Sayt · mobil versiya va UI-kit",
+      "kind": "title1",
+      "maxW": 9530
+    },
+    "rowDesktop": {
+      "x": 0,
+      "y": 3080,
+      "text": "Desktop sayt va admin panel",
+      "kind": "title1",
+      "maxW": 18160
+    },
+    "rowAdmin": {
+      "x": 0,
+      "y": 6000,
+      "text": "Admin panel · boshqa ekranlar",
+      "kind": "title1",
+      "maxW": 9352
+    },
+    "rowAdmin2": {
+      "x": 0,
+      "y": 7780,
+      "text": "Admin panel · kategoriyalar, bannerlar, sahifalar, havolalar, aksiyalar roʻyxati, jurnal, parolni tiklash, telefonda",
+      "kind": "title1",
+      "maxW": 12440
+    },
+    "rowProcess": {
+      "x": 0,
+      "y": 9900,
+      "text": "Dizayn jarayoni · moodboard, wireframe, bosh sahifaning B uslub varianti",
+      "kind": "title1",
+      "maxW": 4470
+    },
+    "rowRu": {
+      "x": 4630,
+      "y": 9900,
+      "text": "Ruscha versiya",
+      "kind": "title1",
+      "maxW": 1330
+    }
+  },
+  "designSystems": []
+}

@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Admin panel — telefonda mahsulotlar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1F3A2E}a:hover{color:#16181D}
+</style>
+</helmet>
+<div style="position: relative; width: 100%; height: 844px; background: #F6F5F2; font-family: Inter, system-ui, sans-serif; color: #16181D; display: flex; flex-direction: column; overflow: hidden">
+
+  <header style="flex: 0 0 auto; height: 56px; padding: 0 8px 0 16px; background: #16181D; color: #FFFFFF; display: flex; align-items: center; justify-content: space-between">
+    <div style="display: flex; align-items: baseline; gap: 8px">
+      <span style="font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.02em">nafis<span style="color: #F08A65">.</span></span>
+      <span style="font-size: 11px; font-weight: 600; color: #9298A3; text-transform: uppercase; letter-spacing: 0.08em">admin</span>
+    </div>
+    <a href="AdminMobile.dc.html" aria-label="Bildirishnomalar: 3 ta yangi buyurtma" style="position: relative; width: 44px; height: 44px; border-radius: 12px; color: #FFFFFF; display: flex; align-items: center; justify-content: center; text-decoration: none">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2z"></path><path d="M10 21h4"></path></svg>
+      <span style="position: absolute; top: 6px; right: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #C73E15; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-sizing: border-box">3</span>
+    </a>
+  </header>
+
+  <div style="flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column">
+    <div style="flex: 0 0 auto; padding: 16px 16px 10px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+        <div style="display: flex; align-items: baseline; gap: 8px">
+          <h1 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 24px; line-height: 30px">Mahsulotlar</h1>
+          <span style="font-size: 14px; color: #5B6070">{{totalAll}} ta</span>
+        </div>
+        <a href="AdminProduct.dc.html" aria-label="Mahsulot qoʻshish" style="width: 44px; height: 44px; border-radius: 12px; background: #1F3A2E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; text-decoration: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+      </div>
+      <label style="height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #5B6070; display: flex; align-items: center; gap: 8px; box-sizing: border-box">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        <input type="search" placeholder="Nomi yoki artikul, masalan NF-1042" aria-label="Mahsulot qidirish" style="flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-family: Inter, sans-serif; font-size: 15px; color: #16181D">
+      </label>
+      <div role="group" aria-label="Holat boʻyicha" style="display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px">
+        <sc-for list="{{chips}}" as="c" hint-placeholder-count="4">
+          <button type="button" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}" style="flex: 0 0 auto; height: 36px; padding: 0 12px; border-radius: 18px; border: {{c.border}}; background: {{c.bg}}; color: {{c.ink}}; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer">{{c.label}} <span style="opacity: 0.7">{{c.count}}</span></button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 16px 16px; display: flex; flex-direction: column; gap: 8px">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+        <button type="button" onClick="{{r.open}}" aria-label="{{r.label}}" style="width: 100%; padding: 10px; border-radius: 14px; border: 1px solid #E4E2DC; background: #FFFFFF; text-align: left; font-family: Inter, sans-serif; color: #16181D; display: flex; align-items: center; gap: 12px; cursor: pointer">
+          <span role="img" aria-label="{{r.alt}}" style="width: 48px; height: 58px; flex: 0 0 48px; border-radius: 10px; background: {{r.tint}}"></span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+            <span style="font-size: 14px; font-weight: 600; line-height: 18px">{{r.name}}</span>
+            <span style="display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap">
+              <span style="font-size: 14px; font-weight: 700; color: {{r.priceInk}}">{{r.price}}</span>
+              <sc-if value="{{r.hasOld}}" hint-placeholder-val="{{ true }}"><span style="font-size: 12px; color: #5B6070; text-decoration: line-through">{{r.old}}</span></sc-if>
+            </span>
+            <span style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px">
+              <span style="color: #5B6070">{{r.sku}} · <span style="color: {{r.stockInk}}; font-weight: {{r.stockFw}}">{{r.stock}}</span></span>
+              <span style="display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; background: {{r.stBg}}; color: {{r.stInk}}; font-size: 11px; font-weight: 600; white-space: nowrap">{{r.status}}</span>
+            </span>
+          </span>
+        </button>
+      </sc-for>
+      <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 32px 12px; text-align: center; font-size: 14px; color: #5B6070">Bu holatda mahsulot yoʻq</div>
+      </sc-if>
+      <div style="padding: 6px 0 0; display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <span style="font-size: 12px; color: #5B6070">{{shownNote}}</span>
+        <sc-if value="{{hasMore}}" hint-placeholder-val="{{ true }}">
+          <button type="button" style="height: 44px; padding: 0 20px; border-radius: 12px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #16181D; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer">Yana yuklash</button>
+        </sc-if>
+      </div>
+    </div>
+  </div>
+
+  <nav aria-label="Admin menyusi" style="flex: 0 0 auto; height: 64px; padding: 0 6px; background: #FFFFFF; border-top: 1px solid #E4E2DC; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+    <a href="AdminMobileDashboard.dc.html" style="position: relative; color: #5B6070; font-family: Inter, sans-serif; font-size: 11px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x="14" y="3" width="7" height="5" rx="1.5"></rect><rect x="14" y="12" width="7" height="9" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect></svg>Dashboard</a>
+    <a href="AdminMobile.dc.html" style="position: relative; color: #5B6070; font-family: Inter, sans-serif; font-size: 11px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4z"></path><path d="M8 9h8M8 13h8M8 17h5"></path></svg>Buyurtmalar<span style="position: absolute; top: 8px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #C73E15; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-sizing: border-box">3</span></a>
+    <a href="AdminMobileProducts.dc.html" aria-current="page" style="position: relative; color: #1F3A2E; font-family: Inter, sans-serif; font-size: 11px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg>Mahsulotlar</a>
+    <a href="AdminMobileMore.dc.html" style="position: relative; color: #5B6070; font-family: Inter, sans-serif; font-size: 11px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"></path></svg>Yana</a>
+  </nav>
+
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="position: absolute; left: 16px; right: 16px; bottom: 76px; min-height: 48px; padding: 10px 14px; border-radius: 12px; background: #16181D; color: #FFFFFF; font-size: 14px; display: flex; align-items: center; gap: 10px; box-sizing: border-box; box-shadow: 0 6px 16px rgba(22, 24, 29, 0.25)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9FD3B4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L19 7"></path></svg>
+      <span style="flex: 1; min-width: 0">{{toast}}</span>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{sheetOn}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(22, 24, 29, 0.45); display: flex; flex-direction: column; justify-content: flex-end">
+      <button type="button" onClick="{{close}}" aria-label="Oynani yopish" style="flex: 1 1 auto; border: 0; background: transparent; cursor: pointer"></button>
+      <div role="dialog" aria-label="Tez tahrirlash" style="flex: 0 0 auto; padding: 8px 16px 20px; border-radius: 20px 20px 0 0; background: #FFFFFF; display: flex; flex-direction: column; gap: 14px">
+        <span style="align-self: center; width: 36px; height: 4px; border-radius: 2px; background: #DAD7CF"></span>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+          <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 19px">Tez tahrirlash</h2>
+          <button type="button" onClick="{{close}}" aria-label="Yopish, oʻzgarishlarni saqlamasdan" style="width: 44px; height: 44px; margin-right: -10px; border: 0; border-radius: 12px; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px">
+          <span role="img" aria-label="{{cur.alt}}" style="width: 44px; height: 54px; flex: 0 0 44px; border-radius: 10px; background: {{cur.tint}}"></span>
+          <span style="min-width: 0"><span style="display: block; font-size: 15px; font-weight: 600">{{cur.name}}</span><span style="display: block; font-size: 12px; color: #5B6070">{{cur.sku}} · {{cur.cat}}</span></span>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Narx, soʻm
+          <input type="text" inputmode="numeric" value="{{cur.base}}" style="height: 48px; padding: 0 12px; border-radius: 12px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 16px; color: #16181D; box-sizing: border-box; min-width: 0">
+        </label>
+        <sc-if value="{{cur.hasPromo}}" hint-placeholder-val="{{ true }}">
+          <div style="padding: 10px 12px; border-radius: 12px; background: #FBEDE7; color: #8F2A0B; font-size: 13px; line-height: 18px; display: flex; gap: 8px; align-items: flex-start">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: 0 0 16px; margin-top: 1px"><path d="M19 5L5 19"></path><circle cx="7" cy="7" r="2.5"></circle><circle cx="17" cy="17" r="2.5"></circle></svg>
+            <span>Aksiyada: <strong>{{cur.promo}}</strong> — saytda {{cur.price}}. Aksiyani «Aksiyalar» boʻlimida oʻzgartiring.</span>
+          </div>
+        </sc-if>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+          <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 600">Qoldiq, dona</span><span style="font-size: 12px; font-weight: 600; color: {{cur.stockInk}}">{{cur.stockNote}}</span></span>
+          <div style="display: flex; align-items: center; border: 1px solid #DAD7CF; border-radius: 12px; overflow: hidden">
+            <button type="button" aria-label="Qoldiqni kamaytirish" onClick="{{dec}}" style="width: 48px; height: 48px; border: 0; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+            <span aria-live="polite" style="min-width: 44px; text-align: center; font-size: 17px; font-weight: 700">{{cur.stock}}</span>
+            <button type="button" aria-label="Qoldiqni koʻpaytirish" onClick="{{inc}}" style="width: 48px; height: 48px; border: 0; background: transparent; color: #16181D; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 13px; font-weight: 600">Holat</span>
+          <div role="group" aria-label="Holat" style="display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #ECEAE4">
+            <sc-for list="{{states}}" as="s" hint-placeholder-count="3">
+              <button type="button" aria-pressed="{{s.pressed}}" onClick="{{s.pick}}" style="flex: 1 1 0; min-width: 0; height: 40px; padding: 0 4px; border: 0; border-radius: 9px; background: {{s.bg}}; color: {{s.ink}}; box-shadow: {{s.shadow}}; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer">{{s.label}}</button>
+            </sc-for>
+          </div>
+        </div>
+        <button type="button" onClick="{{save}}" style="height: 50px; border-radius: 14px; border: 0; background: #1F3A2E; color: #FFFFFF; font-family: Inter, sans-serif; font-size: 16px; font-weight: 600; cursor: pointer">Saqlash</button>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; line-height: 18px; color: #5B6070">
+          <span>Tavsif va rasmlarni kompyuterda tahrirlash qulayroq</span>
+          <a href="AdminProduct.dc.html" style="min-height: 44px; display: flex; align-items: center; font-weight: 600; white-space: nowrap">Toʻliq tahrirlash</a>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { filter: 'all', sel: -1, ov: {}, draft: null, toast: '' };
+  }
+  renderVals() {
+    const ST = {
+      pub: ['Nashr etilgan', '#E6F2EB', '#1A6942'],
+      draft: ['Qoralama', '#ECEAE4', '#4E535E'],
+      hidden: ['Yashirilgan', '#FBF1DC', '#7A4B00']
+    };
+    const data = [
+      { name: 'Paxta futbolka, oversize', sku: 'NF-1042', cat: 'Kiyim › Futbolkalar', price: 189000, old: 239000, stock: 12, st: 'pub', tint: '#EDE7DF', promo: '«Kuzgi aksiya» −20%' },
+      { name: 'Charm sumka, qora', sku: 'NF-2015', cat: 'Sumkalar', price: 279000, old: 329000, stock: 5, st: 'pub', tint: '#E3E8E4', promo: '«Sumkalar haftaligi» −15%' },
+      { name: 'Kuzgi kurtka, qora', sku: 'NF-1088', cat: 'Kiyim › Kurtkalar', price: 589000, old: 689000, stock: 7, st: 'pub', tint: '#E7E5E1', promo: '«Kuzgi aksiya»' },
+      { name: 'Sport shim, kulrang', sku: 'NF-1061', cat: 'Kiyim › Shimlar', price: 175000, old: 219000, stock: 18, st: 'pub', tint: '#E6E3EE', promo: '«Kuzgi aksiya» −20%' },
+      { name: 'Klassik krossovka, oq', sku: 'NF-3002', cat: 'Poyabzal', price: 459000, old: 0, stock: 9, st: 'pub', tint: '#E8ECEF', promo: '' },
+      { name: 'Jun sviter, bej', sku: 'NF-1073', cat: 'Kiyim › Sviterlar', price: 299000, old: 0, stock: 0, st: 'pub', tint: '#EFE9DF', promo: '' },
+      { name: 'Qoʻl soati, minimal', sku: 'NF-4010', cat: 'Aksessuarlar', price: 389000, old: 0, stock: 4, st: 'draft', tint: '#E5E7E1', promo: '' },
+      { name: 'Zip-hudi, toʻq yashil', sku: 'NF-1095', cat: 'Kiyim › Hudilar', price: 349000, old: 399000, stock: 11, st: 'hidden', tint: '#E1E8E3', promo: '«Kuzgi aksiya»' }
+    ];
+    const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    const ov = this.state.ov;
+    const eff = (i) => Object.assign({ stock: data[i].stock, st: data[i].st }, ov[i] || {});
+    const stockView = (n) => n === 0
+      ? { text: 'Tugagan', ink: '#C73E15', fw: 700, note: 'Saytda «Tugagan» deb chiqadi' }
+      : (n <= 5
+        ? { text: 'Kam qoldi · ' + n + ' dona', ink: '#7A4B00', fw: 600, note: 'Saytda «Kam qoldi» deb chiqadi' }
+        : { text: n + ' dona', ink: '#5B6070', fw: 400, note: 'Saytda «Mavjud» deb chiqadi' });
+    const counts = { all: 48, pub: 41, draft: 4, hidden: 3 };
+    data.forEach((d, i) => {
+      const s = eff(i).st;
+      if (s !== d.st) { counts[d.st] -= 1; counts[s] += 1; }
+    });
+    const filter = this.state.filter;
+    const chipList = [['all', 'Hammasi'], ['pub', 'Nashr'], ['draft', 'Qoralama'], ['hidden', 'Yashirilgan']];
+    const list = data.map((d, i) => ({ d: d, i: i })).filter((x) => filter === 'all' || eff(x.i).st === filter);
+    const total = counts[filter];
+    const sel = this.state.sel;
+    const draft = this.state.draft;
+    const ci = sel >= 0 ? sel : 0;
+    const c = data[ci];
+    const cs = draft || { stock: eff(ci).stock, st: eff(ci).st };
+    const sv = stockView(cs.stock);
+    const setDraft = (patch) => this.setState({ draft: Object.assign({}, cs, patch) });
+    return {
+      totalAll: counts.all,
+      chips: chipList.map((t) => ({
+        label: t[1],
+        count: counts[t[0]],
+        pressed: t[0] === filter ? 'true' : 'false',
+        bg: t[0] === filter ? '#16181D' : '#FFFFFF',
+        ink: t[0] === filter ? '#FFFFFF' : '#16181D',
+        border: t[0] === filter ? '1px solid #16181D' : '1px solid #DAD7CF',
+        pick: () => this.setState({ filter: t[0] })
+      })),
+      rows: list.map((x) => {
+        const e = eff(x.i);
+        const s = ST[e.st];
+        const v = stockView(e.stock);
+        return {
+          name: x.d.name, sku: x.d.sku, tint: x.d.tint, alt: 'Rasm: ' + x.d.name,
+          price: fmt(x.d.price) + ' soʻm',
+          old: fmt(x.d.old),
+          hasOld: x.d.old > 0,
+          priceInk: x.d.old > 0 ? '#C73E15' : '#16181D',
+          stock: v.text, stockInk: v.ink, stockFw: v.fw,
+          status: s[0], stBg: s[1], stInk: s[2],
+          label: 'Tez tahrirlash: ' + x.d.name + ', ' + fmt(x.d.price) + ' soʻm, ' + v.text + ', ' + s[0],
+          open: () => this.setState({ sel: x.i, draft: { stock: e.stock, st: e.st }, toast: '' })
+        };
+      }),
+      empty: list.length === 0,
+      shownNote: total + ' tadan ' + list.length + ' tasi koʻrsatilmoqda',
+      hasMore: list.length < total,
+      sheetOn: sel >= 0,
+      toastOn: this.state.toast !== '',
+      toast: this.state.toast,
+      close: () => this.setState({ sel: -1, draft: null }),
+      cur: {
+        name: c.name, sku: c.sku, cat: c.cat, tint: c.tint, alt: 'Rasm: ' + c.name,
+        base: fmt(c.old > 0 ? c.old : c.price),
+        price: fmt(c.price) + ' soʻm',
+        hasPromo: c.promo !== '',
+        promo: c.promo,
+        stock: cs.stock,
+        stockNote: sv.note,
+        stockInk: sv.ink
+      },
+      dec: () => setDraft({ stock: Math.max(0, cs.stock - 1) }),
+      inc: () => setDraft({ stock: Math.min(999, cs.stock + 1) }),
+      states: [['pub', 'Nashr etilgan'], ['draft', 'Qoralama'], ['hidden', 'Yashirilgan']].map((t) => ({
+        label: t[1],
+        pressed: t[0] === cs.st ? 'true' : 'false',
+        bg: t[0] === cs.st ? '#FFFFFF' : 'transparent',
+        ink: t[0] === cs.st ? '#16181D' : '#5B6070',
+        shadow: t[0] === cs.st ? '0 1px 3px rgba(22, 24, 29, 0.15)' : 'none',
+        pick: () => setDraft({ st: t[0] })
+      })),
+      save: () => {
+        if (sel < 0) return;
+        const next = Object.assign({}, ov);
+        next[sel] = { stock: cs.stock, st: cs.st };
+        this.setState({ ov: next, sel: -1, draft: null, toast: '«' + c.name + '» saqlandi' });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

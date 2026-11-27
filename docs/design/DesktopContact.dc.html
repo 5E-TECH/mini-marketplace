@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Aloqa (statik sahifa shabloni) — desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1F3A2E}a:hover{color:#16181D}
+</style>
+</helmet>
+<div style="position: relative; width: 100%; min-height: 1740px; display: flex; flex-direction: column; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #16181D">
+
+  <div style="min-height: 36px; display: flex; align-items: center; justify-content: center; padding: 6px 16px; box-sizing: border-box; background: #1F3A2E; color: #FFFFFF; font-size: 13px; font-weight: 500; text-align: center">Kuzgi aksiya: tanlangan mahsulotlarga −30% gacha · Toshkent va viloyatlarga yetkazib berish</div>
+
+  <header style="position: relative; z-index: 10; background: #FFFFFF; border-bottom: 1px solid #ECEAE4">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 14px 32px; box-sizing: border-box; display: flex; align-items: center; gap: 16px 32px; flex-wrap: wrap">
+      <a href="Desktop.dc.html" style="text-decoration: none; color: #16181D; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 28px; letter-spacing: -0.02em">nafis<span style="color: #C73E15">.</span></a>
+      <nav aria-label="Kategoriyalar" style="display: flex; gap: 4px 22px; flex-wrap: wrap; font-size: 15px; font-weight: 500">
+        <a href="DesktopCatalog.dc.html" style="color: #16181D; text-decoration: none">Kiyim</a>
+        <a href="DesktopCatalog.dc.html" style="color: #16181D; text-decoration: none">Poyabzal</a>
+        <a href="DesktopCatalog.dc.html" style="color: #16181D; text-decoration: none">Sumkalar</a>
+        <a href="DesktopCatalog.dc.html" style="color: #16181D; text-decoration: none">Aksessuarlar</a>
+        <a href="DesktopCatalog.dc.html" style="color: #16181D; text-decoration: none">Uy uchun</a>
+        <a href="DesktopPromo.dc.html" style="color: #C73E15; text-decoration: none; font-weight: 600">Aksiyalar</a>
+      </nav>
+      <label style="flex: 1 1 240px; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 12px; background: #F4F3EF; color: #5B6070">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        <input type="search" placeholder="Mahsulot yoki artikul qidirish" aria-label="Mahsulot yoki artikul qidirish" style="flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-family: Inter, sans-serif; font-size: 15px; color: #16181D">
+      </label>
+      <div style="display: flex; align-items: center; gap: 8px">
+        <button type="button" aria-label="Tilni tanlash" style="height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #16181D; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer">UZ · RU</button>
+        <a href="DesktopCart.dc.html" aria-label="Savat, 2 ta mahsulot" style="height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 8px; border-radius: 12px; background: #1F3A2E; color: #FFFFFF; font-size: 14px; font-weight: 600; text-decoration: none">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg>
+          Savat
+          <span style="min-width: 20px; height: 20px; border-radius: 10px; background: #C73E15; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main style="flex: 1 0 auto; width: 100%; max-width: 1280px; margin: 0 auto; padding: 20px 32px 0; box-sizing: border-box">
+    <nav aria-label="Joylashuv" style="font-size: 13px; color: #5B6070"><a href="Desktop.dc.html" style="color: #5B6070; text-decoration: none">Bosh sahifa</a> › Aloqa</nav>
+    <div style="display: flex; flex-wrap: wrap; gap: 32px 48px; margin-top: 24px; align-items: flex-start">
+
+      <aside style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 20px">
+        <nav aria-label="Xaridorlarga" style="display: flex; flex-direction: column; gap: 2px">
+          <span style="padding: 0 12px 8px; font-size: 12px; font-weight: 600; color: #5B6070; text-transform: uppercase; letter-spacing: 0.08em">Xaridorlarga</span>
+          <a href="DesktopContact.dc.html" style="height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 10px; color: #16181D; text-decoration: none; font-size: 15px">Biz haqimizda</a>
+          <a href="DesktopContact.dc.html" style="height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 10px; color: #16181D; text-decoration: none; font-size: 15px">Yetkazib berish va toʻlov</a>
+          <a href="DesktopContact.dc.html" aria-current="page" style="height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 10px; background: #F4F3EF; box-shadow: inset 3px 0 0 #1F3A2E; color: #16181D; text-decoration: none; font-size: 15px; font-weight: 600">Aloqa</a>
+          <a href="DesktopContact.dc.html" style="height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 10px; color: #16181D; text-decoration: none; font-size: 15px">Ommaviy oferta</a>
+          <a href="DesktopContact.dc.html" style="height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 10px; color: #16181D; text-decoration: none; font-size: 15px">Maxfiylik siyosati</a>
+        </nav>
+        <div style="padding: 18px; border-radius: 16px; border: 1px solid #E4E2DC; display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 15px; font-weight: 600">Savolingiz bormi?</span>
+          <span style="font-size: 14px; line-height: 20px; color: #5B6070">Har kuni 9:00 dan 21:00 gacha javob beramiz.</span>
+          <button type="button" style="margin-top: 8px; height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; border: 0; background: #1F3A2E; color: #FFFFFF; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4 20-7z"></path></svg>Telegramda yozish</button>
+        </div>
+      </aside>
+
+      <article style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 32px">
+        <header style="display: flex; flex-direction: column; gap: 8px">
+          <h1 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 40px; line-height: 48px">Aloqa</h1>
+          <p style="margin: 0; font-size: 17px; line-height: 26px; color: #2C3038; max-width: 640px">Buyurtma, almashtirish yoki mahsulot haqidagi savollarga har kuni 9:00 dan 21:00 gacha javob beramiz.</p>
+          <span style="font-size: 13px; color: #5B6070">Oxirgi yangilanish: 3-noyabr</span>
+        </header>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
+          <div style="flex: 1 1 360px; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px">
+            <div style="padding: 18px; border-radius: 16px; background: #F4F3EF; display: flex; flex-direction: column; gap: 6px"><span style="width: 40px; height: 40px; margin-bottom: 4px; border-radius: 12px; background: #FFFFFF; color: #1F3A2E; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg></span><span style="font-size: 13px; color: #5B6070">Telefon</span><span style="font-size: 16px; font-weight: 600; line-height: 22px">+998 XX XXX XX XX</span><button type="button" style="align-self: flex-start; height: 32px; padding: 0; border: 0; background: transparent; color: #1F3A2E; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer">Qoʻngʻiroq qilish</button></div>
+            <div style="padding: 18px; border-radius: 16px; background: #F4F3EF; display: flex; flex-direction: column; gap: 6px"><span style="width: 40px; height: 40px; margin-bottom: 4px; border-radius: 12px; background: #FFFFFF; color: #1F3A2E; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4 20-7z"></path></svg></span><span style="font-size: 13px; color: #5B6070">Telegram</span><span style="font-size: 16px; font-weight: 600; line-height: 22px">@nafis_shop</span><button type="button" style="align-self: flex-start; height: 32px; padding: 0; border: 0; background: transparent; color: #1F3A2E; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer">Yozish</button></div>
+            <div style="padding: 18px; border-radius: 16px; background: #F4F3EF; display: flex; flex-direction: column; gap: 6px"><span style="width: 40px; height: 40px; margin-bottom: 4px; border-radius: 12px; background: #FFFFFF; color: #1F3A2E; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.5" cy="6.5" r="0.8"></circle></svg></span><span style="font-size: 13px; color: #5B6070">Instagram</span><span style="font-size: 16px; font-weight: 600; line-height: 22px">@nafis</span><button type="button" style="align-self: flex-start; height: 32px; padding: 0; border: 0; background: transparent; color: #1F3A2E; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer">Profilni ochish</button></div>
+            <div style="padding: 18px; border-radius: 16px; background: #F4F3EF; display: flex; flex-direction: column; gap: 6px"><span style="width: 40px; height: 40px; margin-bottom: 4px; border-radius: 12px; background: #FFFFFF; color: #1F3A2E; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span><span style="font-size: 13px; color: #5B6070">Ish vaqti</span><span style="font-size: 16px; font-weight: 600; line-height: 22px">Har kuni 9:00–21:00</span><span style="font-size: 13px; line-height: 19px; color: #5B6070">Bayram kunlari — Telegram orqali</span></div>
+          </div>
+
+          <figure style="flex: 1 1 420px; min-height: 360px; margin: 0; position: relative; border-radius: 20px; overflow: hidden; background: #E9ECE5; border: 1px solid #E4E2DC">
+            <div role="img" aria-label="Doʻkon joylashuvi xaritasi: Toshkent sh., [manzil]" style="position: absolute; left: 0; right: 0; top: 0; bottom: 0">
+              <span style="position: absolute; left: 7%; top: 9%; width: 30%; height: 30%; border-radius: 16px; background: #D5E4D0"></span>
+              <span style="position: absolute; right: 8%; top: 12%; width: 22%; height: 22%; border-radius: 12px; background: #E1E3DB"></span>
+              <span style="position: absolute; right: -12%; top: 64%; width: 72%; height: 30px; background: #CFE0EA; transform: rotate(-12deg)"></span>
+              <span style="position: absolute; left: -5%; right: -5%; top: 47%; height: 14px; background: #FFFFFF; transform: rotate(-6deg)"></span>
+              <span style="position: absolute; top: -5%; bottom: -5%; left: 52%; width: 12px; background: #FFFFFF; transform: rotate(8deg)"></span>
+              <span style="position: absolute; left: 0; right: 0; top: 24%; height: 6px; background: #F8F8F5; transform: rotate(4deg)"></span>
+              <span style="position: absolute; top: 0; bottom: 0; left: 24%; width: 6px; background: #F8F8F5; transform: rotate(-4deg)"></span>
+              <span style="position: absolute; left: 0; right: 0; top: 80%; height: 6px; background: #F8F8F5; transform: rotate(-2deg)"></span>
+              <span style="position: absolute; top: 0; bottom: 0; left: 80%; width: 6px; background: #F8F8F5; transform: rotate(3deg)"></span>
+              <span style="position: absolute; left: 54%; top: 46%; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 2px">
+                <span style="padding: 6px 10px; border-radius: 10px; background: #16181D; color: #FFFFFF; font-size: 13px; font-weight: 600; white-space: nowrap; box-shadow: 0 6px 16px rgba(22, 24, 29, 0.2)">nafis. doʻkoni</span>
+                <svg width="34" height="40" viewBox="0 0 24 28" aria-hidden="true"><path d="M12 27s-9-8.3-9-15A9 9 0 0 1 21 12c0 6.7-9 15-9 15z" fill="#C73E15" stroke="#FFFFFF" stroke-width="2"></path><circle cx="12" cy="12" r="3.2" fill="#FFFFFF"></circle></svg>
+              </span>
+            </div>
+            <figcaption style="position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap">
+              <span style="padding: 10px 14px; border-radius: 12px; background: #FFFFFF; box-shadow: 0 4px 16px rgba(22, 24, 29, 0.12); display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">Toshkent sh., [manzil]</span><span style="font-size: 12px; color: #5B6070">Yandex yoki Google xaritasi shu yerga joylanadi</span></span>
+              <button type="button" style="height: 44px; padding: 0 16px; display: flex; align-items: center; gap: 8px; border-radius: 12px; border: 0; background: #1F3A2E; color: #FFFFFF; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"></path><circle cx="12" cy="9.5" r="2.5"></circle></svg>Xaritada ochish</button>
+            </figcaption>
+          </figure>
+        </div>
+
+        <section style="max-width: 760px; display: flex; flex-direction: column; gap: 14px; font-size: 16px; line-height: 26px; color: #2C3038">
+          <h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 24px; line-height: 30px; color: #16181D">Doʻkonga qanday borish</h2>
+          <p style="margin: 0">Doʻkonimiz [moʻljal] yonida, birinchi qavatda. Buyurtmani oʻzingiz olib ketmoqchi boʻlsangiz, savatda «Oʻzim olib ketaman»ni tanlang — tayyor boʻlganda xabar beramiz.</p>
+          <ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px">
+            <li><strong style="color: #16181D">Metro:</strong> «[bekat nomi]» — 5 daqiqa piyoda</li>
+            <li><strong style="color: #16181D">Avtobus:</strong> [yoʻnalish raqamlari], «[bekat]» bekati</li>
+            <li><strong style="color: #16181D">Mashinada:</strong> doʻkon oldida bepul toʻxtash joyi bor</li>
+          </ul>
+          <div style="display: flex; gap: 12px; padding: 14px 16px; border-radius: 14px; background: #E6F2EB; color: #16181D; font-size: 15px; line-height: 23px">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F7A4D" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: 0 0 20px; margin-top: 1px"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
+            <span><strong>Kelishdan oldin qoʻngʻiroq qiling</strong> — kerakli oʻlcham va rangni tayyorlab qoʻyamiz.</span>
+          </div>
+        </section>
+
+        <section style="max-width: 760px; display: flex; flex-direction: column">
+          <h2 style="margin: 0 0 8px; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 24px; line-height: 30px">Koʻp soʻraladigan savollar</h2>
+          <sc-for list="{{faqs}}" as="f" hint-placeholder-count="3">
+            <div style="border-bottom: 1px solid #ECEAE4">
+              <button type="button" aria-expanded="{{f.expanded}}" onClick="{{f.toggle}}" style="width: 100%; min-height: 56px; padding: 14px 0; display: flex; justify-content: space-between; align-items: center; gap: 16px; border: 0; background: transparent; color: #16181D; font-family: Inter, sans-serif; font-size: 16px; font-weight: 600; text-align: left; cursor: pointer">
+                {{f.q}}
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 20px; transform: {{f.rot}}"><path d="M6 9l6 6 6-6"></path></svg>
+              </button>
+              <sc-if value="{{f.isOpen}}" hint-placeholder-val="{{ true }}">
+                <p style="margin: 0 0 16px; font-size: 15px; line-height: 24px; color: #2C3038; max-width: 680px">{{f.a}}</p>
+              </sc-if>
+            </div>
+          </sc-for>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <footer style="margin-top: 64px; background: #16181D; color: #FFFFFF">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 48px 32px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 32px">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 32px">
+        <div>
+          <div style="font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 28px; letter-spacing: -0.02em">nafis<span style="color: #F08A65">.</span></div>
+          <p style="margin: 10px 0 0; font-size: 14px; line-height: 21px; color: #B4B9C2; max-width: 260px">Kundalik kiyim va aksessuarlar — toʻgʻridan-toʻgʻri sotuvchidan.</p>
+        </div>
+        <nav aria-label="Katalog" style="display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+          <span style="font-weight: 600; color: #9298A3; text-transform: uppercase; font-size: 12px; letter-spacing: 0.08em">Katalog</span>
+          <a href="DesktopCatalog.dc.html" style="color: #FFFFFF; text-decoration: none">Kiyim</a>
+          <a href="DesktopCatalog.dc.html" style="color: #FFFFFF; text-decoration: none">Poyabzal</a>
+          <a href="DesktopCatalog.dc.html" style="color: #FFFFFF; text-decoration: none">Sumkalar</a>
+          <a href="DesktopPromo.dc.html" style="color: #FFFFFF; text-decoration: none">Aksiyalar</a>
+        </nav>
+        <nav aria-label="Xaridorlarga" style="display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+          <span style="font-weight: 600; color: #9298A3; text-transform: uppercase; font-size: 12px; letter-spacing: 0.08em">Xaridorlarga</span>
+          <a href="DesktopContact.dc.html" style="color: #FFFFFF; text-decoration: none">Biz haqimizda</a>
+          <a href="DesktopContact.dc.html" style="color: #FFFFFF; text-decoration: none">Yetkazib berish va toʻlov</a>
+          <a href="DesktopContact.dc.html" style="color: #FFFFFF; text-decoration: none">Aloqa</a>
+          <a href="DesktopContact.dc.html" style="color: #FFFFFF; text-decoration: none">Ommaviy oferta</a>
+          <a href="DesktopContact.dc.html" style="color: #FFFFFF; text-decoration: none">Maxfiylik siyosati</a>
+        </nav>
+        <div style="display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+          <span style="font-weight: 600; color: #9298A3; text-transform: uppercase; font-size: 12px; letter-spacing: 0.08em">Aloqa</span>
+          <span>+998 XX XXX XX XX</span>
+          <span style="color: #B4B9C2">Toshkent sh., [manzil]</span>
+          <div style="display: flex; gap: 8px; margin-top: 4px">
+            <button type="button" aria-label="Instagram" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #3A3F48; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.5" cy="6.5" r="0.8"></circle></svg></button>
+            <button type="button" aria-label="Telegram" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #3A3F48; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4 20-7z"></path></svg></button>
+          </div>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 20px; border-top: 1px solid #2E323A; font-size: 13px; color: #9298A3">
+        <span>© 2026 Nafis</span>
+        <span>Oʻzbekcha · Русский</span>
+      </div>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1740}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { open: 0 };
+  }
+  renderVals() {
+    const open = this.state.open;
+    const list = [
+      ['Doʻkonga kelib mahsulotni koʻrsam boʻladimi?', 'Ha, har kuni 9:00 dan 21:00 gacha. Kerakli oʻlcham borligini oldindan Telegramda soʻrab qoʻyishingiz mumkin.'],
+      ['Buyurtmani doʻkondan olib ketsam boʻladimi?', 'Ha. Savatda «Oʻzim olib ketaman»ni tanlang. Buyurtma tayyor boʻlganda menejer qoʻngʻiroq qiladi, olib ketish bepul.'],
+      ['Qaysi tillarda javob berasiz?', 'Oʻzbek va rus tillarida — telefonda ham, Telegramda ham.']
+    ];
+    return {
+      faqs: list.map((f, i) => ({
+        q: f[0], a: f[1],
+        isOpen: i === open,
+        expanded: i === open ? 'true' : 'false',
+        rot: i === open ? 'rotate(180deg)' : 'none',
+        toggle: () => this.setState({ open: i === open ? -1 : i })
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

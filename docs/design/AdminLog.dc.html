@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Admin panel — harakatlar jurnali</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1F3A2E}a:hover{color:#16181D}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 1080px; background: #F6F5F2; font-family: Inter, system-ui, sans-serif; color: #16181D; display: flex; flex-wrap: wrap; align-items: stretch">
+
+  <div style="flex: 1 1 232px; max-width: 100%; background: #16181D; display: flex; flex-direction: column">
+    <dc-import name="AdminSidebar" active="settings" hint-size="232px,900px"></dc-import>
+  </div>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 24px 32px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+
+    <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+      <div>
+        <nav aria-label="Joylashuv" style="font-size: 13px; color: #5B6070"><a href="AdminSettings.dc.html" style="color: #5B6070; text-decoration: none">Sozlamalar</a> › Harakatlar jurnali</nav>
+        <h1 style="margin: 6px 0 0; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 26px; line-height: 32px">Harakatlar jurnali</h1>
+        <p style="margin: 4px 0 0; font-size: 14px; color: #5B6070">Kim, qachon va nimani oʻzgartirgani · faqat Administrator koʻradi</p>
+      </div>
+      <button type="button" style="height: 42px; padding: 0 16px; display: flex; align-items: center; gap: 8px; border-radius: 10px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #16181D; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5"></path><path d="M4 20h16"></path></svg>Excel'ga eksport</button>
+    </div>
+
+    <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 13px; font-weight: 600">Kim</span>
+        <div role="group" aria-label="Kim" style="display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #F4F3EF">
+          <sc-for list="{{whoList}}" as="w" hint-placeholder-count="3">
+            <button type="button" aria-pressed="{{w.pressed}}" onClick="{{w.pick}}" style="height: 36px; padding: 0 14px; border-radius: 9px; border: 0; background: {{w.bg}}; color: {{w.ink}}; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; box-shadow: {{w.shadow}}; cursor: pointer">{{w.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+      <label style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Boʻlim
+        <select style="height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid #DAD7CF; background: #FFFFFF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D"><option>Hamma boʻlimlar</option><option>Buyurtmalar</option><option>Mahsulotlar</option><option>Aksiyalar</option><option>Bannerlar</option><option>Sahifalar</option><option>Sozlamalar</option><option>Kirish</option></select>
+      </label>
+      <label style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Sana
+        <span style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; background: #FFFFFF; box-sizing: border-box; color: #5B6070">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>
+          <input type="text" value="24.10.2026 – 23.11.2026" style="flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-family: Inter, sans-serif; font-size: 14px; color: #16181D">
+        </span>
+      </label>
+      <span style="flex: 0 0 auto; height: 44px; display: flex; align-items: center; font-size: 13px; color: #5B6070">{{countText}}</span>
+    </section>
+
+    <section style="background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; overflow-x: auto">
+      <div style="min-width: 940px">
+        <div aria-hidden="true" style="display: grid; grid-template-columns: 128px 168px 160px minmax(170px, 1fr) minmax(240px, 1.4fr) 40px; gap: 12px; padding: 12px 16px; background: #FBFAF8; color: #5B6070; font-size: 12px; font-weight: 600">
+          <span>Vaqt</span><span>Kim</span><span>Harakat</span><span>Obyekt</span><span>Tafsilot</span><span></span>
+        </div>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+          <div style="border-top: 1px solid #F1EFEA; background: {{r.rowBg}}">
+            <button type="button" aria-expanded="{{r.expanded}}" onClick="{{r.toggle}}" style="width: 100%; display: grid; grid-template-columns: 128px 168px 160px minmax(170px, 1fr) minmax(240px, 1.4fr) 40px; gap: 12px; align-items: center; padding: 12px 16px; border: 0; background: transparent; text-align: left; font-family: Inter, sans-serif; font-size: 14px; color: #16181D; cursor: pointer">
+              <span style="color: #5B6070; white-space: nowrap">{{r.time}}</span>
+              <span style="display: flex; align-items: center; gap: 8px; min-width: 0"><span style="width: 28px; height: 28px; flex: 0 0 28px; border-radius: 14px; background: {{r.avBg}}; color: {{r.avInk}}; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{r.av}}</span><span style="font-weight: 600">{{r.who}}</span></span>
+              <span>{{r.action}}</span>
+              <span style="min-width: 0"><span style="display: block; font-size: 12px; color: #5B6070">{{r.section}}</span><span style="color: #1F3A2E; font-weight: 600; text-decoration: underline">{{r.object}}</span></span>
+              <span style="min-width: 0; font-size: 13px; line-height: 19px; color: #2C3038">{{r.detail}}</span>
+              <span style="display: flex; justify-content: center; color: #5B6070; transform: {{r.chev}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span>
+            </button>
+            <sc-if value="{{r.isOpen}}" hint-placeholder-val="{{ false }}">
+              <dl style="margin: 0; padding: 4px 16px 16px 156px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 19px">
+                <sc-for list="{{r.full}}" as="f" hint-placeholder-count="4">
+                  <div style="display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px"><dt style="color: #5B6070">{{f.k}}</dt><dd style="margin: 0; color: #16181D">{{f.v}}</dd></div>
+                </sc-for>
+              </dl>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display: flex; gap: 8px; align-items: flex-start; font-size: 12px; line-height: 18px; color: #5B6070">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 16px; margin-top: 1px"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
+      <span>Jurnal yozuvlarini oʻzgartirib yoki oʻchirib boʻlmaydi. Tizim harakatlari (aksiyaning oʻzi yoqilishi va oʻchishi) ham yoziladi.</span>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { who: 'all', open: 0 };
+  }
+  renderVals() {
+    const who = this.state.who;
+    const open = this.state.open;
+    const W = {
+      admin: ['A', 'Administrator', '#1F3A2E', '#FFFFFF'],
+      men: ['M', 'Menejer', '#E4E2DC', '#16181D'],
+      sys: ['T', 'Tizim', '#E7EEF8', '#24477A'],
+      anon: ['?', 'Nomaʼlum', '#FBEDE7', '#8F2A0B']
+    };
+    const data = [
+      { w: 'admin', time: 'Bugun, 11:02', action: 'Qoralama saqladi', section: 'Sahifalar', object: 'Maxfiylik siyosati', detail: 'Matn oʻzgardi (UZ) · holat: Qoralama',
+        full: [['Oldin', 'Nashr etilmagan'], ['Keyin', 'Qoralama, 1 840 belgi'], ['Qurilma', 'Chrome, macOS'], ['IP manzil', '84.54.XXX.XX · Toshkent']] },
+      { w: 'men', time: 'Bugun, 10:05', action: 'Holatni oʻzgartirdi', section: 'Buyurtmalar', object: '#1045 · Sardor A.', detail: 'Yangi → Tasdiqlandi',
+        full: [['Oldin', 'Yangi'], ['Keyin', 'Tasdiqlandi'], ['Summa', '738 000 soʻm'], ['Qurilma', 'Safari, iPhone'], ['IP manzil', '213.230.XXX.XX · Toshkent']] },
+      { w: 'men', time: 'Bugun, 09:30', action: 'Holatni oʻzgartirdi', section: 'Buyurtmalar', object: '#1044 · Nodira S.', detail: 'Tasdiqlandi → Yuborildi',
+        full: [['Oldin', 'Tasdiqlandi'], ['Keyin', 'Yuborildi'], ['Ichki izoh', 'Andijonga pochta orqali joʻnatildi'], ['Qurilma', 'Safari, iPhone']] },
+      { w: 'anon', time: 'Bugun, 08:47', action: 'Kira olmadi', section: 'Kirish', object: 'Login: admin', detail: '3 marta notoʻgʻri parol · IP 185.139.XXX.XX',
+        full: [['Urinishlar', '3 ta, 08:45–08:47'], ['IP manzil', '185.139.XXX.XX · Samarqand'], ['Qurilma', 'Firefox, Windows'], ['Natija', 'Bloklanmadi — 5 ta urinishdan keyin 15 daqiqaga bloklanadi']] },
+      { w: 'admin', time: 'Kecha, 16:20', action: 'Tokenni almashtirdi', section: 'Sozlamalar › Meta', object: 'Conversions API tokeni', detail: '••••3f9a → ••••81c2',
+        full: [['Oldin', '••••3f9a'], ['Keyin', '••••81c2'], ['Tekshiruv', 'Test hodisa yuborildi — Events Manager qabul qildi'], ['IP manzil', '84.54.XXX.XX · Toshkent']] },
+      { w: 'men', time: 'Kecha, 11:30', action: 'Qoldiqni oʻzgartirdi', section: 'Mahsulotlar', object: 'Klassik krossovka, oq', detail: 'Qoldiq: 12 → 9 dona',
+        full: [['Oldin', '12 dona'], ['Keyin', '9 dona'], ['Artikul', 'NF-3002'], ['Qurilma', 'Chrome, Windows']] },
+      { w: 'admin', time: '21-noyabr, 18:40', action: 'Rejalashtirdi', section: 'Aksiyalar', object: 'Yangi yil', detail: '−15% · barcha mahsulotlar · 20–31-dekabr',
+        full: [['Chegirma', 'Foiz, −15%'], ['Qamrov', 'Barcha mahsulotlar (48 ta)'], ['Muddat', '20.12.2026, 00:00 – 31.12.2026, 23:59'], ['Holat', 'Rejalashtirilgan']] },
+      { w: 'admin', time: '20-noyabr, 10:05', action: 'Matnni oʻzgartirdi', section: 'Sahifalar', object: 'Yetkazib berish va toʻlov', detail: 'Viloyatlar narxi: 30 000 → 35 000 soʻm',
+        full: [['Oldin', 'Toshkent viloyati — 30 000 soʻm'], ['Keyin', 'Toshkent viloyati — 35 000 soʻm'], ['Til', 'UZ va RU'], ['Qurilma', 'Chrome, macOS']] },
+      { w: 'admin', time: '10-noyabr, 09:15', action: 'Admin qoʻshdi', section: 'Sozlamalar › Adminlar', object: 'Menejer', detail: 'Rol: Menejer — mahsulot, aksiya, buyurtma',
+        full: [['Rol', 'Menejer'], ['Ruxsatlar', 'Mahsulotlar, aksiyalar, buyurtmalar'], ['Ruxsat yoʻq', 'Sozlamalar, adminlar, jurnal'], ['Telegram', 'Bogʻlangan']] },
+      { w: 'sys', time: '1-noyabr, 00:00', action: 'Aksiyani yoqdi', section: 'Aksiyalar', object: 'Kuzgi aksiya', detail: '21 ta mahsulot · Paxta futbolka: 239 000 → 189 000 soʻm',
+        full: [['Sabab', 'Belgilangan boshlanish vaqti keldi'], ['Mahsulotlar', '21 ta, chegirma −20%'], ['Misol', 'Paxta futbolka, oversize: 239 000 → 189 000 soʻm'], ['Meta katalog', 'sale_price yangilandi']] },
+      { w: 'admin', time: '31-oktyabr, 17:40', action: 'Nashr etdi', section: 'Bannerlar', object: 'Kuzgi aksiya', detail: 'Bosh sahifa slayderi · 1–30-noyabr',
+        full: [['Joy', 'Bosh sahifa slayderi, 1-oʻrin'], ['Muddat', '1–30-noyabr'], ['Tillar', 'UZ, RU'], ['Havola', 'Aksiya: Kuzgi aksiya']] },
+      { w: 'admin', time: '31-oktyabr, 17:15', action: 'Yaratdi', section: 'Aksiyalar', object: 'Kuzgi aksiya', detail: '−20% · 21 ta mahsulot · 1–30-noyabr',
+        full: [['Chegirma', 'Foiz, −20%'], ['Qamrov', 'Tanlangan mahsulotlar (21 ta)'], ['Muddat', '01.11.2026, 00:00 – 30.11.2026, 23:59'], ['Saytda', 'Taymer va bosh sahifadagi «Aksiyalar» bloki yoqildi']] }
+    ];
+    const whoList = [['all', 'Hammasi'], ['admin', 'Administrator'], ['men', 'Menejer']];
+    const visible = data.map((d, i) => Object.assign({ i: i }, d)).filter((d) => who === 'all' || d.w === who);
+    return {
+      countText: visible.length + ' ta yozuv',
+      whoList: whoList.map((w) => ({
+        label: w[1],
+        pressed: w[0] === who ? 'true' : 'false',
+        bg: w[0] === who ? '#FFFFFF' : 'transparent',
+        ink: w[0] === who ? '#16181D' : '#5B6070',
+        shadow: w[0] === who ? '0 1px 3px rgba(22, 24, 29, 0.15)' : 'none',
+        pick: () => this.setState({ who: w[0], open: -1 })
+      })),
+      rows: visible.map((d) => {
+        const p = W[d.w];
+        const isOpen = d.i === open;
+        return {
+          time: d.time, action: d.action, section: d.section, object: d.object, detail: d.detail,
+          av: p[0], who: p[1], avBg: p[2], avInk: p[3],
+          isOpen: isOpen,
+          expanded: isOpen ? 'true' : 'false',
+          chev: isOpen ? 'rotate(180deg)' : 'none',
+          rowBg: isOpen ? '#F3F7F4' : '#FFFFFF',
+          full: d.full.map((f) => ({ k: f[0], v: f[1] })),
+          toggle: () => this.setState({ open: isOpen ? -1 : d.i })
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

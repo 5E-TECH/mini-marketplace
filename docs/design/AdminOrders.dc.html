@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Admin panel — buyurtmalar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1F3A2E}a:hover{color:#16181D}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 1120px; background: #F6F5F2; font-family: Inter, system-ui, sans-serif; color: #16181D; display: flex; flex-wrap: wrap; align-items: stretch">
+
+  <div style="flex: 1 1 232px; max-width: 100%; background: #16181D; display: flex; flex-direction: column">
+    <dc-import name="AdminSidebar" active="orders" hint-size="232px,900px"></dc-import>
+  </div>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 24px 32px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+
+    <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+      <div>
+        <h1 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 26px; line-height: 32px">Buyurtmalar</h1>
+        <p style="margin: 4px 0 0; font-size: 14px; color: #5B6070">Yangi buyurtma kelganda Telegram guruhga ham xabar boradi</p>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap">
+        <label style="width: 260px; max-width: 100%; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #5B6070; box-sizing: border-box">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+          <input type="search" placeholder="Raqam, ism yoki telefon" aria-label="Raqam, ism yoki telefon" style="flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-family: Inter, sans-serif; font-size: 14px; color: #16181D">
+        </label>
+        <button type="button" style="height: 42px; padding: 0 16px; display: flex; align-items: center; gap: 8px; border-radius: 10px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #16181D; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5"></path><path d="M4 20h16"></path></svg>Excel'ga eksport</button>
+      </div>
+    </div>
+
+    <div role="tablist" aria-label="Holat boʻyicha" style="display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid #E4E2DC">
+      <button type="button" role="tab" aria-selected="true" style="height: 40px; padding: 0 12px; border: 0; border-bottom: 2px solid #1F3A2E; background: transparent; color: #16181D; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer">Hammasi <span style="color: #5B6070; font-weight: 500">85</span></button>
+      <button type="button" role="tab" aria-selected="false" style="height: 40px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #5B6070; font-family: Inter, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer">Yangi <span style="display: inline-flex; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #C73E15; color: #FFFFFF; font-size: 12px; font-weight: 700; align-items: center; justify-content: center; box-sizing: border-box">3</span></button>
+      <button type="button" role="tab" aria-selected="false" style="height: 40px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #5B6070; font-family: Inter, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer">Tasdiqlandi 6</button>
+      <button type="button" role="tab" aria-selected="false" style="height: 40px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #5B6070; font-family: Inter, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer">Yuborildi 4</button>
+      <button type="button" role="tab" aria-selected="false" style="height: 40px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #5B6070; font-family: Inter, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer">Yetkazildi 70</button>
+      <button type="button" role="tab" aria-selected="false" style="height: 40px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #5B6070; font-family: Inter, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer">Bekor qilindi 2</button>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+      <section style="flex: 999 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; overflow-x: auto">
+        <table style="width: 100%; min-width: 620px; border-collapse: collapse; font-size: 14px">
+          <thead>
+            <tr style="background: #FBFAF8; color: #5B6070; font-size: 12px; text-align: left">
+              <th scope="col" style="padding: 12px 16px; font-weight: 600">Raqam</th>
+              <th scope="col" style="padding: 12px 8px; font-weight: 600">Mijoz</th>
+              <th scope="col" style="padding: 12px 8px; font-weight: 600; text-align: right">Summa</th>
+              <th scope="col" style="padding: 12px 8px; font-weight: 600">Manba</th>
+              <th scope="col" style="padding: 12px 8px; font-weight: 600">Holat</th>
+              <th scope="col" style="padding: 12px 16px 12px 8px; font-weight: 600; text-align: right">Vaqt</th>
+            </tr>
+          </thead>
+          <tbody>
+            <sc-for list="{{orders}}" as="o" hint-placeholder-count="8">
+              <tr style="border-top: 1px solid #F1EFEA; background: {{o.rowBg}}; box-shadow: {{o.rowEdge}}">
+                <td style="padding: 6px 8px 6px 8px"><button type="button" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="height: 40px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: #1F3A2E; font-family: Inter, sans-serif; font-size: 14px; font-weight: 700; text-decoration: underline; cursor: pointer">{{o.id}}</button></td>
+                <td style="padding: 10px 8px"><div style="font-weight: 600">{{o.name}}</div><div style="font-size: 12px; color: #5B6070">{{o.phone}}</div></td>
+                <td style="padding: 10px 8px; text-align: right; white-space: nowrap; font-weight: 600">{{o.sum}}</td>
+                <td style="padding: 10px 8px; color: #2C3038; font-size: 13px">{{o.source}}</td>
+                <td style="padding: 10px 8px"><span style="display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 999px; background: {{o.bg}}; color: {{o.ink}}; font-size: 12px; font-weight: 600; white-space: nowrap">{{o.status}}</span></td>
+                <td style="padding: 10px 16px 10px 8px; text-align: right; color: #5B6070; white-space: nowrap">{{o.time}}</td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </section>
+
+      <aside aria-label="Buyurtma tafsilotlari" style="flex: 1 1 360px; min-width: 0; background: #FFFFFF; border: 1px solid #E4E2DC; border-radius: 16px; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+          <div>
+            <div style="display: flex; align-items: center; gap: 10px"><h2 style="margin: 0; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 22px">{{cur.id}}</h2><span style="display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 999px; background: {{cur.bg}}; color: {{cur.ink}}; font-size: 12px; font-weight: 600">{{cur.status}}</span></div>
+            <div style="font-size: 13px; color: #5B6070; margin-top: 2px">{{cur.time}}</div>
+          </div>
+        </div>
+
+        <div style="padding: 14px; border-radius: 12px; background: #F4F3EF; display: flex; flex-direction: column; gap: 10px">
+          <div><div style="font-size: 15px; font-weight: 600">{{cur.name}}</div><div style="font-size: 14px; color: #2C3038">{{cur.phone}}</div></div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+            <button type="button" style="height: 38px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 10px; border: 0; background: #1F3A2E; color: #FFFFFF; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg>Qoʻngʻiroq</button>
+            <button type="button" style="height: 38px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 10px; border: 1px solid #DAD7CF; background: #FFFFFF; color: #16181D; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4 20-7z"></path></svg>Telegram</button>
+          </div>
+        </div>
+
+        <dl style="margin: 0; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 12px; font-size: 14px; line-height: 20px">
+          <dt style="color: #5B6070">Qabul qilish</dt><dd style="margin: 0">{{cur.delivery}}</dd>
+          <dt style="color: #5B6070">Manzil</dt><dd style="margin: 0">{{cur.address}}</dd>
+          <dt style="color: #5B6070">Izoh</dt><dd style="margin: 0">{{cur.note}}</dd>
+          <dt style="color: #5B6070">Reklama</dt><dd style="margin: 0; font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 20px">{{cur.utm}}</dd>
+        </dl>
+
+        <div style="border-top: 1px solid #ECEAE4; padding-top: 12px; display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{cur.items}}" as="it" hint-placeholder-count="2">
+            <div style="display: flex; align-items: center; gap: 10px; font-size: 14px">
+              <span role="img" aria-label="{{it.alt}}" style="width: 36px; height: 44px; flex: 0 0 36px; border-radius: 8px; background: {{it.tint}}"></span>
+              <span style="flex: 1; min-width: 0">{{it.name}} <span style="color: #5B6070">× {{it.qty}}</span></span>
+              <span style="font-weight: 600; white-space: nowrap">{{it.sum}}</span>
+            </div>
+          </sc-for>
+          <div style="display: flex; justify-content: space-between; align-items: baseline; padding-top: 8px; border-top: 1px dashed #E4E2DC"><span style="font-weight: 600">Jami</span><span style="font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 20px">{{cur.sum}}</span></div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end">
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Holatni oʻzgartirish
+            <select style="height: 42px; padding: 0 10px; border-radius: 10px; border: 1px solid #DAD7CF; background: #FFFFFF; font-family: Inter, sans-serif; font-size: 14px; color: #16181D"><option>Tasdiqlandi</option><option>Yuborildi</option><option>Yetkazildi</option><option>Bekor qilindi</option></select>
+          </label>
+          <button type="button" style="height: 42px; padding: 0 16px; border-radius: 10px; border: 0; background: #1F3A2E; color: #FFFFFF; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer">Saqlash</button>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Ichki izoh <span style="font-weight: 400; color: #5B6070">(mijozga koʻrinmaydi)</span>
+          <textarea rows="2" placeholder="Masalan: ertaga 10:00 da yetkaziladi" style="padding: 10px 12px; border-radius: 10px; border: 1px solid #DAD7CF; font-family: Inter, sans-serif; font-size: 14px; line-height: 20px; color: #16181D; resize: vertical; box-sizing: border-box"></textarea>
+        </label>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1120}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: 0 };
+  }
+  renderVals() {
+    const S = {
+      yangi: ['Yangi', '#FBEDE7', '#8F2A0B'],
+      tasdiq: ['Tasdiqlandi', '#E7EEF8', '#24477A'],
+      yubor: ['Yuborildi', '#FBF1DC', '#7A4B00'],
+      yetkaz: ['Yetkazildi', '#E6F2EB', '#1A6942'],
+      bekor: ['Bekor qilindi', '#ECEAE4', '#4E535E']
+    };
+    const P = {
+      fut: ['Paxta futbolka, oversize', 189000, '#EDE7DF'],
+      sumka: ['Charm sumka, qora', 279000, '#E3E8E4'],
+      sviter: ['Jun sviter, bej', 299000, '#EFE9DF'],
+      kross: ['Klassik krossovka, oq', 459000, '#E8ECEF'],
+      shim: ['Sport shim, kulrang', 175000, '#E6E3EE'],
+      kurtka: ['Kuzgi kurtka, qora', 589000, '#E7E5E1'],
+      sharf: ['Jun sharf, bej', 119000, '#F0E6E0']
+    };
+    const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' soʻm';
+    const data = [
+      { id: '#1048', name: 'Dilnoza R.', phone: '+998 90 XXX XX 12', src: 'instagram', utm: 'instagram / paid_social / kuzgi_aksiya', st: 'yangi', time: 'Bugun, 12:04', del: 'Kuryer orqali', addr: 'Toshkent, Chilonzor tumani, 9-kvartal', note: 'Soat 18:00 dan keyin qoʻngʻiroq qiling', items: [['fut', 1], ['sumka', 1]] },
+      { id: '#1047', name: 'Jasur T.', phone: '+998 93 XXX XX 47', src: 'facebook', utm: 'facebook / paid_social / kuzgi_aksiya', st: 'yangi', time: 'Bugun, 11:40', del: 'Oʻzi olib ketadi', addr: '—', note: '—', items: [['sviter', 1]] },
+      { id: '#1046', name: 'Madina K.', phone: '+998 97 XXX XX 05', src: 'instagram', utm: 'instagram / paid_social / kuzgi_aksiya', st: 'yangi', time: 'Bugun, 10:15', del: 'Kuryer orqali', addr: 'Samarqand sh., Universitet xiyoboni', note: '—', items: [['fut', 1]] },
+      { id: '#1045', name: 'Sardor A.', phone: '+998 99 XXX XX 31', src: 'toʻgʻridan-toʻgʻri', utm: '—', st: 'tasdiq', time: 'Bugun, 09:52', del: 'Kuryer orqali', addr: 'Toshkent, Yunusobod tumani', note: 'Sovgʻa uchun, chekni qoʻymang', items: [['kross', 1], ['sumka', 1]] },
+      { id: '#1044', name: 'Nodira S.', phone: '+998 91 XXX XX 88', src: 'instagram', utm: 'instagram / paid_social / yangi_kolleksiya', st: 'yubor', time: 'Kecha, 18:20', del: 'Kuryer orqali', addr: 'Andijon sh.', note: '—', items: [['shim', 1]] },
+      { id: '#1043', name: 'Bekzod M.', phone: '+998 90 XXX XX 63', src: 'facebook', utm: 'facebook / paid_social / kuzgi_aksiya', st: 'yetkaz', time: 'Kecha, 15:02', del: 'Kuryer orqali', addr: 'Toshkent, Mirzo Ulugʻbek tumani', note: '—', items: [['kurtka', 1]] },
+      { id: '#1042', name: 'Gulnora X.', phone: '+998 94 XXX XX 20', src: 'instagram', utm: 'instagram / paid_social / kuzgi_aksiya', st: 'yetkaz', time: '21-noyabr', del: 'Oʻzi olib ketadi', addr: '—', note: '—', items: [['fut', 2]] },
+      { id: '#1041', name: 'Otabek Y.', phone: '+998 95 XXX XX 74', src: 'toʻgʻridan-toʻgʻri', utm: '—', st: 'bekor', time: '21-noyabr', del: 'Kuryer orqali', addr: 'Buxoro sh.', note: 'Mijoz bekor qildi', items: [['sharf', 1]] }
+    ];
+    const sel = this.state.sel;
+    const total = (o) => o.items.reduce((a, it) => a + P[it[0]][1] * it[1], 0);
+    const c = data[sel];
+    const cs = S[c.st];
+    return {
+      orders: data.map((o, i) => ({
+        id: o.id, name: o.name, phone: o.phone, source: o.src, time: o.time,
+        sum: fmt(total(o)),
+        status: S[o.st][0], bg: S[o.st][1], ink: S[o.st][2],
+        rowBg: i === sel ? '#F3F7F4' : '#FFFFFF',
+        rowEdge: i === sel ? 'inset 3px 0 0 #1F3A2E' : 'none',
+        pressed: i === sel ? 'true' : 'false',
+        pick: () => this.setState({ sel: i })
+      })),
+      cur: {
+        id: c.id, name: c.name, phone: c.phone, time: c.time,
+        status: cs[0], bg: cs[1], ink: cs[2],
+        delivery: c.del, address: c.addr, note: c.note, utm: c.utm,
+        sum: fmt(total(c)),
+        items: c.items.map((it) => ({ name: P[it[0]][0], qty: it[1], sum: fmt(P[it[0]][1] * it[1]), tint: P[it[0]][2], alt: 'Rasm: ' + P[it[0]][0] }))
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

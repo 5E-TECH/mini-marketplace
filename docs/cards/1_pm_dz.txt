@@ -1,0 +1,231 @@
+@PM-01|P0|—
+M: Ish boshlanishidan oldin shartnoma va TZ imzolangan, avans tushgan; narx, muddat va doira ikki tomonga bir xil tushunarli.
+Q: TZning oxirgi versiyasi (4.1 buyurtma sahifasi bilan) mijozga berilgan va imzolangan
+Q: Shartnomada narx $5,400, muddat 10 hafta, to'lov 30/30/30/10 va 1 oylik kafolat yozilgan
+Q: Narxga kirmaydigan ishlar (onlayn to'lov, reklama byudjeti, foto, yuridik matn) shartnomada alohida sanalgan
+Q: Avans $1,620 (so'mda to'lansa — to'lov kunidagi Markaziy bank kursi bo'yicha) tushgan
+Q: Imzolangan nusxalar ikkala tomonda va loyiha papkasida bor
+T: TC1: Imzolangan TZ va onlayn TZ matnini solishtirish → versiya va sana bir xil, farq yo'q
+T: TC2: Shartnomadagi to'rt to'lovni qo'shish → $1,620 + $1,620 + $1,620 + $540 = $5,400
+T: TC3: Bank yoki kassa hujjati → avans summasi va sanasi shartnomaga mos
+T: TC4: Shartnomada boshlanish 1-dekabr 2026, tugash 8-fevral 2027 ekani → sanalar Trello muddatlari bilan bir xil
+T: TC5: Mijozdan «nima kiradi, nima kirmaydi» deb so'rash → javobi TZ 15-bo'limga mos
+C: Mijoz TZga o'zgartirish so'rasa → o'zgarish, uning narxi va muddati yozma kelishilgan, shundan keyin imzolangan
+C: Avans kechiksa → ish boshlanish sanasi yozma surilgan, Trello muddatlari yangilangan
+C: Mijoz qo'shimcha xizmat tanlasa → narxi va vaqti shartnomaga ilova qilingan
+
+@PM-02|P0|—
+M: Ishlab chiqishni to'xtatib qo'yadigan hamma savolga 30-noyabrgacha yozma javob bor.
+Q: Kartadagi 8 ta savolning har biriga yozma javob olingan
+Q: Javob TZ, narx yoki muddatga ta'sir qilsa — TZ yangilangan va mijoz tasdiqlagan
+Q: Har bir javob tegishli Trello kartasiga ko'chirilgan
+T: TC1: Savollarni birma-bir ko'rish → har birida javob, kim va qachon aytgani yozilgan
+T: TC2: Mahsulot va kategoriya soni → 5,000 tadan oshmaydi, kategoriya 2 daraja; oshsa narx qayta ko'rilgan
+T: TC3: Variant (rang, o'lcham) kerakmi → «ha» bo'lsa qo'shimcha xizmat sifatida kelishilgan, «yo'q» bo'lsa yozib qo'yilgan
+T: TC4: Yetkazish usuli va narxi → hudud, muddat va narx jadvali tayyor (sozlamalarga kiritsa bo'ladi)
+T: TC5: Domen va Meta Business Manager → egasi va kimda kirish borligi aniq
+T: TC6: Parolni tiklash kodi Telegram orqali → tasdiqlangan yoki boshqa yo'l tanlangan (BE-03 va ADM-02 yangilangan)
+C: Javob «hali bilmayman» bo'lsa → vaqtincha taxmin va qaror sanasi yozilgan, mijoz rozi
+C: Ikki javob bir-biriga zid bo'lsa → mijozdan bitta yakuniy javob olingan
+
+@PM-03|P0|PM-02
+M: Dasturchi va dizayner kutib qolmasligi uchun hamma material va kirish huquqi qo'lda.
+Q: Logotip SVG yoki yuqori sifatli PNG ko'rinishida, brend ranglari kodlari bilan
+Q: Kamida birinchi 20 ta mahsulot: nom, narx, rasm, tavsif (uz; ru bo'lsa ru ham)
+Q: Kategoriyalar ro'yxati (2 daraja) tasdiqlangan
+Q: To'lov va yetkazish matni hamda narxlar jadvali olingan
+Q: Domen/DNS, Meta Business Manager va Telegram guruh kirishi tekshirilgan
+Q: Ommaviy oferta va maxfiylik siyosati matni olingan yoki kim qachon berishi kelishilgan
+T: TC1: DNS paneliga kirish → yozuv qo'shish mumkin
+T: TC2: Business Manager'da rolimizni ko'rish → admin huquqi bor, domen va Pixel bo'limi ochiladi
+T: TC3: Telegram guruhga botni qo'shish → bot xabar yoza oladi
+T: TC4: Rasmlarni ochish → asosiy rasm kamida 1200 px, buzilmagan, suv belgisi yo'q
+T: TC5: Mahsulot ro'yxatini tekshirish → narx va artikul bo'sh emas, artikullar takrorlanmaydi
+T: TC6: Parol va tokenlar → faqat parol menejerida, chat va Trello'da ochiq yozilmagan
+C: Rasm yetmasa → qaysi mahsulotlar yetishmasligi ro'yxati va muddat mijozga yuborilgan
+C: Meta hisobi bloklangan yoki yo'q bo'lsa → yangi hisob ochish kimda va qachon ekani kelishilgan
+C: Domen band bo'lsa → muqobil domen tasdiqlangan
+
+@PM-04|P0|DZ-01, DZ-04, DZ-05, DZ-06
+M: Maketlar yozma tasdiqlangan, dasturlash tasdiqlangan dizayn asosida ketadi.
+Q: Mijoz A yoki B uslubni yozma tanlagan
+Q: Sayt (mobil va desktop) va admin maketlari yozma tasdiqlangan
+Q: Tuzatishlar ro'yxati yopilgan, 2 raunddan oshgani alohida kelishilgan
+Q: 2-to'lov $1,620 tushgan
+T: TC1: Mijozga kanvasni telefonda ochib ko'rsatish → hamma asosiy ekran ko'rilgan: bosh sahifa, katalog, mahsulot, buyurtma sahifasi, savat
+T: TC2: Admin ekranlarini ko'rsatish → mijoz mahsulot qo'shish, aksiya va havola olish yo'lini o'zi aytib bera oladi
+T: TC3: Izohlar ro'yxati → har biri «qilindi» yoki «kelishib olib tashlandi»
+T: TC4: Tasdiq xabari → sana, versiya va kim tasdiqlagani bor
+T: TC5: To'lov hujjati → $1,620
+C: Tasdiq kechiksa → muddat surilishi yozma xabar qilingan, sanalar yangilangan
+C: Tasdiqdan keyin o'zgartirish so'ralsa → narx va vaqti alohida kelishilgan
+C: Mijoz bir qismini tasdiqlasa → tasdiqlangan qismi ishga beriladi, qolgani alohida kartada
+
+@PM-05|P1|ADM-05, ADM-06, ADM-11, ADM-13
+M: Sayt ishga tushganda haqiqiy mahsulot, narx va matnlar bilan to'la ko'rinadi.
+Q: Mijozning birinchi mahsulotlari yuklangan: rasm, uz/ru matn, narx, qoldiq, kategoriya
+Q: Bannerlar, statik sahifalar va «To'lov va yetkazish» matni joylangan
+Q: Yetkazish narxlari, kontaktlar va ijtimoiy tarmoqlar sozlangan
+Q: Saytda namuna matn, «[manzil]» yoki «XX XXX» qolmagan
+T: TC1: Saytni boshidan oxirigacha ko'rish → «lorem», «test», «namuna», «[manzil]» yo'q
+T: TC2: 10 ta mahsulotni tasodifiy ochish → narx, rasm va matn mijoz bergani bilan bir xil
+T: TC3: Telefon va Telegram tugmalarini bosish → mijozning haqiqiy raqami va akkaunti ochiladi
+T: TC4: Yetkazish jadvalini savat va statik sahifada ko'rish → narxlar bir xil
+T: TC5: Ruscha versiya → tarjimasiz mahsulot yo'q yoki ro'yxati mijozga berilgan
+T: TC6: Oferta va maxfiylik sahifalari → mijoz bergan yakuniy matn turibdi
+C: Rasm juda katta yoki vertikal bo'lsa → kartochkada qirqilmay to'g'ri ko'rinadi
+C: Matn Word'dan ko'chirilsa → ortiqcha format qolmaydi
+C: Mahsulotda ruscha matn bo'lmasa → o'zbekcha matn chiqadi, bo'sh joy qolmaydi
+
+@PM-06|P1|QA-05
+M: Mijoz do'konni dasturchisiz o'zi yurita oladi.
+Q: PDF qo'llanma va qisqa video tayyor, mijozga topshirilgan
+Q: 1 soatlik o'qitish o'tkazilgan
+Q: Mijoz asosiy 6 amalni yordamsiz bajargan
+Q: Savollar va javoblar qo'llanmaga qo'shilgan
+T: TC1: Mijoz o'zi mahsulot qo'shadi (rasm, jadval, tugma bilan) → saytda to'g'ri chiqadi
+T: TC2: Mijoz o'zi 20% lik muddatli aksiya yaratadi → belgilangan vaqtda yoqiladi
+T: TC3: Mijoz buyurtma holatini «Yangi»dan «Yetkazildi»gacha o'tkazadi → xatosiz
+T: TC4: Mijoz buyurtma sahifasi havolasini olib, Ads Manager'ga qo'yadi → eʼlon ko'rinishida rasm va narx chiqadi
+T: TC5: Mijoz banner almashtiradi va statik sahifani tahrirlaydi → saytda yangilanadi
+T: TC6: Mijoz yangi menejer qo'shadi → menejer faqat o'z bo'limlarini ko'radi
+T: TC7: Qo'llanmadagi har bir qadam ekran bilan solishtirilgan → tugma nomlari bir xil
+C: Parol unutilsa → mijoz qo'llanma bo'yicha o'zi tiklay oladi
+C: Xato yuz bersa → kimga va qanday xabar berish qo'llanmada yozilgan
+
+@PM-07|P0|QA-05, OPS-03, OPS-04, PM-05, PM-06
+M: Sayt mijoz domenida ishlaydi, hamma narsa topshirilgan, oxirgi to'lov olingan.
+Q: Sayt va admin mijoz domenida HTTPS bilan ishlaydi
+Q: Manba kodi, README, .env namunasi va kirish ma'lumotlari topshirilgan
+Q: Meta Pixel, Conversions API va katalog mijoz hisobida ulangan
+Q: TZ 14-bo'limdagi hamma qabul mezoni belgilangan
+Q: Qabul akti imzolangan, 4-to'lov $540 tushgan
+Q: 1 oylik kafolat boshlangan sana yozilgan
+T: TC1: Domenni telefonda ochish → sayt 200, sertifikat yaroqli, http → https ga o'tadi
+T: TC2: Haqiqiy test buyurtma → adminda va mijozning Telegram guruhida chiqadi, keyin bekor qilinadi
+T: TC3: Toza kompyuterda README bo'yicha ishga tushirish → bir buyruq bilan ishlaydi
+T: TC4: Mijoz serverga, domenga, Meta'ga o'z hisobi bilan kiradi → kirish bor
+T: TC5: robots.txt va sitemap.xml → production domeni bilan, indekslash ochiq
+T: TC6: Zaxira nusxa oxirgi 24 soatda olingan → fayl bor
+T: TC7: Events Manager'da oxirgi 24 soat hodisalari → production domenidan keladi
+C: Ishga tushirishdan keyin kritik xato chiqsa → oldingi versiyaga qaytarish yo'riqnomasi sinab ko'rilgan
+C: DNS kechiksa → vaqtinchalik manzil va mijozga xabar tayyor
+C: Test ma'lumotlari (test buyurtma, test mahsulot) productiondan tozalangan
+
+@DZ-01|P0|PM-02
+M: Mijoz ikki uslubdan bittasini ongli tanlaydi, keyingi ekranlar shu uslubda ketadi.
+Q: Moodboard: brend so'zlari, xaridor, ranglar, shriftlar, foto yo'nalishi, matn ohangi bor
+Q: A va B variant mobil va desktopda bir xil mazmunda
+Q: Mijoz tanlovi yozma olingan
+Q: Tanlangan uslubning rang va shriftlari UI-kitga ko'chirilgan
+T: TC1: A va B ni yonma-yon ko'rish → mahsulot, narx va bloklar bir xil, faqat uslub farq qiladi
+T: TC2: Matn kontrasti ikkala variantda o'lchanadi → oddiy matn kamida 4.5:1
+T: TC3: Telefonda (390 px) ochish → bosh sarlavha, narx va tugma birinchi ekranda o'qiladi
+T: TC4: Mijozning logotipini ikkala variantga qo'yish → o'qiladi, ranglar urishmaydi
+T: TC5: Mijozga 5 soniya ko'rsatib «bu nima?» deb so'rash → «onlayn do'kon» deb javob beradi
+C: Mijoz ikkalasini aralashtirmoqchi bo'lsa → nima olingani aniq yozilgan va bitta variantga birlashtirilgan
+C: Hech qaysi yoqmasa → 1 tuzatish raundi doirasida yo'nalish qayta kelishilgan
+
+@DZ-02|P1|PM-02
+M: Reklamadan buyurtmagacha bo'lgan yo'l dizayndan oldin kelishilgan.
+Q: 5 qadam chizilgan: reklama → mahsulot yoki buyurtma sahifasi → savat → buyurtma → tasdiq
+Q: Admin mahsulot formasi va buyurtmalar sxemasi bor
+Q: Har bir asosiy qaror izohlangan
+T: TC1: Yo'lni barmoq bilan bosib chiqish → mijoz 3 bosishda buyurtma bera oladi
+T: TC2: Reklamadan kelgan yo'l → buyurtma sahifasidan boshqa sahifaga o'tmasdan buyurtma beriladi
+T: TC3: Har bir ekranda bitta asosiy tugma bor → ikkinchi darajali tugmalar u bilan raqobat qilmaydi
+T: TC4: TZ 3-bo'limdagi har bir sahifa oqimda o'z o'rniga ega → yetishmagani yo'q
+T: TC5: Izohlarda Meta hodisalari qaysi qadamda ketishi TZ 7.2 bilan mos
+C: Bo'sh savat, tugagan mahsulot va xato holatiga yo'l ko'rsatilgan
+C: Orqaga qaytilganda kiritilgan ma'lumot yo'qolmasligi yozilgan
+
+@DZ-03|P0|DZ-01
+M: Dasturchi har bir element va holatni taxmin qilmasdan ko'radi.
+Q: Ranglar, shriftlar, oraliqlar, burchaklar va soyalar nomlangan
+Q: Tugma, maydon, belgi, kartochka, toast va modalning hamma holati bor: oddiy, hover, fokus, bosilgan, faol emas, xato, yuklanish
+Q: Sayt holatlari: bo'sh, xato, yuklanish, tugagan, bildirishnoma
+Q: Komponent nomlari kod nomlari bilan mos kelishilgan
+T: TC1: Har bir rang juftligini kontrast tekshiruvidan o'tkazish → matn ≥ 4.5:1, katta matn va ikonka ≥ 3:1
+T: TC2: Tugma va nishon o'lchami → telefonda kamida 44×44 px
+T: TC3: 5 ta tasodifiy ekranni UI-kit bilan solishtirish → UI-kitda yo'q rang yoki shrift ishlatilmagan
+T: TC4: Uzun nom (60 belgi), katta narx (12 500 000 so'm) va «−70%» bilan kartochka → sindirmaydi
+T: TC5: Faqat rang bilan ajratilgan holat yo'q → belgi yoki matn ham bor
+C: Rasmsiz mahsulot kartochkasi ko'rinishi bor
+C: Ruscha eng uzun tugma matni bilan tugma sig'adi
+C: Chegirma va «Yangi» belgisi birga turganda ustma-ust tushmaydi
+
+@DZ-04|P0|DZ-01, DZ-02, DZ-03
+M: Saytning har bir sahifasi mobil va desktopda chizilgan va tasdiqlangan.
+Q: TZ 3 va 8-bo'limdagi har bir sahifa ikkala o'lchamda bor, buyurtma sahifasi ham
+Q: Menyu, filtr, bir klikda buyurtma va ulashish oynalari bor
+Q: Ekranlar bir-biriga bog'langan, o'lik havola yo'q
+Q: Narx, aksiya va qoldiq raqamlari ekranlar orasida bir xil
+Q: Mijoz yozma tasdiqlagan
+T: TC1: TZ 3-bo'lim jadvalini qatorma-qator kanvas bilan solishtirish → har bir funksiya ekranda ko'rinadi
+T: TC2: Prototipda bosh sahifa → katalog → mahsulot → savat → tasdiq → uzilish yo'q
+T: TC3: Buyurtma sahifasi (mobil) → narx, forma va «Buyurtma berish» tugmasi bor, menyu va savat yo'q
+T: TC4: Chegirmali mahsulotni 4 ekranda ko'rish → eski narx, yangi narx va foiz mos
+T: TC5: 375 px va 1440 px da ochish → gorizontal skroll yo'q, matn kesilmaydi
+T: TC6: Detail sahifada TZ 4-bo'limdagi hamma element bor: galereya, taymer, mavjudlik, jadval, to'lov matni, o'xshashlar
+C: Bo'sh katalog, topilmagan qidiruv, tugagan mahsulot va 404 chizilgan
+C: Uzun mahsulot nomi va 10 ta rasm bilan sahifa buzilmaydi
+C: Aksiya yo'q paytda bosh sahifa va aksiyalar sahifasi qanday ko'rinishi aniq
+
+@DZ-05|P0|DZ-03
+M: Admin panelning har bir bo'limi desktop va telefonda chizilgan, mijoz tushunadi.
+Q: TZ 6-bo'limdagi har bir bo'lim ekrani bor
+Q: Muharrir (6.1), aksiya yaratish, reklama havolasi va jurnal chizilgan
+Q: Telefon uchun dashboard, buyurtmalar, mahsulotlar va «Yana» bor
+Q: Menejer va Administrator uchun farq ko'rsatilgan
+Q: Mijoz yozma tasdiqlagan
+T: TC1: TZ 6-bo'lim jadvalini qatorma-qator solishtirish → har bir imkoniyat ekranda bor
+T: TC2: «Mahsulot qo'sh va 20% chegirma qil» vazifasini prototipda bajarish → 2 daqiqadan kam, yordamsiz
+T: TC3: «Buyurtma sahifasi havolasini ol» vazifasi → 3 bosishda nusxalanadi
+T: TC4: Yon menyudagi har bir band → o'z sahifasini ochadi, faol band ajralib turadi
+T: TC5: Jadvalda 8 ustun va uzun nom → 1280 px da ham o'qiladi
+T: TC6: Telefonda buyurtmani tasdiqlash → bitta qo'l bilan bajariladi
+C: Bo'sh jadval, yuklanish va server xatosi holatlari kelishilgan
+C: O'chirish va bekor qilishda tasdiqlash oynasi bor
+C: Tannarxdan past narx ogohlantirishi ko'rinadi
+
+@DZ-06|P2|DZ-04
+M: Ruscha versiyada matn sig'adi, hech narsa kesilmaydi.
+Q: Bosh sahifa, mahsulot va savat ruscha chizilgan
+Q: Ruscha atamalar ro'yxati (savat, aksiya, mavjud, buyurtma) tasdiqlangan
+Q: Dasturchiga tugma va yorliqlar uchun eng uzun matn berilgan
+T: TC1: 3 ruscha ekranni 360 px da ko'rish → matn kesilmaydi, tugma 2 qatordan oshmaydi
+T: TC2: Narx formati → «189 000 сум», mingliklar ajratilgan
+T: TC3: Imlo tekshiruvi → xato yo'q, «Вы» murojaati bir xil
+T: TC4: uz va ru ekran yonma-yon → blok tartibi va raqamlar bir xil
+T: TC5: Stagingda ruscha saytni dizayner ko'rib chiqadi → topilganlar ro'yxati yopilgan
+C: Ruscha matn yo'q mahsulotda nima chiqishi kelishilgan (o'zbekcha matn)
+C: Kirill harflar tanlangan shriftda to'g'ri ko'rinadi
+
+@DZ-07|P1|DZ-01
+M: Saytning hamma ekrani mijoz tanlagan bitta uslubda.
+Q: Tanlangan uslubning rang, shrift va burchaklari hamma sayt ekranida bir xil
+Q: UI-kit va holatlar ham shu uslubda
+Q: A tanlansa — karta «o'zgarish kerak emas» izohi bilan yopilgan
+T: TC1: Hamma ekranni ketma-ket ko'rish → eski uslubdan qolgan rang yoki shrift yo'q
+T: TC2: Kontrast qayta o'lchanadi → matn ≥ 4.5:1
+T: TC3: Aksiya, xato va muvaffaqiyat ranglari → ma'nosi yangi uslubda ham aniq
+T: TC4: Mobil va desktop bosh sahifa → joylashuv va funksiyalar o'zgarmagan
+T: TC5: Yangi shrift o'zbekcha (oʻ, gʻ, ʼ) va kirill harflarni to'g'ri ko'rsatadi
+C: B uslubdagi serif sarlavha uzun nomda 3 qatordan oshmaydi
+C: Rasm fonlari yangi rang bilan urishmaydi
+
+@DZ-08|P1|PM-04, DZ-07
+M: TZda va'da qilingan Figma fayllari topshirilgan, dasturchi ulardan o'zi o'lcham oladi.
+Q: Figma'da sahifalar: Sayt · mobil, Sayt · desktop, Admin, UI-kit
+Q: Rang va matn stillari hamda komponentlar yaratilgan
+Q: Bosiladigan mobil prototip ishlaydi
+Q: Ikonkalar SVG, rasmlar eksportga tayyor
+Q: Mijoz va dasturchilarda kirish bor
+T: TC1: Kanvasdagi ekranlar ro'yxatini Figma bilan solishtirish → hammasi bor
+T: TC2: 5 ta ekranni piksel bo'yicha solishtirish → rang, shrift, oraliq bir xil
+T: TC3: Dasturchi o'z hisobidan ochadi → o'lcham, rang kodi va SVG ni oladi
+T: TC4: Telefonda prototip → bosh sahifadan tasdiqgacha uzilmay o'tadi
+T: TC5: Asosiy rangni bitta joyda o'zgartirish → hamma komponentda yangilanadi
+T: TC6: Dasturchining savollari ro'yxati → hammasiga javob berilgan
+C: Shrift litsenziyasi ochiq (Google Fonts) ekani tekshirilgan
+C: Figma fayl egasi mijozga o'tkazilgan yoki nusxasi berilgan

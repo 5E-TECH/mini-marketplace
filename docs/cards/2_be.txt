@@ -1,0 +1,291 @@
+@BE-01|P0|PM-01
+M: Backend loyihasi bir buyruq bilan ishga tushadi va keyingi hamma karta shu asosga quriladi.
+Q: `docker compose up` bilan API, PostgreSQL, Redis va MinIO ishga tushadi
+Q: Swagger ochiladi, `/health` baza, Redis va xotira holatini qaytaradi
+Q: Muhit o'zgaruvchilari tekshiriladi, .env namunasi to'liq
+Q: Xato javoblari bitta formatda: kod, xabar, maydonlar
+Q: README bo'yicha yangi dasturchi 15 daqiqada ishga tushira oladi
+T: TC1: Toza kompyuterda repo klon qilib README bo'yicha → loyiha xatosiz ishlaydi
+T: TC2: `GET /health` → 200, baza/Redis/MinIO «ok»
+T: TC3: .env dan majburiy kalitni olib tashlash → ilova ishga tushmaydi va qaysi kalit yetishmasligini aytadi
+T: TC4: Mavjud bo'lmagan yo'l → 404 umumiy formatda; noto'g'ri body → 400 maydon nomi bilan
+T: TC5: BullMQ test vazifasi qo'yish → bajariladi, xato bo'lsa qayta uriniladi
+T: TC6: `npm run lint`, `build`, `test` → xatosiz
+T: TC7: Migratsiyani bo'sh bazada ishga tushirish → xatosiz, ikkinchi marta ishga tushirilsa ham xato bermaydi
+C: PostgreSQL o'chsa → `/health` xato ko'rsatadi, baza qaytganda API o'zi tiklanadi
+C: Redis o'chsa → asosiy so'rovlar 500 ga tushmaydi, xato logga yoziladi
+C: Kutilmagan xatoda → mijozga stack trace chiqmaydi
+
+@BE-02|P0|BE-01
+M: Ma'lumotlar modeli TZdagi hamma funksiyani qo'llab-quvvatlaydi va 5,000 mahsulotda tez ishlaydi.
+Q: Kartadagi hamma jadval va bog'lanish bor, uz/ru maydonlar ajratilgan
+Q: Slug va artikul unikal, eski sluglar alohida jadvalda
+Q: Narx butun son (so'm), vaqt UTC da saqlanadi va Toshkent vaqtida ko'rsatiladi
+Q: Katalog, qidiruv va buyurtma uchun indekslar bor
+Q: Seed skripti: kategoriyalar, 50 mahsulot, aksiyalar, buyurtmalar, 2 rol
+T: TC1: Migratsiya + seed → xatosiz, jadval sxemasi hujjatlangan
+T: TC2: Bir xil artikul bilan ikkinchi mahsulot → baza rad etadi
+T: TC3: 5,000 mahsulot yuklab katalog so'rovi (filtr + saralash) → 200 ms dan kam, indeks ishlatiladi (EXPLAIN)
+T: TC4: Buyurtmadagi mahsulot narxi o'zgartirilsa → eski buyurtmada eski narx va nom saqlanib qoladi
+T: TC5: Mahsulotni o'chirish → buyurtma tarixi buzilmaydi
+T: TC6: 3-daraja kategoriya qo'shish → rad etiladi
+T: TC7: Aksiya tugash vaqti 23:59 (Toshkent) → bazada to'g'ri UTC qiymat
+C: Manfiy narx yoki qoldiq → rad etiladi
+C: Ruscha nomi bo'sh mahsulot → saqlanadi, o'zbekcha qaytadi
+C: Juda uzun tavsif (100 000 belgi) → saqlanadi yoki aniq xato bilan rad etiladi
+C: Kategoriya o'z-o'ziga ota bo'lolmaydi
+
+@BE-03|P0|BE-02
+M: Adminga faqat ruxsatli odam kiradi, parol buzib kirishdan himoyalangan.
+Q: Parollar Argon2 yoki bcrypt bilan; ochiq parol hech qayerda saqlanmaydi
+Q: Administrator va Menejer huquqlari har bir endpointda tekshiriladi
+Q: 5 noto'g'ri urinishdan keyin 15 daqiqa blok
+Q: Parolni tiklash Telegram kodi bilan ishlaydi, kod bir martalik va muddatli
+Q: Sessiya muddati, chiqish va barcha qurilmalardan chiqish ishlaydi
+T: TC1: To'g'ri login va parol → 200, sessiya ochiladi; bazada parol hash
+T: TC2: Noto'g'ri parol → 401, xabar login borligini oshkor qilmaydi
+T: TC3: 5 marta noto'g'ri → 6-urinish to'g'ri parol bilan ham rad, 15 daqiqadan keyin kiradi
+T: TC4: Menejer sozlamalar, adminlar va jurnalga so'rov → 403; mahsulot, aksiya, buyurtma → 200
+T: TC5: Tiklash kodini so'rash → Telegram'ga 6 xonali kod keladi; to'g'ri kod + yangi parol → eski parol ishlamaydi, eski sessiyalar yopiladi
+T: TC6: Noto'g'ri yoki muddati o'tgan kod → rad; kodni ikkinchi marta ishlatish → rad
+T: TC7: 45 soniyadan oldin qayta kod so'rash → rad va qolgan vaqt qaytadi
+T: TC8: Chiqishdan keyin eski token bilan so'rov → 401
+C: Mavjud bo'lmagan login uchun tiklash → javob bir xil, foydalanuvchi borligi oshkor bo'lmaydi
+C: Telegram ulanmagan admin → tushunarli xabar, Administrator tiklab beradi
+C: Oxirgi Administratorni o'chirish yoki rolini tushirish → rad etiladi
+C: CSRF: boshqa domendan so'rov → rad
+C: Juda uzun parol (1000 belgi) → server osilib qolmaydi
+
+@BE-04|P1|BE-03
+M: Har bir muhim o'zgarishda kim, qachon, nimani o'zgartirgani topiladi.
+Q: Mahsulot, aksiya, buyurtma, banner, sahifa, sozlama va adminlardagi har bir o'zgarish yoziladi
+Q: Yozuvda kim, vaqt, obyekt, eski va yangi qiymat, IP bor
+Q: Tizim hodisalari va muvaffaqiyatsiz kirishlar ham yoziladi
+Q: Yozuvni o'zgartirish yoki o'chirish endpointi yo'q
+Q: Filtr, sahifalash va Excel eksport ishlaydi
+T: TC1: Narxni 239 000 → 189 000 qilish → jurnalda eski va yangi qiymat bilan yozuv
+T: TC2: Buyurtma holatini o'zgartirish → kim va qachon yozilgan
+T: TC3: Aksiya vaqtida o'zi yoqilganda → «Tizim» nomidan yozuv
+T: TC4: 3 marta xato parol → muvaffaqiyatsiz kirish yozuvi, IP bilan
+T: TC5: Kim + bo'lim + sana filtri → faqat moslari chiqadi, jami son to'g'ri
+T: TC6: Excel eksport → filtrga mos qatorlar, kirill va oʻ/gʻ harflar buzilmagan
+T: TC7: Conversions API tokeni almashtirilganda → yozuv bor, token qiymati yo'q
+C: O'zgarishsiz saqlash → ortiqcha yozuv chiqmaydi
+C: Ommaviy amal (50 mahsulotni yashirish) → har bir mahsulot bo'yicha yozuv
+C: O'chirilgan admin yozuvlari → nomi bilan saqlanib qoladi
+C: Parol va token qiymatlari hech qachon jurnalga tushmaydi
+
+@BE-05|P0|BE-02, BE-03
+M: Sayt va admin mahsulotlarni shu API orqali tez va to'g'ri oladi.
+Q: CRUD, holatlar (qoralama, nashr, yashirin), nusxa olish va ommaviy amallar ishlaydi
+Q: Slug o'zgarsa eski havola 301 bilan yangisiga o'tadi
+Q: Katalog filtri, saralash va sahifalash TZ 3-bo'limga mos
+Q: Tannarx hech qachon ochiq API javobida chiqmaydi
+Q: 5,000 mahsulotda ro'yxat 300 ms dan kam
+T: TC1: Mahsulot yaratish → qoralama; nashr qilish → saytda chiqadi; yashirish → saytda 404, adminda bor
+T: TC2: Nomni o'zgartirish → yangi slug; eski /uz/product/<eski> → 301, query (utm) saqlanadi
+T: TC3: Filtr: kategoriya + narx 100 000–200 000 + mavjud + chegirmada → faqat moslari
+T: TC4: Saralash arzon/qimmat → chegirmali narx bo'yicha; yangi → sana bo'yicha; ommabop → ko'rish/buyurtma bo'yicha
+T: TC5: Sahifalash bilan 3 sahifa olish → takror va tushib qolgan mahsulot yo'q
+T: TC6: Nusxa olish → yangi qoralama, artikul takrorlanmaydi, rasmlar bor
+T: TC7: Ommaviy yashirish 10 ta → hammasi yashirinadi, bittasi xato bo'lsa qaysi biri ekani qaytadi
+T: TC8: Ochiq API javobida `cost`/tannarx maydoni yo'qligi → tekshirilgan
+T: TC9: Excel eksport → nom, artikul, narx, qoldiq to'g'ri, harflar buzilmagan
+T: TC10: O'xshash mahsulotlar → shu kategoriyadan, o'zi va yashirilganlar yo'q
+C: Ikkita mahsulot nomi bir xil → sluglar farqli
+C: Slug ikki marta o'zgarsa → birinchi havola ham oxirgisiga bir sakrashda boradi
+C: Narx «dan» > «gacha» → 400 yoki bo'sh ro'yxat, 500 emas
+C: Qoldiq 0 → «Tugagan»; «Buyurtma asosida» belgilansa qoldiqsiz ham buyurtma berish mumkin
+C: Ikki admin bir vaqtda saqlasa → ikkinchisiga ogohlantirish, jimgina ustidan yozilmaydi
+
+@BE-06|P0|BE-01
+M: Yuklangan rasm va fayllar xavfsiz saqlanadi va sayt uchun avtomatik yengillashadi.
+Q: WebP va AVIF, bir nechta o'lcham avtomatik yaratiladi
+Q: 1200×630 OG-rasm asosiy rasmdan avtomatik
+Q: Fayl turi tarkibi bo'yicha tekshiriladi, hajm chegarasi bor
+Q: EXIF (GPS) ma'lumoti olib tashlanadi
+Q: O'chirilgan mahsulot rasmlari tozalanadi
+T: TC1: 5 MB JPG yuklash → WebP/AVIF o'lchamlari, eng katta variant asl hajmdan ancha kichik
+T: TC2: PNG shaffof fon → buzilmaydi
+T: TC3: Telefonda olingan (EXIF burilgan) rasm → to'g'ri holatda, GPS yo'q
+T: TC4: 10 ta rasm birga → hammasi yuklanadi, tartib saqlanadi; 11-chi → rad
+T: TC5: OG-rasm → 1200×630, mahsulot markazda
+T: TC6: Muharrir ichiga rasm → yuklanadi va URL qaytadi
+T: TC7: Rasm URL brauzerda → to'g'ri Content-Type va kesh sarlavhasi
+C: .exe nomi o'zgartirilib .jpg qilingan → rad
+C: Skriptli SVG → rad yoki tozalanadi
+C: Buzilgan rasm → tushunarli xato, navbat to'xtamaydi
+C: Chegaradan katta fayl → 413 va tushunarli xabar
+C: Siqish vazifasi yiqilsa → qayta uriniladi, asl rasm ko'rinib turadi
+
+@BE-07|P1|BE-02, BE-03
+M: 2 darajali kategoriya daraxti sayt va adminda bir xil ishlaydi.
+Q: CRUD, tartib, uz/ru nom, slug, ikonka
+Q: Mahsulot soni ota kategoriyada bolalari bilan birga hisoblanadi
+Q: Band kategoriya tasodifan o'chib ketmaydi
+T: TC1: Ota va bola yaratish → daraxtda to'g'ri joyda
+T: TC2: Tartibni o'zgartirish → saytda ham shu tartib
+T: TC3: Kiyim (28) → bolalari yig'indisi bilan teng; yashirilgan mahsulot sanalmaydi
+T: TC4: Mahsuloti bor kategoriyani o'chirish → rad yoki ko'chirish talab qilinadi
+T: TC5: Slug o'zgarsa → eski kategoriya havolasi 301
+T: TC6: Ruscha so'rovda → ruscha nom
+C: Bola kategoriyani bolaga ota qilish → rad
+C: Bir xil slug → rad
+C: Yashirilgan kategoriya → saytda va menyuda yo'q, ichidagi mahsulot to'g'ridan-to'g'ri havolada ishlaydi
+C: Bo'sh kategoriya → menyuda ko'rinish qoidasi kelishilgan va ishlaydi
+
+@BE-08|P0|BE-05, BE-07
+M: Chegirma belgilangan vaqtda o'zi yoqiladi, to'g'ri hisoblanadi va hamma joyda bir xil ko'rinadi.
+Q: Foiz, qat'iy summa va yangi narx turlari to'g'ri hisoblanadi va yaxlitlanadi
+Q: Mahsulot, kategoriya va butun do'kon qamrovi ishlaydi
+Q: Vaqtida (±1 daqiqa) o'zi yoqiladi va o'chadi, server qayta ishga tushsa ham
+Q: To'qnashuvda eng katta chegirma, qo'shilmaydi
+Q: Tannarxdan past narx ogohlantiriladi
+Q: Katalog, detail, buyurtma sahifasi, savat, OG va feed'da narx bir xil
+T: TC1: 239 000 ga 20% → 191 200; «1 000 so'mgacha» yaxlitlash qoidasi bo'yicha natija kelishilgan qiymatga teng
+T: TC2: Qat'iy 50 000 so'm → 239 000 − 50 000 = 189 000
+T: TC3: Yangi narx 189 000 → aynan 189 000, foiz −21% ko'rsatiladi
+T: TC4: Boshlanish 2 daqiqadan keyin → o'zi «Faol», saytda narx o'zgaradi; tugashda eski narx qaytadi
+T: TC5: Mahsulotda −20% va −15% aksiya → −20% qo'llanadi
+T: TC6: Kategoriya aksiyasi → yangi qo'shilgan mahsulotga ham tegadi, boshqa kategoriyaga tegmaydi
+T: TC7: Chegirma tannarxdan past → javobda ogohlantirish va mahsulotlar ro'yxati
+T: TC8: Faol aksiyani o'chirish → narx darhol qaytadi, holat «O'chirilgan»
+T: TC9: Savatga qo'shilgandan keyin aksiya tugasa → savatda va buyurtmada yangi narx, mijozga xabar
+T: TC10: Feed va OG → sale_price va muddat to'g'ri
+C: Tugash vaqti boshlanishdan oldin → rad
+C: 100% yoki undan katta chegirma, narxdan katta summa → rad
+C: Aksiya vaqtida server o'chib yonsa → holat to'g'ri tiklanadi
+C: Toshkent vaqti yarim tuni (00:00) chegarasi → bir kun adashmaydi
+C: 5,000 mahsulotga aksiya → 1 daqiqadan kam vaqtda qo'llanadi, sayt sekinlashmaydi
+C: O'tgan sanadagi aksiya yaratish → rad yoki «Tugagan»
+
+@BE-09|P0|BE-05, BE-08
+M: Mijozning har bir buyurtmasi yo'qolmasdan, to'g'ri narx va manba bilan saqlanadi.
+Q: Savat va bir klikda buyurtma bitta API orqali ishlaydi
+Q: Narx serverda qayta hisoblanadi, mijoz yuborgan narxga ishonilmaydi
+Q: Holatlar faqat ruxsat etilgan tartibda o'zgaradi
+Q: UTM, fbclid va manba saqlanadi
+Q: Takroriy yuborish ikkita buyurtma yaratmaydi
+Q: Excel eksport va filtr ishlaydi
+T: TC1: 2 mahsulotli buyurtma → raqam qaytadi, jami 468 000, adminda va Telegram'da chiqadi
+T: TC2: So'rovda narxni 1 so'm qilib yuborish → server haqiqiy narxni yozadi
+T: TC3: Telefon 901234567 → saqlanadi; 12345 yoki harf → 400, qaysi maydon xato ekani
+T: TC4: Kuryer tanlab manzilsiz yuborish → 400; olib ketishda manzilsiz → qabul
+T: TC5: Yangi → Tasdiqlandi → Yuborildi → Yetkazildi → o'tadi; Yetkazildi → Yangi → rad
+T: TC6: Bekor qilish → qoldiq qaytadi; tasdiqlash qoidasiga ko'ra qoldiq kamayadi
+T: TC7: utm_source=instagram&fbclid=abc bilan kelgan buyurtma → manba to'g'ri saqlangan
+T: TC8: Bir xil idempotency kaliti bilan 3 marta yuborish → bitta buyurtma
+T: TC9: Filtr (holat + sana + manba) va Excel → son va summa mos
+C: Qoldiqdan ko'p miqdor → rad yoki kelishilgan xabar
+C: Buyurtma paytida mahsulot yashirilsa → tushunarli xato, savat tozalanmaydi
+C: Bitta IP dan daqiqada ko'p buyurtma → rate limit (429)
+C: Ism yoki izohda skript → matn sifatida saqlanadi, bajarilmaydi
+C: Telegram ishlamasa → buyurtma baribir saqlanadi, xabar keyin yuboriladi
+C: Bo'sh savat → 400
+
+@BE-10|P0|BE-05, BE-08, BE-09
+M: Buyurtma sahifasi uchun ma'lumot, buyurtma va tasdiq reklama yuklamasida ishonchli ishlaydi.
+Q: Buyurtma sahifasi uchun bitta so'rovda hamma ma'lumot qaytadi
+Q: Buyurtmada «Buyurtma sahifasi» belgisi, UTM va fbclid bor
+Q: Eski slug 301, UTM saqlanadi
+Q: Rahmat sahifasi bir martalik belgi bilan: Purchase faqat bir marta
+Q: Soxta va takroriy buyurtmadan himoya bor
+T: TC1: `/order/<slug>` ma'lumoti → narx, chegirma, taymer, qoldiq, tavsif, savol-javob bor
+T: TC2: Buyurtma yuborish → adminda «Buyurtma sahifasi» manbasi, Telegram xabarida ham
+T: TC3: Eski slug + utm → 301, yangi manzilda utm to'liq saqlangan
+T: TC4: Rahmat sahifasi ma'lumotini 2 marta so'rash → ikkinchisida «Purchase yuborilgan» belgisi
+T: TC5: Bir xil telefon bilan 1 daqiqada ikkinchi buyurtma → kelishilgan qoida ishlaydi (ogohlantirish yoki birlashtirish)
+T: TC6: Mahsulot qoldig'i 0 → «tugagan» holati va taklif mahsulotlar qaytadi, 404 emas
+T: TC7: 300 parallel so'rov → xato yo'q, javob barqaror
+C: Yashirilgan mahsulot → «sotuvda yo'q» holati, shaxsiy ma'lumot chiqmaydi
+C: Boshqa buyurtma raqami bilan rahmat sahifasini ochish → begona buyurtma ma'lumoti ko'rinmaydi
+C: utm juda uzun (2000 belgi) → kesib saqlanadi, xato bermaydi
+C: Bot so'rovlari → rate limit
+
+@BE-11|P0|BE-09
+M: Yangi buyurtma bir necha soniyada do'kon guruhiga tushadi.
+Q: Xabarda raqam, mijoz, telefon, mahsulotlar, summa, yetkazish va manba bor
+Q: Qoldiq kam qolganda xabar keladi
+Q: Bot sozlamalardan ulanadi, test xabar ishlaydi
+Q: Telegram vaqtincha ishlamasa xabar yo'qolmaydi
+T: TC1: Buyurtma → 10 soniya ichida guruhda xabar, summa va telefon to'g'ri
+T: TC2: Telefon raqamini xabarda bosish → qo'ng'iroq ochiladi
+T: TC3: Buyurtma sahifasidan kelgan buyurtma → manba «Buyurtma sahifasi · instagram»
+T: TC4: Qoldiq 3 tadan kam bo'lganda → bitta xabar, har buyurtmada takrorlanmaydi
+T: TC5: «Test xabar yuborish» → guruhda chiqadi; noto'g'ri token → adminda tushunarli xato
+T: TC6: Parol tiklash kodi → faqat o'sha adminning shaxsiy chatiga
+C: Bot guruhdan chiqarilsa → adminda ogohlantirish, buyurtma saqlanadi
+C: Telegram 429 qaytarsa → kutib qayta yuboradi
+C: Mijoz ismida <b> yoki _ belgisi → xabar buzilmaydi
+C: Bildirishnoma o'chirilgan bo'lsa → xabar ketmaydi
+
+@BE-12|P1|BE-03, BE-06
+M: Bannerlar, sahifalar va sozlamalar dasturchisiz boshqariladi.
+Q: Bannerlar muddat bo'yicha o'zi chiqadi va yo'qoladi
+Q: Statik sahifalar uz/ru, qoralama va nashr holati bilan
+Q: Sozlamalar faqat Administratorda; tokenlar shifrlangan
+Q: O'zgarish saytda 1 daqiqa ichida ko'rinadi
+T: TC1: Muddatli banner → boshlanishda chiqadi, tugaganda yo'qoladi
+T: TC2: Banner tartibi va bloklar tartibi → saytda bir xil
+T: TC3: Sahifani qoralama qilish → saytda 404, adminda bor
+T: TC4: Ruscha matni yo'q sahifa → ru saytda o'zbekcha matn, admin ogohlantiriladi
+T: TC5: Yetkazish narxini 30 000 → 35 000 → savat va statik sahifada yangilanadi
+T: TC6: CAPI tokenini saqlash → bazada shifrlangan, API javobida faqat oxirgi 4 belgi
+T: TC7: Menejer sozlamani o'zgartirmoqchi → 403
+T: TC8: «Footerda ko'rsatish» o'chirilsa → footerdan yo'qoladi, sahifa ochiladi
+C: Banner havolasi `javascript:` → rad
+C: Bitta ham faol banner yo'q → bosh sahifa buzilmaydi
+C: Muddati ustma-ust bannerlar → tartib bo'yicha hammasi
+C: Band slug bilan sahifa → rad
+
+@BE-13|P0|BE-06, BE-05
+M: Muharrirdagi kontent saytda xavfsiz va aynan ko'ringanidek chiqadi.
+Q: Faqat ruxsat etilgan teglar, atributlar va video manbalari saqlanadi
+Q: Shablon (umumiy blok) o'zgarsa hamma mahsulotda yangilanadi
+Q: Umumiy va alohida to'lov matni to'g'ri tanlanadi
+Q: Avtosaqlash nashr qilingan versiyaga tegmaydi
+T: TC1: `<script>alert(1)</script>` saqlash → saytda yo'q, bajarilmaydi
+T: TC2: `<img onerror=...>`, `javascript:` havola, begona iframe → tozalanadi
+T: TC3: YouTube va Instagram Reels → o'tadi; boshqa iframe → o'chiriladi
+T: TC4: Jadval (birlashgan katak), galereya, eslatma, savol-javob, tugma → saqlanib qayta ochilganda o'zgarmaydi
+T: TC5: Umumiy blokni o'zgartirish → uni ishlatgan 3 mahsulotda yangilanadi
+T: TC6: Mahsulotda alohida to'lov matni → o'sha chiqadi; o'chirilsa umumiy matn qaytadi
+T: TC7: Avtosaqlash → saytda eski matn, «Saqlash»dan keyin yangisi
+C: Umumiy blok o'chirilsa → ishlatilgan mahsulotlar soni ko'rsatilib tasdiq so'raladi
+C: Juda katta kontent (50 rasm) → saqlanadi, sekinlashmaydi
+C: Buzilgan HTML → tuzatiladi, sahifa sinmaydi
+C: Word'dan kelgan ortiqcha uslublar → olib tashlanadi
+
+@BE-14|P1|BE-09, META-05
+M: Admin raqamlarga ishonadi: dashboard buyurtmalar ro'yxati bilan bir xil.
+Q: Bugun, 7 va 30 kun bo'yicha buyurtma, tushum, konversiya to'g'ri
+Q: UTM bo'yicha buyurtma va tushum buyurtmalar yig'indisiga teng
+Q: Bekor qilingan buyurtmalar tushumga kirmaydi
+Q: Javob 1 soniyadan kam
+T: TC1: 7 kunlik buyurtma soni → buyurtmalar ro'yxati filtri bilan bir xil
+T: TC2: Manbalar bo'yicha son yig'indisi → jami son; tushum yig'indisi → jami tushum
+T: TC3: Buyurtmani bekor qilish → tushum kamayadi
+T: TC4: Mahsulotni 3 marta ko'rish (bitta sessiya) → ko'rish hisobi kelishilgan qoida bo'yicha
+T: TC5: Reklama havolasiga 5 kirish, 1 buyurtma → konversiya 20%
+T: TC6: Kun chegarasi: 23:59 va 00:01 (Toshkent) → to'g'ri kunlarga tushadi
+C: Ma'lumot yo'q davr → nollar, bo'linish xatosi yo'q
+C: Botlar (Meta, Google) ko'rishi sanalmaydi
+C: UTMsiz buyurtma → «To'g'ridan-to'g'ri» guruhida
+C: 10,000 buyurtmada ham 1 soniyadan kam
+
+@BE-15|P1|BE-05
+M: Mijoz izlagan mahsulotini xato yozsa ham topadi.
+Q: Nom va artikul bo'yicha uz va ru qidiruv
+Q: Takliflar 200 ms dan kam qaytadi
+Q: Yashirilgan va qoralama mahsulotlar chiqmaydi
+Q: Mashhur so'rovlar hisoblanadi
+T: TC1: «futbolka» → futbolkalar; «NF-1042» → aynan o'sha mahsulot birinchi
+T: TC2: «футболка» (kirill) va «futbolk» (chala) → topadi
+T: TC3: «oq krossovka» va «krossovka oq» → natija bir xil
+T: TC4: o', oʻ, o‘ yozilishlari → bir xil natija
+T: TC5: Takliflar → so'rov, kategoriya, mahsulot (rasm, narx) guruhlari
+T: TC6: Topilmasa → bo'sh ro'yxat va mashhur so'rovlar
+C: 1 ta harf, bo'sh joy, 500 belgi → xato yo'q
+C: `%`, `_`, `'`, `<script>` → oddiy matn sifatida
+C: Ketma-ket tez yozish → eski javob yangisini bosib ketmaydi
+C: 5,000 mahsulotda takliflar 200 ms dan kam
