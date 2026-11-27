@@ -1,0 +1,77 @@
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { AppException, defaultsByStatus, ErrorBody } from './errors.js';
+import { requestIdOf } from './request-id.js';
+
+const INVALID_JSON = "So'rov tanasi to'g'ri JSON emas";
+const isJsonParseError = (error: unknown) => (error as { type?: string } | null)?.type === 'entity.parse.failed';
+
+/**
+ * Har qanday xatoni bitta formatga keltiradi: `{ statusCode, code, message, fields?, path, requestId, timestamp }`.
+ * Kutilmagan xatolar logga to'liq yoziladi, mijozga esa faqat umumiy xabar boradi (stack trace chiqmaydi).
+ *
+ * O'z xabari bilan xato qaytarish uchun `AppException` ishlating. Nest'ning tayyor istisnolari
+ * (`NotFoundException` va h.k.) status bo'yicha standart o'zbekcha xabar bilan qaytadi —
+ * shunda Nest/Express'ning inglizcha matnlari («Cannot GET /x») mijozga chiqmaydi.
+ */
+@Catch()
+export class HttpExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger('HttpException');
+
+  catch(exception: unknown, host: ArgumentsHost) {
+    const http = host.switchToHttp();
+    const req = http.getRequest<Request>();
+    const res = http.getResponse<Response>();
+
+    const body = this.toBody(exception, req);
+
+    if (body.statusCode >= 500) {
+      const err = exception instanceof Error ? exception : new Error(String(exception));
+      this.logger.error(`${req.method} ${req.originalUrl} → ${body.statusCode} [${body.requestId}] ${err.message}`, err.stack);
+    }
+
+    if (res.headersSent) return;
+    res.status(body.statusCode).json(body);
+  }
+
+  private toBody(exception: unknown, req: Request): ErrorBody {
+    const base = {
+      path: req.originalUrl ?? req.url,
+      requestId: requestIdOf(req),
+      timestamp: new Date().toISOString(),
+    };
+
+    if (exception instanceof AppException) {
+      return {
+        statusCode: exception.getStatus(),
+        code: exception.code,
+        message: exception.message,
+        ...(exception.fields?.length ? { fields: exception.fields } : {}),
+        ...base,
+      };
+    }
+
+    if (exception instanceof HttpException) {
+      const status = exception.getStatus();
+      const fallback = defaultsByStatus[status] ?? defaultsByStatus[status >= 500 ? 500 : 400];
+      // Nest body-parser xatosini BadRequestException'ga o'raydi, asl xato `cause` da
+      const message = isJsonParseError(exception.cause) ? INVALID_JSON : fallback.message;
+      return { statusCode: status, code: fallback.code, message, ...base };
+    }
+
+    // O'ralmagan Express/body-parser xatolari — status maydoni bor
+    const status = (exception as { status?: unknown; statusCode?: unknown } | null)?.status ?? (exception as { statusCode?: unknown } | null)?.statusCode;
+    if (typeof status === 'number' && status >= 400 && status < 500) {
+      const fallback = defaultsByStatus[status] ?? defaultsByStatus[400];
+      return {
+        statusCode: status,
+        code: fallback.code,
+        message: isJsonParseError(exception) ? INVALID_JSON : fallback.message,
+        ...base,
+      };
+    }
+
+    const internal = defaultsByStatus[HttpStatus.INTERNAL_SERVER_ERROR];
+    return { statusCode: HttpStatus.INTERNAL_SERVER_ERROR, code: internal.code, message: internal.message, ...base };
+  }
+}

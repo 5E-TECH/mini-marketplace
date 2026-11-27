@@ -1,0 +1,86 @@
+# Mahalliy ishlab chiqish uchun: API, PostgreSQL, Redis va MinIO.
+#   Hammasi:              docker compose up -d --build
+#   Faqat xizmatlar:      docker compose up -d postgres redis minio   (API'ni npm run start:dev bilan)
+# Portlar faqat shu kompyuterga (127.0.0.1) ochiladi. Qiymatlarni .env da o'zgartirish mumkin (.env.example).
+# Server (staging/production) sozlamalari alohida — OPS kartalarida.
+
+name: nafis
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nafis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nafis}
+      POSTGRES_DB: ${POSTGRES_DB:-nafis}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    # noeviction — BullMQ talabi: navbatdagi vazifalar xotira to'lsa ham o'chirilmaydi
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # MinIO rasmiy image'lari Docker Hub'da endi chiqmaydi; Chainguard yig'adigan MinIO ishlatiladi.
+  # API S3 standartida ishlaydi — boshqa S3-mos xotiraga o'tish uchun faqat S3_* qiymatlari o'zgaradi.
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-nafis}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-nafis-secret}
+    ports:
+      - "127.0.0.1:${MINIO_PORT:-9100}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9101}:9001"
+    volumes:
+      - minio-data:/data
+
+  api:
+    build: ./apps/api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    environment:
+      NODE_ENV: ${API_NODE_ENV:-development}
+      PORT: 4000
+      LOG_LEVEL: ${LOG_LEVEL:-log}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-nafis}:${POSTGRES_PASSWORD:-nafis}@postgres:5432/${POSTGRES_DB:-nafis}
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-nafis}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-nafis-secret}
+      S3_BUCKET: ${S3_BUCKET:-nafis-media}
+    ports:
+      - "127.0.0.1:${API_PORT:-4000}:4000"
+
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:

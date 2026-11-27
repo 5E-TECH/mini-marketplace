@@ -1,0 +1,21 @@
+// Ma'lumotlar modeli. To'liq model BE-02 kartasida quriladi.
+// Vaqtlar UTC da saqlanadi, narxlar butun son (so'm).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Do'kon sozlamalari: kontaktlar, yetkazish narxi, Meta Pixel, Telegram va h.k.
+// Har bir sozlama bitta kalit ostida JSON qiymat sifatida saqlanadi.
+model Setting {
+  key       String   @id @db.VarChar(100)
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("settings")
+}

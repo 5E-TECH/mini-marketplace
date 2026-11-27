@@ -27,7 +27,13 @@ Har bir qism o'z kartasi bilan quriladi; papka hali yo'q bo'lsa, u keyingi karta
 
 `dev`, `test` va `main` ga to'g'ridan-to'g'ri push qilinmaydi, hamma o'zgarish PR orqali kiradi.
 
-## Talablar
+## Ishga tushirish
 
-- Node.js 24 (`.nvmrc`), npm 11
-- Docker + Docker Compose (Mac'da Colima)
+Kerak: Node.js 24 (`.nvmrc`), Docker + Docker Compose (Mac'da Colima ham bo'ladi).
+
+```bash
+docker compose up -d --build
+curl localhost:4000/health
+```
+
+API, PostgreSQL, Redis va MinIO ko'tariladi. Batafsil va kundalik ish tartibi — [apps/api/README.md](apps/api/README.md).

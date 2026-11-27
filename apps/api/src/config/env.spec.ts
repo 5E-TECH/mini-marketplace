@@ -1,0 +1,58 @@
+import { EnvValidationError, validateEnv } from './env.js';
+
+const valid = {
+  DATABASE_URL: 'postgresql://nafis:nafis@localhost:5433/nafis',
+  REDIS_URL: 'redis://localhost:6380',
+  S3_ENDPOINT: 'http://localhost:9100',
+  S3_ACCESS_KEY: 'nafis',
+  S3_SECRET_KEY: 'nafis-secret',
+  S3_BUCKET: 'nafis-media',
+};
+
+describe('validateEnv', () => {
+  it("to'liq .env bilan standart qiymatlarni qo'yadi", () => {
+    const env = validateEnv(valid);
+    expect(env.PORT).toBe(4000);
+    expect(env.NODE_ENV).toBe('development');
+    expect(env.CORS_ORIGINS).toEqual([]);
+    expect(env.SWAGGER_ENABLED).toBeUndefined();
+  });
+
+  it("CORS_ORIGINS va SWAGGER_ENABLED ni o'qiydi", () => {
+    const env = validateEnv({ ...valid, CORS_ORIGINS: 'https://nafis.uz, https://admin.nafis.uz', SWAGGER_ENABLED: 'false' });
+    expect(env.CORS_ORIGINS).toEqual(['https://nafis.uz', 'https://admin.nafis.uz']);
+    expect(env.SWAGGER_ENABLED).toBe(false);
+  });
+
+  it('majburiy kalit yetishmasa, qaysi kalit ekanini aytadi (TC3)', () => {
+    const { DATABASE_URL: _omit, ...rest } = valid;
+    expect(() => validateEnv(rest)).toThrow(EnvValidationError);
+    try {
+      validateEnv(rest);
+    } catch (error) {
+      expect((error as EnvValidationError).problems).toEqual([expect.stringMatching(/^DATABASE_URL: majburiy/)]);
+      expect((error as Error).message).toContain('DATABASE_URL');
+    }
+  });
+
+  it("bo'sh qiymat berilmagan deb hisoblanadi (KEY=)", () => {
+    const env = validateEnv({ ...valid, SWAGGER_ENABLED: '', CORS_ORIGINS: '', PORT: ' ' });
+    expect(env.SWAGGER_ENABLED).toBeUndefined();
+    expect(env.CORS_ORIGINS).toEqual([]);
+    expect(env.PORT).toBe(4000);
+  });
+
+  it("bo'sh majburiy kalit — yetishmayapti deb aytiladi", () => {
+    expect(() => validateEnv({ ...valid, S3_BUCKET: '' })).toThrow(/S3_BUCKET: majburiy/);
+  });
+
+  it("bir nechta xatoni birdaniga ko'rsatadi", () => {
+    try {
+      validateEnv({ ...valid, REDIS_URL: 'not a url', S3_BUCKET: '  ', PORT: 'abc' });
+      expect.unreachable();
+    } catch (error) {
+      const keys = (error as EnvValidationError).problems.map((problem) => problem.split(':')[0]);
+      expect(keys.sort()).toEqual(['PORT', 'REDIS_URL', 'S3_BUCKET']);
+    }
+  });
+});
