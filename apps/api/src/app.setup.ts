@@ -1,0 +1,42 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { ConfigService } from '@nestjs/config';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import helmet from 'helmet';
+import { z } from 'zod';
+import { HttpExceptionFilter } from './common/http-exception.filter.js';
+import { requestIdMiddleware } from './common/request-id.js';
+import { createValidationPipe } from './common/validation.js';
+import type { Env } from './config/env.js';
+
+const DEV_ORIGINS = ['http://localhost:3000', 'http://localhost:5173'];
+
+/** main.ts va e2e testlar uchun umumiy sozlama — test ham aynan shu ilovani tekshiradi. */
+export function configureApp(app: NestExpressApplication) {
+  const config = app.get<ConfigService<Env, true>>(ConfigService);
+  const isProduction = config.get('NODE_ENV', { infer: true }) === 'production';
+  const origins = config.get('CORS_ORIGINS', { infer: true });
+
+  // Maydon xatolari o'zbekcha (masalan: «Juda kichik: kutilgan string >=1 belgi bo'lishi kerak»)
+  z.config(z.locales.uz());
+
+  app.set('trust proxy', 1);
+  app.use(requestIdMiddleware);
+  app.use(helmet());
+  app.enableCors({
+    origin: origins.length ? origins : isProduction ? false : DEV_ORIGINS,
+    credentials: true,
+  });
+  app.useBodyParser('json', { limit: '2mb' });
+  app.useGlobalPipes(createValidationPipe());
+  app.useGlobalFilters(new HttpExceptionFilter());
+  app.enableShutdownHooks();
+
+  if (config.get('SWAGGER_ENABLED', { infer: true }) ?? !isProduction) {
+    const document = new DocumentBuilder()
+      .setTitle('Nafis API')
+      .setDescription("Do'kon sayti va admin panel uchun API. Xatolar formati: `{ statusCode, code, message, fields?, path, requestId, timestamp }`.")
+      .setVersion('0.1')
+      .build();
+    SwaggerModule.setup('docs', app, () => SwaggerModule.createDocument(app, document));
+  }
+}

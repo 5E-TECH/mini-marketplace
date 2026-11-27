@@ -1,0 +1,76 @@
+import { z } from 'zod';
+
+const url = (example: string) =>
+  z
+    .string({ error: `majburiy, masalan: ${example}` })
+    .trim()
+    .min(1, `majburiy, masalan: ${example}`)
+    .pipe(z.url({ error: `URL formatida bo'lishi kerak, masalan: ${example}` }));
+
+const required = (example: string) =>
+  z
+    .string({ error: `majburiy, masalan: ${example}` })
+    .trim()
+    .min(1, `majburiy, masalan: ${example}`);
+
+const csv = z
+  .string()
+  .default('')
+  .transform((value) =>
+    value
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean),
+  );
+
+export const envSchema = z.object({
+  NODE_ENV: z
+    .enum(['development', 'test', 'production'])
+    .default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  LOG_LEVEL: z.enum(['debug', 'log', 'warn', 'error']).default('log'),
+  /** Vergul bilan ajratilgan, masalan: https://nafis.uz,https://admin.nafis.uz */
+  CORS_ORIGINS: csv,
+  /** Swagger (/docs). Bo'sh qolsa: productionda o'chiq, qolganida yoqiq. */
+  SWAGGER_ENABLED: z.stringbool().optional(),
+
+  DATABASE_URL: url('postgresql://nafis:nafis@localhost:5433/nafis'),
+  REDIS_URL: url('redis://localhost:6380'),
+
+  S3_ENDPOINT: url('http://localhost:9100'),
+  S3_REGION: z.string().trim().min(1).default('us-east-1'),
+  S3_ACCESS_KEY: required('nafis'),
+  S3_SECRET_KEY: required('nafis-secret'),
+  S3_BUCKET: required('nafis-media'),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+export class EnvValidationError extends Error {
+  constructor(readonly problems: string[]) {
+    super(
+      `Muhit o'zgaruvchilari noto'g'ri yoki yetishmaydi (.env.example ga qarang):\n` +
+        problems.map((problem) => `  - ${problem}`).join('\n'),
+    );
+    this.name = 'EnvValidationError';
+  }
+}
+
+/**
+ * `process.env` ni tekshiradi. Xato bo'lsa ilova ishga tushmaydi va
+ * qaysi kalit yetishmayotgani aniq yoziladi.
+ */
+export function validateEnv(raw: Record<string, unknown>): Env {
+  // `.env` dagi bo'sh qiymat (`KEY=`) berilmagan deb hisoblanadi — standart qiymat ishlaydi
+  const cleaned = Object.fromEntries(
+    Object.entries(raw).map(([key, value]) => [key, typeof value === 'string' && value.trim() === '' ? undefined : value]),
+  );
+  const result = envSchema.safeParse(cleaned);
+  if (result.success) return result.data;
+
+  const problems = result.error.issues.map((issue) => {
+    const key = issue.path.join('.') || '(umumiy)';
+    return `${key}: ${issue.message}`;
+  });
+  throw new EnvValidationError(problems);
+}

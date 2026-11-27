@@ -1,0 +1,57 @@
+name: API
+
+on:
+  pull_request:
+    paths: ["apps/api/**", "docker-compose.yml", ".github/workflows/api.yml"]
+  push:
+    branches: [dev]
+    paths: ["apps/api/**", "docker-compose.yml", ".github/workflows/api.yml"]
+
+concurrency:
+  group: api-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+      - name: Baza, Redis va MinIO
+        working-directory: .
+        run: |
+          docker compose up -d --wait postgres redis
+          docker compose up -d minio
+          for i in $(seq 1 30); do curl -sf localhost:9100/minio/health/live && break; sleep 1; done
+
+      - name: Migratsiya (ikki marta — ikkinchisi ham xatosiz o'tishi kerak)
+        run: |
+          cp .env.example .env
+          npm run db:migrate
+          npm run db:migrate
+
+      - run: npm run test:e2e
+
+      - name: Docker image yig'iladi
+        working-directory: .
+        run: docker compose build api

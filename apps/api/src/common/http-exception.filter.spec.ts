@@ -1,0 +1,71 @@
+import { ArgumentsHost, BadRequestException, HttpStatus, Logger, NotFoundException } from '@nestjs/common';
+import { vi } from 'vitest';
+import { AppException, ValidationException } from './errors.js';
+import { HttpExceptionFilter } from './http-exception.filter.js';
+
+function run(exception: unknown) {
+  const json = vi.fn((_body: Record<string, unknown>) => undefined);
+  const status = vi.fn((_code: number) => ({ json }));
+  const req = { method: 'GET', originalUrl: '/x', url: '/x', headers: {} };
+  const res = { status, headersSent: false };
+  const host = {
+    switchToHttp: () => ({ getRequest: () => req, getResponse: () => res }),
+  } as unknown as ArgumentsHost;
+  new HttpExceptionFilter().catch(exception, host);
+  return { status: status.mock.calls[0]?.[0], body: json.mock.calls[0]?.[0] as Record<string, any> };
+}
+
+describe('HttpExceptionFilter', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('maydon xatolarini kod va maydon nomi bilan qaytaradi', () => {
+    const { status, body } = run(new ValidationException([{ field: 'failTimes', message: 'Too big' }]));
+    expect(status).toBe(400);
+    expect(body).toMatchObject({
+      statusCode: 400,
+      code: 'VALIDATION_ERROR',
+      fields: [{ field: 'failTimes', message: 'Too big' }],
+      path: '/x',
+    });
+    expect(body.requestId).toBeTypeOf('string');
+    expect(body.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it("AppException o'z kodini va xabarini saqlaydi", () => {
+    const { body } = run(new AppException(HttpStatus.CONFLICT, 'SLUG_TAKEN', 'Bu havola band'));
+    expect(body).toMatchObject({ statusCode: 409, code: 'SLUG_TAKEN', message: 'Bu havola band' });
+    expect(body).not.toHaveProperty('fields');
+  });
+
+  it("Nest'ning inglizcha 404 matni o'rniga o'zbekcha standart xabar (TC4)", () => {
+    const { status, body } = run(new NotFoundException('Cannot GET /nope'));
+    expect(status).toBe(404);
+    expect(body).toMatchObject({ code: 'NOT_FOUND', message: 'Topilmadi' });
+    expect(JSON.stringify(body)).not.toContain('Cannot GET');
+  });
+
+  it("Nest o'ragan noto'g'ri JSON — 400 va tushunarli xabar", () => {
+    const cause = Object.assign(new SyntaxError('Unexpected token'), { status: 400, type: 'entity.parse.failed' });
+    const { status, body } = run(new BadRequestException('Unexpected token', { cause }));
+    expect(status).toBe(400);
+    expect(body).toMatchObject({ code: 'BAD_REQUEST', message: "So'rov tanasi to'g'ri JSON emas" });
+  });
+
+  it("noto'g'ri JSON — 400", () => {
+    const error = Object.assign(new SyntaxError('Unexpected token'), { status: 400, type: 'entity.parse.failed' });
+    const { status, body } = run(error);
+    expect(status).toBe(400);
+    expect(body).toMatchObject({ code: 'BAD_REQUEST', message: "So'rov tanasi to'g'ri JSON emas" });
+  });
+
+  it('kutilmagan xatoda stack trace mijozga chiqmaydi, lekin logga yoziladi', () => {
+    const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const { status, body } = run(new TypeError('secret internal detail'));
+    expect(status).toBe(500);
+    expect(body.code).toBe('INTERNAL_ERROR');
+    expect(JSON.stringify(body)).not.toContain('secret internal detail');
+    expect(JSON.stringify(body)).not.toContain('at ');
+    expect(log).toHaveBeenCalledOnce();
+    expect(log.mock.calls[0]?.[0]).toContain('secret internal detail');
+  });
+});
