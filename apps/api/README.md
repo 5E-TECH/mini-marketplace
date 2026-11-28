@@ -31,6 +31,7 @@ docker compose up -d postgres redis minio
 cp .env.example .env
 npm install
 npm run db:migrate
+npm run db:seed      # sinov ma'lumotlari: kategoriyalar, 50 mahsulot, aksiyalar, buyurtmalar, 2 admin
 npm run start:dev
 ```
 
@@ -47,10 +48,13 @@ Portlar boshqa dastur bilan to'qnashsa, repo ildizidagi `.env` da o'zgartiring (
 | `npm run lint` | Kod tekshiruvi (oxlint, ogohlantirish ham xato hisoblanadi) |
 | `npm run typecheck` | TypeScript tekshiruvi |
 | `npm test` | Unit testlar (tashqi xizmatlarsiz) |
-| `npm run test:e2e` | Haqiqiy baza, Redis va MinIO bilan testlar (avval `docker compose up -d postgres redis minio`) |
+| `npm run test:e2e` | Haqiqiy baza, Redis va MinIO bilan testlar (avval `docker compose up -d postgres redis minio`). Alohida `nafis_test` bazasida — ish bazasiga tegmaydi |
 | `npm run db:migrate` | Migratsiyalarni qo'llaydi (qayta ishga tushirilsa ham xavfsiz) |
 | `npm run db:migrate:dev -- --name <nom>` | Sxema o'zgargach yangi migratsiya yaratadi |
+| `npm run db:seed` | Sinov ma'lumotlari (baza bo'sh bo'lsa). `-- --reset` — tozalab qayta to'ldiradi |
 | `npm run db:studio` | Bazani brauzerda ko'rish |
+
+Ma'lumotlar modeli, qoidalar va indekslar: [docs/database.md](../../docs/database.md).
 
 ## Muhit o'zgaruvchilari
 
@@ -91,16 +95,18 @@ src/
   main.ts            ishga tushirish (avval muhit o'zgaruvchilari tekshiriladi)
   app.setup.ts       xavfsizlik sarlavhalari, CORS, validatsiya, xato filtri, Swagger
   config/env.ts      muhit o'zgaruvchilari sxemasi
-  common/            xato formati, request ID, validatsiya
-  prisma/            PrismaService (bitta ulanishlar havzasi)
+  common/            xato formati, request ID, validatsiya, Toshkent vaqti, uz/ru, slug, parol hash
+  prisma/            PrismaService (bitta ulanishlar havzasi); seed/ — sinov ma'lumotlari
   redis/             Redis klienti (kesh)
   storage/           S3/MinIO (bucket yo'q bo'lsa yaratiladi)
   queue/             BullMQ: umumiy sozlama va «system» navbati
   health/            GET /health, GET /health/live
   system/            sinov vazifasi (faqat development/staging; productionda 404)
 prisma/
-  schema.prisma      ma'lumotlar modeli
+  schema.prisma      ma'lumotlar modeli (docs/database.md)
   migrations/        migratsiyalar
+test/
+  database/          ma'lumotlar modeli testlari (cheklovlar, 5,000 mahsulotda tezlik, seed)
 ```
 
 ## Holat tekshiruvi

@@ -18,6 +18,7 @@ Har bir qism o'z kartasi bilan quriladi; papka hali yo'q bo'lsa, u keyingi karta
 - [docs/TZ.md](docs/TZ.md) — texnik topshiriq (doira, muddat, narx).
 - [docs/design/](docs/design/) — UI dizayn manbalari (54 ta ekran).
 - [docs/cards/](docs/cards/) — Trello kartalarining qabul mezonlari va test punktlari.
+- [docs/database.md](docs/database.md) — ma'lumotlar bazasi: jadvallar, qoidalar, indekslar, seed.
 
 ## Branchlar
 

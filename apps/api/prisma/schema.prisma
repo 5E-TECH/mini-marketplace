@@ -1,5 +1,10 @@
-// Ma'lumotlar modeli. To'liq model BE-02 kartasida quriladi.
-// Vaqtlar UTC da saqlanadi, narxlar butun son (so'm).
+// Nafis — ma'lumotlar modeli (BE-02). Batafsil: docs/database.md
+//
+// Umumiy qoidalar:
+// - Narxlar butun son, so'mda (Int). Tiyin yo'q.
+// - Vaqtlar `timestamptz` — bazada UTC, ekranda Toshkent vaqti (src/common/time.ts).
+// - Matnlar uz/ru alohida ustunlarda; `*Ru` bo'sh bo'lsa o'zbekchasi ko'rsatiladi (src/common/locale.ts).
+// - Prisma ko'rsata olmaydigan qoidalar (CHECK, trigger, pg_trgm) migratsiya SQL'ida yozilgan.
 
 generator client {
   provider = "prisma-client"
@@ -10,12 +15,634 @@ datasource db {
   provider = "postgresql"
 }
 
-// Do'kon sozlamalari: kontaktlar, yetkazish narxi, Meta Pixel, Telegram va h.k.
-// Har bir sozlama bitta kalit ostida JSON qiymat sifatida saqlanadi.
+// ───────────────────────────── Enumlar ─────────────────────────────
+
+enum ProductStatus {
+  DRAFT // qoralama — saytda yo'q
+  PUBLISHED // nashr etilgan
+  HIDDEN // yashirilgan — saytda 404, adminda bor
+
+  @@map("product_status")
+}
+
+enum DiscountType {
+  PERCENT // foiz: value = 1..99
+  AMOUNT // qat'iy summa: value so'mda
+  FIXED_PRICE // yangi narx: value so'mda
+
+  @@map("discount_type")
+}
+
+enum PromotionScope {
+  PRODUCTS // tanlangan mahsulotlar
+  CATEGORIES // tanlangan kategoriyalar (bolalari bilan)
+  ALL // butun do'kon
+
+  @@map("promotion_scope")
+}
+
+enum PromotionStatus {
+  SCHEDULED // rejalashtirilgan
+  ACTIVE // faol
+  ENDED // tugagan
+  DISABLED // admin o'chirgan
+
+  @@map("promotion_status")
+}
+
+enum OrderStatus {
+  NEW
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+
+  @@map("order_status")
+}
+
+enum OrderSource {
+  CART // savat orqali
+  ONE_CLICK // detail sahifadagi «Bir klikda buyurtma»
+  ORDER_PAGE // reklama uchun buyurtma sahifasi (/order/<slug>)
+
+  @@map("order_source")
+}
+
+enum DeliveryMethod {
+  PICKUP // olib ketish
+  COURIER // kuryer
+
+  @@map("delivery_method")
+}
+
+enum Locale {
+  uz
+  ru
+
+  @@map("locale")
+}
+
+enum AdminRole {
+  ADMIN // Administrator — hamma bo'limlar va sozlamalar
+  MANAGER // Menejer — mahsulot, aksiya, buyurtma
+
+  @@map("admin_role")
+}
+
+enum MediaStatus {
+  PENDING // yuklandi, siqilmoqda
+  READY
+  FAILED
+
+  @@map("media_status")
+}
+
+enum BannerTarget {
+  PROMOTION
+  CATEGORY
+  PRODUCT
+  URL
+
+  @@map("banner_target")
+}
+
+enum HomeBlockType {
+  BANNERS
+  PROMOTIONS
+  CATEGORIES
+  NEW_PRODUCTS
+  HIT_PRODUCTS
+
+  @@map("home_block_type")
+}
+
+enum PageStatus {
+  DRAFT
+  PUBLISHED
+
+  @@map("page_status")
+}
+
+enum AuditActorType {
+  ADMIN
+  SYSTEM // «Tizim»: aksiyaning o'zi yoqilishi va h.k.
+  GUEST // tizimga kirmagan: muvaffaqiyatsiz kirish urinishlari
+
+  @@map("audit_actor_type")
+}
+
+// ───────────────────────────── Katalog ─────────────────────────────
+
+/// 2 darajali kategoriya daraxti. Chuqurlik va «o'ziga ota» trigger va CHECK bilan cheklangan.
+model Category {
+  id        Int      @id @default(autoincrement())
+  parentId  Int?     @map("parent_id")
+  slug      String   @unique @db.VarChar(120)
+  nameUz    String   @map("name_uz") @db.VarChar(120)
+  nameRu    String?  @map("name_ru") @db.VarChar(120)
+  position  Int      @default(0)
+  isVisible Boolean  @default(true) @map("is_visible")
+  iconId    Int?     @map("icon_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  parent        Category?              @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children      Category[]             @relation("CategoryTree")
+  icon          Media?                 @relation(fields: [iconId], references: [id], onDelete: SetNull)
+  products      Product[]
+  slugRedirects CategorySlugRedirect[]
+  promotions    PromotionCategory[]
+  banners       Banner[]
+
+  @@index([parentId, position])
+  @@index([iconId])
+  @@map("categories")
+}
+
+/// Kategoriyaning eski sluglari — eski havola 301 bilan yangisiga o'tadi.
+model CategorySlugRedirect {
+  slug       String   @id @db.VarChar(120)
+  categoryId Int      @map("category_id")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([categoryId])
+  @@map("category_slug_redirects")
+}
+
+/// Mahsulot. Variantlar (rang/o'lcham) TZ bo'yicha qo'shimcha xizmat — bu modelda yo'q.
+model Product {
+  id                 Int           @id @default(autoincrement())
+  /// Artikul: katta harfda saqlanadi (CHECK), unikal
+  sku                String        @unique @db.VarChar(64)
+  slug               String        @unique @db.VarChar(200)
+  status             ProductStatus @default(DRAFT)
+  categoryId         Int?          @map("category_id")
+  nameUz             String        @map("name_uz") @db.VarChar(200)
+  nameRu             String?       @map("name_ru") @db.VarChar(200)
+  shortDescriptionUz String?       @map("short_description_uz") @db.VarChar(500)
+  shortDescriptionRu String?       @map("short_description_ru") @db.VarChar(500)
+  /// Muharrir (TipTap) hujjati, JSON
+  descriptionUz      Json?         @map("description_uz")
+  descriptionRu      Json?         @map("description_ru")
+  /// To'lov va yetkazish shartlari; null — sozlamalardagi umumiy matn ishlatiladi
+  deliveryTermsUz    Json?         @map("delivery_terms_uz")
+  deliveryTermsRu    Json?         @map("delivery_terms_ru")
+  brand              String?       @db.VarChar(100)
+  /// YouTube / Instagram Reels havolasi
+  videoUrl           String?       @map("video_url") @db.VarChar(500)
+
+  /// Asosiy narx, so'm
+  price             Int
+  /// Tannarx — faqat adminda, ochiq API javobiga chiqmaydi
+  costPrice         Int?      @map("cost_price")
+  /// Faol aksiya narxi (aksiyalar vazifasi yozadi); null — chegirma yo'q
+  salePrice         Int?      @map("sale_price")
+  /// Saytdagi narx = COALESCE(sale_price, price). Trigger to'ldiradi — qo'lda yozilmaydi
+  effectivePrice    Int       @default(0) @map("effective_price")
+  activePromotionId Int?      @map("active_promotion_id")
+  saleEndsAt        DateTime? @map("sale_ends_at") @db.Timestamptz(3)
+
+  stock         Int     @default(0)
+  /// «Buyurtma asosida»: qoldiq 0 bo'lsa ham buyurtma qabul qilinadi
+  isMadeToOrder Boolean @default(false) @map("is_made_to_order")
+  isNew         Boolean @default(false) @map("is_new")
+  isHit         Boolean @default(false) @map("is_hit")
+
+  seoTitleUz       String? @map("seo_title_uz") @db.VarChar(200)
+  seoTitleRu       String? @map("seo_title_ru") @db.VarChar(200)
+  seoDescriptionUz String? @map("seo_description_uz") @db.VarChar(500)
+  seoDescriptionRu String? @map("seo_description_ru") @db.VarChar(500)
+
+  /// «Ommabop» saralash uchun hisoblagichlar
+  viewCount  Int    @default(0) @map("view_count")
+  orderCount Int    @default(0) @map("order_count")
+  /// Qidiruv matni (artikul + nomlar + brend, kichik harf, apostroflar bir xil). Trigger to'ldiradi
+  searchText String @default("") @map("search_text")
+
+  /// Avtosaqlangan forma (nashr etilgan ma'lumotga tegmaydi)
+  draft        Json?     @map("draft")
+  draftSavedAt DateTime? @map("draft_saved_at") @db.Timestamptz(3)
+  /// Ikki admin bir vaqtda saqlasa — optimistik qulf
+  version      Int       @default(1)
+
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  category        Category?              @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  activePromotion Promotion?             @relation("ProductActivePromotion", fields: [activePromotionId], references: [id], onDelete: SetNull)
+  images          ProductImage[]
+  attributes      ProductAttribute[]
+  slugRedirects   ProductSlugRedirect[]
+  promotions      PromotionProduct[]
+  orderItems      OrderItem[]
+  templateUsages  ProductTemplateUsage[]
+  banners         Banner[]
+
+  // Katalog: kategoriya + narx filtri va narx bo'yicha saralash
+  @@index([status, categoryId, effectivePrice])
+  // Katalog: «yangi» saralash, bosh sahifa bloklari, Meta feed
+  @@index([status, publishedAt(sort: Desc)])
+  // Katalog: «ommabop» saralash
+  @@index([status, orderCount(sort: Desc), viewCount(sort: Desc)])
+  @@index([categoryId])
+  @@index([activePromotionId])
+  // Qidiruv: nom va artikul bo'yicha qisman moslik (pg_trgm)
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "products_search_text_trgm_idx")
+  @@map("products")
+}
+
+/// Mahsulotning eski sluglari — reklama havolalari buzilmasligi uchun.
+model ProductSlugRedirect {
+  slug      String   @id @db.VarChar(200)
+  productId Int      @map("product_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@map("product_slug_redirects")
+}
+
+/// Mahsulot rasmlari: 10 tagacha, position 0 — asosiy rasm.
+model ProductImage {
+  id        Int     @id @default(autoincrement())
+  productId Int     @map("product_id")
+  mediaId   Int     @map("media_id")
+  position  Int
+  altUz     String? @map("alt_uz") @db.VarChar(200)
+  altRu     String? @map("alt_ru") @db.VarChar(200)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  media   Media   @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@unique([productId, position])
+  @@index([mediaId])
+  @@map("product_images")
+}
+
+/// Xususiyatlar jadvali: «Material — Paxta».
+model ProductAttribute {
+  id        Int     @id @default(autoincrement())
+  productId Int     @map("product_id")
+  position  Int     @default(0)
+  nameUz    String  @map("name_uz") @db.VarChar(100)
+  nameRu    String? @map("name_ru") @db.VarChar(100)
+  valueUz   String  @map("value_uz") @db.VarChar(300)
+  valueRu   String? @map("value_ru") @db.VarChar(300)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, position])
+  @@map("product_attributes")
+}
+
+/// Yuklangan fayl. Asl fayl S3 da `storage_key` ostida, siqilgan variantlar `variants` da (BE-06).
+model Media {
+  id           Int         @id @default(autoincrement())
+  storageKey   String      @unique @map("storage_key") @db.VarChar(300)
+  originalName String?     @map("original_name") @db.VarChar(255)
+  mimeType     String      @map("mime_type") @db.VarChar(100)
+  sizeBytes    Int         @map("size_bytes")
+  width        Int?
+  height       Int?
+  status       MediaStatus @default(PENDING)
+  /// [{ format: "webp" | "avif", width, key, sizeBytes }], OG-rasm ham shu yerda
+  variants     Json        @default("[]")
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  productImages       ProductImage[]
+  categoryIcons       Category[]
+  bannerDesktopImages Banner[]       @relation("BannerDesktopImage")
+  bannerMobileImages  Banner[]       @relation("BannerMobileImage")
+
+  @@index([status])
+  @@map("media")
+}
+
+// ───────────────────────────── Aksiyalar ─────────────────────────────
+
+/// Muddatli chegirma. Vaqtlar UTC da; admin Toshkent vaqtida kiritadi.
+model Promotion {
+  id         Int             @id @default(autoincrement())
+  nameUz     String          @map("name_uz") @db.VarChar(120)
+  nameRu     String?         @map("name_ru") @db.VarChar(120)
+  type       DiscountType
+  /// PERCENT: 1..99; AMOUNT va FIXED_PRICE: so'm
+  value      Int
+  /// Natija shu songacha yaxlitlanadi: 1 (yaxlitlamaslik), 1000 yoki 10000
+  rounding   Int             @default(1000)
+  scope      PromotionScope
+  status     PromotionStatus @default(SCHEDULED)
+  startsAt   DateTime        @map("starts_at") @db.Timestamptz(3)
+  endsAt     DateTime        @map("ends_at") @db.Timestamptz(3)
+  showTimer  Boolean         @default(true) @map("show_timer")
+  showOnHome Boolean         @default(true) @map("show_on_home")
+  disabledAt DateTime?       @map("disabled_at") @db.Timestamptz(3)
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  products        PromotionProduct[]
+  categories      PromotionCategory[]
+  appliedProducts Product[]           @relation("ProductActivePromotion")
+  orderItems      OrderItem[]
+  banners         Banner[]
+
+  // Aksiyalar vazifasi: vaqti kelganlarni yoqish va o'chirish
+  @@index([status, startsAt])
+  @@index([status, endsAt])
+  @@map("promotions")
+}
+
+model PromotionProduct {
+  promotionId Int @map("promotion_id")
+  productId   Int @map("product_id")
+
+  promotion Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([promotionId, productId])
+  @@index([productId])
+  @@map("promotion_products")
+}
+
+model PromotionCategory {
+  promotionId Int @map("promotion_id")
+  categoryId  Int @map("category_id")
+
+  promotion Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  category  Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([promotionId, categoryId])
+  @@index([categoryId])
+  @@map("promotion_categories")
+}
+
+// ───────────────────────────── Buyurtmalar ─────────────────────────────
+
+/// Buyurtma. `id` — mijozga ko'rsatiladigan raqam (1001 dan boshlanadi).
+model Order {
+  id             Int             @id @default(autoincrement())
+  status         OrderStatus     @default(NEW)
+  source         OrderSource
+  locale         Locale          @default(uz)
+  customerName   String          @map("customer_name") @db.VarChar(100)
+  /// +998XXXXXXXXX ko'rinishida (CHECK)
+  customerPhone  String          @map("customer_phone") @db.VarChar(13)
+  /// null — usul menejer bilan kelishiladi (buyurtma sahifasi, bir klikda)
+  deliveryMethod DeliveryMethod? @map("delivery_method")
+  address        String?         @db.VarChar(500)
+  comment        String?         @db.VarChar(1000)
+  /// Admin uchun ichki izoh
+  adminNote      String?         @map("admin_note") @db.VarChar(2000)
+
+  /// Summalar so'mda: total = subtotal + COALESCE(delivery_fee, 0) (CHECK)
+  subtotal    Int
+  /// null — yetkazish narxi menejer bilan kelishiladi
+  deliveryFee Int? @map("delivery_fee")
+  total       Int
+
+  // Reklama manbasi (META-05). Uzun qiymatlar API'da kesib saqlanadi
+  utmSource   String? @map("utm_source") @db.VarChar(255)
+  utmMedium   String? @map("utm_medium") @db.VarChar(255)
+  utmCampaign String? @map("utm_campaign") @db.VarChar(255)
+  utmContent  String? @map("utm_content") @db.VarChar(255)
+  utmTerm     String? @map("utm_term") @db.VarChar(255)
+  fbclid      String? @db.VarChar(500)
+  landingPath String? @map("landing_path") @db.VarChar(500)
+  referrer    String? @db.VarChar(500)
+
+  /// Takroriy yuborishdan himoya: bir xil kalit — bitta buyurtma
+  idempotencyKey   String?   @unique @map("idempotency_key") @db.VarChar(100)
+  /// Rahmat sahifasi shu belgi bilan ochiladi (raqam bilan begona buyurtmani ko'rib bo'lmaydi)
+  publicToken      String    @unique @default(dbgenerated("gen_random_uuid()")) @map("public_token") @db.Uuid
+  /// Meta Purchase hodisasining event_id si (Pixel + Conversions API dedup)
+  metaEventId      String    @default(dbgenerated("gen_random_uuid()")) @map("meta_event_id") @db.Uuid
+  /// Rahmat sahifasi birinchi marta ochilgan vaqt — Purchase qayta yuborilmaydi
+  thankYouViewedAt DateTime? @map("thank_you_viewed_at") @db.Timestamptz(3)
+  telegramSentAt   DateTime? @map("telegram_sent_at") @db.Timestamptz(3)
+  clientIp         String?   @map("client_ip") @db.VarChar(45)
+  userAgent        String?   @map("user_agent") @db.VarChar(500)
+
+  confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(3)
+  shippedAt   DateTime? @map("shipped_at") @db.Timestamptz(3)
+  deliveredAt DateTime? @map("delivered_at") @db.Timestamptz(3)
+  cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  items OrderItem[]
+
+  // Admin ro'yxati: holat filtri + sana bo'yicha
+  @@index([status, createdAt(sort: Desc)])
+  // Dashboard va eksport: davr bo'yicha
+  @@index([createdAt])
+  // Dashboard: manba bo'yicha
+  @@index([utmSource, createdAt])
+  // Bir telefondan qisqa vaqtda takroriy buyurtma tekshiruvi
+  @@index([customerPhone, createdAt])
+  @@map("orders")
+}
+
+/// Buyurtma qatori. Nom, artikul va narx buyurtma paytidagi holatida saqlanadi —
+/// mahsulot o'zgarsa yoki o'chirilsa ham buyurtma tarixi buzilmaydi.
+model OrderItem {
+  id          Int    @id @default(autoincrement())
+  orderId     Int    @map("order_id")
+  /// Mahsulot o'chirilsa null bo'ladi, qolgan maydonlar saqlanadi
+  productId   Int?   @map("product_id")
+  promotionId Int?   @map("promotion_id")
+  sku         String @db.VarChar(64)
+  productName String @map("product_name") @db.VarChar(200)
+  /// Chegirmasiz narx (buyurtma paytida)
+  basePrice   Int    @map("base_price")
+  /// Sotilgan narx (chegirma bilan), server hisoblaydi
+  unitPrice   Int    @map("unit_price")
+  quantity    Int
+  /// unit_price × quantity (CHECK)
+  lineTotal   Int    @map("line_total")
+
+  order     Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product?   @relation(fields: [productId], references: [id], onDelete: SetNull)
+  promotion Promotion? @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([productId])
+  @@index([promotionId])
+  @@map("order_items")
+}
+
+// ───────────────────────────── Kontent ─────────────────────────────
+
+/// Bosh sahifa slayderi banneri.
+model Banner {
+  id              Int          @id @default(autoincrement())
+  titleUz         String       @map("title_uz") @db.VarChar(150)
+  titleRu         String?      @map("title_ru") @db.VarChar(150)
+  buttonTextUz    String?      @map("button_text_uz") @db.VarChar(50)
+  buttonTextRu    String?      @map("button_text_ru") @db.VarChar(50)
+  targetType      BannerTarget @map("target_type")
+  promotionId     Int?         @map("promotion_id")
+  categoryId      Int?         @map("category_id")
+  productId       Int?         @map("product_id")
+  /// targetType = URL bo'lsa: faqat https:// yoki / bilan boshlanadi (CHECK)
+  url             String?      @db.VarChar(500)
+  /// 1440×560
+  desktopImageId  Int          @map("desktop_image_id")
+  /// 750×560
+  mobileImageId   Int?         @map("mobile_image_id")
+  backgroundColor String?      @map("background_color") @db.VarChar(7)
+  position        Int          @default(0)
+  isActive        Boolean      @default(true) @map("is_active")
+  startsAt        DateTime?    @map("starts_at") @db.Timestamptz(3)
+  endsAt          DateTime?    @map("ends_at") @db.Timestamptz(3)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  promotion    Promotion? @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+  category     Category?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  product      Product?   @relation(fields: [productId], references: [id], onDelete: SetNull)
+  desktopImage Media      @relation("BannerDesktopImage", fields: [desktopImageId], references: [id], onDelete: Restrict)
+  mobileImage  Media?     @relation("BannerMobileImage", fields: [mobileImageId], references: [id], onDelete: Restrict)
+
+  @@index([isActive, position])
+  @@index([promotionId])
+  @@index([categoryId])
+  @@index([productId])
+  @@index([desktopImageId])
+  @@index([mobileImageId])
+  @@map("banners")
+}
+
+/// Bosh sahifa bloklari va ularning tartibi.
+model HomeBlock {
+  id        Int           @id @default(autoincrement())
+  type      HomeBlockType @unique
+  position  Int           @default(0)
+  isVisible Boolean       @default(true) @map("is_visible")
+  titleUz   String?       @map("title_uz") @db.VarChar(120)
+  titleRu   String?       @map("title_ru") @db.VarChar(120)
+  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("home_blocks")
+}
+
+/// Statik sahifa: Biz haqimizda, Yetkazib berish va to'lov, Aloqa, oferta, maxfiylik.
+model Page {
+  id               Int        @id @default(autoincrement())
+  slug             String     @unique @db.VarChar(120)
+  titleUz          String     @map("title_uz") @db.VarChar(200)
+  titleRu          String?    @map("title_ru") @db.VarChar(200)
+  /// Muharrir (TipTap) hujjati
+  contentUz        Json?      @map("content_uz")
+  contentRu        Json?      @map("content_ru")
+  status           PageStatus @default(DRAFT)
+  showInFooter     Boolean    @default(true) @map("show_in_footer")
+  position         Int        @default(0)
+  seoTitleUz       String?    @map("seo_title_uz") @db.VarChar(200)
+  seoTitleRu       String?    @map("seo_title_ru") @db.VarChar(200)
+  seoDescriptionUz String?    @map("seo_description_uz") @db.VarChar(500)
+  seoDescriptionRu String?    @map("seo_description_ru") @db.VarChar(500)
+  draft            Json?
+  draftSavedAt     DateTime?  @map("draft_saved_at") @db.Timestamptz(3)
+  version          Int        @default(1)
+  publishedAt      DateTime?  @map("published_at") @db.Timestamptz(3)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, position])
+  @@map("pages")
+}
+
+/// Muharrir shablonlari. `isShared` — umumiy blok: o'zgarsa, qo'yilgan hamma mahsulotda yangilanadi.
+model EditorTemplate {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(100)
+  contentUz Json     @map("content_uz")
+  contentRu Json?    @map("content_ru")
+  isShared  Boolean  @default(false) @map("is_shared")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  usages ProductTemplateUsage[]
+
+  @@map("editor_templates")
+}
+
+/// Umumiy blok qaysi mahsulotlarda ishlatilgani (o'chirishdan oldin soni ko'rsatiladi).
+model ProductTemplateUsage {
+  productId  Int @map("product_id")
+  templateId Int @map("template_id")
+
+  product  Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  template EditorTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@id([productId, templateId])
+  @@index([templateId])
+  @@map("product_template_usages")
+}
+
+// ───────────────────────────── Tizim ─────────────────────────────
+
+/// Do'kon sozlamalari: kontaktlar, yetkazish narxlari, Meta Pixel, Telegram va h.k.
+/// Har bir sozlama bitta kalit ostida JSON qiymat. Tokenlar shifrlangan holda yoziladi (BE-12).
 model Setting {
   key       String   @id @db.VarChar(100)
   value     Json
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("settings")
+}
+
+/// Admin panel foydalanuvchisi. Rollar qat'iy ikkita (TZ 6-bo'lim) — `AdminRole` enumi.
+/// O'chirish — `deleted_at` (jurnal yozuvlari nomi bilan saqlanib qolishi uchun).
+model AdminUser {
+  id                Int       @id @default(autoincrement())
+  /// Kichik harfda (CHECK)
+  login             String    @unique @db.VarChar(50)
+  /// Argon2id, PHC formatida (src/common/password.ts)
+  passwordHash      String    @map("password_hash") @db.VarChar(255)
+  fullName          String    @map("full_name") @db.VarChar(100)
+  role              AdminRole
+  isActive          Boolean   @default(true) @map("is_active")
+  /// Parol tiklash kodi shu Telegram chatga yuboriladi
+  telegramChatId    String?   @map("telegram_chat_id") @db.VarChar(32)
+  lastLoginAt       DateTime? @map("last_login_at") @db.Timestamptz(3)
+  passwordChangedAt DateTime? @map("password_changed_at") @db.Timestamptz(3)
+  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  auditLogs AuditLog[]
+
+  @@map("admin_users")
+}
+
+/// Harakatlar jurnali. Yozuvni o'zgartirish va o'chirish bazada taqiqlangan (trigger).
+model AuditLog {
+  id          Int            @id @default(autoincrement())
+  actorType   AuditActorType @map("actor_type")
+  actorId     Int?           @map("actor_id")
+  /// Yozilgan paytdagi ism — admin keyin o'chirilsa ham saqlanadi; tizim uchun «Tizim»
+  actorName   String         @map("actor_name") @db.VarChar(100)
+  /// Masalan: product.update, order.status, auth.login_failed
+  action      String         @db.VarChar(60)
+  entityType  String?        @map("entity_type") @db.VarChar(40)
+  entityId    String?        @map("entity_id") @db.VarChar(40)
+  entityLabel String?        @map("entity_label") @db.VarChar(200)
+  /// { maydon: { old, new } }. Parol va token qiymatlari yozilmaydi
+  changes     Json?
+  ip          String?        @db.VarChar(45)
+  userAgent   String?        @map("user_agent") @db.VarChar(500)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor AdminUser? @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+  @@index([action, createdAt])
+  @@map("audit_logs")
 }
