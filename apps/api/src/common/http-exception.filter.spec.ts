@@ -7,12 +7,17 @@ function run(exception: unknown) {
   const json = vi.fn((_body: Record<string, unknown>) => undefined);
   const status = vi.fn((_code: number) => ({ json }));
   const req = { method: 'GET', originalUrl: '/x', url: '/x', headers: {} };
-  const res = { status, headersSent: false };
+  const setHeader = vi.fn((_name: string, _value: string) => undefined);
+  const res = { status, setHeader, headersSent: false };
   const host = {
     switchToHttp: () => ({ getRequest: () => req, getResponse: () => res }),
   } as unknown as ArgumentsHost;
   new HttpExceptionFilter().catch(exception, host);
-  return { status: status.mock.calls[0]?.[0], body: json.mock.calls[0]?.[0] as Record<string, any> };
+  return {
+    status: status.mock.calls[0]?.[0],
+    body: json.mock.calls[0]?.[0] as Record<string, any>,
+    headers: Object.fromEntries(setHeader.mock.calls),
+  };
 }
 
 describe('HttpExceptionFilter', () => {
@@ -35,6 +40,15 @@ describe('HttpExceptionFilter', () => {
     const { body } = run(new AppException(HttpStatus.CONFLICT, 'SLUG_TAKEN', 'Bu havola band'));
     expect(body).toMatchObject({ statusCode: 409, code: 'SLUG_TAKEN', message: 'Bu havola band' });
     expect(body).not.toHaveProperty('fields');
+  });
+
+  it('details qaytadi, retryAfterSeconds bo‘lsa Retry-After sarlavhasi qo‘yiladi', () => {
+    const { status, body, headers } = run(
+      new AppException(HttpStatus.TOO_MANY_REQUESTS, 'LOGIN_LOCKED', 'Bloklangan', undefined, { retryAfterSeconds: 899.2 }),
+    );
+    expect(status).toBe(429);
+    expect(body.details).toEqual({ retryAfterSeconds: 899.2 });
+    expect(headers).toEqual({ 'Retry-After': '900' });
   });
 
   it("Nest'ning inglizcha 404 matni o'rniga o'zbekcha standart xabar (TC4)", () => {

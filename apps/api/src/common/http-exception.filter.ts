@@ -31,6 +31,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     if (res.headersSent) return;
+    const retryAfter = body.details?.retryAfterSeconds;
+    if (typeof retryAfter === 'number') res.setHeader('Retry-After', String(Math.ceil(retryAfter)));
     res.status(body.statusCode).json(body);
   }
 
@@ -47,6 +49,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
         code: exception.code,
         message: exception.message,
         ...(exception.fields?.length ? { fields: exception.fields } : {}),
+        ...(exception.details ? { details: exception.details } : {}),
         ...base,
       };
     }

@@ -8,6 +8,8 @@ export interface ErrorBody {
   message: string;
   /** Faqat ma'lumot tekshiruvi xatolarida: qaysi maydon va nima noto'g'ri. */
   fields?: FieldError[];
+  /** Qo'shimcha ma'lumot, masalan `{ retryAfterSeconds: 32 }` yoki `{ remainingAttempts: 4 }` */
+  details?: Record<string, unknown>;
   path: string;
   requestId: string;
   timestamp: string;
@@ -60,8 +62,9 @@ export class AppException extends HttpException {
     readonly code: ErrorCode,
     message: string,
     readonly fields?: FieldError[],
+    readonly details?: Record<string, unknown>,
   ) {
-    super({ code, message, fields }, status);
+    super({ code, message, fields, details }, status);
   }
 }
 

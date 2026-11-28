@@ -14,6 +14,14 @@ export function toTestDatabaseUrl(url: string | undefined): string {
   return parsed.toString();
 }
 
+/** Testlar Redis'ning alohida bazasida (`/1`) — ish kalitlari va navbatlariga tegilmaydi. */
+export function toTestRedisUrl(url: string | undefined): string {
+  if (!url) throw new Error('REDIS_URL berilmagan (.env.example ga qarang)');
+  const parsed = new URL(url);
+  parsed.pathname = '/1';
+  return parsed.toString();
+}
+
 export function assertTestDatabase(url: string | undefined): string {
   const name = url ? new URL(url).pathname.slice(1) : '';
   if (!name.endsWith('_test')) {
