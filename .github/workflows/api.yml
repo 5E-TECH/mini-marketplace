@@ -50,6 +50,11 @@ jobs:
           npm run db:migrate
           npm run db:migrate
 
+      - name: Seed (ikki marta — ikkinchisi hech narsa qo'shmasligi kerak)
+        run: |
+          npm run db:seed
+          npm run db:seed
+
       - run: npm run test:e2e
 
       - name: Docker image yig'iladi

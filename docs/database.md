@@ -1,0 +1,148 @@
+# Ma'lumotlar bazasi (BE-02)
+
+PostgreSQL 17, Prisma 7. Sxema: [apps/api/prisma/schema.prisma](../apps/api/prisma/schema.prisma), migratsiyalar: [apps/api/prisma/migrations](../apps/api/prisma/migrations).
+
+## Umumiy qoidalar
+
+| Qoida | Qanday ta'minlangan |
+| --- | --- |
+| Narx butun son, so'mda | Hamma pul ustunlari `integer` (tiyin yo'q). Manfiy narx, qoldiq, summa — `CHECK` bilan rad |
+| Vaqt UTC da | Hamma vaqt ustunlari `timestamptz(3)`. Admin Toshkent vaqtida kiritadi va ko'radi: `fromTashkentTime()`, `formatTashkent()` ([src/common/time.ts](../apps/api/src/common/time.ts)). Toshkentda yozgi vaqt yo'q (UTC+5) |
+| uz/ru alohida | Har bir matn ikki ustunda: `name_uz` (majburiy) va `name_ru` (ixtiyoriy). Ruschasi bo'sh bo'lsa o'zbekchasi ko'rsatiladi: `localized()` ([src/common/locale.ts](../apps/api/src/common/locale.ts)) |
+| Muharrir matni | TipTap hujjati `jsonb` ustunda (`description_uz`, `content_uz` ...). HTML'ni tozalash va chiqarish — BE-13 |
+| Slug | Kichik lotin harflari, raqam, tire (`CHECK`). Nomdan: `slugify()` ([src/common/slug.ts](../apps/api/src/common/slug.ts)). Eski sluglar alohida jadvalda — 301 yo'naltirish uchun |
+| Artikul | Unikal, katta harfda saqlanadi (`CHECK`), API kiritilganini katta harfga o'tkazadi |
+| Buyurtma tarixi | Buyurtma qatorida nom, artikul va narx buyurtma paytidagi holatida saqlanadi. Mahsulot o'chirilsa `product_id` → `NULL`, qolgani joyida |
+| Jurnal o'zgarmaydi | `audit_logs` ga faqat qo'shiladi: `UPDATE`/`DELETE` trigger bilan taqiqlangan. Adminlar shuning uchun `deleted_at` bilan o'chiriladi |
+
+## Jadvallar
+
+```mermaid
+erDiagram
+  categories ||--o{ categories : "ota → bola (2 daraja)"
+  categories ||--o{ products : ""
+  categories ||--o{ category_slug_redirects : "eski sluglar"
+  products ||--o{ product_images : "10 tagacha"
+  products ||--o{ product_attributes : "xususiyatlar"
+  products ||--o{ product_slug_redirects : "eski sluglar"
+  media ||--o{ product_images : ""
+  media ||--o{ banners : "desktop / mobil"
+  media |o--o{ categories : "ikonka"
+  promotions ||--o{ promotion_products : ""
+  promotions ||--o{ promotion_categories : ""
+  products ||--o{ promotion_products : ""
+  categories ||--o{ promotion_categories : ""
+  promotions |o--o{ products : "faol aksiya"
+  orders ||--|{ order_items : ""
+  products |o--o{ order_items : "o'chirilsa NULL"
+  promotions |o--o{ order_items : ""
+  editor_templates ||--o{ product_template_usages : ""
+  products ||--o{ product_template_usages : ""
+  admin_users |o--o{ audit_logs : ""
+```
+
+### Katalog
+
+| Jadval | Nima saqlanadi |
+| --- | --- |
+| `categories` | 2 darajali daraxt: `parent_id`, uz/ru nom, slug, tartib (`position`), ikonka (`icon_id` → `media`), ko'rinish |
+| `category_slug_redirects` | Kategoriyaning eski sluglari |
+| `products` | uz/ru nom, qisqa va to'liq tavsif (TipTap JSON), alohida to'lov/yetkazish matni (bo'sh bo'lsa — sozlamalardagi umumiy), brend, video havolasi, narx, tannarx, artikul, qoldiq, «Buyurtma asosida», «Yangi»/«Xit», SEO, holat (qoralama / nashr / yashirin), avtosaqlangan qoralama (`draft`), `version` (ikki admin bir vaqtda saqlasa) |
+| `product_slug_redirects` | Mahsulotning eski sluglari — ishlayotgan reklama havolalari buzilmaydi |
+| `product_images` | Mahsulot rasmlari, `position` 0–9 (0 — asosiy), uz/ru alt-matn |
+| `product_attributes` | Xususiyatlar jadvali: «Material — Paxta», uz/ru |
+| `media` | Yuklangan fayl: S3 kaliti, turi, hajmi, o'lchami, siqilgan variantlar (`variants` JSON) — BE-06 to'ldiradi |
+
+Mahsulotdagi hisoblangan ustunlar (trigger to'ldiradi, qo'lda yozilmaydi):
+
+- `effective_price` = `COALESCE(sale_price, price)` — saytdagi narx; katalog filtri va saralashi shu ustun bo'yicha.
+- `search_text` — artikul + uz/ru nom + brend, kichik harfda, `oʻ`/`o‘`/`o’` bitta apostrofga keltirilgan. Qidiruv shu ustun bo'yicha (`pg_trgm`).
+
+`sale_price`, `active_promotion_id`, `sale_ends_at` — faol aksiya natijasi; ularni aksiyalar vazifasi yozadi (BE-08). Tannarx (`cost_price`) ochiq API javobiga chiqmaydi (BE-05).
+
+### Aksiyalar
+
+| Jadval | Nima saqlanadi |
+| --- | --- |
+| `promotions` | Nom (uz/ru), tur (foiz / qat'iy summa / yangi narx), qiymat, yaxlitlash (1, 1 000 yoki 10 000 so'm), qamrov (mahsulotlar / kategoriyalar / hammasi), boshlanish va tugash (UTC), holat (rejalashtirilgan / faol / tugagan / o'chirilgan), taymer va bosh sahifada ko'rsatish |
+| `promotion_products` | Aksiya — mahsulot |
+| `promotion_categories` | Aksiya — kategoriya (bolalari bilan birga qo'llanadi) |
+
+Cheklovlar: qiymat > 0, foiz < 100, tugash > boshlanish.
+
+### Buyurtmalar
+
+| Jadval | Nima saqlanadi |
+| --- | --- |
+| `orders` | Raqam (`id`, 1001 dan), holat (Yangi → Tasdiqlandi → Yuborildi → Yetkazildi / Bekor), manba (savat / bir klikda / buyurtma sahifasi), til, mijoz ismi va telefoni (`+998XXXXXXXXX`), yetkazish usuli va manzil, izoh, summalar, UTM (5 ta) va `fbclid`, kirish sahifasi, takroriy yuborishdan himoya (`idempotency_key`), rahmat sahifasi tokeni (`public_token`), Meta `event_id`, Telegram'ga yuborilgan vaqt, holat vaqtlari |
+| `order_items` | Buyurtma paytidagi artikul, nom, asosiy narx, sotilgan narx, miqdor, qator jami; qaysi aksiya bilan sotilgani |
+
+Cheklovlar: `total = subtotal + delivery_fee`, `line_total = unit_price × quantity`, kuryer tanlansa manzil majburiy, telefon formati.
+
+### Kontent
+
+| Jadval | Nima saqlanadi |
+| --- | --- |
+| `banners` | Slayder banneri: uz/ru sarlavha va tugma matni, qayerga olib borishi (aksiya / kategoriya / mahsulot / havola), desktop (1440×560) va mobil (750×560) rasm, fon rangi, tartib, muddat. Havola faqat `https://` yoki `/` bilan (`javascript:` rad) |
+| `home_blocks` | Bosh sahifa bloklari (bannerlar, aksiyalar, kategoriyalar, yangi, xit) va tartibi |
+| `pages` | Statik sahifalar: slug, uz/ru sarlavha va matn (TipTap JSON), qoralama/nashr, footerda ko'rsatish, SEO |
+| `editor_templates` | Muharrir shablonlari; `is_shared` — umumiy blok (o'zgarsa hamma joyda yangilanadi) |
+| `product_template_usages` | Umumiy blok qaysi mahsulotlarda ishlatilgani |
+
+### Tizim
+
+| Jadval | Nima saqlanadi |
+| --- | --- |
+| `settings` | Kalit → JSON: `shop` (kontaktlar), `delivery` (narxlar), `deliveryTerms` (umumiy to'lov/yetkazish matni), `announcement` (yuqori e'lon satri), `meta` (Pixel, CAPI tokeni), `telegram`, `inventory` (kam qoldiq chegarasi) |
+| `admin_users` | Login (kichik harf), parol hash'i (Argon2id), ism, rol, faol/o'chirilgan, parol tiklash uchun Telegram chat ID |
+| `audit_logs` | Kim (admin / tizim / kirmagan), qachon, nima (`action`), qaysi obyekt, eski va yangi qiymat (`changes`), IP |
+
+Rollar qat'iy ikkita (TZ 6-bo'lim), shuning uchun alohida jadval emas — `admin_role` enumi: `ADMIN` (Administrator) va `MANAGER` (Menejer). Har bir endpointdagi ruxsat — BE-03.
+
+Keyingi kartalar o'z jadvallarini qo'shadi: sessiyalar va parol tiklash kodlari (BE-03), statistika va reklama havolalari (BE-14, ADM-12), mashhur qidiruvlar (BE-15).
+
+## Indekslar
+
+| Indeks | Qaysi so'rov uchun |
+| --- | --- |
+| `products (status, category_id, effective_price)` | Katalog: kategoriya + narx oralig'i, arzon/qimmat saralash |
+| `products (status, published_at DESC)` | «Yangi» saralash, bosh sahifa, Meta feed |
+| `products (status, order_count DESC, view_count DESC)` | «Ommabop» saralash |
+| `products USING gin (search_text gin_trgm_ops)` | Nom va artikul bo'yicha qisman qidiruv |
+| `products (sku)`, `products (slug)` unikal | Artikul va havola bo'yicha topish |
+| `promotions (status, starts_at)`, `(status, ends_at)` | Aksiyalarni vaqtida yoqish va o'chirish |
+| `orders (status, created_at DESC)`, `(created_at)`, `(utm_source, created_at)` | Admin ro'yxati, dashboard, eksport |
+| `orders (customer_phone, created_at)` | Bir telefondan qisqa vaqtda takroriy buyurtma |
+| `audit_logs (created_at DESC)`, `(actor_id, created_at)`, `(entity_type, entity_id)`, `(action, created_at)` | Jurnal filtrlari |
+
+Tashqi kalitlarning hammasida indeks bor.
+
+Tezlik (TC3, 5,000 mahsulot, `test/database/catalog-performance.e2e-spec.ts`): kategoriya + narx + mavjudlik filtri va narx bo'yicha saralash — indeks bilan, ~0.1 ms; Prisma orqali 24 ta mahsulot + jami soni — ~2 ms. Chegara 200 ms.
+
+## Prisma ko'rsatmaydigan qoidalar
+
+Ular migratsiya SQL'ida (`20261128010000_data_model`, oxirgi bo'lim) — Prisma ularni o'chirmaydi va yangi migratsiyada o'zgartirmaydi:
+
+- `CHECK` cheklovlari (nomlari `<jadval>_<qoida>`, masalan `products_price_non_negative`) — xato matnida shu nom chiqadi.
+- `products_before_write` trigger — `effective_price` va `search_text`.
+- `categories_check_depth` trigger — 3-daraja va «bolasi bor kategoriyani bola qilish» rad etiladi.
+- `audit_logs_append_only` trigger — jurnalni o'zgartirib/o'chirib bo'lmaydi.
+- `pg_trgm` kengaytmasi, buyurtma raqami 1001 dan.
+
+## Sinov ma'lumotlari (seed)
+
+```bash
+cd apps/api
+npm run db:seed            # baza bo'sh bo'lsa to'ldiradi, bo'lmasa hech narsa qilmaydi
+npm run db:seed -- --reset # hamma jadvallarni tozalab, qaytadan to'ldiradi
+```
+
+Docker ichida: `docker compose exec api node dist/prisma/seed/main.js`.
+
+Nima yoziladi: 18 kategoriya (5 ota + 13 bola), 50 mahsulot (46 nashr, 2 qoralama, 2 yashirin; 2 tasida ruscha nom yo'q), 5 aksiya (faol, 2 rejalashtirilgan, tugagan, o'chirilgan), 20 buyurtma (har xil holat, manba va UTM), 2 admin (`admin` — Administrator, `menejer` — Menejer), 7 sozlama, 5 statik sahifa, bosh sahifa bloklari va 2 muharrir shabloni. Ma'lumot har safar bir xil (urug'li tasodif), sanalar bugungi kunga nisbatan.
+
+Admin parollari `SEED_ADMIN_PASSWORD` va `SEED_MANAGER_PASSWORD` dan olinadi; berilmasa tasodifiy parol yaratilib, bir marta ekranga chiqadi. Productionda seed ishlamaydi (staging uchun `--force`).
+
+## Testlar
+
+`npm run test:e2e` alohida `<baza>_test` bazasida ishlaydi (`nafis` → `nafis_test`): har ishga tushishda u noldan yaratiladi va hamma migratsiyalar qo'llanadi, ish bazasiga tegilmaydi. Ma'lumotlar modeli testlari: `test/database/`.
