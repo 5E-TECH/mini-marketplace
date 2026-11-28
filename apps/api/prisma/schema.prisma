@@ -616,8 +616,32 @@ model AdminUser {
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   auditLogs AuditLog[]
+  sessions  AdminSession[]
 
   @@map("admin_users")
+}
+
+/// Admin sessiyasi (BE-03). Brauzerda HttpOnly cookie'da tasodifiy token, bazada faqat uning SHA-256 hash'i.
+/// Chiqish va «barcha qurilmalardan chiqish» — qatorni o'chirish.
+model AdminSession {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  adminId           Int      @map("admin_id")
+  tokenHash         String   @unique @map("token_hash") @db.Char(64)
+  /// «Eslab qolish»: uzoqroq muddat, brauzer yopilsa ham saqlanadi
+  remember          Boolean  @default(false)
+  ip                String?  @db.VarChar(45)
+  userAgent         String?  @map("user_agent") @db.VarChar(500)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt        DateTime @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  /// Harakatsizlik chegarasi: har so'rovda uzayadi, lekin `absolute_expires_at` dan oshmaydi
+  expiresAt         DateTime @map("expires_at") @db.Timestamptz(3)
+  absoluteExpiresAt DateTime @map("absolute_expires_at") @db.Timestamptz(3)
+
+  admin AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+  @@index([expiresAt])
+  @@map("admin_sessions")
 }
 
 /// Harakatlar jurnali. Yozuvni o'zgartirish va o'chirish bazada taqiqlangan (trigger).

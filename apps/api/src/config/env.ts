@@ -5,7 +5,9 @@ const url = (example: string) =>
     .string({ error: `majburiy, masalan: ${example}` })
     .trim()
     .min(1, `majburiy, masalan: ${example}`)
-    .pipe(z.url({ error: `URL formatida bo'lishi kerak, masalan: ${example}` }));
+    .pipe(
+      z.url({ error: `URL formatida bo'lishi kerak, masalan: ${example}` }),
+    );
 
 const required = (example: string) =>
   z
@@ -23,26 +25,56 @@ const csv = z
       .filter(Boolean),
   );
 
-export const envSchema = z.object({
-  NODE_ENV: z
-    .enum(['development', 'test', 'production'])
-    .default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  LOG_LEVEL: z.enum(['debug', 'log', 'warn', 'error']).default('log'),
-  /** Vergul bilan ajratilgan, masalan: https://nafis.uz,https://admin.nafis.uz */
-  CORS_ORIGINS: csv,
-  /** Swagger (/docs). Bo'sh qolsa: productionda o'chiq, qolganida yoqiq. */
-  SWAGGER_ENABLED: z.stringbool().optional(),
+export const envSchema = z
+  .object({
+    NODE_ENV: z
+      .enum(['development', 'test', 'production'])
+      .default('development'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    LOG_LEVEL: z.enum(['debug', 'log', 'warn', 'error']).default('log'),
+    /** Vergul bilan ajratilgan, masalan: https://nafis.uz,https://admin.nafis.uz */
+    CORS_ORIGINS: csv,
+    /** Swagger (/docs). Bo'sh qolsa: productionda o'chiq, qolganida yoqiq. */
+    SWAGGER_ENABLED: z.stringbool().optional(),
 
-  DATABASE_URL: url('postgresql://nafis:nafis@localhost:5433/nafis'),
-  REDIS_URL: url('redis://localhost:6380'),
+    DATABASE_URL: url('postgresql://nafis:nafis@localhost:5433/nafis'),
+    REDIS_URL: url('redis://localhost:6380'),
 
-  S3_ENDPOINT: url('http://localhost:9100'),
-  S3_REGION: z.string().trim().min(1).default('us-east-1'),
-  S3_ACCESS_KEY: required('nafis'),
-  S3_SECRET_KEY: required('nafis-secret'),
-  S3_BUCKET: required('nafis-media'),
-});
+    S3_ENDPOINT: url('http://localhost:9100'),
+    S3_REGION: z.string().trim().min(1).default('us-east-1'),
+    S3_ACCESS_KEY: required('nafis'),
+    S3_SECRET_KEY: required('nafis-secret'),
+    S3_BUCKET: required('nafis-media'),
+
+    /** Admin panel manzillari (vergul bilan). Bo'sh bo'lsa ishlab chiqishda http://localhost:5173 */
+    ADMIN_ORIGINS: csv,
+    /** Parol tiklash kodlarini imzolash uchun maxfiy kalit, kamida 32 belgi */
+    AUTH_SECRET: z
+      .string({
+        error:
+          'majburiy, kamida 32 belgili tasodifiy satr (masalan: openssl rand -base64 48)',
+      })
+      .trim()
+      .min(
+        32,
+        'kamida 32 belgili tasodifiy satr (masalan: openssl rand -base64 48)',
+      ),
+    /** Telegram bot tokeni: parol tiklash kodi adminning shaxsiy chatiga shu bot orqali boradi */
+    TELEGRAM_BOT_TOKEN: z.string().trim().optional(),
+  })
+  .superRefine((env, ctx) => {
+    if (
+      env.NODE_ENV === 'production' &&
+      env.AUTH_SECRET.startsWith('dev-only')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AUTH_SECRET'],
+        message:
+          'productionda namunadagi qiymat ishlatilmaydi — yangisini yarating',
+      });
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 
@@ -63,7 +95,10 @@ export class EnvValidationError extends Error {
 export function validateEnv(raw: Record<string, unknown>): Env {
   // `.env` dagi bo'sh qiymat (`KEY=`) berilmagan deb hisoblanadi — standart qiymat ishlaydi
   const cleaned = Object.fromEntries(
-    Object.entries(raw).map(([key, value]) => [key, typeof value === 'string' && value.trim() === '' ? undefined : value]),
+    Object.entries(raw).map(([key, value]) => [
+      key,
+      typeof value === 'string' && value.trim() === '' ? undefined : value,
+    ]),
   );
   const result = envSchema.safeParse(cleaned);
   if (result.success) return result.data;

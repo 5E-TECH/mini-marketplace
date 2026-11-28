@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import { toTestDatabaseUrl } from './test/support/test-database.js';
+import { toTestDatabaseUrl, toTestRedisUrl } from './test/support/test-database.js';
 
 try {
   process.loadEnvFile();
@@ -13,9 +13,15 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.e2e-spec.ts'],
-    // Ish bazasi emas, alohida `<baza>_test` (global-setup uni noldan yaratadi)
+    // Ish bazasi emas, alohida `<baza>_test` va Redis'ning /1 bazasi (global-setup ularni tozalaydi)
     globalSetup: ['./test/global-setup.ts'],
-    env: { DATABASE_URL: toTestDatabaseUrl(process.env.DATABASE_URL) },
+    env: {
+      DATABASE_URL: toTestDatabaseUrl(process.env.DATABASE_URL),
+      REDIS_URL: toTestRedisUrl(process.env.REDIS_URL),
+      NODE_ENV: 'test',
+      ADMIN_ORIGINS: 'http://localhost:5173',
+      TELEGRAM_BOT_TOKEN: '',
+    },
     // Test fayllari bitta bazani bo'lishadi — ketma-ket ishlaydi
     fileParallelism: false,
     testTimeout: 30_000,

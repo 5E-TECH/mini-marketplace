@@ -39,6 +39,7 @@ erDiagram
   editor_templates ||--o{ product_template_usages : ""
   products ||--o{ product_template_usages : ""
   admin_users |o--o{ audit_logs : ""
+  admin_users ||--o{ admin_sessions : ""
 ```
 
 ### Katalog
@@ -95,11 +96,12 @@ Cheklovlar: `total = subtotal + delivery_fee`, `line_total = unit_price × quant
 | --- | --- |
 | `settings` | Kalit → JSON: `shop` (kontaktlar), `delivery` (narxlar), `deliveryTerms` (umumiy to'lov/yetkazish matni), `announcement` (yuqori e'lon satri), `meta` (Pixel, CAPI tokeni), `telegram`, `inventory` (kam qoldiq chegarasi) |
 | `admin_users` | Login (kichik harf), parol hash'i (Argon2id), ism, rol, faol/o'chirilgan, parol tiklash uchun Telegram chat ID |
+| `admin_sessions` | Admin sessiyalari (BE-03): cookie tokenining SHA-256 hash'i, «eslab qolish», IP, brauzer, harakatsizlik va mutlaq muddat. Chiqish — qatorni o'chirish |
 | `audit_logs` | Kim (admin / tizim / kirmagan), qachon, nima (`action`), qaysi obyekt, eski va yangi qiymat (`changes`), IP |
 
 Rollar qat'iy ikkita (TZ 6-bo'lim), shuning uchun alohida jadval emas — `admin_role` enumi: `ADMIN` (Administrator) va `MANAGER` (Menejer). Har bir endpointdagi ruxsat — BE-03.
 
-Keyingi kartalar o'z jadvallarini qo'shadi: sessiyalar va parol tiklash kodlari (BE-03), statistika va reklama havolalari (BE-14, ADM-12), mashhur qidiruvlar (BE-15).
+Login bloki va parol tiklash kodlari bazada emas, Redis'da (o'z muddati bilan o'chadi). Keyingi kartalar o'z jadvallarini qo'shadi: statistika va reklama havolalari (BE-14, ADM-12), mashhur qidiruvlar (BE-15).
 
 ## Indekslar
 

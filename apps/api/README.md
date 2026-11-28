@@ -65,6 +65,24 @@ Muhit o'zgaruvchilari noto'g'ri yoki yetishmaydi (.env.example ga qarang):
   - DATABASE_URL: majburiy, masalan: postgresql://nafis:nafis@localhost:5433/nafis
 ```
 
+## Admin kirish va rollar (BE-03)
+
+- **Kirish:** `POST /admin/auth/login` → `nafis_admin` cookie (HttpOnly, SameSite=Strict, `Path=/admin`). Bazada token emas, uning SHA-256 hash'i (`admin_sessions`). «Eslab qolish» (`remember: true`) — 30 kunlik doimiy cookie, aks holda brauzer yopilganda chiqadi (12 soat harakatsizlik, ko'pi bilan 24 soat).
+- **Blok:** bitta login bo'yicha 5 ta noto'g'ri urinish → 15 daqiqa (429, `Retry-After`). Mavjud bo'lmagan login ham xuddi shunday javob oladi. Bitta IP'dan 15 daqiqada 30 tadan ko'p urinish → 429.
+- **Chiqish:** `POST /admin/auth/logout` (shu qurilma), `POST /admin/auth/logout-all` (hamma qurilmalar).
+- **Parolni tiklash** (Telegram orqali, 3 qadam): `password-reset/request` → bot adminning shaxsiy chatiga 6 xonali kod yuboradi (10 daqiqa, 5 urinish, qayta so'rash 45 soniyadan keyin) → `password-reset/verify` → `password-reset/confirm`. Telegram ulanmagan adminga Administrator `PUT /admin/admins/:id/password` bilan yangi parol beradi.
+- **Rollar:** `admin/...` controllerlari **sukut bo'yicha faqat Administrator** uchun. Menejerga ochiladigan bo'lim buni aniq yozadi:
+
+  ```ts
+  @Roles(AdminRole.ADMIN, AdminRole.MANAGER) // mahsulot, aksiya, buyurtma, dashboard
+  @Controller('admin/products')
+  ```
+
+  Ochiq yo'l (kirish, tiklash) — `@Public()`. Kirgan admin — `@CurrentAdmin()`.
+- **CSRF:** `/admin` ga o'zgartiruvchi so'rov faqat `ADMIN_ORIGINS` dagi manzildan (yoki API'ning o'zidan, masalan Swagger) qabul qilinadi; begona `Origin`/`Referer` → 403.
+- **Swagger'da sinash:** `/docs` → `POST /admin/auth/login` → cookie brauzerda saqlanadi, qolgan admin endpointlari ishlaydi.
+- Seed adminlari: `admin` (Administrator) va `menejer` (Menejer), parollar `.env` dagi `SEED_*_PASSWORD` dan.
+
 ## Xato javoblari
 
 Hamma xatolar bitta formatda qaytadi:
@@ -83,6 +101,7 @@ Hamma xatolar bitta formatda qaytadi:
 
 - `code` — frontend shu bo'yicha o'z tilida xabar chiqaradi (`NOT_FOUND`, `VALIDATION_ERROR`, `UNAUTHORIZED`, ...).
 - `fields` — faqat ma'lumot tekshiruvi xatolarida.
+- `details` — qo'shimcha ma'lumot: `retryAfterSeconds` (blok, kutish; `Retry-After` sarlavhasi ham), `remainingAttempts`.
 - `requestId` — javob sarlavhasida ham (`x-request-id`); logdan xatoni shu bo'yicha topasiz.
 - Kutilmagan xatoda mijozga faqat umumiy xabar boradi, tafsilot va stack trace logga yoziladi.
 
@@ -96,6 +115,9 @@ src/
   app.setup.ts       xavfsizlik sarlavhalari, CORS, validatsiya, xato filtri, Swagger
   config/env.ts      muhit o'zgaruvchilari sxemasi
   common/            xato formati, request ID, validatsiya, Toshkent vaqti, uz/ru, slug, parol hash
+  auth/              admin kirish, sessiya, blok, parol tiklash, rollar guard'i, CSRF
+  admins/            Sozlamalar › Adminlar (faqat Administrator)
+  telegram/          Telegram Bot API va xabarlar navbati
   prisma/            PrismaService (bitta ulanishlar havzasi); seed/ — sinov ma'lumotlari
   redis/             Redis klienti (kesh)
   storage/           S3/MinIO (bucket yo'q bo'lsa yaratiladi)

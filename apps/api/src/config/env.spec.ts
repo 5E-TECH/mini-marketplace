@@ -7,6 +7,7 @@ const valid = {
   S3_ACCESS_KEY: 'nafis',
   S3_SECRET_KEY: 'nafis-secret',
   S3_BUCKET: 'nafis-media',
+  AUTH_SECRET: 'dev-only-auth-secret-0123456789abcdef0123',
 };
 
 describe('validateEnv', () => {
@@ -54,5 +55,15 @@ describe('validateEnv', () => {
       const keys = (error as EnvValidationError).problems.map((problem) => problem.split(':')[0]);
       expect(keys.sort()).toEqual(['PORT', 'REDIS_URL', 'S3_BUCKET']);
     }
+  });
+
+  it('AUTH_SECRET: qisqa bo‘lsa yoki productionda namunadagi qiymat bo‘lsa — rad', () => {
+    expect(() => validateEnv({ ...valid, AUTH_SECRET: 'qisqa' })).toThrow(/AUTH_SECRET: kamida 32 belgili/);
+    expect(() => validateEnv({ ...valid, NODE_ENV: 'production' })).toThrow(/AUTH_SECRET: productionda namunadagi/);
+    expect(validateEnv({ ...valid, NODE_ENV: 'production', AUTH_SECRET: 'x'.repeat(48) }).AUTH_SECRET).toHaveLength(48);
+  });
+
+  it('ADMIN_ORIGINS vergul bilan o‘qiladi', () => {
+    expect(validateEnv({ ...valid, ADMIN_ORIGINS: 'https://admin.nafis.uz' }).ADMIN_ORIGINS).toEqual(['https://admin.nafis.uz']);
   });
 });
