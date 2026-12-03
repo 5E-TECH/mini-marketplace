@@ -6,6 +6,7 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { AuthThrottleService } from './auth-throttle.service.js';
 import { PasswordResetService } from './password-reset.service.js';
+import { RateLimitGuard } from './rate-limit.js';
 import { SessionService } from './session.service.js';
 
 @Module({
@@ -18,6 +19,8 @@ import { SessionService } from './session.service.js';
     PasswordResetService,
     // Hamma `admin/...` yo'llari sukut bo'yicha yopiq (sessiya + rol + CSRF)
     { provide: APP_GUARD, useClass: AdminAuthGuard },
+    // `@RateLimit(...)` belgilangan ochiq yo'llarda IP bo'yicha cheklov
+    { provide: APP_GUARD, useClass: RateLimitGuard },
   ],
   exports: [SessionService, AuthThrottleService],
 })

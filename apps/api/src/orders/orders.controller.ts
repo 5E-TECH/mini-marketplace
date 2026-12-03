@@ -1,10 +1,21 @@
-import { Body, Controller, Headers, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
-import { ApiBadRequestResponse, ApiConflictResponse, ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiOperation, ApiTags, ApiTooManyRequestsResponse } from '@nestjs/swagger';
+import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Post, Req, Res } from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiHeader,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiTooManyRequestsResponse,
+} from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { clientInfo } from '../auth/auth.types.js';
+import { RateLimit } from '../auth/rate-limit.js';
 import { AppException, ErrorCode } from '../common/errors.js';
 import { errorExample } from '../common/swagger.js';
-import { createOrderSchema, IDEMPOTENCY_KEY, quoteSchema } from './order.schemas.js';
+import { createOrderSchema, IDEMPOTENCY_KEY, quoteSchema, thankYouTokenSchema } from './order.schemas.js';
 import type { CreateOrderBody, QuoteBody } from './order.schemas.js';
 import { OrderErrorCode, OrdersService } from './orders.service.js';
 
@@ -69,7 +80,8 @@ export class OrdersController {
     ], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
   })
   @ApiConflictResponse({
-    description: 'Mahsulot sotuvdan olingan yoki qoldiq yetmaydi — savat tozalanmaydi',
+    description:
+      'CART_PROBLEMS — mahsulot sotuvdan olingan yoki qoldiq yetmaydi (savat tozalanmaydi); DUPLICATE_ORDER — shu raqamdan 1 daqiqa ichida buyurtma bor (`confirmDuplicate: true` bilan qayta yuboriladi); PRICE_CHANGED — `onPriceChange: "ask"` va narx o‘zgargan',
     example: errorExample(HttpStatus.CONFLICT, '/orders', undefined, OrderErrorCode.CartProblems, "Savatdagi ba'zi mahsulotlar o'zgardi — tekshirib, qayta yuboring", {
       problems: [{ productId: 7, code: 'UNAVAILABLE', message: 'Mahsulot sotuvda yo‘q' }],
     }),
@@ -90,5 +102,30 @@ export class OrdersController {
     const result = await this.orders.create(body, key, clientInfo(req));
     if (result.replayed) res.status(HttpStatus.OK);
     return result.order;
+  }
+
+  @Get('orders/thank-you/:token')
+  @RateLimit({ scope: 'thank-you', limit: 60, windowSeconds: 60 })
+  @ApiOperation({
+    summary: 'Rahmat sahifasi (buyurtma tokeni bilan)',
+    description:
+      "Birinchi ochilishda `purchase.alreadySent = false` — Meta Purchase shunda yuboriladi; sahifa yangilansa `true`. Raqam bilan begona buyurtmani ochib bo'lmaydi; ism, telefon va manzil qaytmaydi.",
+  })
+  @ApiOkResponse({
+    example: {
+      number: 1050,
+      status: 'NEW',
+      source: 'ORDER_PAGE',
+      createdAt: '2026-12-03T09:15:00.000Z',
+      items: [{ productId: 1, name: 'Paxta futbolka, oversize', quantity: 1, unitPrice: 189_000, lineTotal: 189_000 }],
+      subtotal: 189_000,
+      deliveryFee: null,
+      total: 189_000,
+      purchase: { alreadySent: false, eventId: '0b8e3d6c-2f1a-4c5e-9d7b-1a2b3c4d5e6f', value: 189_000, currency: 'UZS', contentIds: ['1'], numItems: 1 },
+    },
+  })
+  @ApiNotFoundResponse({ example: errorExample(HttpStatus.NOT_FOUND, '/orders/thank-you/…', undefined, ErrorCode.NotFound, 'Buyurtma topilmadi') })
+  thankYou(@Param('token', { schema: thankYouTokenSchema }) token: string) {
+    return this.orders.thankYou(token);
   }
 }
