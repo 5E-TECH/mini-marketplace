@@ -102,6 +102,42 @@ Muhit o'zgaruvchilari noto'g'ri yoki yetishmaydi (.env.example ga qarang):
 - Javoblar ruxsat etilgan maydonlar ro'yxatidan quriladi — tannarx va ichki maydonlar chiqmaydi.
 - Rasm manzili: `MEDIA_PUBLIC_URL` (bo'sh bo'lsa `S3_ENDPOINT/S3_BUCKET`).
 
+## Rasm va fayl yuklash (BE-06)
+
+`POST /admin/media` — `multipart/form-data`, maydon `files`, bir martada 1–10 ta (Administrator va Menejer). Mahsulot rasmlari, kategoriya ikonkasi, banner, muharrir ichidagi rasm va video — hammasi shu yerdan.
+
+- **Tur ichidagi baytlar bo'yicha** (nomi va brauzer aytgan turi hisobga olinmaydi):
+
+  | Tur | Hajm | Qanday saqlanadi |
+  | --- | --- | --- |
+  | JPG, PNG, WebP, AVIF | 15 MB gacha | tozalanadi (pastga qarang) |
+  | SVG | 1 MB gacha | skript, hodisa, tashqi havola yoki ENTITY bo'lsa — rad; xavfsizi PNG ga aylantiriladi, asl SVG saqlanmaydi |
+  | MP4, WebM | 50 MB gacha | o'zgarishsiz |
+
+  - `.jpg` deb nomlangan `.exe` — 415. HEIC, GIF, MOV — 415, nima qilish kerakligi bilan.
+  - Kattasi — 413, buzilgan rasm — 400.
+  - Bittasi yaroqsiz bo'lsa, hech biri saqlanmaydi; xatoda qaysi fayl ekani aytiladi. Javob tartibi yuborilgan tartibda.
+- **Yuklashda (darhol):**
+  - rasm EXIF bo'yicha to'g'ri holatga keltiriladi;
+  - **GPS va boshqa metadata olib tashlanadi**;
+  - 2560 px dan kattasi kichraytiriladi;
+  - `url` darhol ishlaydi.
+- **Fon navbatida** (`media`, bir vaqtda bitta):
+  - WebP va AVIF 400/800/1200/1600 px (asl rasmdan katta emas);
+  - OG-rasm 1200×630 JPEG (mahsulot to'liq va markazda, chetlari oq).
+- **Siqish yiqilsa:** 4 marta qayta uriniladi (`MEDIA_RETRY_DELAY_MS`, ikki barobar oshadi). Oxirida `FAILED` va `error`; asl rasm baribir ko'rinadi.
+- **Fayllar** `media/YYYY/MM/<uuid>/` papkasida: `original.*`, `w800.webp`, `og.jpg`…
+  - `Cache-Control: public, max-age=31536000, immutable` (nom har yuklashda yangi).
+  - Bucket o'qish uchun ochiq (faqat GetObject) — API ishga tushganda o'zi sozlaydi.
+- **Saytda:** mahsulot rasmida `sources` (`<picture>` uchun AVIF va WebP `srcset`), mahsulot sahifasida `seo.ogImage` (asosiy rasmdan). Admin ro'yxatida `thumbnailUrl` (eng kichik WebP).
+- **Tozalash:**
+  - mahsulot o'chirilsa, uning rasmlari va tavsifidagi fayllar o'chadi (xotiradan ham), agar boshqa joyda ishlatilmasa. Nusxa olingan mahsulot bir xil rasmni ishlatadi.
+  - Har kuni 03:30 (Toshkent) hech qayerga bog'lanmagan 24 soatdan eski yuklamalar o'chadi. «Ishlatilmoqda» degani: mahsulot rasmi, ikonka, banner yoki muharrir matni ichida (tavsif, sahifa, shablon, sozlama, qoralama).
+  - `DELETE /admin/media/:id` — ishlatilmayotganini qo'lda o'chirish (aks holda 409).
+- **Productionda (OPS-01):**
+  - nginx'da `client_max_body_size` yuklash uchun yetarli bo'lsin (10 ta katta fayl);
+  - video metadata'si (GPS) tozalanmaydi — ffmpeg kerak bo'lsa alohida karta.
+
 ## Kategoriyalar (BE-07)
 
 **Admin** (`/admin/categories`): o'qish — Administrator va Menejer (mahsulot formasi uchun), o'zgartirish — faqat Administrator.

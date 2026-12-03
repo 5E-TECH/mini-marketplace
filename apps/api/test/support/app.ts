@@ -73,13 +73,17 @@ export interface TestApp {
   server: Parameters<typeof request>[0];
 }
 
-/** Haqiqiy AppModule (test bazasi va test Redis bilan). `controllers` — faqat test uchun qo'shimcha yo'llar. */
-export async function createTestApp(options: { controllers?: Type[] } = {}): Promise<TestApp> {
+/**
+ * Haqiqiy AppModule (test bazasi va test Redis bilan). `controllers` — faqat test uchun qo'shimcha yo'llar;
+ * `overrides` — servisni test varianti bilan almashtirish (masalan, yiqiladigan rasm ishlovi).
+ */
+export async function createTestApp(options: { controllers?: Type[]; overrides?: { provide: Type; useValue: unknown }[] } = {}): Promise<TestApp> {
   const telegram = new FakeTelegram();
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule], controllers: options.controllers ?? [] })
+  let builder = Test.createTestingModule({ imports: [AppModule], controllers: options.controllers ?? [] })
     .overrideProvider(TelegramApi)
-    .useValue(telegram)
-    .compile();
+    .useValue(telegram);
+  for (const override of options.overrides ?? []) builder = builder.overrideProvider(override.provide).useValue(override.useValue);
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: ['error'] });
   configureApp(app);
   await app.init();

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Prisma } from '../generated/prisma/client.js';
+import { thumbnailUrl } from '../media/media.views.js';
 import type { StorageService } from '../storage/storage.service.js';
 import { availabilityOf, discountPercent } from './availability.js';
 
@@ -8,7 +9,7 @@ export const STATUS_LABELS = { DRAFT: 'Qoralama', PUBLISHED: 'Nashr etilgan', HI
 /** Admin uchun to'liq mahsulot (tahrirlash formasi) */
 export const adminProductInclude = {
   category: { select: { id: true, slug: true, nameUz: true, nameRu: true, parent: { select: { id: true, slug: true, nameUz: true } } } },
-  images: { orderBy: { position: 'asc' }, include: { media: { select: { id: true, storageKey: true, width: true, height: true, status: true } } } },
+  images: { orderBy: { position: 'asc' }, include: { media: { select: { id: true, storageKey: true, width: true, height: true, status: true, variants: true } } } },
   attributes: { orderBy: { position: 'asc' } },
   slugRedirects: { select: { slug: true, createdAt: true }, orderBy: { createdAt: 'desc' } },
   activePromotion: { select: { id: true, nameUz: true, endsAt: true, showTimer: true } },
@@ -38,7 +39,7 @@ export const adminListSelect = {
   publishedAt: true,
   updatedAt: true,
   category: { select: { id: true, nameUz: true, parent: { select: { id: true, nameUz: true } } } },
-  images: { where: { position: 0 }, take: 1, select: { altUz: true, media: { select: { storageKey: true, width: true, height: true } } } },
+  images: { where: { position: 0 }, take: 1, select: { altUz: true, media: { select: { storageKey: true, width: true, height: true, variants: true } } } },
 } satisfies Prisma.ProductSelect;
 
 export type AdminListProduct = Prisma.ProductGetPayload<{ select: typeof adminListSelect }>;
@@ -74,7 +75,9 @@ export function adminListView(product: AdminListProduct, storage: StorageService
     isHit: product.isHit,
     viewCount: product.viewCount,
     orderCount: product.orderCount,
-    image: image ? { url: storage.publicUrl(image.media.storageKey), alt: image.altUz, width: image.media.width, height: image.media.height } : null,
+    image: image
+      ? { url: storage.publicUrl(image.media.storageKey), thumbnailUrl: thumbnailUrl(image.media, storage), alt: image.altUz, width: image.media.width, height: image.media.height }
+      : null,
     version: product.version,
     publishedAt: product.publishedAt,
     updatedAt: product.updatedAt,
@@ -93,8 +96,10 @@ export function adminProductView(product: AdminProduct, storage: StorageService,
       mediaId: image.mediaId,
       position: image.position,
       url: storage.publicUrl(image.media.storageKey),
+      thumbnailUrl: thumbnailUrl(image.media, storage),
       width: image.media.width,
       height: image.media.height,
+      /** PENDING — WebP/AVIF tayyorlanmoqda (asl rasm ko'rinadi), READY, FAILED */
       status: image.media.status,
       altUz: image.altUz,
       altRu: image.altRu,

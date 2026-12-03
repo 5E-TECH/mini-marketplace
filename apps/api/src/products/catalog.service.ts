@@ -5,6 +5,7 @@ import { type Locale, localized } from '../common/locale.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { ProductStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ogImageOf, parseVariants, siteImage } from '../media/media.views.js';
 import { StorageService } from '../storage/storage.service.js';
 import { availabilityOf, discountPercent } from './availability.js';
 import type { CatalogQuery } from './product.schemas.js';
@@ -26,7 +27,7 @@ const cardSelect = {
   isNew: true,
   isHit: true,
   category: { select: { slug: true, nameUz: true, nameRu: true } },
-  images: { where: { position: 0 }, take: 1, select: { altUz: true, altRu: true, media: { select: { storageKey: true, width: true, height: true } } } },
+  images: { where: { position: 0 }, take: 1, select: { altUz: true, altRu: true, media: { select: { storageKey: true, width: true, height: true, variants: true } } } },
 } satisfies Prisma.ProductSelect;
 
 type CardProduct = Prisma.ProductGetPayload<{ select: typeof cardSelect }>;
@@ -51,7 +52,7 @@ const detailSelect = {
   category: {
     select: { slug: true, nameUz: true, nameRu: true, isVisible: true, parent: { select: { slug: true, nameUz: true, nameRu: true, isVisible: true } } },
   },
-  images: { orderBy: { position: 'asc' }, select: { altUz: true, altRu: true, media: { select: { storageKey: true, width: true, height: true } } } },
+  images: { orderBy: { position: 'asc' }, select: { altUz: true, altRu: true, media: { select: { storageKey: true, width: true, height: true, variants: true } } } },
   attributes: { orderBy: { position: 'asc' }, select: { nameUz: true, nameRu: true, valueUz: true, valueRu: true } },
   activePromotion: { select: { id: true, nameUz: true, nameRu: true, endsAt: true, showTimer: true, status: true } },
 } satisfies Prisma.ProductSelect;
@@ -226,14 +227,8 @@ export class CatalogService {
       availability: availabilityOf(product, locale),
       isNew: product.isNew,
       isHit: product.isHit,
-      image: image
-        ? {
-            url: this.storage.publicUrl(image.media.storageKey),
-            alt: localized(image.altUz, image.altRu, locale),
-            width: image.media.width,
-            height: image.media.height,
-          }
-        : null,
+      /** `url` — asl rasm (har doim ishlaydi); `sources` — `<picture>` uchun AVIF/WebP srcset (siqilgach) */
+      image: image ? { ...siteImage(image.media, this.storage), alt: localized(image.altUz, image.altRu, locale) } : null,
       category: product.category && { slug: product.category.slug, name: localized(product.category.nameUz, product.category.nameRu, locale) },
     };
   }
@@ -255,12 +250,7 @@ export class CatalogService {
         ownTerms !== null
           ? { source: 'product', content: ownTerms }
           : { source: 'default', content: defaultTerms ? localized(defaultTerms.uz, defaultTerms.ru as unknown, locale) : null },
-      images: product.images.map((image) => ({
-        url: this.storage.publicUrl(image.media.storageKey),
-        alt: localized(image.altUz, image.altRu, locale) ?? name,
-        width: image.media.width,
-        height: image.media.height,
-      })),
+      images: product.images.map((image) => ({ ...siteImage(image.media, this.storage), alt: localized(image.altUz, image.altRu, locale) ?? name })),
       attributes: product.attributes.map((attribute) => ({
         name: localized(attribute.nameUz, attribute.nameRu, locale),
         value: localized(attribute.valueUz, attribute.valueRu, locale),
@@ -282,6 +272,8 @@ export class CatalogService {
       seo: {
         title: localized(product.seoTitleUz, product.seoTitleRu, locale) ?? name,
         description: localized(product.seoDescriptionUz, product.seoDescriptionRu, locale) ?? localized(product.shortDescriptionUz, product.shortDescriptionRu, locale),
+        /** og:image — asosiy rasmdan 1200×630 (siqish tugaguncha null) */
+        ogImage: product.images[0] ? ogImageOf(parseVariants(product.images[0].media.variants), this.storage) : null,
       },
       publishedAt: product.publishedAt,
     };
