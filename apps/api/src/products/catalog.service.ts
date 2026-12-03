@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { visibleCategoryWhere } from '../categories/category-visibility.js';
 import { AppException, ErrorCode } from '../common/errors.js';
 import { type Locale, localized } from '../common/locale.js';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -47,7 +48,9 @@ const detailSelect = {
   seoDescriptionRu: true,
   publishedAt: true,
   categoryId: true,
-  category: { select: { slug: true, nameUz: true, nameRu: true, parent: { select: { slug: true, nameUz: true, nameRu: true } } } },
+  category: {
+    select: { slug: true, nameUz: true, nameRu: true, isVisible: true, parent: { select: { slug: true, nameUz: true, nameRu: true, isVisible: true } } },
+  },
   images: { orderBy: { position: 'asc' }, select: { altUz: true, altRu: true, media: { select: { storageKey: true, width: true, height: true } } } },
   attributes: { orderBy: { position: 'asc' }, select: { nameUz: true, nameRu: true, valueUz: true, valueRu: true } },
   activePromotion: { select: { id: true, nameUz: true, nameRu: true, endsAt: true, showTimer: true, status: true } },
@@ -75,7 +78,8 @@ export class CatalogService {
     const locale = query.lang;
     const category = query.category ? await this.categoryBySlug(query.category) : null;
 
-    const base: Prisma.ProductWhereInput = { status: ProductStatus.PUBLISHED };
+    // Yashirilgan kategoriyadagi mahsulot ro'yxatda chiqmaydi (to'g'ridan-to'g'ri havolada ochiladi)
+    const base: Prisma.ProductWhereInput = { status: ProductStatus.PUBLISHED, category: visibleCategoryWhere };
     if (query.inStock) base.OR = [{ stock: { gt: 0 } }, { isMadeToOrder: true }];
     if (query.onSale) base.salePrice = { not: null };
     if (query.promotion) base.activePromotionId = query.promotion;
@@ -153,7 +157,7 @@ export class CatalogService {
     if (product.categoryId === null) return { items: [] };
 
     const items = await this.prisma.product.findMany({
-      where: { status: ProductStatus.PUBLISHED, categoryId: product.categoryId, id: { not: product.id } },
+      where: { status: ProductStatus.PUBLISHED, categoryId: product.categoryId, id: { not: product.id }, category: visibleCategoryWhere },
       select: cardSelect,
       orderBy: ORDER.popular,
       take: limit,
@@ -213,13 +217,14 @@ export class CatalogService {
         name: localized(attribute.nameUz, attribute.nameRu, locale),
         value: localized(attribute.valueUz, attribute.valueRu, locale),
       })),
-      /** Non ushoqlari: Bosh sahifa › ota › kategoriya */
-      breadcrumbs: category
-        ? [
-            ...(category.parent ? [{ slug: category.parent.slug, name: localized(category.parent.nameUz, category.parent.nameRu, locale) }] : []),
-            { slug: category.slug, name: localized(category.nameUz, category.nameRu, locale) },
-          ]
-        : [],
+      /** Non ushoqlari: Bosh sahifa › ota › kategoriya (yashirilgan kategoriya ko'rsatilmaydi) */
+      breadcrumbs:
+        category && category.isVisible && (!category.parent || category.parent.isVisible)
+          ? [
+              ...(category.parent ? [{ slug: category.parent.slug, name: localized(category.parent.nameUz, category.parent.nameRu, locale) }] : []),
+              { slug: category.slug, name: localized(category.nameUz, category.nameRu, locale) },
+            ]
+          : [],
       promotion: promotion && {
         id: promotion.id,
         name: localized(promotion.nameUz, promotion.nameRu, locale),
@@ -234,12 +239,20 @@ export class CatalogService {
     };
   }
 
+  /** Filtrdagi kategoriya: eski havola ham qabul qilinadi; yashirilgan — 404 */
   private async categoryBySlug(slug: string) {
-    const category = await this.prisma.category.findUnique({
-      where: { slug },
-      select: { id: true, children: { select: { id: true, slug: true, nameUz: true, nameRu: true }, orderBy: { position: 'asc' } } },
-    });
-    if (!category) throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NotFound, 'Kategoriya topilmadi');
+    const select = {
+      id: true,
+      isVisible: true,
+      parent: { select: { isVisible: true } },
+      children: { where: { isVisible: true }, select: { id: true, slug: true, nameUz: true, nameRu: true }, orderBy: [{ position: 'asc' }, { id: 'asc' }] },
+    } satisfies Prisma.CategorySelect;
+    const category =
+      (await this.prisma.category.findUnique({ where: { slug }, select })) ??
+      (await this.prisma.categorySlugRedirect.findUnique({ where: { slug }, select: { category: { select } } }))?.category;
+    if (!category || !category.isVisible || (category.parent && !category.parent.isVisible)) {
+      throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NotFound, 'Kategoriya topilmadi');
+    }
     return { ids: [category.id, ...category.children.map((child) => child.id)], children: category.children };
   }
 
