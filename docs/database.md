@@ -77,7 +77,9 @@ Cheklovlar: qiymat > 0, foiz < 100, tugash > boshlanish.
 | Jadval | Nima saqlanadi |
 | --- | --- |
 | `orders` | Raqam (`id`, 1001 dan), holat (Yangi → Tasdiqlandi → Yuborildi → Yetkazildi / Bekor), manba (savat / bir klikda / buyurtma sahifasi), til, mijoz ismi va telefoni (`+998XXXXXXXXX`), yetkazish usuli va manzil, izoh, summalar, UTM (5 ta) va `fbclid`, kirish sahifasi, takroriy yuborishdan himoya (`idempotency_key`), rahmat sahifasi tokeni (`public_token`), Meta `event_id`, Telegram'ga yuborilgan vaqt, holat vaqtlari |
-| `order_items` | Buyurtma paytidagi artikul, nom, asosiy narx, sotilgan narx, miqdor, qator jami; qaysi aksiya bilan sotilgani |
+| `order_items` | Buyurtma paytidagi artikul, nom, asosiy narx, sotilgan narx, miqdor, qator jami; qaysi aksiya bilan sotilgani; tasdiqlanganda qoldiqdan ayrilgan miqdor (`stock_deducted`, BE-09) |
+
+`orders.version` — ikki menejer bir vaqtda o'zgartirsa ikkinchisiga ogohlantirish; `orders.cancel_reason` — bekor qilish sababi (BE-09).
 
 Cheklovlar: `total = subtotal + delivery_fee`, `line_total = unit_price × quantity`, kuryer tanlansa manzil majburiy, telefon formati.
 

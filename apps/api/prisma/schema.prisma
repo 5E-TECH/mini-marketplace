@@ -406,6 +406,10 @@ model Order {
   comment        String?         @db.VarChar(1000)
   /// Admin uchun ichki izoh
   adminNote      String?         @map("admin_note") @db.VarChar(2000)
+  /// Bekor qilish sababi (menejer yozadi)
+  cancelReason   String?         @map("cancel_reason") @db.VarChar(500)
+  /// Ikki menejer bir vaqtda o'zgartirsa — ikkinchisiga ogohlantirish (BE-09)
+  version        Int             @default(1)
 
   /// Summalar so'mda: total = subtotal + COALESCE(delivery_fee, 0) (CHECK)
   subtotal    Int
@@ -458,20 +462,22 @@ model Order {
 /// Buyurtma qatori. Nom, artikul va narx buyurtma paytidagi holatida saqlanadi —
 /// mahsulot o'zgarsa yoki o'chirilsa ham buyurtma tarixi buzilmaydi.
 model OrderItem {
-  id          Int    @id @default(autoincrement())
-  orderId     Int    @map("order_id")
+  id            Int    @id @default(autoincrement())
+  orderId       Int    @map("order_id")
   /// Mahsulot o'chirilsa null bo'ladi, qolgan maydonlar saqlanadi
-  productId   Int?   @map("product_id")
-  promotionId Int?   @map("promotion_id")
-  sku         String @db.VarChar(64)
-  productName String @map("product_name") @db.VarChar(200)
+  productId     Int?   @map("product_id")
+  promotionId   Int?   @map("promotion_id")
+  sku           String @db.VarChar(64)
+  productName   String @map("product_name") @db.VarChar(200)
   /// Chegirmasiz narx (buyurtma paytida)
-  basePrice   Int    @map("base_price")
+  basePrice     Int    @map("base_price")
   /// Sotilgan narx (chegirma bilan), server hisoblaydi
-  unitPrice   Int    @map("unit_price")
-  quantity    Int
+  unitPrice     Int    @map("unit_price")
+  quantity      Int
   /// unit_price × quantity (CHECK)
-  lineTotal   Int    @map("line_total")
+  lineTotal     Int    @map("line_total")
+  /// Tasdiqlanganda qoldiqdan ayrilgan miqdor — bekor qilinsa aynan shuncha qaytadi
+  stockDeducted Int    @default(0) @map("stock_deducted")
 
   order     Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product   Product?   @relation(fields: [productId], references: [id], onDelete: SetNull)

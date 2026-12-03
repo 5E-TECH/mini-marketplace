@@ -5,7 +5,7 @@ describe('mavjudlik', () => {
     [{ stock: 20, isMadeToOrder: false }, 'IN_STOCK', 'Bor', true, 20],
     [{ stock: 6, isMadeToOrder: false }, 'IN_STOCK', 'Bor', true, 6],
     [{ stock: 5, isMadeToOrder: false }, 'LOW_STOCK', 'Kam qoldi', true, 5],
-    [{ stock: 1, isMadeToOrder: true }, 'LOW_STOCK', 'Kam qoldi', true, 1],
+    [{ stock: 1, isMadeToOrder: true }, 'LOW_STOCK', 'Kam qoldi', true, 99], // buyurtma asosida — qoldiqdan ko'p ham
     [{ stock: 0, isMadeToOrder: false }, 'OUT_OF_STOCK', 'Tugagan', false, 0],
     [{ stock: 0, isMadeToOrder: true }, 'MADE_TO_ORDER', 'Buyurtma asosida', true, 99],
     [{ stock: 500, isMadeToOrder: false }, 'IN_STOCK', 'Bor', true, 99],

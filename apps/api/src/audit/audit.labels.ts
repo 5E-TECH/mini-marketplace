@@ -44,6 +44,9 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   'promotion.delete': "Aksiya o'chirib tashlandi",
   'promotion.activate': "Aksiya o'z vaqtida boshlandi",
   'promotion.end': 'Aksiya muddati tugadi',
+  'order.create': 'Buyurtma qabul qilindi',
+  'order.status': "Buyurtma holati o'zgardi",
+  'order.update': "Buyurtma ma'lumotlari o'zgardi",
   'system.seed': "Sinov ma'lumotlari yozildi",
 };
 
@@ -103,6 +106,13 @@ export const AUDIT_FIELDS: Record<string, string> = {
   showTimer: 'Taymer',
   productIds: 'Mahsulotlar',
   categoryIds: 'Kategoriyalar',
+  total: 'Jami',
+  items: 'Mahsulotlar soni',
+  cancelReason: 'Bekor qilish sababi',
+  adminNote: 'Ichki izoh',
+  deliveryFee: 'Yetkazish narxi',
+  deliveryMethod: 'Qabul qilish usuli',
+  address: 'Manzil',
 };
 
 export const actionLabel = (action: string) => AUDIT_ACTIONS[action] ?? action;
