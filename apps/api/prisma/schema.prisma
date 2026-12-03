@@ -135,16 +135,18 @@ enum AuditActorType {
 
 /// 2 darajali kategoriya daraxti. Chuqurlik va «o'ziga ota» trigger va CHECK bilan cheklangan.
 model Category {
-  id        Int      @id @default(autoincrement())
-  parentId  Int?     @map("parent_id")
-  slug      String   @unique @db.VarChar(120)
-  nameUz    String   @map("name_uz") @db.VarChar(120)
-  nameRu    String?  @map("name_ru") @db.VarChar(120)
-  position  Int      @default(0)
-  isVisible Boolean  @default(true) @map("is_visible")
-  iconId    Int?     @map("icon_id")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id         Int      @id @default(autoincrement())
+  parentId   Int?     @map("parent_id")
+  slug       String   @unique @db.VarChar(120)
+  nameUz     String   @map("name_uz") @db.VarChar(120)
+  nameRu     String?  @map("name_ru") @db.VarChar(120)
+  position   Int      @default(0)
+  isVisible  Boolean  @default(true) @map("is_visible")
+  /// Bosh sahifadagi kategoriyalar qatorida ko'rsatish (faqat ota kategoriyalar uchun ma'noli)
+  showOnHome Boolean  @default(true) @map("show_on_home")
+  iconId     Int?     @map("icon_id")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   parent        Category?              @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
   children      Category[]             @relation("CategoryTree")

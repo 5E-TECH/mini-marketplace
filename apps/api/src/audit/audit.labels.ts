@@ -33,6 +33,10 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   'product.update': "Mahsulot o'zgardi",
   'product.duplicate': 'Mahsulotdan nusxa olindi',
   'product.delete': "Mahsulot o'chirildi",
+  'category.create': "Kategoriya qo'shildi",
+  'category.update': "Kategoriya o'zgardi",
+  'category.reorder': "Kategoriyalar tartibi o'zgardi",
+  'category.delete': "Kategoriya o'chirildi",
   'system.seed': "Sinov ma'lumotlari yozildi",
 };
 
@@ -77,6 +81,12 @@ export const AUDIT_FIELDS: Record<string, string> = {
   attributes: 'Xususiyatlar',
   images: 'Rasmlar',
   source: 'Manba',
+  parentId: 'Ota kategoriya',
+  iconId: 'Ikonka',
+  isVisible: 'Saytda',
+  showOnHome: 'Bosh sahifada',
+  order: 'Tartib',
+  movedProducts: "Ko'chirilgan mahsulotlar",
 };
 
 export const actionLabel = (action: string) => AUDIT_ACTIONS[action] ?? action;

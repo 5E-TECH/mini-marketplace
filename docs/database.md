@@ -46,7 +46,7 @@ erDiagram
 
 | Jadval | Nima saqlanadi |
 | --- | --- |
-| `categories` | 2 darajali daraxt: `parent_id`, uz/ru nom, slug, tartib (`position`), ikonka (`icon_id` → `media`), ko'rinish |
+| `categories` | 2 darajali daraxt: `parent_id`, uz/ru nom, slug, tartib (`position`), ikonka (`icon_id` → `media`), ko'rinish (`is_visible`), bosh sahifadagi qator (`show_on_home`, BE-07) |
 | `category_slug_redirects` | Kategoriyaning eski sluglari |
 | `products` | uz/ru nom, qisqa va to'liq tavsif (TipTap JSON), alohida to'lov/yetkazish matni (bo'sh bo'lsa — sozlamalardagi umumiy), brend, video havolasi, narx, tannarx, artikul, qoldiq, «Buyurtma asosida», «Yangi»/«Xit», SEO, holat (qoralama / nashr / yashirin), avtosaqlangan qoralama (`draft`), `version` (ikki admin bir vaqtda saqlasa) |
 | `product_slug_redirects` | Mahsulotning eski sluglari — ishlayotgan reklama havolalari buzilmaydi |

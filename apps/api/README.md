@@ -102,6 +102,23 @@ Muhit o'zgaruvchilari noto'g'ri yoki yetishmaydi (.env.example ga qarang):
 - Javoblar ruxsat etilgan maydonlar ro'yxatidan quriladi — tannarx va ichki maydonlar chiqmaydi.
 - Rasm manzili: `MEDIA_PUBLIC_URL` (bo'sh bo'lsa `S3_ENDPOINT/S3_BUCKET`).
 
+## Kategoriyalar (BE-07)
+
+**Admin** (`/admin/categories`): o'qish — Administrator va Menejer (mahsulot formasi uchun), o'zgartirish — faqat Administrator.
+
+- Daraxt mahsulotlar soni bilan: `productCount` (hamma holat) va `publishedCount`; ota — bolalari bilan birga.
+- Qo'shish (havola nomdan, tartibda oxiriga), tahrirlash (boshqa otaga ko'chirish — oxiriga), `PUT /admin/categories/order` — sudrab tartiblash.
+- Faqat 2 daraja: ichki kategoriyaga bola qo'shib bo'lmaydi, bolasi bor kategoriyani bola qilib bo'lmaydi (bazada trigger ham bor).
+- Havola faqat aniq o'zgartirilganda o'zgaradi; eskisi 301 bilan yangisiga olib boradi.
+- O'chirish: ichida kategoriya bo'lsa — 409; mahsulotlari bo'lsa — 409 va soni, `?moveProductsTo=<id>` bilan mahsulotlar ko'chiriladi (har biri jurnalga).
+
+**Sayt** (`/catalog/categories`):
+
+- Menyu daraxti: ko'rinadigan kategoriyalar, tartib bo'yicha, nashr etilgan mahsulotlar soni bilan; `showOnHome` — bosh sahifadagi qator.
+- **Qoida:** bo'sh kategoriya menyuda ko'rinmaydi (`includeEmpty=true` — hammasi); to'g'ridan-to'g'ri havolada sahifa ochiladi.
+- Yashirilgan kategoriya (yoki otasi yashirilgan) — menyuda, sahifada va katalog ro'yxatida yo'q; ichidagi mahsulot o'z havolasida ochiladi.
+- `/catalog/categories/:slug` — nom, non ushoqlari, bolalar; eski havola → 301. Katalog filtri (`/catalog/products?category=`) eski havolani ham tushunadi.
+
 ## Harakatlar jurnali (BE-04)
 
 Mahsulot, aksiya, buyurtma, banner, sahifa, sozlama va adminlardagi har bir o'zgarish `audit_logs` ga yoziladi. Jurnalni faqat Administrator ko'radi: `GET /admin/audit-logs` (filtr: kim, bo'lim, harakat, sana — Toshkent kuni, qidiruv; sahifalash), `GET /admin/audit-logs/:id`, `GET /admin/audit-logs/meta` (filtr ro'yxatlari), `GET /admin/audit-logs/export` (Excel). Yozuvni o'zgartirish yoki o'chirish endpointi yo'q, bazada trigger ham taqiqlaydi.
@@ -156,6 +173,7 @@ src/
   auth/              admin kirish, sessiya, blok, parol tiklash, rollar guard'i, CSRF
   admins/            Sozlamalar › Adminlar (faqat Administrator)
   audit/             harakatlar jurnali: yozish (AuditService), ko'rish, filtr, Excel
+  categories/        2 darajali kategoriyalar: admin daraxti va sayt menyusi
   products/          mahsulotlar: admin (CRUD, nusxa, ommaviy, Excel) va sayt katalogi
   promotions/        chegirmali narx hisobi (salePriceFor) — aksiyalar moduli BE-08 da
   telegram/          Telegram Bot API va xabarlar navbati
