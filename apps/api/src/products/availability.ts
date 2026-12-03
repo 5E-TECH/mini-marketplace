@@ -40,8 +40,8 @@ export function availabilityOf(product: { stock: number; isMadeToOrder: boolean 
   else if (product.isMadeToOrder) code = AvailabilityCode.MadeToOrder;
   else code = AvailabilityCode.OutOfStock;
 
-  const maxQuantity =
-    code === AvailabilityCode.MadeToOrder ? MAX_ORDER_QUANTITY : Math.min(Math.max(product.stock, 0), MAX_ORDER_QUANTITY);
+  // «Buyurtma asosida» — qoldiqdan ko'p ham buyurtma qilsa bo'ladi
+  const maxQuantity = product.isMadeToOrder ? MAX_ORDER_QUANTITY : Math.min(Math.max(product.stock, 0), MAX_ORDER_QUANTITY);
   return { code, label: LABELS[code][locale], canOrder: maxQuantity > 0, maxQuantity };
 }
 

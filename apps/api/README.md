@@ -128,6 +128,25 @@ Muhit o'zgaruvchilari noto'g'ri yoki yetishmaydi (.env.example ga qarang):
 - **Admin** (`/admin/promotions`, Administrator va Menejer): ro'yxat (holat tablari, tannarx ogohlantirishi), `POST preview` (nechta mahsulotga, saytdagi narx, tannarxdan past, to'qnashuv — saqlamasdan), yaratish, tahrirlash, `disable`/`enable` («Saytda»), o'chirish. Javobda `warnings`.
 - **Sayt:** `/catalog/promotions` — faol (mahsulotlari bilan) va «Tez orada»; `/catalog/products?promotion=<id>`, `sort=discount`.
 
+## Buyurtmalar (BE-09)
+
+**Sayt:**
+
+- `POST /cart/quote` — savat: joriy narxlar, chegirma, yetkazish, mavjudlik muammolari (`problems`), «narx o'zgardi» (`priceChanges`) — buyurtma bermasdan.
+- `POST /orders` — savat (`CART`), «Bir klikda» (`ONE_CLICK`) va reklama buyurtma sahifasi (`ORDER_PAGE`) uchun bitta endpoint.
+  - Narx faqat serverda hisoblanadi; yuborilgan `price` faqat «narx o'zgardi» xabari uchun.
+  - Telefon `+998XXXXXXXXX` ko'rinishiga keltiriladi; kuryer tanlansa manzil majburiy.
+  - `Idempotency-Key` sarlavhasi — takroriy bosishda o'sha buyurtma qaytadi (200).
+  - Bitta IP'dan daqiqada 5 tadan ko'p — 429. Sotuvdan olingan yoki qoldiq yetmagan mahsulot — 409 va `problems` (savat tozalanmaydi).
+  - UTM va `fbclid` saqlanadi (uzun qiymat kesiladi). Javobdagi `tracking` — Meta Purchase uchun (`eventId`).
+- Yetkazish narxi sozlamalardan (`delivery`): olib ketish bepul, kuryer — Toshkent narxi, `freeFrom` dan yuqori bepul; usul tanlanmasa — menejer bilan kelishiladi.
+
+**Admin** (`/admin/orders`, Administrator va Menejer):
+
+- Ro'yxat: holat, sana (Toshkent kuni), manba, `utmSource` (`direct` — UTMsiz), qidiruv (ism, telefon yoki uning oxirgi raqamlari, raqam); `total` va `totalSum` — filtrga mos son va summa; Excel — `/admin/orders/export`.
+- `PATCH /admin/orders/:id` (`version` bilan): holat faqat Yangi → Tasdiqlandi → Yuborildi → Yetkazildi, tugamaganini sabab bilan bekor qilish; **qoldiq tasdiqlanganda ayriladi** («Buyurtma asosida»da — bor qismi), bekor qilinsa aynan o'sha qaytadi. Ichki izoh, yetkazish narxi va manzil.
+- Yangi buyurtma do'kon Telegram guruhiga navbat orqali (`telegram.chatId` sozlamasi, `TELEGRAM_BOT_TOKEN`); Telegram ishlamasa qayta uriniladi, buyurtma baribir saqlangan.
+
 ## Harakatlar jurnali (BE-04)
 
 Mahsulot, aksiya, buyurtma, banner, sahifa, sozlama va adminlardagi har bir o'zgarish `audit_logs` ga yoziladi. Jurnalni faqat Administrator ko'radi: `GET /admin/audit-logs` (filtr: kim, bo'lim, harakat, sana — Toshkent kuni, qidiruv; sahifalash), `GET /admin/audit-logs/:id`, `GET /admin/audit-logs/meta` (filtr ro'yxatlari), `GET /admin/audit-logs/export` (Excel). Yozuvni o'zgartirish yoki o'chirish endpointi yo'q, bazada trigger ham taqiqlaydi.
@@ -185,6 +204,7 @@ src/
   categories/        2 darajali kategoriyalar: admin daraxti va sayt menyusi
   products/          mahsulotlar: admin (CRUD, nusxa, ommaviy, Excel) va sayt katalogi
   promotions/        aksiyalar: dvigatel (eng katta chegirma, vaqtida yoqish), admin va sayt API
+  orders/            buyurtmalar: savat narxi, buyurtma berish, holatlar va qoldiq, Telegram, Excel
   telegram/          Telegram Bot API va xabarlar navbati
   prisma/            PrismaService (bitta ulanishlar havzasi); seed/ — sinov ma'lumotlari
   redis/             Redis klienti (kesh)

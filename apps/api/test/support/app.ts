@@ -14,8 +14,14 @@ import { TelegramService } from '../../src/telegram/telegram.service.js';
 export class FakeTelegram {
   readonly isConfigured = true;
   readonly messages: { chatId: string; text: string }[] = [];
+  /** Keyingi shuncha yuborish «Telegram ishlamayapti» xatosi bilan tugaydi */
+  failNext = 0;
 
   sendMessage(chatId: string, text: string): Promise<void> {
+    if (this.failNext > 0) {
+      this.failNext--;
+      return Promise.reject(new Error('Telegram vaqtincha ishlamayapti (test)'));
+    }
     this.messages.push({ chatId, text });
     return Promise.resolve();
   }
