@@ -213,6 +213,8 @@ model Product {
   isMadeToOrder Boolean @default(false) @map("is_made_to_order")
   isNew         Boolean @default(false) @map("is_new")
   isHit         Boolean @default(false) @map("is_hit")
+  /// «Qoldiq kam» xabari yuborilgan vaqt (BE-11). Qoldiq chegaradan oshsa tozalanadi — xabar har buyurtmada takrorlanmaydi
+  lowStockNotifiedAt DateTime? @map("low_stock_notified_at") @db.Timestamptz(3)
 
   seoTitleUz       String? @map("seo_title_uz") @db.VarChar(200)
   seoTitleRu       String? @map("seo_title_ru") @db.VarChar(200)

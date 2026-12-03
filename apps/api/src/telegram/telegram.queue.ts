@@ -1,13 +1,16 @@
 import { InjectQueue, OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import { type Job, type Queue, UnrecoverableError } from 'bullmq';
+import { TELEGRAM_BACKOFF, telegramBackoff } from './telegram.backoff.js';
+import { TelegramError } from './telegram.errors.js';
 import { TelegramService } from './telegram.service.js';
 
 export const TELEGRAM_QUEUE = 'telegram';
 export const TelegramJob = { Message: 'message' } as const;
 
 export interface TelegramMessageJob {
-  chatId: string;
+  /** Shaxsiy chat (masalan, parol tiklash kodi). Berilmasa — do'kon guruhi (yuborish paytidagi sozlama) */
+  chatId?: string;
   text: string;
   /** Logda qanday xabar ekani (matnning o'zi logga yozilmaydi — unda kod bo'lishi mumkin) */
   purpose: string;
@@ -24,14 +27,14 @@ export class TelegramNotifier {
   async send(message: TelegramMessageJob, options: { attempts?: number; removeOnComplete?: boolean } = {}) {
     await this.queue.add(TelegramJob.Message, message, {
       attempts: options.attempts ?? 5,
-      backoff: { type: 'exponential', delay: 2_000 },
+      backoff: { type: TELEGRAM_BACKOFF, delay: 2_000 },
       removeOnComplete: options.removeOnComplete ?? { age: 24 * 3600, count: 1_000 },
       removeOnFail: { age: 7 * 24 * 3600 },
     });
   }
 }
 
-@Processor(TELEGRAM_QUEUE)
+@Processor(TELEGRAM_QUEUE, { settings: { backoffStrategy: telegramBackoff } })
 export class TelegramProcessor extends WorkerHost {
   private readonly logger = new Logger('Telegram');
   private lastError = '';
@@ -41,11 +44,14 @@ export class TelegramProcessor extends WorkerHost {
   }
 
   async process(job: Job<TelegramMessageJob>): Promise<void> {
-    if (!this.telegram.isConfigured) {
-      // Token yo'q — qayta urinishdan foyda yo'q
-      throw new UnrecoverableError('Telegram bot tokeni sozlanmagan (TELEGRAM_BOT_TOKEN)');
+    try {
+      if (job.data.chatId) await this.telegram.sendMessage(job.data.chatId, job.data.text);
+      else await this.telegram.sendToGroup(job.data.text);
+    } catch (error) {
+      // Token noto'g'ri, bot chiqarilgan va h.k. — admin tuzatmaguncha qayta urinishdan foyda yo'q
+      if (error instanceof TelegramError && !error.temporary) throw new UnrecoverableError(error.message);
+      throw error;
     }
-    await this.telegram.sendMessage(job.data.chatId, job.data.text);
   }
 
   @OnWorkerEvent('failed')

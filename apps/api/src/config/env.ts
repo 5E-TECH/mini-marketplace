@@ -65,8 +65,13 @@ export const envSchema = z
       ),
     /** Aksiyalarni vaqtida yoqish/o'chirish tekshiruvi oralig'i, soniya (0 — o'chiq, faqat testlar uchun) */
     PROMOTION_TICK_SECONDS: z.coerce.number().int().min(0).max(3600).default(30),
-    /** Telegram bot tokeni: parol tiklash kodi adminning shaxsiy chatiga shu bot orqali boradi */
+    /**
+     * Telegram bot tokeni — zaxira: asosiy joyi Sozlamalar › Telegram (bazada shifrlangan).
+     * Sozlamalarda token bo'lmasa shu ishlatiladi (buyurtmalar guruhi va parol tiklash kodi uchun).
+     */
     TELEGRAM_BOT_TOKEN: z.string().trim().optional(),
+    /** Telegram Bot API manzili (odatda o'zgartirilmaydi; testlarda soxta server) */
+    TELEGRAM_API_URL: z.url({ error: "to'liq manzil bo'lishi kerak, masalan https://api.telegram.org" }).optional(),
   })
   .superRefine((env, ctx) => {
     if (

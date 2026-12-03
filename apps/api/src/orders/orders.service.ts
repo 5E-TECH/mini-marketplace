@@ -13,16 +13,17 @@ import { formatTashkent, fromTashkentTime } from '../common/time.js';
 import { inBatches, streamXlsx } from '../common/xlsx.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { AuditActorType, OrderStatus, ProductStatus } from '../generated/prisma/enums.js';
+import { LowStockService } from '../notifications/low-stock.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateOrderBody, OrderFilter, OrderListQuery, QuoteBody, UpdateOrderBody } from './order.schemas.js';
 import { type CartPricing, type DeliverySettings, priceCart, type PricingProduct } from './order-pricing.js';
 import { allowedTransitions, canTransition, ORDER_STATUS_LABELS, STOCK_DEDUCTED_STATUSES } from './order-status.js';
 import { ORDER_SOURCE_LABELS, utmLabel } from './order-telegram.js';
+import { notifyNewOrderJob, ORDERS_QUEUE } from './orders.constants.js';
 
 type Tx = Prisma.TransactionClient;
 
-export const ORDERS_QUEUE = 'orders';
-export const OrderJob = { NotifyNew: 'notify-new-order' } as const;
+export { ORDERS_QUEUE, OrderJob } from './orders.constants.js';
 
 export const OrderErrorCode = {
   CartProblems: 'CART_PROBLEMS',
@@ -48,6 +49,7 @@ const DEFAULT_DELIVERY: DeliverySettings = { tashkentCity: null, tashkentRegion:
 
 const itemsInclude = { items: { orderBy: { id: 'asc' } } } satisfies Prisma.OrderInclude;
 type OrderWithItems = Prisma.OrderGetPayload<{ include: typeof itemsInclude }>;
+const productIdsOf = (order: OrderWithItems) => order.items.flatMap((item) => (item.productId === null ? [] : [item.productId]));
 
 /**
  * Buyurtmalar. Narx faqat serverda hisoblanadi; qoldiq tasdiqlanganda ayriladi va bekor qilinsa qaytadi;
@@ -62,6 +64,7 @@ export class OrdersService {
     private readonly audit: AuditService,
     private readonly throttle: AuthThrottleService,
     @InjectQueue(ORDERS_QUEUE) private readonly queue: Queue,
+    private readonly lowStock: LowStockService,
   ) {}
 
   // ───────────── Sayt ─────────────
@@ -188,8 +191,9 @@ export class OrdersService {
       throw error;
     }
 
+    const job = notifyNewOrderJob(created.id);
     await this.queue
-      .add(OrderJob.NotifyNew, { orderId: created.id }, { jobId: `order-${created.id}`, attempts: 10, backoff: { type: 'exponential', delay: 5_000 }, removeOnComplete: true })
+      .add(job.name, job.data, job.opts)
       .catch((error: Error) => this.logger.error(`#${created.id} Telegram navbatiga qo'yilmadi: ${error.message}`));
 
     return { replayed: false, order: await this.receipt(created.id, created.pricing.priceChanges) };
@@ -329,6 +333,8 @@ export class OrdersService {
 
   /** Holat, izoh, yetkazish. Holat faqat ruxsat etilgan tartibda; tasdiqlanganda qoldiq ayriladi, bekor qilinsa qaytadi. */
   async update(id: number, body: UpdateOrderBody) {
+    // Tranzaksiyadan keyin: qoldig'i o'zgargan mahsulotlar («qoldiq kam» xabari uchun)
+    let stockChange: { productIds: number[]; decreased: boolean } | null = null;
     await this.prisma.$transaction(async (tx) => {
       const before = await tx.order.findUnique({ where: { id }, include: itemsInclude });
       if (!before) throw notFound();
@@ -364,13 +370,17 @@ export class OrdersService {
         if (status === OrderStatus.CONFIRMED) {
           data.confirmedAt = now;
           await this.deductStock(tx, before);
+          stockChange = { productIds: productIdsOf(before), decreased: true };
         }
         if (status === OrderStatus.SHIPPED) data.shippedAt = now;
         if (status === OrderStatus.DELIVERED) data.deliveredAt = now;
         if (status === OrderStatus.CANCELLED) {
           data.cancelledAt = now;
           data.cancelReason = body.cancelReason;
-          if (STOCK_DEDUCTED_STATUSES.includes(before.status)) await this.returnStock(tx, before);
+          if (STOCK_DEDUCTED_STATUSES.includes(before.status)) {
+            await this.returnStock(tx, before);
+            stockChange = { productIds: productIdsOf(before), decreased: false };
+          }
         }
       }
 
@@ -403,6 +413,10 @@ export class OrdersService {
         tx,
       );
     });
+    const changed = stockChange as { productIds: number[]; decreased: boolean } | null;
+    if (changed) {
+      await this.lowStock.afterStockChange(changed.productIds, { notify: changed.decreased, reason: `#${id} tasdiqlandi` });
+    }
     return this.get(id);
   }
 

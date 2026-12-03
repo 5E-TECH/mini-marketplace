@@ -8,29 +8,57 @@ import { configureApp } from '../../src/app.setup.js';
 import { hashPassword } from '../../src/common/password.js';
 import type { AdminRole } from '../../src/generated/prisma/enums.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
-import { TelegramService } from '../../src/telegram/telegram.service.js';
+import { TelegramApi, type TelegramBotInfo, type TelegramSentMessage } from '../../src/telegram/telegram.api.js';
+import { TelegramError, TelegramErrorKind, telegramError } from '../../src/telegram/telegram.errors.js';
 
-/** Telegram'ga haqiqatan yubormaydi — xabarlarni yig'ib qo'yadi. */
+/**
+ * Telegram Bot API soxtasi (`TelegramApi` o'rniga): haqiqatan yubormaydi — xabarlarni yig'ib qo'yadi.
+ * Token, guruh, holat va qayta urinish mantig'i (TelegramService, navbatlar) haqiqiy ishlaydi.
+ */
 export class FakeTelegram {
-  readonly isConfigured = true;
-  readonly messages: { chatId: string; text: string }[] = [];
-  /** Keyingi shuncha yuborish «Telegram ishlamayapti» xatosi bilan tugaydi */
+  readonly messages: { chatId: string; text: string; token: string }[] = [];
+  /** Keyingi shuncha yuborish «aloqa yo'q» (vaqtinchalik) xatosi bilan tugaydi */
   failNext = 0;
+  /** Keyingi chaqiruvlar (getMe yoki sendMessage) shu xatolar bilan tugaydi — navbat bilan */
+  readonly errors: TelegramError[] = [];
+  /** Bu chatlardan bot chiqarilgan (har safar 403) */
+  readonly kickedFrom = new Set<string>();
+  /** Bunday chat yo'q yoki bot qo'shilmagan (har safar 400 chat not found) */
+  readonly missingChats = new Set<string>();
+  /** Bu tokenlar noto'g'ri (har safar 401) */
+  readonly invalidTokens = new Set<string>();
+  bot = { id: 7000001, username: 'nafis_test_bot', first_name: 'Nafis test' };
+  private nextId = 1;
 
-  sendMessage(chatId: string, text: string): Promise<void> {
+  getMe(token: string): Promise<TelegramBotInfo> {
+    const error = this.errors.shift() ?? (this.invalidTokens.has(token) ? telegramError(401, { description: 'Unauthorized' }) : undefined);
+    return error ? Promise.reject(error) : Promise.resolve(this.bot);
+  }
+
+  sendMessage(token: string, chatId: string, text: string): Promise<TelegramSentMessage> {
     if (this.failNext > 0) {
       this.failNext--;
-      return Promise.reject(new Error('Telegram vaqtincha ishlamayapti (test)'));
+      return Promise.reject(new TelegramError(TelegramErrorKind.Network, "Telegram bilan aloqa yo'q (test)"));
     }
-    this.messages.push({ chatId, text });
-    return Promise.resolve();
+    const error =
+      this.errors.shift() ??
+      (this.invalidTokens.has(token) ? telegramError(401, { description: 'Unauthorized' }) : undefined) ??
+      (this.kickedFrom.has(chatId) ? telegramError(403, { description: 'Forbidden: bot was kicked from the supergroup chat' }) : undefined) ??
+      (this.missingChats.has(chatId) ? telegramError(400, { description: 'Bad Request: chat not found' }) : undefined);
+    if (error) return Promise.reject(error);
+    this.messages.push({ chatId, text, token });
+    const group = chatId.startsWith('-');
+    return Promise.resolve({
+      message_id: this.nextId++,
+      chat: { id: Number(chatId), type: group ? 'supergroup' : 'private', ...(group ? { title: 'Test guruh' } : {}) },
+    });
   }
 
   /** Navbat ishchisi xabarni yuborguncha kutadi */
-  async waitFor(chatId: string, timeoutMs = 5_000) {
+  async waitFor(chatId: string, timeoutMs = 5_000, match?: (text: string) => boolean) {
     const started = Date.now();
     for (;;) {
-      const message = this.messages.findLast((item) => item.chatId === chatId);
+      const message = this.messages.findLast((item) => item.chatId === chatId && (!match || match(item.text)));
       if (message) return message;
       if (Date.now() - started > timeoutMs) throw new Error(`Telegram xabari kelmadi (chat ${chatId})`);
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -49,7 +77,7 @@ export interface TestApp {
 export async function createTestApp(options: { controllers?: Type[] } = {}): Promise<TestApp> {
   const telegram = new FakeTelegram();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule], controllers: options.controllers ?? [] })
-    .overrideProvider(TelegramService)
+    .overrideProvider(TelegramApi)
     .useValue(telegram)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: ['error'] });

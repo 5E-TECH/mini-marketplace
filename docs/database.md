@@ -48,7 +48,7 @@ erDiagram
 | --- | --- |
 | `categories` | 2 darajali daraxt: `parent_id`, uz/ru nom, slug, tartib (`position`), ikonka (`icon_id` → `media`), ko'rinish (`is_visible`), bosh sahifadagi qator (`show_on_home`, BE-07) |
 | `category_slug_redirects` | Kategoriyaning eski sluglari |
-| `products` | uz/ru nom, qisqa va to'liq tavsif (TipTap JSON), alohida to'lov/yetkazish matni (bo'sh bo'lsa — sozlamalardagi umumiy), brend, video havolasi, narx, tannarx, artikul, qoldiq, «Buyurtma asosida», «Yangi»/«Xit», SEO, holat (qoralama / nashr / yashirin), avtosaqlangan qoralama (`draft`), `version` (ikki admin bir vaqtda saqlasa) |
+| `products` | uz/ru nom, qisqa va to'liq tavsif (TipTap JSON), alohida to'lov/yetkazish matni (bo'sh bo'lsa — sozlamalardagi umumiy), brend, video havolasi, narx, tannarx, artikul, qoldiq, «Buyurtma asosida», «Yangi»/«Xit», SEO, holat (qoralama / nashr / yashirin), avtosaqlangan qoralama (`draft`), `version` (ikki admin bir vaqtda saqlasa), «qoldiq kam» xabari yuborilgan vaqt (`low_stock_notified_at`, BE-11) |
 | `product_slug_redirects` | Mahsulotning eski sluglari — ishlayotgan reklama havolalari buzilmaydi |
 | `product_images` | Mahsulot rasmlari, `position` 0–9 (0 — asosiy), uz/ru alt-matn |
 | `product_attributes` | Xususiyatlar jadvali: «Material — Paxta», uz/ru |
@@ -97,7 +97,7 @@ Cheklovlar: `total = subtotal + delivery_fee`, `line_total = unit_price × quant
 
 | Jadval | Nima saqlanadi |
 | --- | --- |
-| `settings` | Kalit → JSON: `shop` (kontaktlar), `delivery` (narxlar), `deliveryTerms` (umumiy to'lov/yetkazish matni), `announcement` (yuqori e'lon satri), `meta` (Pixel, CAPI tokeni), `telegram`, `inventory` (kam qoldiq chegarasi), `orderPage` (buyurtma sahifasidagi afzalliklar va savol-javob) |
+| `settings` | Kalit → JSON: `shop` (kontaktlar), `delivery` (narxlar), `deliveryTerms` (umumiy to'lov/yetkazish matni), `announcement` (yuqori e'lon satri), `meta` (Pixel, CAPI tokeni), `telegram` (bot tokeni — shifrlangan, guruh chat ID, qaysi xabarlar yuboriladi), `telegramStatus` (guruhga oxirgi yuborish natijasi — ilova yozadi), `inventory` (kam qoldiq chegarasi), `orderPage` (buyurtma sahifasidagi afzalliklar va savol-javob) |
 | `admin_users` | Login (kichik harf), parol hash'i (Argon2id), ism, rol, faol/o'chirilgan, parol tiklash uchun Telegram chat ID |
 | `admin_sessions` | Admin sessiyalari (BE-03): cookie tokenining SHA-256 hash'i, «eslab qolish», IP, brauzer, harakatsizlik va mutlaq muddat. Chiqish — qatorni o'chirish |
 | `audit_logs` | Kim (admin / tizim / kirmagan), qachon, nima (`action`), bo'lim (`entity_type`) va obyekt, eski va yangi qiymat (`changes`), IP, brauzer. Yozish — `AuditService` (BE-04); maxfiy qiymatlar yozilmaydi |

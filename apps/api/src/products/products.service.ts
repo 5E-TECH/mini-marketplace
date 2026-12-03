@@ -7,6 +7,7 @@ import { slugify } from '../common/slug.js';
 import { inBatches, streamXlsx } from '../common/xlsx.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { ProductStatus } from '../generated/prisma/enums.js';
+import { LowStockService } from '../notifications/low-stock.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { salePriceFor } from '../promotions/discount.js';
 import { PromotionEngine } from '../promotions/promotion-engine.js';
@@ -69,6 +70,7 @@ export class ProductsService {
     private readonly audit: AuditService,
     private readonly storage: StorageService,
     private readonly engine: PromotionEngine,
+    private readonly lowStock: LowStockService,
   ) {}
 
   // ───────────── O'qish ─────────────
@@ -147,9 +149,11 @@ export class ProductsService {
   }
 
   async update(id: number, body: UpdateProductBody) {
-    await this.write(async (tx) => {
+    let stockBefore = 0;
+    const updated = await this.write(async (tx) => {
       const before = await tx.product.findUnique({ where: { id }, include: adminProductInclude });
       if (!before) throw notFound();
+      stockBefore = before.stock;
       if (before.version !== body.version) throw this.conflict(before);
 
       if (body.categoryId) await this.assertCategory(tx, body.categoryId);
@@ -223,6 +227,10 @@ export class ProductsService {
     });
     // Narx yoki kategoriya o'zgarsa — eng katta chegirma qayta tanlanadi
     await this.engine.recalculate([id]);
+    // Qo'lda kamaytirilib chegaradan tushsa — guruhga «qoldiq kam»; to'ldirilsa — belgi tozalanadi
+    if (updated.stock !== stockBefore) {
+      await this.lowStock.afterStockChange([id], { notify: updated.stock < stockBefore, reason: "qoldiq qo'lda o'zgartirildi" });
+    }
     return this.get(id);
   }
 

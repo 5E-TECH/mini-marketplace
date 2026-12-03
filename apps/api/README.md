@@ -145,7 +145,7 @@ Muhit o'zgaruvchilari noto'g'ri yoki yetishmaydi (.env.example ga qarang):
 
 - Ro'yxat: holat, sana (Toshkent kuni), manba, `utmSource` (`direct` — UTMsiz), qidiruv (ism, telefon yoki uning oxirgi raqamlari, raqam); `total` va `totalSum` — filtrga mos son va summa; Excel — `/admin/orders/export`.
 - `PATCH /admin/orders/:id` (`version` bilan): holat faqat Yangi → Tasdiqlandi → Yuborildi → Yetkazildi, tugamaganini sabab bilan bekor qilish; **qoldiq tasdiqlanganda ayriladi** («Buyurtma asosida»da — bor qismi), bekor qilinsa aynan o'sha qaytadi. Ichki izoh, yetkazish narxi va manzil.
-- Yangi buyurtma do'kon Telegram guruhiga navbat orqali (`telegram.chatId` sozlamasi, `TELEGRAM_BOT_TOKEN`); Telegram ishlamasa qayta uriniladi, buyurtma baribir saqlangan.
+- Yangi buyurtma do'kon Telegram guruhiga navbat orqali (BE-11 ga qarang); Telegram ishlamasa qayta uriniladi, buyurtma baribir saqlangan.
 
 ## Reklama buyurtma sahifasi (BE-10)
 
@@ -154,6 +154,46 @@ Muhit o'zgaruvchilari noto'g'ri yoki yetishmaydi (.env.example ga qarang):
 - Buyurtma — `POST /orders` (`source: ORDER_PAGE`). Qo'shimcha: `onPriceChange: "ask"` — sahifa ochiq turganda narx o'zgargan bo'lsa avval 409 `PRICE_CHANGED`; bir telefondan 1 daqiqada ikkinchi buyurtma → 409 `DUPLICATE_ORDER`, mijoz tasdiqlasa `confirmDuplicate: true` bilan (adminda `samePhoneOrders`).
 - `GET /orders/thank-you/:publicToken` — rahmat sahifasi: birinchi ochilishda `purchase.alreadySent = false` (Meta Purchase shunda), keyin `true`. Raqam bilan begona buyurtmani ochib bo'lmaydi; ism, telefon va manzil qaytmaydi.
 - `@RateLimit(...)` — ochiq yo'llarda IP bo'yicha cheklov (buyurtma sahifasi 120/daqiqa, rahmat sahifasi 60/daqiqa). **Muhim (OPS-01):** sayt SSR qilganda so'rov Next.js serveridan keladi — mijoz IP'si `X-Forwarded-For` da uzatilishi va API `trust proxy` shunga mos sozlanishi kerak.
+
+## Telegram bot va bildirishnomalar (BE-11)
+
+**Ulash** (Sozlamalar › Telegram, faqat Administrator):
+
+1. @BotFather'da bot yarating va tokenini oling. Botni do'kon guruhiga qo'shing.
+2. Guruh chat ID'si: botni guruhga qo'shgach `https://api.telegram.org/bot<TOKEN>/getUpdates` dagi `chat.id` (supergroup uchun `-100…`).
+3. `PATCH /admin/settings/telegram` — `botToken`, `chatId`, `notifyNewOrder`, `notifyLowStock` (faqat yuborilgan maydonlar o'zgaradi; `botToken: null` — o'chirish).
+   - Token bazada **shifrlangan** (AES-256-GCM, kalit `AUTH_SECRET` dan). Javobda va jurnalda faqat oxirgi 4 belgi.
+   - `AUTH_SECRET` almashtirilsa, tokenni qayta kiritish kerak.
+   - Sozlamalarda token bo'lmasa `TELEGRAM_BOT_TOKEN` (zaxira) ishlatiladi.
+4. `POST /admin/settings/telegram/test` — «Test xabar yuborish». `botToken`/`chatId` berilsa, saqlamasdan sinaydi. Xato bo'lsa, admin tilida va qaysi maydon ekani bilan qaytadi:
+   - token noto'g'ri;
+   - guruh topilmadi;
+   - bot guruhdan chiqarilgan;
+   - Telegram javob bermayapti (502).
+
+**Xabarlar:**
+
+- **Yangi buyurtma** — darhol guruhga: raqam, manba (UTM bilan), mijoz, telefon, yetkazish, mahsulotlar, summa, izoh.
+  - Oddiy matn — ismdagi `<b>`, `_` xabarni buzmaydi.
+  - Telefon `+998…` ko'rinishida, Telegram'da bosiladi.
+- **«Qoldiq kam»** — mahsulot chegaradan (`inventory.lowStockThreshold`, standart 3) pastga tushganda bir marta (`products.low_stock_notified_at`).
+  - Qachon tekshiriladi: buyurtma tasdiqlanganda yoki qoldiq qo'lda kamaytirilganda.
+  - Keyingi buyurtmalarda takrorlanmaydi. Qoldiq to'ldirilgach (bekor qilish, qo'lda ko'paytirish) yana keladi.
+  - «Buyurtma asosida» va saytda yo'q mahsulotlar hisobga olinmaydi.
+- **Parol tiklash kodi** — faqat o'sha adminning shaxsiy chatiga (`telegramChatId`).
+- Bildirishnoma o'chirilgan bo'lsa — xabar ketmaydi.
+
+**Telegram ishlamasa xabar yo'qolmaydi:**
+
+- **Vaqtinchalik xato (tarmoq, 5xx):** qayta uriniladi — oraliq 5 soniyadan oshib boradi, 10 daqiqadan oshmaydi, ~4 soat davomida (`src/telegram/telegram.backoff.ts`).
+- **429:** Telegram aytgan vaqt kutiladi.
+- **Guruh supergroup'ga aylansa:** yangi chat ID o'zi saqlanadi.
+- **Doimiy xato (token bekor qilingan, bot guruhdan chiqarilgan):** qayta urinilmaydi.
+  - Natija `settings.telegramStatus` ga yoziladi.
+  - `GET /admin/alerts` (Administrator va Menejer) admin panel tepasida ogohlantirish beradi.
+  - Admin tuzatgach (test xabar yoki navbatdagi muvaffaqiyatli xabar), oxirgi 24 soatda yuborilmay qolgan buyurtma va «qoldiq kam» xabarlari guruhga qayta yuboriladi.
+
+`TELEGRAM_API_URL` — Bot API manzili (odatda o'zgartirilmaydi; testlarda soxta server).
 
 ## Harakatlar jurnali (BE-04)
 
