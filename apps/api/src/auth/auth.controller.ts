@@ -12,6 +12,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
+import { AuditService } from '../audit/audit.service.js';
 import { ErrorCode } from '../common/errors.js';
 import { errorExample } from '../common/swagger.js';
 import type { Env } from '../config/env.js';
@@ -48,6 +49,7 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly sessions: SessionService,
     private readonly reset: PasswordResetService,
+    private readonly audit: AuditService,
     config: ConfigService<Env, true>,
   ) {
     this.secureCookie = config.get('NODE_ENV', { infer: true }) === 'production';
@@ -120,6 +122,7 @@ export class AuthController {
   @ApiUnauthorizedResponse({ example: unauthorized })
   async logout(@CurrentAdmin() admin: AuthAdmin, @Res({ passthrough: true }) res: Response) {
     await this.sessions.revoke(admin.sessionId);
+    await this.audit.record({ action: 'auth.logout', section: 'auth', entityId: admin.id, entityLabel: admin.login });
     clearSessionCookie(res, this.secureCookie);
   }
 
@@ -131,7 +134,14 @@ export class AuthController {
   @ApiNoContentResponse()
   @ApiUnauthorizedResponse({ example: unauthorized })
   async logoutAll(@CurrentAdmin() admin: AuthAdmin, @Res({ passthrough: true }) res: Response) {
-    await this.sessions.revokeAll(admin.id);
+    const closedSessions = await this.sessions.revokeAll(admin.id);
+    await this.audit.record({
+      action: 'auth.logout_all',
+      section: 'auth',
+      entityId: admin.id,
+      entityLabel: admin.login,
+      changes: { closedSessions },
+    });
     clearSessionCookie(res, this.secureCookie);
   }
 

@@ -455,6 +455,7 @@ async function fill(tx: Prisma.TransactionClient, { now, adminHash, managerHash 
       actorType: AuditActorType.SYSTEM,
       actorName: 'Tizim',
       action: 'system.seed',
+      entityType: 'system',
       changes: { ...counts, createdAdminId: admin.id },
     },
   });

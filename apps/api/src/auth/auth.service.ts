@@ -1,6 +1,8 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { AuditService, GUEST_ACTOR_NAME } from '../audit/audit.service.js';
 import { AppException, ErrorCode } from '../common/errors.js';
 import { hashPassword, verifyPassword } from '../common/password.js';
+import { AuditActorType } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuthErrorCode, LOGIN_IP_LIMIT, LOGIN_MAX_FAILURES } from './auth.constants.js';
 import type { ChangePasswordBody, LoginBody } from './auth.schemas.js';
@@ -29,6 +31,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly sessions: SessionService,
     private readonly throttle: AuthThrottleService,
+    private readonly audit: AuditService,
   ) {}
 
   async login(body: LoginBody, client: ClientInfo) {
@@ -39,10 +42,14 @@ export class AuthService {
       });
     }
 
-    const lockedFor = await this.throttle.lockedFor(body.login);
-    if (lockedFor) throw this.locked(lockedFor);
-
     const admin = await this.prisma.adminUser.findUnique({ where: { login: body.login } });
+
+    const lockedFor = await this.throttle.lockedFor(body.login);
+    if (lockedFor) {
+      await this.recordFailure(body.login, admin?.id, 'Blok vaqtida urinish');
+      throw this.locked(lockedFor);
+    }
+
     const canLogin = admin !== null && admin.isActive && admin.deletedAt === null;
     const valid = canLogin
       ? await verifyPassword(body.password, admin.passwordHash)
@@ -50,6 +57,8 @@ export class AuthService {
 
     if (!valid || !admin) {
       const failure = await this.throttle.registerFailure(body.login);
+      const reason = !admin ? "Bunday login yo'q" : !canLogin ? "Admin bloklangan yoki o'chirilgan" : "Noto'g'ri parol";
+      await this.recordFailure(body.login, admin?.id, reason, failure.lockedForSeconds || undefined);
       if (failure.lockedForSeconds) throw this.locked(failure.lockedForSeconds);
       throw new AppException(HttpStatus.UNAUTHORIZED, AuthErrorCode.InvalidCredentials, INVALID_CREDENTIALS, undefined, {
         remainingAttempts: failure.remainingAttempts,
@@ -59,6 +68,14 @@ export class AuthService {
     await this.throttle.reset(body.login);
     const session = await this.sessions.create(admin.id, body.remember, client);
     await this.prisma.adminUser.update({ where: { id: admin.id }, data: { lastLoginAt: new Date() } });
+    await this.audit.record({
+      action: 'auth.login',
+      section: 'auth',
+      entityId: admin.id,
+      entityLabel: admin.login,
+      changes: { remember: body.remember },
+      actor: { type: AuditActorType.ADMIN, id: admin.id, name: admin.fullName },
+    });
     return { admin: adminView(admin), session };
   }
 
@@ -94,7 +111,26 @@ export class AuthService {
       data: { passwordHash: await hashPassword(body.newPassword), passwordChangedAt: new Date() },
     });
     const closedSessions = await this.sessions.revokeAll(admin.id, current.sessionId);
+    await this.audit.record({
+      action: 'auth.password_changed',
+      section: 'auth',
+      entityId: admin.id,
+      entityLabel: admin.login,
+      changes: { closedSessions },
+    });
     return { closedSessions };
+  }
+
+  /** Muvaffaqiyatsiz kirish jurnalga: kim urindi (login), IP, sabab. Parol yozilmaydi. */
+  private recordFailure(login: string, adminId: number | undefined, reason: string, lockedForSeconds?: number) {
+    return this.audit.record({
+      action: 'auth.login_failed',
+      section: 'auth',
+      entityId: adminId,
+      entityLabel: login,
+      changes: { reason, ...(lockedForSeconds ? { lockedForSeconds } : {}) },
+      actor: { type: AuditActorType.GUEST, name: GUEST_ACTOR_NAME },
+    });
   }
 
   private locked(seconds: number) {

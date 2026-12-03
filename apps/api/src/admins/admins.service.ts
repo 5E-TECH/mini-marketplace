@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service.js';
 import type { AuthAdmin } from '../auth/auth.types.js';
 import { AuthThrottleService } from '../auth/auth-throttle.service.js';
 import { SessionService } from '../auth/session.service.js';
@@ -30,6 +31,10 @@ type AdminRow = Prisma.AdminUserGetPayload<{ select: typeof select }>;
 
 const view = (admin: AdminRow) => ({ ...admin, telegramConnected: admin.telegramChatId !== null });
 
+/** Jurnalda kuzatiladigan maydonlar */
+const AUDITED_FIELDS = ['login', 'fullName', 'role', 'isActive', 'telegramChatId'] as const;
+const labelOf = (admin: { fullName: string; login: string }) => `${admin.fullName} (${admin.login})`;
+
 /** Adminlar bo'limi (faqat Administrator). O'chirish — yumshoq: jurnal yozuvlari nomi bilan qoladi. */
 @Injectable()
 export class AdminsService {
@@ -37,6 +42,7 @@ export class AdminsService {
     private readonly prisma: PrismaService,
     private readonly sessions: SessionService,
     private readonly throttle: AuthThrottleService,
+    private readonly audit: AuditService,
   ) {}
 
   async list() {
@@ -56,6 +62,15 @@ export class AdminsService {
           passwordChangedAt: new Date(),
         },
         select,
+      });
+      await this.audit.recordChange({
+        action: 'admin.create',
+        section: 'admin',
+        entityId: admin.id,
+        entityLabel: labelOf(admin),
+        before: {},
+        after: admin,
+        only: AUDITED_FIELDS,
       });
       return view(admin);
     } catch (error) {
@@ -77,7 +92,13 @@ export class AdminsService {
         target.isActive &&
         ((body.role !== undefined && body.role !== AdminRole.ADMIN) || body.isActive === false);
       if (losesAdminRights) await this.assertAnotherAdmin(tx, target.id);
-      return tx.adminUser.update({ where: { id }, data: body, select });
+      const updated = await tx.adminUser.update({ where: { id }, data: body, select });
+      // O'zgarishsiz saqlash jurnalga yozilmaydi
+      await this.audit.recordChange(
+        { action: 'admin.update', section: 'admin', entityId: id, entityLabel: labelOf(updated), before: target, after: updated, only: AUDITED_FIELDS },
+        tx,
+      );
+      return updated;
     });
     // Bloklangan admin darhol chiqadi
     if (body.isActive === false) await this.sessions.revokeAll(id);
@@ -93,6 +114,14 @@ export class AdminsService {
     });
     const closedSessions = await this.sessions.revokeAll(id, id === current.id ? current.sessionId : undefined);
     await this.throttle.reset(target.login);
+    await this.audit.record({
+      action: 'admin.password_set',
+      section: 'admin',
+      entityId: id,
+      entityLabel: labelOf(target),
+      // Qiymat yozilmaydi — faqat o'zgargani
+      changes: { password: 'yangilandi', closedSessions },
+    });
     return { closedSessions };
   }
 
@@ -105,6 +134,7 @@ export class AdminsService {
       const target = await this.findOrThrow(tx, id);
       if (target.role === AdminRole.ADMIN && target.isActive) await this.assertAnotherAdmin(tx, target.id);
       await tx.adminUser.update({ where: { id }, data: { deletedAt: new Date(), isActive: false } });
+      await this.audit.record({ action: 'admin.delete', section: 'admin', entityId: id, entityLabel: labelOf(target) }, tx);
     });
     await this.sessions.revokeAll(id);
   }
