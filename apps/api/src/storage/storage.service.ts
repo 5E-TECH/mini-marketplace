@@ -15,10 +15,12 @@ import type { Env } from '../config/env.js';
 
 /** Fayl nomi har yuklashda yangi (uuid) — brauzer va CDN uni bir yil keshlaydi */
 export const IMMUTABLE_CACHE = 'public, max-age=31536000, immutable';
+/** Faqat shu papka hammaga o'qishga ochiq (sayt rasmlari va videolari). Bucketdagi boshqa narsa — yopiq */
+export const PUBLIC_PREFIX = 'media/';
 
 /**
  * Fayl xotirasi (S3 standarti: MinIO yoki boshqa S3-mos xizmat).
- * Bucketdagi hamma narsa ochiq rasm va video (sayt shu manzildan oladi) — maxfiy fayl bu yerda saqlanmaydi.
+ * `media/` papkasi — ochiq rasm va video (sayt shu manzildan oladi); bucketning qolgan qismi yopiq.
  */
 @Injectable()
 export class StorageService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -117,13 +119,14 @@ export class StorageService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /**
-   * Rasm manzili brauzerda ochilishi uchun — faqat o'qish (GetObject), ro'yxat va yozish yopiq.
-   * Productionda CDN/nginx orqali bo'lsa ham zarar qilmaydi; S3 «Block Public Access» bo'lsa — ogohlantirish.
+   * Rasm manzili brauzerda ochilishi uchun — faqat `media/` ichidagi fayllarni o'qish (GetObject);
+   * ro'yxat, yozish va boshqa papkalar yopiq. Productionda CDN/nginx orqali bo'lsa ham zarar qilmaydi;
+   * S3 «Block Public Access» bo'lsa — ogohlantirish.
    */
   private async allowPublicRead() {
     const policy = {
       Version: '2012-10-17',
-      Statement: [{ Effect: 'Allow', Principal: { AWS: ['*'] }, Action: ['s3:GetObject'], Resource: [`arn:aws:s3:::${this.bucket}/*`] }],
+      Statement: [{ Effect: 'Allow', Principal: { AWS: ['*'] }, Action: ['s3:GetObject'], Resource: [`arn:aws:s3:::${this.bucket}/${PUBLIC_PREFIX}*`] }],
     };
     try {
       await this.client.send(new PutBucketPolicyCommand({ Bucket: this.bucket, Policy: JSON.stringify(policy) }));

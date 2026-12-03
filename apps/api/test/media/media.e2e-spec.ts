@@ -4,6 +4,7 @@ import request from 'supertest';
 import { ImagePipeline } from '../../src/media/image-pipeline.js';
 import { MediaCleanupService } from '../../src/media/media-cleanup.service.js';
 import { truncateAllTables } from '../../src/prisma/seed/seed.js';
+import { StorageService } from '../../src/storage/storage.service.js';
 import { createAdmin, createTestApp, loginAgent, type TestApp } from '../support/app.js';
 
 /**
@@ -183,6 +184,18 @@ describe('Yuklash va siqish (TC1–TC7)', () => {
     const at = (x: number, y: number) => [...data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3)];
     expect(at(600, 315)[0]).toBeGreaterThan(170);
     expect(at(30, 315)).toEqual([255, 255, 255]);
+  });
+
+  it('hammaga ochiq faqat media/ papkasi: bucketdagi boshqa fayl va ro‘yxat yopiq', async () => {
+    const storage = t.app.get(StorageService);
+    await storage.put('private/hisobot.txt', Buffer.from('maxfiy'), 'text/plain');
+    expect((await download(storage.publicUrl('private/hisobot.txt'))).status).toBe(403);
+    const [image] = (await upload([{ buffer: await solid(30, 30), name: 'ochiq.jpg' }]).expect(201)).body as MediaBody[];
+    expect(image!.url).toContain('/media/');
+    expect((await download(image!.url)).status).toBe(200);
+    // Bucket ro'yxati (hamma fayl nomlari) ham yopiq
+    expect((await download(storage.publicUrl(''))).status).toBe(403);
+    await storage.deletePrefix('private/');
   });
 
   it('TC6: muharrir ichiga rasm va video → yuklanadi va URL qaytadi', async () => {

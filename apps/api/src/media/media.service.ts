@@ -10,7 +10,7 @@ import type { Env } from '../config/env.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { MediaStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { StorageService } from '../storage/storage.service.js';
+import { PUBLIC_PREFIX, StorageService } from '../storage/storage.service.js';
 import { detectFileKind, type FileKind } from './file-kind.js';
 import { BrokenImageError, ImagePipeline, type RenderedImage } from './image-pipeline.js';
 import { MB, MEDIA_QUEUE, MediaJob, SIZE_LIMITS, ALLOWED_TYPES_TEXT } from './media.constants.js';
@@ -199,7 +199,8 @@ export class MediaService {
 
   private async store(item: Prepared) {
     const now = new Date();
-    const folder = `media/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}`;
+    // Faqat `media/` ochiq o'qiladi (StorageService) — fayllar shu papkada bo'lishi shart
+    const folder = `${PUBLIC_PREFIX}${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}`;
     const key = `${folder}/original.${item.ext}`;
     try {
       if ('buffer' in item.body) await this.storage.put(key, item.body.buffer, item.mime);
