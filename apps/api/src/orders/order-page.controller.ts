@@ -1,5 +1,5 @@
 import { Controller, Get, HttpStatus, Param, Query, Req, Res } from '@nestjs/common';
-import { ApiMovedPermanentlyResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBadRequestResponse, ApiMovedPermanentlyResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags, ApiTooManyRequestsResponse } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { RateLimit } from '../auth/rate-limit.js';
 import { ErrorCode } from '../common/errors.js';
@@ -50,7 +50,14 @@ export class OrderPageController {
   @ApiMovedPermanentlyResponse({
     example: { statusCode: 301, code: 'MOVED_PERMANENTLY', slug: 'paxta-futbolka-oversize-oq', location: '/catalog/order-page/paxta-futbolka-oversize-oq?lang=uz&utm_source=instagram' },
   })
+  @ApiBadRequestResponse({
+    example: errorExample(HttpStatus.BAD_REQUEST, '/catalog/order-page/paxta-futbolka?lang=en', [{ field: 'lang', message: 'Noto‘g‘ri variant: quyidagilardan biri kutilgan "uz"|"ru"' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
+  })
   @ApiNotFoundResponse({ example: errorExample(HttpStatus.NOT_FOUND, '/catalog/order-page/yoq', undefined, ErrorCode.NotFound, 'Mahsulot topilmadi') })
+  @ApiTooManyRequestsResponse({
+    description: "Bitta IP'dan daqiqada 120 tadan ko'p (botlarga qarshi)",
+    example: errorExample(HttpStatus.TOO_MANY_REQUESTS, '/catalog/order-page/paxta-futbolka', undefined, ErrorCode.TooManyRequests, "So'rovlar juda ko'p, birozdan keyin urinib ko'ring", { retryAfterSeconds: 42 }),
+  })
   async get(
     @Param('slug', { schema: slugParamSchema }) slug: string,
     @Query({ schema: langQuerySchema }) query: LangQuery,

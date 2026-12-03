@@ -166,7 +166,8 @@ describe('TC4 va C: rahmat sahifasi', () => {
   it('C: boshqa buyurtma raqami yoki tasodifiy token bilan — begona buyurtma ko‘rinmaydi', async () => {
     const item = await product();
     const created = (await order({ items: [{ productId: item.id, quantity: 1 }] }).expect(201)).body;
-    await request(t.server).get(`/orders/thank-you/${created.number}`).expect(400);
+    const byNumber = await request(t.server).get(`/orders/thank-you/${created.number}`).expect(400);
+    expect(byNumber.body.fields).toEqual([{ field: 'token', message: 'Havola noto‘g‘ri' }]);
     const unknown = await request(t.server).get('/orders/thank-you/7c9e6679-7425-40de-944b-e07fc1f90ae7').expect(404);
     expect(JSON.stringify(unknown.body)).not.toContain(String(created.number));
   });
