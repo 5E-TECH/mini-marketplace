@@ -1,8 +1,9 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import ExcelJS from 'exceljs';
 import type { Response } from 'express';
 import { AppException, ErrorCode } from '../common/errors.js';
-import { formatTashkent, fromTashkentTime, toTashkentInput } from '../common/time.js';
+import { escapeLike } from '../common/search.js';
+import { formatTashkent, fromTashkentTime } from '../common/time.js';
+import { inBatches, streamXlsx } from '../common/xlsx.js';
 import type { AuditLog, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { actionLabel, AUDIT_ACTIONS, AUDIT_SECTIONS, sectionLabel, summarizeChanges } from './audit.labels.js';
@@ -12,9 +13,6 @@ import { SYSTEM_ACTOR_NAME } from './audit.service.js';
 const DAY_MS = 86_400_000;
 /** Bitta Excel faylga ko'pi bilan shuncha qator — ko'p bo'lsa davrni toraytirish so'raladi */
 export const EXPORT_LIMIT = 50_000;
-const EXPORT_BATCH = 1_000;
-
-export const XLSX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 function whereOf(filter: AuditFilter): Prisma.AuditLogWhereInput {
   const createdAt: Prisma.DateTimeFilter = {};
@@ -31,8 +29,8 @@ function whereOf(filter: AuditFilter): Prisma.AuditLogWhereInput {
     ...(filter.q
       ? {
           OR: [
-            { entityLabel: { contains: filter.q, mode: 'insensitive' } },
-            { actorName: { contains: filter.q, mode: 'insensitive' } },
+            { entityLabel: { contains: escapeLike(filter.q), mode: 'insensitive' } },
+            { actorName: { contains: escapeLike(filter.q), mode: 'insensitive' } },
           ],
         }
       : {}),
@@ -115,50 +113,37 @@ export class AuditLogService {
       );
     }
 
-    const date = toTashkentInput(new Date()).slice(0, 10);
-    res.setHeader('Content-Type', XLSX_CONTENT_TYPE);
-    res.setHeader('Content-Disposition', `attachment; filename="jurnal-${date}.xlsx"`);
-    res.setHeader('X-Total-Count', String(total));
-
-    const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: res, useStyles: true, useSharedStrings: false });
-    const sheet = workbook.addWorksheet('Harakatlar jurnali', { views: [{ state: 'frozen', ySplit: 1 }] });
-    sheet.columns = [
-      { header: 'Vaqt (Toshkent)', key: 'time', width: 18 },
-      { header: 'Kim', key: 'actor', width: 24 },
-      { header: 'Harakat', key: 'action', width: 34 },
-      { header: "Bo'lim", key: 'section', width: 16 },
-      { header: 'Obyekt', key: 'entity', width: 32 },
-      { header: 'Tafsilot', key: 'summary', width: 70 },
-      { header: 'IP', key: 'ip', width: 16 },
-    ];
-    sheet.getRow(1).font = { bold: true };
-    sheet.autoFilter = 'A1:G1';
-
-    let cursor: number | undefined;
-    for (;;) {
-      const batch = await this.prisma.auditLog.findMany({
-        where,
-        orderBy: { id: 'desc' },
-        take: EXPORT_BATCH,
-        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-      });
-      for (const log of batch) {
-        sheet
-          .addRow({
-            time: formatTashkent(log.createdAt),
-            actor: log.actorName,
-            action: actionLabel(log.action),
-            section: sectionLabel(log.entityType),
-            entity: [log.entityLabel, log.entityId ? `#${log.entityId}` : null].filter(Boolean).join(' '),
-            summary: summarizeChanges(log.changes),
-            ip: log.ip ?? '',
-          })
-          .commit();
+    const rows = async function* (prisma: PrismaService) {
+      const logs = inBatches((cursor, take) =>
+        prisma.auditLog.findMany({ where, orderBy: { id: 'desc' }, take, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}) }),
+      );
+      for await (const log of logs) {
+        yield {
+          time: formatTashkent(log.createdAt),
+          actor: log.actorName,
+          action: actionLabel(log.action),
+          section: sectionLabel(log.entityType),
+          entity: [log.entityLabel, log.entityId ? `#${log.entityId}` : null].filter(Boolean).join(' '),
+          summary: summarizeChanges(log.changes),
+          ip: log.ip ?? '',
+        };
       }
-      if (batch.length < EXPORT_BATCH) break;
-      cursor = batch.at(-1)!.id;
-    }
-    sheet.commit();
-    await workbook.commit();
+    };
+
+    await streamXlsx(res, {
+      name: 'jurnal',
+      sheetName: 'Harakatlar jurnali',
+      total,
+      columns: [
+        { header: 'Vaqt (Toshkent)', key: 'time', width: 18 },
+        { header: 'Kim', key: 'actor', width: 24 },
+        { header: 'Harakat', key: 'action', width: 34 },
+        { header: "Bo'lim", key: 'section', width: 16 },
+        { header: 'Obyekt', key: 'entity', width: 32 },
+        { header: 'Tafsilot', key: 'summary', width: 70 },
+        { header: 'IP', key: 'ip', width: 16 },
+      ],
+      rows: rows(this.prisma),
+    });
   }
 }

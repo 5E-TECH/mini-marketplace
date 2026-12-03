@@ -1,5 +1,6 @@
 import { ArgumentsHost, BadRequestException, HttpStatus, Logger, NotFoundException } from '@nestjs/common';
 import { vi } from 'vitest';
+import { Prisma } from '../generated/prisma/client.js';
 import { AppException, ValidationException } from './errors.js';
 import { HttpExceptionFilter } from './http-exception.filter.js';
 
@@ -81,5 +82,17 @@ describe('HttpExceptionFilter', () => {
     expect(JSON.stringify(body)).not.toContain('at ');
     expect(log).toHaveBeenCalledOnce();
     expect(log.mock.calls[0]?.[0]).toContain('secret internal detail');
+  });
+
+  it('bazadagi qoida rad etsa — 500 emas: CHECK → 400, unikal → 409, yo‘q → 404', () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const check = new Prisma.PrismaClientKnownRequestError(
+      'Database error. Code: `23514`. Message: `new row for relation "products" violates check constraint "products_sale_price_valid"`',
+      { code: 'P2039', clientVersion: '7', meta: { driverAdapterError: { cause: { originalCode: '23514' } } } },
+    );
+    expect(run(check)).toMatchObject({ status: 400, body: { code: 'CONSTRAINT_VIOLATION', details: { constraint: 'products_sale_price_valid' } } });
+    expect(run(new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: '7' })).status).toBe(409);
+    expect(run(new Prisma.PrismaClientKnownRequestError('none', { code: 'P2025', clientVersion: '7' })).status).toBe(404);
+    expect(run(new Prisma.PrismaClientKnownRequestError('other', { code: 'P1001', clientVersion: '7' })).status).toBe(500);
   });
 });
