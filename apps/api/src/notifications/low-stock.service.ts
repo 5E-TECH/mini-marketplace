@@ -46,18 +46,25 @@ export class LowStockService {
       if (!settings.notifyLowStock || !settings.chatId || !settings.tokenSource) return { notified: [] };
 
       // Bitta UPDATE: ikki parallel tasdiqlash bir mahsulot uchun ikki xabar yubormaydi
+      const markedAt = new Date();
       const marked = await this.prisma.product.updateManyAndReturn({
         where: { id: { in: ids }, stock: { lt: threshold }, isMadeToOrder: false, status: ProductStatus.PUBLISHED, lowStockNotifiedAt: null },
-        data: { lowStockNotifiedAt: new Date() },
+        data: { lowStockNotifiedAt: markedAt },
         select: { id: true, nameUz: true, sku: true, stock: true },
       });
       if (!marked.length) return { notified: [] };
 
       marked.sort((a, b) => a.id - b.id);
-      await this.notifier.send(
-        { text: lowStockMessage(marked.map((item) => ({ name: item.nameUz, sku: item.sku, stock: item.stock })), threshold, options.reason), purpose: 'qoldiq kam' },
-        { attempts: 30 },
-      );
+      try {
+        await this.notifier.send(
+          { text: lowStockMessage(marked.map((item) => ({ name: item.nameUz, sku: item.sku, stock: item.stock })), threshold, options.reason), purpose: 'qoldiq kam' },
+          { attempts: 30 },
+        );
+      } catch (error) {
+        // Navbatga tushmadi (masalan, Redis uzildi) — belgi qaytariladi, keyingi kamayishda xabar yana yuboriladi
+        await this.prisma.product.updateMany({ where: { id: { in: marked.map((item) => item.id) }, lowStockNotifiedAt: markedAt }, data: { lowStockNotifiedAt: null } });
+        throw error;
+      }
       return { notified: marked.map((item) => item.id) };
     } catch (error) {
       this.logger.error(`«Qoldiq kam» tekshiruvi bajarilmadi: ${(error as Error).message}`);
