@@ -52,7 +52,7 @@ erDiagram
 | `product_slug_redirects` | Mahsulotning eski sluglari — ishlayotgan reklama havolalari buzilmaydi |
 | `product_images` | Mahsulot rasmlari, `position` 0–9 (0 — asosiy), uz/ru alt-matn |
 | `product_attributes` | Xususiyatlar jadvali: «Material — Paxta», uz/ru |
-| `media` | Yuklangan fayl: S3 kaliti, turi, hajmi, o'lchami, siqilgan variantlar (`variants` JSON) — BE-06 to'ldiradi |
+| `media` | Yuklangan fayl: S3 kaliti (`media/YYYY/MM/<uuid>/original.*`), turi, hajmi, o'lchami, holati (siqilmoqda / tayyor / yiqildi), WebP/AVIF va OG variantlari (`variants` JSON), siqish xatosi (`error_message`) — BE-06 |
 
 Mahsulotdagi hisoblangan ustunlar (trigger to'ldiradi, qo'lda yozilmaydi):
 

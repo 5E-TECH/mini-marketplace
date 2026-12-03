@@ -317,8 +317,10 @@ model Media {
   width        Int?
   height       Int?
   status       MediaStatus @default(PENDING)
-  /// [{ format: "webp" | "avif", width, key, sizeBytes }], OG-rasm ham shu yerda
+  /// [{ format: "webp" | "avif" | "jpeg", width, height, key, sizeBytes, purpose: "responsive" | "og" }] (BE-06)
   variants     Json        @default("[]")
+  /// Siqish oxirgi urinishda ham yiqilsa — sababi (asl rasm baribir ko'rinadi)
+  errorMessage String?     @map("error_message") @db.VarChar(300)
   createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
   productImages       ProductImage[]

@@ -24,6 +24,11 @@ export default defineConfig({
       TELEGRAM_BOT_TOKEN: '1000:e2e-soxta-token',
       // Testlar vaqtni o'zi boshqaradi (engine.tick(now)) — fon tekshiruvi aralashmasin
       PROMOTION_TICK_SECONDS: '0',
+      // Fayllar alohida test bucketida (ish bucketidagi rasmlarga tegmaydi); manzil — S3_ENDPOINT/bucket
+      S3_BUCKET: 'nafis-media-test',
+      MEDIA_PUBLIC_URL: '',
+      // Rasm siqish yiqilsa qayta urinish tez bo'lsin
+      MEDIA_RETRY_DELAY_MS: '200',
     },
     // Test fayllari bitta bazani bo'lishadi — ketma-ket ishlaydi
     fileParallelism: false,

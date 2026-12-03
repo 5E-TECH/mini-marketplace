@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import type { Response } from 'express';
 import { AuditService } from '../audit/audit.service.js';
 import { AppException, ErrorCode, type FieldError } from '../common/errors.js';
@@ -7,6 +7,7 @@ import { slugify } from '../common/slug.js';
 import { inBatches, streamXlsx } from '../common/xlsx.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { ProductStatus } from '../generated/prisma/enums.js';
+import { foldersInContent, MediaCleanupService } from '../media/media-cleanup.service.js';
 import { LowStockService } from '../notifications/low-stock.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { salePriceFor } from '../promotions/discount.js';
@@ -65,12 +66,15 @@ const notPublishable = (fields: FieldError[]) =>
  */
 @Injectable()
 export class ProductsService {
+  private readonly logger = new Logger('Mahsulotlar');
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly storage: StorageService,
     private readonly engine: PromotionEngine,
     private readonly lowStock: LowStockService,
+    private readonly mediaCleanup: MediaCleanupService,
   ) {}
 
   // ───────────── O'qish ─────────────
@@ -307,12 +311,24 @@ export class ProductsService {
 
   /** O'chirish: buyurtma tarixi qoladi (qatorlarda nom, artikul, narx saqlangan). */
   async remove(id: number) {
-    await this.write(async (tx) => {
-      const product = await tx.product.findUnique({ where: { id }, select: { id: true, nameUz: true, sku: true } });
+    const removed = await this.write(async (tx) => {
+      const product = await tx.product.findUnique({
+        where: { id },
+        select: { id: true, nameUz: true, sku: true, descriptionUz: true, descriptionRu: true, deliveryTermsUz: true, deliveryTermsRu: true, draft: true, images: { select: { mediaId: true } } },
+      });
       if (!product) throw notFound();
       await tx.product.delete({ where: { id } });
       await this.audit.record({ action: 'product.delete', section: 'product', entityId: id, entityLabel: product.nameUz, changes: { sku: product.sku } }, tx);
+      return product;
     });
+    // Rasmlari va tavsifidagi fayllar — boshqa joyda (nusxa olingan mahsulot, sahifa) ishlatilmasa o'chiriladi
+    const folders = foldersInContent(removed.descriptionUz, removed.descriptionRu, removed.deliveryTermsUz, removed.deliveryTermsRu, removed.draft);
+    await this.mediaCleanup
+      .afterProductDeleted(
+        removed.images.map((image) => image.mediaId),
+        folders,
+      )
+      .catch((error: Error) => this.logger.warn(`#${id} mahsulot rasmlari tozalanmadi (kunlik tozalash qayta ko'radi): ${error.message}`));
   }
 
   /**
@@ -534,8 +550,12 @@ export class ProductsService {
   }
 
   private async assertMedia(tx: Tx, ids: number[]) {
-    const found = new Set((await tx.media.findMany({ where: { id: { in: ids } }, select: { id: true } })).map((media) => media.id));
-    const fields = ids.flatMap((id, index) => (found.has(id) ? [] : [{ field: `images.${index}.mediaId`, message: 'Rasm topilmadi' }]));
+    const found = new Map((await tx.media.findMany({ where: { id: { in: ids } }, select: { id: true, mimeType: true } })).map((media) => [media.id, media.mimeType]));
+    const fields = ids.flatMap((id, index) => {
+      const mime = found.get(id);
+      if (!mime) return [{ field: `images.${index}.mediaId`, message: 'Rasm topilmadi' }];
+      return mime.startsWith('image/') ? [] : [{ field: `images.${index}.mediaId`, message: 'Bu rasm emas (video mahsulot rasmlariga qo‘yilmaydi)' }];
+    });
     if (fields.length) throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan", fields);
   }
 
