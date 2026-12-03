@@ -667,6 +667,8 @@ model AuditLog {
   @@index([createdAt(sort: Desc)])
   @@index([actorId, createdAt])
   @@index([entityType, entityId])
+  // Jurnal filtri: bo'lim + sana
+  @@index([entityType, createdAt(sort: Desc)])
   @@index([action, createdAt])
   @@map("audit_logs")
 }

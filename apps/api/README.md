@@ -83,6 +83,25 @@ Muhit o'zgaruvchilari noto'g'ri yoki yetishmaydi (.env.example ga qarang):
 - **Swagger'da sinash:** `/docs` → `POST /admin/auth/login` → cookie brauzerda saqlanadi, qolgan admin endpointlari ishlaydi.
 - Seed adminlari: `admin` (Administrator) va `menejer` (Menejer), parollar `.env` dagi `SEED_*_PASSWORD` dan.
 
+## Harakatlar jurnali (BE-04)
+
+Mahsulot, aksiya, buyurtma, banner, sahifa, sozlama va adminlardagi har bir o'zgarish `audit_logs` ga yoziladi. Jurnalni faqat Administrator ko'radi: `GET /admin/audit-logs` (filtr: kim, bo'lim, harakat, sana — Toshkent kuni, qidiruv; sahifalash), `GET /admin/audit-logs/:id`, `GET /admin/audit-logs/meta` (filtr ro'yxatlari), `GET /admin/audit-logs/export` (Excel). Yozuvni o'zgartirish yoki o'chirish endpointi yo'q, bazada trigger ham taqiqlaydi.
+
+Yangi bo'lim o'z o'zgarishlarini shunday yozadi — iloji bo'lsa o'sha tranzaksiya ichida:
+
+```ts
+await this.prisma.$transaction(async (tx) => {
+  const before = await tx.product.findUniqueOrThrow({ where: { id } });
+  const after = await tx.product.update({ where: { id }, data });
+  // O'zgarish bo'lmasa yozilmaydi; parol/token qiymatlari «[yashirilgan]»
+  await this.audit.recordChange({ action: 'product.update', section: 'product', entityId: id, entityLabel: after.nameUz, before, after }, tx);
+});
+```
+
+- **Kim:** so'rovdagi admin o'zi aniqlanadi (IP va brauzer bilan); kirmagan foydalanuvchi — «Mehmon»; fon vazifalari (aksiyaning o'zi yoqilishi va h.k.) — «Tizim».
+- **Ommaviy amal** — har bir obyekt uchun alohida yozuv.
+- Yangi harakat yoki maydon nomlari: [src/audit/audit.labels.ts](src/audit/audit.labels.ts).
+
 ## Xato javoblari
 
 Hamma xatolar bitta formatda qaytadi:
@@ -117,6 +136,7 @@ src/
   common/            xato formati, request ID, validatsiya, Toshkent vaqti, uz/ru, slug, parol hash
   auth/              admin kirish, sessiya, blok, parol tiklash, rollar guard'i, CSRF
   admins/            Sozlamalar › Adminlar (faqat Administrator)
+  audit/             harakatlar jurnali: yozish (AuditService), ko'rish, filtr, Excel
   telegram/          Telegram Bot API va xabarlar navbati
   prisma/            PrismaService (bitta ulanishlar havzasi); seed/ — sinov ma'lumotlari
   redis/             Redis klienti (kesh)

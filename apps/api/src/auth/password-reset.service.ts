@@ -2,9 +2,11 @@ import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
+import { AuditService, GUEST_ACTOR_NAME } from '../audit/audit.service.js';
 import { AppException, ErrorCode } from '../common/errors.js';
 import { hashPassword, verifyPassword } from '../common/password.js';
 import type { Env } from '../config/env.js';
+import { AuditActorType } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { REDIS } from '../redis/redis.module.js';
 import { TelegramNotifier } from '../telegram/telegram.queue.js';
@@ -55,6 +57,7 @@ export class PasswordResetService {
     private readonly sessions: SessionService,
     private readonly throttle: AuthThrottleService,
     private readonly telegram: TelegramNotifier,
+    private readonly audit: AuditService,
     config: ConfigService<Env, true>,
   ) {
     this.secret = config.get('AUTH_SECRET', { infer: true });
@@ -100,6 +103,15 @@ export class PasswordResetService {
     } else if (admin) {
       this.logger.warn(`Admin #${admin.id} parol tiklashni so'radi, lekin Telegram ulanmagan`);
     }
+    // Javob hamma uchun bir xil, jurnalda esa Administrator haqiqiy holatni ko'radi
+    await this.audit.record({
+      action: 'auth.password_reset_requested',
+      section: 'auth',
+      entityId: admin?.id,
+      entityLabel: login,
+      changes: { telegram: !admin ? "login topilmadi" : admin.telegramChatId ? 'kod yuborildi' : 'Telegram ulanmagan' },
+      actor: { type: AuditActorType.GUEST, name: GUEST_ACTOR_NAME },
+    });
 
     return { message: RESET_REQUEST_MESSAGE, codeTtlSeconds: RESET_CODE_TTL_SECONDS, resendAfterSeconds: RESET_RESEND_SECONDS };
   }
@@ -157,6 +169,14 @@ export class PasswordResetService {
     });
     const closedSessions = logoutOtherDevices ? await this.sessions.revokeAll(admin.id) : 0;
     await this.throttle.reset(admin.login);
+    await this.audit.record({
+      action: 'auth.password_reset',
+      section: 'auth',
+      entityId: admin.id,
+      entityLabel: admin.login,
+      changes: { closedSessions },
+      actor: { type: AuditActorType.ADMIN, id: admin.id, name: admin.fullName },
+    });
     return { message: 'Parol yangilandi. Endi yangi parol bilan kiring', closedSessions };
   }
 
