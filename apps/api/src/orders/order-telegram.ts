@@ -33,8 +33,9 @@ export interface OrderMessage {
 }
 
 /**
- * Do'kon guruhiga yangi buyurtma xabari (oddiy matn — ismdagi <b> yoki _ belgilari xabarni buzmaydi).
- * Telefon raqami Telegram'da bosiladigan havola bo'lib chiqadi. Ko'rinishini BE-11 boyitadi.
+ * Do'kon guruhiga yangi buyurtma xabari: raqam, manba, mijoz, telefon, yetkazish, mahsulotlar, summa.
+ * Oddiy matn (parse_mode yo'q) — ismdagi <b> yoki _ belgilari xabarni buzmaydi.
+ * Telefon xalqaro ko'rinishda alohida qatorda — Telegram uni bosiladigan raqam qiladi (bosilsa qo'ng'iroq).
  */
 export function newOrderMessage(order: OrderMessage): string {
   const delivery =

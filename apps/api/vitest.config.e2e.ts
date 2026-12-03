@@ -20,7 +20,8 @@ export default defineConfig({
       REDIS_URL: toTestRedisUrl(process.env.REDIS_URL),
       NODE_ENV: 'test',
       ADMIN_ORIGINS: 'http://localhost:5173',
-      TELEGRAM_BOT_TOKEN: '',
+      // Soxta qiymat: Telegram so'rovlari FakeTelegram'ga boradi (test/support/app.ts), haqiqiy Telegram'ga emas
+      TELEGRAM_BOT_TOKEN: '1000:e2e-soxta-token',
       // Testlar vaqtni o'zi boshqaradi (engine.tick(now)) — fon tekshiruvi aralashmasin
       PROMOTION_TICK_SECONDS: '0',
     },

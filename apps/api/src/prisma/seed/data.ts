@@ -207,7 +207,8 @@ export const SETTINGS: Record<string, unknown> = {
     path: '/promotions',
   },
   meta: { pixelId: null, capiToken: null },
-  telegram: { botToken: null, chatId: null, notifyNewOrder: true, notifyLowStock: true },
+  /** Bot tokeni va guruh — admin › Sozlamalar › Telegram (token bazada shifrlangan, BE-11) */
+  telegram: { chatId: null, notifyNewOrder: true, notifyLowStock: true },
   inventory: { lowStockThreshold: 3 },
   /** Reklama buyurtma sahifasidagi afzalliklar va savol-javob (BE-10; tahrirlash — BE-12) */
   orderPage: {

@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { validateEnv } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
@@ -31,6 +32,7 @@ import { SystemModule } from './system/system.module.js';
     ProductsModule,
     PromotionsModule,
     OrdersModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

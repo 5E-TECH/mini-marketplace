@@ -47,6 +47,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   'order.create': 'Buyurtma qabul qilindi',
   'order.status': "Buyurtma holati o'zgardi",
   'order.update': "Buyurtma ma'lumotlari o'zgardi",
+  'setting.telegram': "Telegram sozlamalari o'zgardi",
   'system.seed': "Sinov ma'lumotlari yozildi",
 };
 
@@ -113,6 +114,10 @@ export const AUDIT_FIELDS: Record<string, string> = {
   deliveryFee: 'Yetkazish narxi',
   deliveryMethod: 'Qabul qilish usuli',
   address: 'Manzil',
+  botToken: 'Bot tokeni',
+  chatId: 'Guruh (chat ID)',
+  notifyNewOrder: 'Yangi buyurtma xabari',
+  notifyLowStock: '«Qoldiq kam» xabari',
 };
 
 export const actionLabel = (action: string) => AUDIT_ACTIONS[action] ?? action;
