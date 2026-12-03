@@ -197,10 +197,21 @@ describe('Tahrirlash va jurnal', () => {
 
   it('aksiyadagi mahsulot narxi tushirilsa — chegirmali narx aksiya bo‘yicha qayta hisoblanadi (500 emas)', async () => {
     const day = 86_400_000;
-    const promotion = await t.prisma.promotion.create({
-      data: { nameUz: 'Kuzgi aksiya', type: 'PERCENT', value: 20, rounding: 1_000, scope: 'ALL', status: 'ACTIVE', startsAt: new Date(Date.now() - day), endsAt: new Date(Date.now() + day) },
-    });
     const { body: product } = await create({ nameUz: 'Jinsi shim, qora', price: 359_000, status: 'PUBLISHED' }).expect(201);
+    // Faqat shu mahsulotga e'lon qilingan faol aksiya
+    const promotion = await t.prisma.promotion.create({
+      data: {
+        nameUz: 'Kuzgi aksiya',
+        type: 'PERCENT',
+        value: 20,
+        rounding: 1_000,
+        scope: 'PRODUCTS',
+        status: 'ACTIVE',
+        startsAt: new Date(Date.now() - day),
+        endsAt: new Date(Date.now() + day),
+        products: { create: { productId: product.id } },
+      },
+    });
     await t.prisma.product.update({ where: { id: product.id }, data: { salePrice: 287_000, activePromotionId: promotion.id } });
 
     const { body } = await agent.patch(`/admin/products/${product.id}`).send({ version: 1, price: 199_000 }).expect(200);

@@ -119,6 +119,15 @@ Muhit o'zgaruvchilari noto'g'ri yoki yetishmaydi (.env.example ga qarang):
 - Yashirilgan kategoriya (yoki otasi yashirilgan) — menyuda, sahifada va katalog ro'yxatida yo'q; ichidagi mahsulot o'z havolasida ochiladi.
 - `/catalog/categories/:slug` — nom, non ushoqlari, bolalar; eski havola → 301. Katalog filtri (`/catalog/products?category=`) eski havolani ham tushunadi.
 
+## Aksiyalar (BE-08)
+
+- **Yagona hisob** — `PromotionEngine` (`src/promotions`): har bir mahsulotga faol aksiyalardan **eng katta chegirma** qo'yiladi (`products.sale_price`, `active_promotion_id`, `sale_ends_at`; `effective_price` va `discount_percent` — trigger). Chegirmalar qo'shilmaydi. Katalog, mahsulot sahifasi, savat, buyurtma, OG va feed shu ustunlarni o'qiydi.
+- Turlar: foiz (1–99), qat'iy summa, yangi narx; yaxlitlash 1 / 1 000 / 10 000 so'mgacha (eng yaqin). Qamrov: mahsulotlar, kategoriyalar (ota — bolalari bilan), butun do'kon.
+- **Vaqt:** admin Toshkent vaqtida kiritadi (`2026-12-31T23:59`). Har `PROMOTION_TICK_SECONDS` (30) soniyada va server ishga tushganda tekshiriladi: vaqti kelgani «Faol», tugagani «Tugagan» — «Tizim» nomidan jurnalga. Ikki server bo'lsa ham qayta hisob bitta-bitta (advisory lock).
+- Mahsulot yaratilsa, narxi yoki kategoriyasi o'zgarsa, kategoriya ko'chirilsa — narx darhol qayta hisoblanadi.
+- **Admin** (`/admin/promotions`, Administrator va Menejer): ro'yxat (holat tablari, tannarx ogohlantirishi), `POST preview` (nechta mahsulotga, saytdagi narx, tannarxdan past, to'qnashuv — saqlamasdan), yaratish, tahrirlash, `disable`/`enable` («Saytda»), o'chirish. Javobda `warnings`.
+- **Sayt:** `/catalog/promotions` — faol (mahsulotlari bilan) va «Tez orada»; `/catalog/products?promotion=<id>`, `sort=discount`.
+
 ## Harakatlar jurnali (BE-04)
 
 Mahsulot, aksiya, buyurtma, banner, sahifa, sozlama va adminlardagi har bir o'zgarish `audit_logs` ga yoziladi. Jurnalni faqat Administrator ko'radi: `GET /admin/audit-logs` (filtr: kim, bo'lim, harakat, sana — Toshkent kuni, qidiruv; sahifalash), `GET /admin/audit-logs/:id`, `GET /admin/audit-logs/meta` (filtr ro'yxatlari), `GET /admin/audit-logs/export` (Excel). Yozuvni o'zgartirish yoki o'chirish endpointi yo'q, bazada trigger ham taqiqlaydi.
@@ -175,7 +184,7 @@ src/
   audit/             harakatlar jurnali: yozish (AuditService), ko'rish, filtr, Excel
   categories/        2 darajali kategoriyalar: admin daraxti va sayt menyusi
   products/          mahsulotlar: admin (CRUD, nusxa, ommaviy, Excel) va sayt katalogi
-  promotions/        chegirmali narx hisobi (salePriceFor) — aksiyalar moduli BE-08 da
+  promotions/        aksiyalar: dvigatel (eng katta chegirma, vaqtida yoqish), admin va sayt API
   telegram/          Telegram Bot API va xabarlar navbati
   prisma/            PrismaService (bitta ulanishlar havzasi); seed/ — sinov ma'lumotlari
   redis/             Redis klienti (kesh)

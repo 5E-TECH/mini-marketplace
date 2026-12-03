@@ -9,6 +9,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { ProductStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { salePriceFor } from '../promotions/discount.js';
+import { PromotionEngine } from '../promotions/promotion-engine.js';
 import { StorageService } from '../storage/storage.service.js';
 import { LOW_STOCK_LABEL_AT } from './availability.js';
 import type {
@@ -67,6 +68,7 @@ export class ProductsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly storage: StorageService,
+    private readonly engine: PromotionEngine,
   ) {}
 
   // ───────────── O'qish ─────────────
@@ -139,11 +141,13 @@ export class ProductsService {
       );
       return created;
     });
-    return adminProductView(product, this.storage, priceWarnings(product));
+    // Kategoriya aksiyasi yangi mahsulotga ham tegadi (TC6)
+    await this.engine.recalculate([product.id]);
+    return this.get(product.id);
   }
 
   async update(id: number, body: UpdateProductBody) {
-    const product = await this.write(async (tx) => {
+    await this.write(async (tx) => {
       const before = await tx.product.findUnique({ where: { id }, include: adminProductInclude });
       if (!before) throw notFound();
       if (before.version !== body.version) throw this.conflict(before);
@@ -217,7 +221,9 @@ export class ProductsService {
       );
       return after;
     });
-    return adminProductView(product, this.storage, priceWarnings(product));
+    // Narx yoki kategoriya o'zgarsa — eng katta chegirma qayta tanlanadi
+    await this.engine.recalculate([id]);
+    return this.get(id);
   }
 
   /** Avtosaqlash: nashr etilgan ma'lumotga tegmaydi, versiyani oshirmaydi, jurnalga yozilmaydi. */
@@ -287,7 +293,8 @@ export class ProductsService {
       );
       return created;
     });
-    return adminProductView(copy, this.storage, priceWarnings(copy));
+    await this.engine.recalculate([copy.id]);
+    return this.get(copy.id);
   }
 
   /** O'chirish: buyurtma tarixi qoladi (qatorlarda nom, artikul, narx saqlangan). */
@@ -319,6 +326,8 @@ export class ProductsService {
         failed.push({ id, code: error.code, message: error.message, ...(error.fields ? { fields: error.fields } : {}) });
       }
     }
+    // Kategoriya o'zgargan mahsulotlarga kategoriya aksiyalari qayta qo'llanadi
+    if (body.action === 'setCategory' && succeeded.length) await this.engine.recalculate(succeeded);
     return { action: body.action, succeeded, failed };
   }
 

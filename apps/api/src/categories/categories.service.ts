@@ -6,6 +6,7 @@ import { slugify } from '../common/slug.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { ProductStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { PromotionEngine } from '../promotions/promotion-engine.js';
 import { StorageService } from '../storage/storage.service.js';
 import type { CreateCategoryBody, ReorderBody, UpdateCategoryBody } from './category.schemas.js';
 import { buildMenuTree } from './category-tree.js';
@@ -56,6 +57,7 @@ export class CategoriesService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly storage: StorageService,
+    private readonly engine: PromotionEngine,
   ) {}
 
   // ───────────── Admin ─────────────
@@ -126,7 +128,7 @@ export class CategoriesService {
   }
 
   async update(id: number, body: UpdateCategoryBody) {
-    return this.prisma.$transaction(async (tx) => {
+    const updated = await this.prisma.$transaction(async (tx) => {
       const before = await tx.category.findUnique({ where: { id }, include: { _count: { select: { children: true } } } });
       if (!before) throw notFound();
 
@@ -170,8 +172,11 @@ export class CategoriesService {
         { action: 'category.update', section: 'category', entityId: id, entityLabel: after.nameUz, before, after, only: AUDITED },
         tx,
       );
-      return after;
+      return { after, parentChanged: after.parentId !== before.parentId };
     });
+    // Ota kategoriyaga e'lon qilingan aksiyalar ko'chirilgan bolaga endi tegishi (yoki tegmasligi) mumkin
+    if (updated.parentChanged) await this.engine.recalculate();
+    return updated.after;
   }
 
   /** Sudrab tartiblash: bitta ota ichidagi hamma kategoriyalar yangi tartibda. */
@@ -261,6 +266,8 @@ export class CategoriesService {
         tx,
       );
     });
+    // Ko'chirilgan mahsulotlarga yangi kategoriyaning aksiyalari tegadi
+    if (moveProductsTo !== undefined) await this.engine.recalculate();
   }
 
   // ───────────── Sayt ─────────────
