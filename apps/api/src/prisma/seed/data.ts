@@ -209,6 +209,34 @@ export const SETTINGS: Record<string, unknown> = {
   meta: { pixelId: null, capiToken: null },
   telegram: { botToken: null, chatId: null, notifyNewOrder: true, notifyLowStock: true },
   inventory: { lowStockThreshold: 3 },
+  /** Reklama buyurtma sahifasidagi afzalliklar va savol-javob (BE-10; tahrirlash — BE-12) */
+  orderPage: {
+    benefits: [
+      { titleUz: 'Koʻrib, keyin toʻlaysiz', textUz: 'Toʻlov mahsulot qoʻlingizga yetganda', titleRu: 'Оплата после осмотра', textRu: 'Платите, когда товар у вас в руках' },
+      { titleUz: 'Toshkent boʻylab 1 kun', textUz: 'Viloyatlarga 2–4 kun', titleRu: 'По Ташкенту за 1 день', textRu: 'В регионы 2–4 дня' },
+      { titleUz: '14 kun ichida almashtirish', textUz: 'Yorligʻi saqlangan boʻlsa', titleRu: 'Обмен в течение 14 дней', textRu: 'При сохранённой бирке' },
+    ],
+    faq: [
+      {
+        questionUz: 'Oldindan toʻlov kerakmi?',
+        answerUz: 'Yoʻq. Mahsulotni koʻrib, yoqsa toʻlaysiz.',
+        questionRu: 'Нужна ли предоплата?',
+        answerRu: 'Нет. Оплачиваете после осмотра товара.',
+      },
+      {
+        questionUz: 'Oʻlcham toʻgʻri kelmasa-chi?',
+        answerUz: '14 kun ichida almashtirib beramiz.',
+        questionRu: 'Если не подойдёт размер?',
+        answerRu: 'Обменяем в течение 14 дней.',
+      },
+      {
+        questionUz: 'Qachon yetkazasiz?',
+        answerUz: 'Toshkent boʻylab 1 kunda, viloyatlarga 2–4 kunda.',
+        questionRu: 'Когда доставите?',
+        answerRu: 'По Ташкенту за 1 день, в регионы за 2–4 дня.',
+      },
+    ],
+  },
 };
 
 export const PAGES = [

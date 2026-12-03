@@ -29,7 +29,12 @@ export const OrderErrorCode = {
   InvalidTransition: 'INVALID_TRANSITION',
   InsufficientStock: 'INSUFFICIENT_STOCK',
   VersionConflict: 'VERSION_CONFLICT',
+  DuplicateOrder: 'DUPLICATE_ORDER',
+  PriceChanged: 'PRICE_CHANGED',
 } as const;
+
+/** Shu oraliqda bir telefondan ikkinchi buyurtma — ogohlantirish (BE-10 TC5) */
+export const DUPLICATE_WINDOW_MS = 60_000;
 
 /** Bitta IP'dan daqiqada ko'pi bilan shuncha buyurtma */
 export const ORDER_IP_LIMIT = { limit: 5, windowSeconds: 60 };
@@ -82,6 +87,24 @@ export class OrdersService {
       });
     }
 
+    // Bir telefondan 1 daqiqa ichida ikkinchi buyurtma: ogohlantirish, mijoz tasdiqlasa — yaratiladi
+    if (!body.confirmDuplicate) {
+      const recent = await this.prisma.order.findFirst({
+        where: { customerPhone: body.phone, status: { not: OrderStatus.CANCELLED }, createdAt: { gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) } },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true },
+      });
+      if (recent) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          OrderErrorCode.DuplicateOrder,
+          'Bu raqamdan hozirgina buyurtma qabul qilingan. Yana bittasini berasizmi?',
+          undefined,
+          { secondsAgo: Math.max(1, Math.round((Date.now() - recent.createdAt.getTime()) / 1_000)) },
+        );
+      }
+    }
+
     let created: { id: number; pricing: CartPricing };
     try {
       created = await this.prisma.$transaction(async (tx) => {
@@ -94,6 +117,15 @@ export class OrdersService {
             undefined,
             { problems: pricing.problems },
           );
+        }
+        // Buyurtma sahifasi: sahifa ochiq turganda narx o'zgargan bo'lsa — avval yangi narxni ko'rsatish
+        if (body.onPriceChange === 'ask' && pricing.priceChanges.length) {
+          throw new AppException(HttpStatus.CONFLICT, OrderErrorCode.PriceChanged, "Narx o'zgardi — yangi narxni tasdiqlang", undefined, {
+            priceChanges: pricing.priceChanges,
+            subtotal: pricing.subtotal,
+            deliveryFee: pricing.deliveryFee,
+            total: pricing.total,
+          });
         }
         const order = await tx.order.create({
           data: {
@@ -163,6 +195,36 @@ export class OrdersService {
     return { replayed: false, order: await this.receipt(created.id, created.pricing.priceChanges) };
   }
 
+  /**
+   * Rahmat sahifasi: faqat buyurtma tokeni bilan (raqam bilan begona buyurtmani ko'rib bo'lmaydi).
+   * Birinchi ochilishda `purchase.alreadySent = false` — Meta Purchase shunda yuboriladi; keyingilarida `true`.
+   * Shaxsiy ma'lumot (ism, telefon, manzil) qaytmaydi.
+   */
+  async thankYou(token: string) {
+    const order = await this.prisma.order.findUnique({ where: { publicToken: token }, include: itemsInclude });
+    if (!order) throw notFound();
+    const { count } = await this.prisma.order.updateMany({ where: { id: order.id, thankYouViewedAt: null }, data: { thankYouViewedAt: new Date() } });
+    return {
+      number: order.id,
+      status: order.status,
+      source: order.source,
+      createdAt: order.createdAt,
+      items: order.items.map((item) => ({ productId: item.productId, name: item.productName, quantity: item.quantity, unitPrice: item.unitPrice, lineTotal: item.lineTotal })),
+      subtotal: order.subtotal,
+      deliveryFee: order.deliveryFee,
+      total: order.total,
+      purchase: {
+        /** true — Purchase avval yuborilgan, sahifa yangilansa qayta yuborilmaydi */
+        alreadySent: count === 0,
+        eventId: order.metaEventId,
+        value: order.total,
+        currency: 'UZS',
+        contentIds: order.items.flatMap((item) => (item.productId ? [String(item.productId)] : [])),
+        numItems: order.items.reduce((sum, item) => sum + item.quantity, 0),
+      },
+    };
+  }
+
   // ───────────── Admin ─────────────
 
   async list(query: OrderListQuery) {
@@ -219,6 +281,13 @@ export class OrdersService {
       include: { items: { orderBy: { id: 'asc' }, include: { product: { select: { slug: true } } } } },
     });
     if (!order) throw notFound();
+    // Shu raqamdan boshqa buyurtmalar — takroriy bo'lishi mumkin (BE-10 TC5)
+    const samePhoneOrders = await this.prisma.order.findMany({
+      where: { customerPhone: order.customerPhone, id: { not: id } },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+      select: { id: true, createdAt: true, status: true, total: true, source: true },
+    });
     const history = await this.prisma.auditLog.findMany({
       where: { entityType: 'order', entityId: String(id) },
       orderBy: { id: 'asc' },
@@ -239,6 +308,16 @@ export class OrdersService {
         productSlug: product?.slug ?? null,
       })),
       allowedTransitions: allowedTransitions(order.status).map((status) => ({ status, label: ORDER_STATUS_LABELS[status] })),
+      samePhoneOrders: samePhoneOrders.map((other) => ({
+        number: other.id,
+        createdAt: other.createdAt,
+        status: other.status,
+        statusLabel: ORDER_STATUS_LABELS[other.status],
+        total: other.total,
+        sourceLabel: ORDER_SOURCE_LABELS[other.source],
+        /** 10 daqiqa ichida — ehtimol takroriy */
+        possibleDuplicate: Math.abs(other.createdAt.getTime() - order.createdAt.getTime()) <= 10 * 60_000,
+      })),
       history: history.map((entry) => ({
         at: entry.createdAt,
         actor: entry.actorName,

@@ -64,6 +64,10 @@ export const createOrderSchema = z
     referrer: clean(500),
     /** Takroriy yuborishdan himoya (yoki `Idempotency-Key` sarlavhasi) */
     idempotencyKey: z.string().trim().regex(IDEMPOTENCY_KEY, "8–100 belgi: lotin harflari, raqam, - yoki _").optional(),
+    /** Shu raqamdan 1 daqiqa ichida buyurtma bo'lsa ham yaratish (mijoz ogohlantirishni tasdiqladi) */
+    confirmDuplicate: z.boolean().default(false),
+    /** Narx o'zgargan bo'lsa: accept — yangi narx bilan yaratish (xabar bilan); ask — avval 409 va yangi narxni ko'rsatish */
+    onPriceChange: z.enum(['accept', 'ask']).default('accept'),
   })
   .superRefine((body, ctx) => {
     if (body.deliveryMethod === 'COURIER' && !body.address) {
@@ -128,3 +132,5 @@ export const updateOrderSchema = z
 export type UpdateOrderBody = z.infer<typeof updateOrderSchema>;
 
 export const orderIdSchema = z.coerce.number().int().positive();
+
+export const thankYouTokenSchema = z.uuid({ error: 'Havola noto‘g‘ri' });

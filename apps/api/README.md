@@ -147,6 +147,14 @@ Muhit o'zgaruvchilari noto'g'ri yoki yetishmaydi (.env.example ga qarang):
 - `PATCH /admin/orders/:id` (`version` bilan): holat faqat Yangi → Tasdiqlandi → Yuborildi → Yetkazildi, tugamaganini sabab bilan bekor qilish; **qoldiq tasdiqlanganda ayriladi** («Buyurtma asosida»da — bor qismi), bekor qilinsa aynan o'sha qaytadi. Ichki izoh, yetkazish narxi va manzil.
 - Yangi buyurtma do'kon Telegram guruhiga navbat orqali (`telegram.chatId` sozlamasi, `TELEGRAM_BOT_TOKEN`); Telegram ishlamasa qayta uriniladi, buyurtma baribir saqlangan.
 
+## Reklama buyurtma sahifasi (BE-10)
+
+- `GET /catalog/order-page/:slug?lang=` — `/uz/order/<slug>` uchun hamma narsa bitta so'rovda: mahsulot (narx, chegirma, taymer, mavjudlik, tavsif, to'lov shartlari), afzalliklar va savol-javob (`orderPage` sozlamasi), aloqa (`shop`), huquqiy sahifalar, SEO (`path` — o'zi, `canonicalPath` — mahsulot sahifasi).
+- Holat: `AVAILABLE`; `SOLD_OUT` — tugagan («Tugadi», takliflar bilan); `UNAVAILABLE` — sotuvdan olingan (faqat nomi va takliflar). **404 emas**; 404 faqat bunday slug hech qachon bo'lmagan bo'lsa. Eski slug → 301, query (utm, `{{ad.name}}`) o'zgarmaydi.
+- Buyurtma — `POST /orders` (`source: ORDER_PAGE`). Qo'shimcha: `onPriceChange: "ask"` — sahifa ochiq turganda narx o'zgargan bo'lsa avval 409 `PRICE_CHANGED`; bir telefondan 1 daqiqada ikkinchi buyurtma → 409 `DUPLICATE_ORDER`, mijoz tasdiqlasa `confirmDuplicate: true` bilan (adminda `samePhoneOrders`).
+- `GET /orders/thank-you/:publicToken` — rahmat sahifasi: birinchi ochilishda `purchase.alreadySent = false` (Meta Purchase shunda), keyin `true`. Raqam bilan begona buyurtmani ochib bo'lmaydi; ism, telefon va manzil qaytmaydi.
+- `@RateLimit(...)` — ochiq yo'llarda IP bo'yicha cheklov (buyurtma sahifasi 120/daqiqa, rahmat sahifasi 60/daqiqa). **Muhim (OPS-01):** sayt SSR qilganda so'rov Next.js serveridan keladi — mijoz IP'si `X-Forwarded-For` da uzatilishi va API `trust proxy` shunga mos sozlanishi kerak.
+
 ## Harakatlar jurnali (BE-04)
 
 Mahsulot, aksiya, buyurtma, banner, sahifa, sozlama va adminlardagi har bir o'zgarish `audit_logs` ga yoziladi. Jurnalni faqat Administrator ko'radi: `GET /admin/audit-logs` (filtr: kim, bo'lim, harakat, sana — Toshkent kuni, qidiruv; sahifalash), `GET /admin/audit-logs/:id`, `GET /admin/audit-logs/meta` (filtr ro'yxatlari), `GET /admin/audit-logs/export` (Excel). Yozuvni o'zgartirish yoki o'chirish endpointi yo'q, bazada trigger ham taqiqlaydi.

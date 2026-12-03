@@ -23,13 +23,15 @@ async function product(price: number, stock = 20, extra: Record<string, unknown>
 }
 
 let ip = 0;
-/** Har buyurtma boshqa IP'dan (IP cheklovi alohida testda) */
-const order = (body: Record<string, unknown>, headers: Record<string, string> = {}) =>
-  request(t.server)
+/** Har buyurtma boshqa IP'dan va boshqa raqamdan (IP cheklovi va takroriy raqam qoidasi alohida testlarda) */
+const order = (body: Record<string, unknown>, headers: Record<string, string> = {}) => {
+  ip++;
+  return request(t.server)
     .post('/orders')
-    .set('X-Forwarded-For', `10.9.${Math.floor(++ip / 250)}.${ip % 250}`)
+    .set('X-Forwarded-For', `10.9.${Math.floor(ip / 250)}.${ip % 250}`)
     .set(headers)
-    .send({ customerName: 'Aziz Karimov', phone: '90 123 45 67', deliveryMethod: 'PICKUP', ...body });
+    .send({ customerName: 'Aziz Karimov', phone: `90${String(1_000_000 + ip).slice(-7)}`, deliveryMethod: 'PICKUP', ...body });
+};
 
 const xlsxRows = async (res: request.Response) => {
   const workbook = new ExcelJS.Workbook();
@@ -83,7 +85,7 @@ describe('TC1–TC4: buyurtma berish', () => {
     const message = await t.telegram.waitFor(GROUP_CHAT);
     expect(message.text).toContain(`Yangi buyurtma #${res.body.number}`);
     expect(message.text).toContain("Jami: 468 000 so'm");
-    expect(message.text).toContain('Telefon: +998901234567');
+    expect(message.text).toMatch(/Telefon: \+99890\d{7}/);
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect((await t.prisma.order.findUniqueOrThrow({ where: { id: res.body.number } })).telegramSentAt).not.toBeNull();
   });
@@ -157,7 +159,8 @@ describe('TC5, TC6: holatlar va qoldiq', () => {
     ]);
     const statusLogs = await t.prisma.auditLog.findMany({ where: { action: 'order.status', entityId: String(body.number) } });
     expect(statusLogs.every((log) => log.actorId === managerId)).toBe(true);
-    expect(JSON.stringify(await t.prisma.auditLog.findMany({ where: { entityType: 'order' } }))).not.toContain('+998901234567');
+    const phone = (await t.prisma.order.findUniqueOrThrow({ where: { id: body.number } })).customerPhone;
+    expect(JSON.stringify(await t.prisma.auditLog.findMany({ where: { entityType: 'order' } }))).not.toContain(phone);
   });
 
   it('yangidan to‘g‘ri yuborilganga sakrab bo‘lmaydi; bekor qilish sababsiz → 400', async () => {
@@ -261,10 +264,13 @@ describe('Chekka holatlar', () => {
 
   it('C: bitta IP dan daqiqada ko‘p buyurtma → 429', async () => {
     const item = await product(100_000);
-    const send = () =>
-      request(t.server).post('/orders').set('X-Forwarded-For', '203.0.113.50').send({ customerName: 'Bot', phone: '901112233', deliveryMethod: 'PICKUP', items: [{ productId: item.id, quantity: 1 }] });
-    for (let i = 0; i < 5; i++) await send().expect(201);
-    const blocked = await send().expect(429);
+    const send = (n: number) =>
+      request(t.server)
+        .post('/orders')
+        .set('X-Forwarded-For', '203.0.113.50')
+        .send({ customerName: 'Bot', phone: `9711122${10 + n}`, deliveryMethod: 'PICKUP', items: [{ productId: item.id, quantity: 1 }] });
+    for (let i = 0; i < 5; i++) await send(i).expect(201);
+    const blocked = await send(9).expect(429);
     expect(blocked.body.code).toBe('TOO_MANY_REQUESTS');
     expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
   });

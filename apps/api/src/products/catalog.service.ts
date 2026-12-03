@@ -60,6 +60,12 @@ type DetailProduct = Prisma.ProductGetPayload<{ select: typeof detailSelect }>;
 
 export type ProductLookup = { found: ReturnType<CatalogService['detailView']> } | { movedTo: string };
 
+/** Buyurtma sahifasi: mahsulot sotuvda, tugagan yoki sotuvdan olingan (404 emas) */
+export type OrderPageLookup =
+  | { movedTo: string }
+  | { product: ReturnType<CatalogService['detailView']>; productId: number; categoryId: number | null }
+  | { unavailable: { slug: string; name: string }; productId: number; categoryId: number | null };
+
 const ORDER: Record<CatalogQuery['sort'], Prisma.ProductOrderByWithRelationInput[]> = {
   popular: [{ orderCount: 'desc' }, { viewCount: 'desc' }, { id: 'desc' }],
   cheap: [{ effectivePrice: 'asc' }, { id: 'asc' }],
@@ -144,6 +150,47 @@ export class CatalogService {
       if (redirect?.product.status === ProductStatus.PUBLISHED) return { movedTo: redirect.product.slug };
     }
     throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NotFound, 'Mahsulot topilmadi');
+  }
+
+  /**
+   * Reklama buyurtma sahifasi. Qoralama yoki yashirilgan mahsulot — 404 emas, «sotuvda yo'q» (faqat nomi);
+   * eski slug — `movedTo`. Mavjud bo'lmagan slug — 404.
+   */
+  async orderPage(slug: string, locale: Locale): Promise<OrderPageLookup> {
+    const product = await this.prisma.product.findUnique({ where: { slug }, select: { ...detailSelect, id: true, status: true } });
+    if (!product) {
+      const redirect = await this.prisma.productSlugRedirect.findUnique({ where: { slug }, select: { product: { select: { slug: true } } } });
+      if (redirect) return { movedTo: redirect.product.slug };
+      throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NotFound, 'Mahsulot topilmadi');
+    }
+    if (product.status !== ProductStatus.PUBLISHED) {
+      return { unavailable: { slug: product.slug, name: localized(product.nameUz, product.nameRu, locale) }, productId: product.id, categoryId: product.categoryId };
+    }
+    return { product: this.detailView(product, locale, await this.defaultDeliveryTerms()), productId: product.id, categoryId: product.categoryId };
+  }
+
+  /**
+   * Tugagan yoki sotuvdan olingan mahsulot o'rniga taklif: avval shu kategoriyadan, keyin ommabop;
+   * faqat buyurtma qilsa bo'ladiganlari.
+   */
+  async suggestions(excludeId: number, categoryId: number | null, locale: Locale, limit = 4) {
+    const where: Prisma.ProductWhereInput = {
+      status: ProductStatus.PUBLISHED,
+      id: { not: excludeId },
+      category: visibleCategoryWhere,
+      OR: [{ stock: { gt: 0 } }, { isMadeToOrder: true }],
+    };
+    const same = categoryId === null ? [] : await this.prisma.product.findMany({ where: { ...where, categoryId }, select: cardSelect, orderBy: ORDER.popular, take: limit });
+    const rest =
+      same.length < limit
+        ? await this.prisma.product.findMany({
+            where: { ...where, id: { notIn: [excludeId, ...same.map((item) => item.id)] } },
+            select: cardSelect,
+            orderBy: ORDER.popular,
+            take: limit - same.length,
+          })
+        : [];
+    return [...same, ...rest].map((item) => this.cardView(item, locale));
   }
 
   /** O'xshash mahsulotlar: shu kategoriyadan, o'zi va nashr etilmaganlarsiz, ommabop birinchi */
