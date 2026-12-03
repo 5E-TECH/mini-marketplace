@@ -257,6 +257,8 @@ describe('Jurnal API', () => {
     const agent = await loginAgent(t.server, owner.login, owner.password);
     const { body } = await agent.get('/admin/audit-logs').query({ q: 'крем' }).expect(200);
     expect(body.items.map((item: { entity: { label: string } }) => item.entity.label)).toEqual(['Крем для рук']);
+    // «%» va «_» oddiy belgi sifatida qidiriladi
+    expect((await agent.get('/admin/audit-logs').query({ q: '%' }).expect(200)).body.total).toBe(0);
   });
 
   it('TC6: Excel eksport → filtrga mos qatorlar, kirill va oʻ/gʻ buzilmagan', async () => {

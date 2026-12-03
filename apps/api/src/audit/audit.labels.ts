@@ -29,6 +29,10 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   'admin.update': "Admin ma'lumotlari o'zgardi",
   'admin.password_set': 'Adminga yangi parol berildi',
   'admin.delete': "Admin o'chirildi",
+  'product.create': "Mahsulot qo'shildi",
+  'product.update': "Mahsulot o'zgardi",
+  'product.duplicate': 'Mahsulotdan nusxa olindi',
+  'product.delete': "Mahsulot o'chirildi",
   'system.seed': "Sinov ma'lumotlari yozildi",
 };
 
@@ -54,6 +58,25 @@ export const AUDIT_FIELDS: Record<string, string> = {
   closedSessions: 'Yopilgan sessiyalar',
   lockedForSeconds: 'Blok, soniya',
   telegram: 'Telegram',
+  categoryId: 'Kategoriya',
+  isMadeToOrder: 'Buyurtma asosida',
+  isNew: '«Yangi»',
+  isHit: '«Xit»',
+  brand: 'Brend',
+  videoUrl: 'Video',
+  shortDescriptionUz: 'Qisqa tavsif (uz)',
+  shortDescriptionRu: 'Qisqa tavsif (ru)',
+  descriptionUz: "To'liq tavsif (uz)",
+  descriptionRu: "To'liq tavsif (ru)",
+  deliveryTermsUz: "To'lov va yetkazish (uz)",
+  deliveryTermsRu: "To'lov va yetkazish (ru)",
+  seoTitleUz: 'SEO sarlavha (uz)',
+  seoTitleRu: 'SEO sarlavha (ru)',
+  seoDescriptionUz: 'SEO tavsif (uz)',
+  seoDescriptionRu: 'SEO tavsif (ru)',
+  attributes: 'Xususiyatlar',
+  images: 'Rasmlar',
+  source: 'Manba',
 };
 
 export const actionLabel = (action: string) => AUDIT_ACTIONS[action] ?? action;

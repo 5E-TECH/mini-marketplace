@@ -15,7 +15,8 @@ import { ErrorCode } from '../common/errors.js';
 import { errorExample } from '../common/swagger.js';
 import { auditFilterSchema, auditIdSchema, auditListSchema } from './audit-log.schemas.js';
 import type { AuditFilter, AuditListQuery } from './audit-log.schemas.js';
-import { AuditLogService, XLSX_CONTENT_TYPE } from './audit-log.service.js';
+import { XLSX_CONTENT_TYPE } from '../common/xlsx.js';
+import { AuditLogService } from './audit-log.service.js';
 
 const itemExample = {
   id: 1042,

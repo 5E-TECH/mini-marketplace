@@ -12,9 +12,12 @@ export class StorageService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(StorageService.name);
   readonly client: S3Client;
   readonly bucket: string;
+  private readonly publicBase: string;
 
   constructor(config: ConfigService<Env, true>) {
     this.bucket = config.get('S3_BUCKET', { infer: true });
+    const publicUrl = config.get('MEDIA_PUBLIC_URL', { infer: true });
+    this.publicBase = (publicUrl ?? `${config.get('S3_ENDPOINT', { infer: true })}/${this.bucket}`).replace(/\/+$/, '');
     this.client = new S3Client({
       endpoint: config.get('S3_ENDPOINT', { infer: true }),
       region: config.get('S3_REGION', { infer: true }),
@@ -25,6 +28,11 @@ export class StorageService implements OnApplicationBootstrap, OnModuleDestroy {
       },
       maxAttempts: 2,
     });
+  }
+
+  /** Fayl kalitidan ochiq manzil (sayt va admin rasmni shu manzildan oladi) */
+  publicUrl(key: string): string {
+    return `${this.publicBase}/${key.split('/').map(encodeURIComponent).join('/')}`;
   }
 
   /** Bucket bo'lmasa yaratadi. Xotira hali tayyor bo'lmasa ilova baribir ishga tushadi. */

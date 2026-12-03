@@ -1,6 +1,7 @@
 import { hashPassword } from '../../common/password.js';
 import { slugify } from '../../common/slug.js';
 import { fromTashkentTime, toTashkentInput } from '../../common/time.js';
+import { salePriceFor } from '../../promotions/discount.js';
 import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
 import {
   AdminRole,
@@ -257,7 +258,7 @@ async function fill(tx: Prisma.TransactionClient, { now, adminHash, managerHash 
   });
   // Faol aksiya narxini mahsulotlarga yozamiz (keyinchalik buni aksiyalar vazifasi qiladi — BE-08)
   for (const product of inCategory(...clothes)) {
-    product.salePrice = discounted(product.price, DiscountType.PERCENT, autumn.value, autumn.rounding);
+    product.salePrice = salePriceFor(product.price, autumn);
     product.promotionId = autumn.id;
     await tx.product.update({
       where: { id: product.id },
@@ -461,14 +462,6 @@ async function fill(tx: Prisma.TransactionClient, { now, adminHash, managerHash 
   });
 
   return counts;
-}
-
-/** Seed uchun oddiy hisob; yagona qoida BE-08 da yoziladi. */
-function discounted(price: number, type: DiscountType, value: number, rounding: number): number {
-  const raw =
-    type === DiscountType.PERCENT ? (price * (100 - value)) / 100 : type === DiscountType.AMOUNT ? price - value : value;
-  const rounded = rounding > 1 ? Math.round(raw / rounding) * rounding : Math.round(raw);
-  return Math.min(price, Math.max(0, rounded));
 }
 
 function deliveryFeeFor(method: DeliveryMethod | null, address: string | null, subtotal: number): number | null {

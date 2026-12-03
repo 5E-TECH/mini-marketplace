@@ -45,6 +45,10 @@ export const envSchema = z
     S3_ACCESS_KEY: required('nafis'),
     S3_SECRET_KEY: required('nafis-secret'),
     S3_BUCKET: required('nafis-media'),
+    /** Rasmlarning ochiq manzili (CDN yoki nginx). Bo'sh bo'lsa: S3_ENDPOINT/S3_BUCKET */
+    MEDIA_PUBLIC_URL: z
+      .url({ error: 'URL formatida bo‘lishi kerak, masalan: https://cdn.nafis.uz' })
+      .optional(),
 
     /** Admin panel manzillari (vergul bilan). Bo'sh bo'lsa ishlab chiqishda http://localhost:5173 */
     ADMIN_ORIGINS: csv,

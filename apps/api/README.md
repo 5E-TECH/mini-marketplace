@@ -83,6 +83,25 @@ Muhit o'zgaruvchilari noto'g'ri yoki yetishmaydi (.env.example ga qarang):
 - **Swagger'da sinash:** `/docs` → `POST /admin/auth/login` → cookie brauzerda saqlanadi, qolgan admin endpointlari ishlaydi.
 - Seed adminlari: `admin` (Administrator) va `menejer` (Menejer), parollar `.env` dagi `SEED_*_PASSWORD` dan.
 
+## Mahsulotlar (BE-05)
+
+**Admin** (`/admin/products`, Administrator va Menejer):
+
+- Ro'yxat: qidiruv (nom yoki artikul, `oʻ`/`o‘` farqsiz), holat, kategoriya (bolalari bilan), qoldiq (`in`/`low`/`out`), aksiyadagilar; saralash; `statusCounts` — tablar uchun. Excel: `/admin/products/export`.
+- Yaratish — standart bo'yicha qoralama; artikul bo'sh bo'lsa `NF-1051…`, havola nomdan. Nashr qilish uchun nom, kategoriya va narx > 0 shart.
+- Tahrirlash (`PATCH`) — `version` majburiy: boshqa admin orada saqlagan bo'lsa 409 `VERSION_CONFLICT`. Nom o'zgarsa havola ham o'zgaradi, eskisi saytda 301 bilan yangisiga olib boradi (bir sakrashda). Narx o'zgarsa chegirmali narx faol aksiya bo'yicha qayta hisoblanadi.
+- Javobda `warnings` — masalan narx yoki chegirmali narx tannarxdan past.
+- Nusxa (`POST :id/duplicate`), avtosaqlash (`PUT :id/draft` — saytdagi mahsulotga tegmaydi), ommaviy amal (`POST bulk`: publish, hide, draft, delete, setCategory — xatolar mahsulot bo'yicha qaytadi).
+- Har bir o'zgarish jurnalga yoziladi (eski → yangi; katta matnlar o'rniga qisqa belgi).
+
+**Sayt** (`/catalog/products`, ochiq):
+
+- Ro'yxat: `category` (slug, ota — bolalari bilan), `priceFrom`/`priceTo` (chegirmali narx bo'yicha), `inStock`, `onSale`, `promotion`, `isNew`, `isHit`; `sort`: `popular`, `cheap`, `expensive`, `new`; `facets` — filtr oynasi uchun.
+- Mahsulot: `/catalog/products/:slug?lang=uz|ru`. Eski havola → 301, `Location` da query (utm) o'zgarmaydi. Qoralama va yashirilgan → 404. `/catalog/products/:slug/similar` — shu kategoriyadan.
+- Mavjudlik: Bor / Kam qoldi (≤ 5) / Buyurtma asosida / Tugagan; `canOrder`, `maxQuantity`.
+- Javoblar ruxsat etilgan maydonlar ro'yxatidan quriladi — tannarx va ichki maydonlar chiqmaydi.
+- Rasm manzili: `MEDIA_PUBLIC_URL` (bo'sh bo'lsa `S3_ENDPOINT/S3_BUCKET`).
+
 ## Harakatlar jurnali (BE-04)
 
 Mahsulot, aksiya, buyurtma, banner, sahifa, sozlama va adminlardagi har bir o'zgarish `audit_logs` ga yoziladi. Jurnalni faqat Administrator ko'radi: `GET /admin/audit-logs` (filtr: kim, bo'lim, harakat, sana — Toshkent kuni, qidiruv; sahifalash), `GET /admin/audit-logs/:id`, `GET /admin/audit-logs/meta` (filtr ro'yxatlari), `GET /admin/audit-logs/export` (Excel). Yozuvni o'zgartirish yoki o'chirish endpointi yo'q, bazada trigger ham taqiqlaydi.
@@ -137,6 +156,8 @@ src/
   auth/              admin kirish, sessiya, blok, parol tiklash, rollar guard'i, CSRF
   admins/            Sozlamalar › Adminlar (faqat Administrator)
   audit/             harakatlar jurnali: yozish (AuditService), ko'rish, filtr, Excel
+  products/          mahsulotlar: admin (CRUD, nusxa, ommaviy, Excel) va sayt katalogi
+  promotions/        chegirmali narx hisobi (salePriceFor) — aksiyalar moduli BE-08 da
   telegram/          Telegram Bot API va xabarlar navbati
   prisma/            PrismaService (bitta ulanishlar havzasi); seed/ — sinov ma'lumotlari
   redis/             Redis klienti (kesh)

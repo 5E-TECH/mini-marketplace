@@ -1,10 +1,46 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { AppException, defaultsByStatus, ErrorBody } from './errors.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { AppException, defaultsByStatus, ErrorBody, ErrorCode } from './errors.js';
 import { requestIdOf } from './request-id.js';
 
 const INVALID_JSON = "So'rov tanasi to'g'ri JSON emas";
 const isJsonParseError = (error: unknown) => (error as { type?: string } | null)?.type === 'entity.parse.failed';
+
+interface DatabaseRejection {
+  status: HttpStatus;
+  code: string;
+  message: string;
+  details?: Record<string, unknown>;
+}
+
+/**
+ * Bazadagi qoida rad etgan so'rov (servis oldindan tekshirmagan holat) — 500 emas, tushunarli 4xx.
+ * Asosiy tekshiruvlar servislarda; bu — xavfsizlik to'ri.
+ */
+function databaseRejection(exception: Prisma.PrismaClientKnownRequestError): DatabaseRejection | undefined {
+  const cause = (exception.meta as { driverAdapterError?: { cause?: { originalCode?: string; constraint?: unknown } } } | undefined)?.driverAdapterError?.cause;
+  const constraint = /constraint "([^"]+)"/.exec(exception.message)?.[1];
+  switch (exception.code) {
+    case 'P2002':
+      return { status: HttpStatus.CONFLICT, code: ErrorCode.Conflict, message: 'Bunday qiymat allaqachon bor' };
+    case 'P2003':
+      return { status: HttpStatus.CONFLICT, code: ErrorCode.Conflict, message: "Bog'liq ma'lumot bor yoki topilmadi" };
+    case 'P2025':
+      return { status: HttpStatus.NOT_FOUND, code: ErrorCode.NotFound, message: 'Topilmadi' };
+    case 'P2000':
+      return { status: HttpStatus.BAD_REQUEST, code: ErrorCode.Validation, message: 'Qiymat juda uzun' };
+  }
+  if (cause?.originalCode === '23514') {
+    return {
+      status: HttpStatus.BAD_REQUEST,
+      code: 'CONSTRAINT_VIOLATION',
+      message: "Ma'lumot qoidaga zid",
+      ...(constraint ? { details: { constraint } } : {}),
+    };
+  }
+  return undefined;
+}
 
 /**
  * Har qanday xatoni bitta formatga keltiradi: `{ statusCode, code, message, fields?, path, requestId, timestamp }`.
@@ -28,6 +64,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (body.statusCode >= 500) {
       const err = exception instanceof Error ? exception : new Error(String(exception));
       this.logger.error(`${req.method} ${req.originalUrl} → ${body.statusCode} [${body.requestId}] ${err.message}`, err.stack);
+    } else if (exception instanceof Prisma.PrismaClientKnownRequestError) {
+      // Servis tekshirmagan holat — ko'rinib tursin
+      const constraint = typeof body.details?.constraint === 'string' ? body.details.constraint : '';
+      this.logger.warn(`${req.method} ${req.originalUrl} → ${body.statusCode} [${body.requestId}] baza rad etdi: ${exception.code} ${constraint}`);
     }
 
     if (res.headersSent) return;
@@ -52,6 +92,19 @@ export class HttpExceptionFilter implements ExceptionFilter {
         ...(exception.details ? { details: exception.details } : {}),
         ...base,
       };
+    }
+
+    if (exception instanceof Prisma.PrismaClientKnownRequestError) {
+      const rejection = databaseRejection(exception);
+      if (rejection) {
+        return {
+          statusCode: rejection.status,
+          code: rejection.code,
+          message: rejection.message,
+          ...(rejection.details ? { details: rejection.details } : {}),
+          ...base,
+        };
+      }
     }
 
     if (exception instanceof HttpException) {
