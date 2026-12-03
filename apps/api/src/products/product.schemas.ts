@@ -147,7 +147,8 @@ export const catalogQuerySchema = z
     promotion: z.coerce.number().int().positive().optional(),
     isNew: bool.optional(),
     isHit: bool.optional(),
-    sort: z.enum(['popular', 'cheap', 'expensive', 'new']).default('popular'),
+    /** discount — eng katta chegirma (aksiyalar sahifasi) */
+    sort: z.enum(['popular', 'cheap', 'expensive', 'new', 'discount']).default('popular'),
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce.number().int().min(1).max(60).default(24),
   })

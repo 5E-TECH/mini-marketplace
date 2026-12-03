@@ -57,15 +57,16 @@ erDiagram
 Mahsulotdagi hisoblangan ustunlar (trigger to'ldiradi, qo'lda yozilmaydi):
 
 - `effective_price` = `COALESCE(sale_price, price)` — saytdagi narx; katalog filtri va saralashi shu ustun bo'yicha.
+- `discount_percent` — chegirma foizi (0 — chegirma yo'q); «Eng katta chegirma» saralashi uchun (BE-08).
 - `search_text` — artikul + uz/ru nom + brend, kichik harfda, `oʻ`/`o‘`/`o’` bitta apostrofga keltirilgan. Qidiruv shu ustun bo'yicha (`pg_trgm`).
 
-`sale_price`, `active_promotion_id`, `sale_ends_at` — faol aksiya natijasi; ularni aksiyalar vazifasi yozadi (BE-08). Tannarx (`cost_price`) ochiq API javobiga chiqmaydi (BE-05).
+`sale_price`, `active_promotion_id`, `sale_ends_at` — faol aksiya natijasi; ularni faqat aksiyalar dvigateli yozadi (BE-08, `src/promotions/promotion-engine.ts`). Tannarx (`cost_price`) ochiq API javobiga chiqmaydi (BE-05).
 
 ### Aksiyalar
 
 | Jadval | Nima saqlanadi |
 | --- | --- |
-| `promotions` | Nom (uz/ru), tur (foiz / qat'iy summa / yangi narx), qiymat, yaxlitlash (1, 1 000 yoki 10 000 so'm), qamrov (mahsulotlar / kategoriyalar / hammasi), boshlanish va tugash (UTC), holat (rejalashtirilgan / faol / tugagan / o'chirilgan), taymer va bosh sahifada ko'rsatish |
+| `promotions` | Nom va qisqa tavsif (uz/ru), tur (foiz / qat'iy summa / yangi narx), qiymat, yaxlitlash (1, 1 000 yoki 10 000 so'm), qamrov (mahsulotlar / kategoriyalar / hammasi), boshlanish va tugash (UTC), holat (rejalashtirilgan / faol / tugagan / o'chirilgan), taymer va bosh sahifada ko'rsatish |
 | `promotion_products` | Aksiya — mahsulot |
 | `promotion_categories` | Aksiya — kategoriya (bolalari bilan birga qo'llanadi) |
 

@@ -8,6 +8,7 @@ import { validateEnv } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
+import { PromotionsModule } from './promotions/promotions.module.js';
 import { QueueModule } from './queue/queue.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { StorageModule } from './storage/storage.module.js';
@@ -27,6 +28,7 @@ import { SystemModule } from './system/system.module.js';
     AdminsModule,
     CategoriesModule,
     ProductsModule,
+    PromotionsModule,
   ],
 })
 export class AppModule {}

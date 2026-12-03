@@ -63,6 +63,8 @@ export const envSchema = z
         32,
         'kamida 32 belgili tasodifiy satr (masalan: openssl rand -base64 48)',
       ),
+    /** Aksiyalarni vaqtida yoqish/o'chirish tekshiruvi oralig'i, soniya (0 — o'chiq, faqat testlar uchun) */
+    PROMOTION_TICK_SECONDS: z.coerce.number().int().min(0).max(3600).default(30),
     /** Telegram bot tokeni: parol tiklash kodi adminning shaxsiy chatiga shu bot orqali boradi */
     TELEGRAM_BOT_TOKEN: z.string().trim().optional(),
   })

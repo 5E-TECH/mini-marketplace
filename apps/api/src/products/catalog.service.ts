@@ -65,6 +65,7 @@ const ORDER: Record<CatalogQuery['sort'], Prisma.ProductOrderByWithRelationInput
   cheap: [{ effectivePrice: 'asc' }, { id: 'asc' }],
   expensive: [{ effectivePrice: 'desc' }, { id: 'desc' }],
   new: [{ publishedAt: 'desc' }, { id: 'desc' }],
+  discount: [{ discountPercent: 'desc' }, { effectivePrice: 'asc' }, { id: 'desc' }],
 };
 
 @Injectable()

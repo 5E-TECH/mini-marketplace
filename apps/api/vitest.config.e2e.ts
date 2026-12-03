@@ -21,6 +21,8 @@ export default defineConfig({
       NODE_ENV: 'test',
       ADMIN_ORIGINS: 'http://localhost:5173',
       TELEGRAM_BOT_TOKEN: '',
+      // Testlar vaqtni o'zi boshqaradi (engine.tick(now)) — fon tekshiruvi aralashmasin
+      PROMOTION_TICK_SECONDS: '0',
     },
     // Test fayllari bitta bazani bo'lishadi — ketma-ket ishlaydi
     fileParallelism: false,

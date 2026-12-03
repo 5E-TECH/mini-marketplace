@@ -205,6 +205,8 @@ model Product {
   effectivePrice    Int       @default(0) @map("effective_price")
   activePromotionId Int?      @map("active_promotion_id")
   saleEndsAt        DateTime? @map("sale_ends_at") @db.Timestamptz(3)
+  /// Chegirma foizi (0 — chegirma yo'q). Trigger to'ldiradi — «Eng katta chegirma» saralashi uchun
+  discountPercent   Int       @default(0) @map("discount_percent")
 
   stock         Int     @default(0)
   /// «Buyurtma asosida»: qoldiq 0 bo'lsa ham buyurtma qabul qilinadi
@@ -249,6 +251,8 @@ model Product {
   @@index([status, publishedAt(sort: Desc)])
   // Katalog: «ommabop» saralash
   @@index([status, orderCount(sort: Desc), viewCount(sort: Desc)])
+  // Aksiyalar sahifasi: «eng katta chegirma» saralash
+  @@index([status, discountPercent(sort: Desc)])
   @@index([categoryId])
   @@index([activePromotionId])
   // Qidiruv: nom va artikul bo'yicha qisman moslik (pg_trgm)
@@ -328,23 +332,26 @@ model Media {
 
 /// Muddatli chegirma. Vaqtlar UTC da; admin Toshkent vaqtida kiritadi.
 model Promotion {
-  id         Int             @id @default(autoincrement())
-  nameUz     String          @map("name_uz") @db.VarChar(120)
-  nameRu     String?         @map("name_ru") @db.VarChar(120)
-  type       DiscountType
+  id            Int             @id @default(autoincrement())
+  nameUz        String          @map("name_uz") @db.VarChar(120)
+  nameRu        String?         @map("name_ru") @db.VarChar(120)
+  /// Aksiya kartasidagi qisqa matn
+  descriptionUz String?         @map("description_uz") @db.VarChar(300)
+  descriptionRu String?         @map("description_ru") @db.VarChar(300)
+  type          DiscountType
   /// PERCENT: 1..99; AMOUNT va FIXED_PRICE: so'm
-  value      Int
+  value         Int
   /// Natija shu songacha yaxlitlanadi: 1 (yaxlitlamaslik), 1000 yoki 10000
-  rounding   Int             @default(1000)
-  scope      PromotionScope
-  status     PromotionStatus @default(SCHEDULED)
-  startsAt   DateTime        @map("starts_at") @db.Timestamptz(3)
-  endsAt     DateTime        @map("ends_at") @db.Timestamptz(3)
-  showTimer  Boolean         @default(true) @map("show_timer")
-  showOnHome Boolean         @default(true) @map("show_on_home")
-  disabledAt DateTime?       @map("disabled_at") @db.Timestamptz(3)
-  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  rounding      Int             @default(1000)
+  scope         PromotionScope
+  status        PromotionStatus @default(SCHEDULED)
+  startsAt      DateTime        @map("starts_at") @db.Timestamptz(3)
+  endsAt        DateTime        @map("ends_at") @db.Timestamptz(3)
+  showTimer     Boolean         @default(true) @map("show_timer")
+  showOnHome    Boolean         @default(true) @map("show_on_home")
+  disabledAt    DateTime?       @map("disabled_at") @db.Timestamptz(3)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   products        PromotionProduct[]
   categories      PromotionCategory[]

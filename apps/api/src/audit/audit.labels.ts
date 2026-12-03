@@ -37,6 +37,13 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   'category.update': "Kategoriya o'zgardi",
   'category.reorder': "Kategoriyalar tartibi o'zgardi",
   'category.delete': "Kategoriya o'chirildi",
+  'promotion.create': 'Aksiya yaratildi',
+  'promotion.update': "Aksiya o'zgardi",
+  'promotion.disable': "Aksiya o'chirildi («Saytda» o'chiq)",
+  'promotion.enable': 'Aksiya qayta yoqildi',
+  'promotion.delete': "Aksiya o'chirib tashlandi",
+  'promotion.activate': "Aksiya o'z vaqtida boshlandi",
+  'promotion.end': 'Aksiya muddati tugadi',
   'system.seed': "Sinov ma'lumotlari yozildi",
 };
 
@@ -70,8 +77,8 @@ export const AUDIT_FIELDS: Record<string, string> = {
   videoUrl: 'Video',
   shortDescriptionUz: 'Qisqa tavsif (uz)',
   shortDescriptionRu: 'Qisqa tavsif (ru)',
-  descriptionUz: "To'liq tavsif (uz)",
-  descriptionRu: "To'liq tavsif (ru)",
+  descriptionUz: 'Tavsif (uz)',
+  descriptionRu: 'Tavsif (ru)',
   deliveryTermsUz: "To'lov va yetkazish (uz)",
   deliveryTermsRu: "To'lov va yetkazish (ru)",
   seoTitleUz: 'SEO sarlavha (uz)',
@@ -87,6 +94,15 @@ export const AUDIT_FIELDS: Record<string, string> = {
   showOnHome: 'Bosh sahifada',
   order: 'Tartib',
   movedProducts: "Ko'chirilgan mahsulotlar",
+  type: 'Chegirma turi',
+  value: 'Qiymat',
+  rounding: 'Yaxlitlash',
+  scope: 'Qamrov',
+  startsAt: 'Boshlanishi',
+  endsAt: 'Tugashi',
+  showTimer: 'Taymer',
+  productIds: 'Mahsulotlar',
+  categoryIds: 'Kategoriyalar',
 };
 
 export const actionLabel = (action: string) => AUDIT_ACTIONS[action] ?? action;
