@@ -8,6 +8,7 @@ import { ProductStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import type { CreateCategoryBody, ReorderBody, UpdateCategoryBody } from './category.schemas.js';
+import { buildMenuTree } from './category-tree.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -281,25 +282,17 @@ export class CategoriesService {
       this.productCounts(),
     ]);
 
-    const icon = (value: { storageKey: string } | null) => (value ? { url: this.storage.publicUrl(value.storageKey) } : null);
-    return {
-      items: categories
-        .map((category) => {
-          const children = category.children
-            .map((child) => ({ slug: child.slug, name: localized(child.nameUz, child.nameRu, locale), icon: icon(child.icon), count: counts.published.get(child.id) ?? 0 }))
-            .filter((child) => includeEmpty || child.count > 0);
-          const count = (counts.published.get(category.id) ?? 0) + children.reduce((sum, child) => sum + child.count, 0);
-          return {
-            slug: category.slug,
-            name: localized(category.nameUz, category.nameRu, locale),
-            icon: icon(category.icon),
-            showOnHome: category.showOnHome,
-            count,
-            children,
-          };
-        })
-        .filter((category) => includeEmpty || category.count > 0),
-    };
+    const iconUrl = (value: { storageKey: string } | null) => (value ? this.storage.publicUrl(value.storageKey) : null);
+    const tree = categories.map((category) => ({
+      id: category.id,
+      slug: category.slug,
+      nameUz: category.nameUz,
+      nameRu: category.nameRu,
+      showOnHome: category.showOnHome,
+      iconUrl: iconUrl(category.icon),
+      children: category.children.map((child) => ({ id: child.id, slug: child.slug, nameUz: child.nameUz, nameRu: child.nameRu, iconUrl: iconUrl(child.icon) })),
+    }));
+    return { items: buildMenuTree(tree, counts.published, locale, includeEmpty) };
   }
 
   /** Kategoriya sahifasi. Eski havola → `movedTo`; yashirilgan (yoki otasi yashirilgan) → 404. */
