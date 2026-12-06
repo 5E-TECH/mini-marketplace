@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { SearchModule } from '../search/search.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { AdLinksService } from './ad-links.service.js';
 import { AdminAdLinksController } from './admin-ad-links.controller.js';
@@ -8,9 +9,9 @@ import { LandingResolver } from './landing-resolver.service.js';
 import { TrackingController } from './tracking.controller.js';
 import { TrackingService } from './tracking.service.js';
 
-/** Dashboard, sayt statistikasi (ko'rish, reklama bilan kirish) va reklama havolalari (BE-14) */
+/** Dashboard, sayt statistikasi (ko'rish, reklama bilan kirish, qidiruv) va reklama havolalari (BE-14, BE-15) */
 @Module({
-  imports: [SettingsModule],
+  imports: [SettingsModule, SearchModule],
   controllers: [AdminDashboardController, AdminAdLinksController, TrackingController],
   providers: [DashboardService, AdLinksService, TrackingService, LandingResolver],
 })

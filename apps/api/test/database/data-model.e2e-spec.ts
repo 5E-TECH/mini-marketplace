@@ -286,9 +286,11 @@ describe('Triggerlar: saytdagi narx va qidiruv matni', () => {
     expect(forced.effectivePrice).toBe(239_000);
   });
 
-  it('qidiruv matni: kichik harf, oʻ/o‘/o’ bitta apostrofga keltiriladi', async () => {
+  it('qidiruv matni (BE-15): kichik lotin — kirill o‘giriladi, oʻ/o‘/o’ apostroflari tashlanadi, belgilar — bo‘sh joy', async () => {
     const product = await makeProduct({ sku: 'NF-3001', nameUz: 'Qo‘l kremi', nameRu: 'Крем для рук', brand: 'Aroma' });
-    expect(product.searchText).toBe("nf-3001 qo'l kremi крем для рук aroma");
+    expect(product.searchText).toBe('nf 3001 qol kremi krem dlya ruk aroma');
+    const renamed = await prisma.product.update({ where: { id: product.id }, data: { nameUz: 'Qoʻl kremi, YANGI' } });
+    expect(renamed.searchText).toBe('nf 3001 qol kremi yangi krem dlya ruk aroma');
   });
 });
 

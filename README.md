@@ -21,6 +21,7 @@ Har bir qism o'z kartasi bilan quriladi; papka hali yo'q bo'lsa, u keyingi karta
 - [docs/database.md](docs/database.md) — ma'lumotlar bazasi: jadvallar, qoidalar, indekslar, seed.
 - [docs/editor.md](docs/editor.md) — muharrir (TipTap) hujjati sxemasi: ruxsat etilgan bloklar, XSS tozalash, shablonlar.
 - [docs/analytics.md](docs/analytics.md) — dashboard raqamlari qanday hisoblanadi, sayt yuboradigan hodisalar, reklama havolalari.
+- [docs/search.md](docs/search.md) — qidiruv: lotin/kirill, xato yozilgan so'z, takliflar va mashhur so'rovlar.
 
 ## Branchlar
 

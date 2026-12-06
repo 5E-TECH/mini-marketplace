@@ -96,3 +96,28 @@ describe('5,000 mahsulotda ro‘yxat 300 ms dan tez', () => {
     expect(ms).toBeLessThan(LIMIT_MS);
   });
 });
+
+/** BE-15: 5,000 mahsulotda takliflar 200 ms dan kam (eng og'ir holat — deyarli hammasi mos keladigan so'z) */
+describe('5,000 mahsulotda qidiruv takliflari 200 ms dan tez', () => {
+  it.each([
+    ['hammasi mos: «mahsulot»', { q: 'mahsulot' }],
+    ['ikki so‘z: «mahsulot 42»', { q: 'mahsulot 42' }],
+    ['kirill: «товар 1»', { q: 'товар 1' }],
+    ['artikul: «LOAD-4242»', { q: 'LOAD-4242' }],
+    ['xato yozilgan: «mahsulit» (trigram)', { q: 'mahsulit' }],
+    ['topilmaydi: «velosiped»', { q: 'velosiped' }],
+  ])('takliflar: %s', async (_name, query) => {
+    const ms = await timed(() => request(t.server).get('/catalog/search/suggest').query(query));
+    console.info(`[BE-15] /catalog/search/suggest ${JSON.stringify(query)} — ${ms.toFixed(1)} ms`);
+    expect(ms).toBeLessThan(200);
+  });
+
+  it.each([
+    ['«mahsulot», mosligi bo‘yicha', { q: 'mahsulot' }],
+    ['«mahsulot», arzon, 3-sahifa', { q: 'mahsulot', sort: 'cheap', page: 3 }],
+  ])('natijalar: %s', async (_name, query) => {
+    const ms = await timed(() => request(t.server).get('/catalog/search').query(query));
+    console.info(`[BE-15] /catalog/search ${JSON.stringify(query)} — ${ms.toFixed(1)} ms`);
+    expect(ms).toBeLessThan(LIMIT_MS);
+  });
+});

@@ -1,4 +1,5 @@
 import { hashPassword } from '../../common/password.js';
+import { searchTokens } from '../../common/search.js';
 import { slugify } from '../../common/slug.js';
 import { fromTashkentTime, toTashkentInput } from '../../common/time.js';
 import { salePriceFor } from '../../promotions/discount.js';
@@ -465,6 +466,29 @@ async function fill(tx: Prisma.TransactionClient, { now, adminHash, managerHash 
         visits: int(8, 60),
       })),
     });
+  }
+
+  // ── Qidiruv (BE-15): 30 kunlik mashhur so'rovlar; natijalar soni — bazadagi mahsulotlardan ──
+  const searches: { locale: 'uz' | 'ru'; label: string; perDay: [number, number] }[] = [
+    { locale: 'uz', label: 'futbolka', perDay: [3, 9] },
+    { locale: 'uz', label: 'krossovka', perDay: [2, 7] },
+    { locale: 'uz', label: 'sumka', perDay: [1, 5] },
+    { locale: 'uz', label: 'kurtka', perDay: [1, 4] },
+    { locale: 'uz', label: 'sviter', perDay: [0, 3] },
+    { locale: 'uz', label: 'koʻylak', perDay: [0, 3] },
+    { locale: 'ru', label: 'футболка', perDay: [1, 4] },
+    { locale: 'ru', label: 'кроссовки', perDay: [1, 3] },
+    { locale: 'ru', label: 'сумка', perDay: [0, 2] },
+  ];
+  for (const search of searches) {
+    const tokens = searchTokens(search.label);
+    const results = await tx.product.count({ where: { status: ProductStatus.PUBLISHED, AND: tokens.map((token) => ({ searchText: { contains: token } })) } });
+    const rows: Prisma.SearchQueryStatCreateManyInput[] = [];
+    for (let offset = 0; offset < 30; offset++) {
+      const count = int(search.perDay[0], search.perDay[1]);
+      if (count) rows.push({ day: tashkentDayAt(-offset), locale: search.locale, query: tokens.join(' '), label: search.label, searches: count, results });
+    }
+    await tx.searchQueryStat.createMany({ data: rows });
   }
 
   // ── Kontent: sahifalar, bosh sahifa bloklari, shablonlar ──

@@ -653,6 +653,24 @@ model VisitStat {
   @@map("visit_stats")
 }
 
+/// Saytdagi qidiruvlar — kun, til va so'rov bo'yicha yig'indi (BE-15). «Mashhur so'rovlar» shundan:
+/// bitta sessiyada bir kunda bir marta, botlarsiz; natijasi yo'q so'rov ro'yxatga chiqmaydi.
+model SearchQueryStat {
+  day      DateTime @db.Date
+  locale   Locale
+  /// Qidiruv kaliti (`search_key`): kichik lotin, belgilarsiz — «Futbolka», «футболка», «futbolka!» bitta
+  query    String   @db.VarChar(100)
+  /// Ko'rsatish uchun: mijoz yozgan ko'rinish (kichik harf, oxirgisi)
+  label    String   @db.VarChar(100)
+  searches Int      @default(0)
+  /// Oxirgi qidiruvdagi natijalar soni (server hisoblaydi)
+  results  Int      @default(0)
+
+  // Mashhur so'rovlar: so'nggi 30 kun (kalit `day` bilan boshlanadi)
+  @@id([day, locale, query])
+  @@map("search_query_stats")
+}
+
 /// Admin yaratgan reklama havolasi (ADM-12). Bir xil havola ikkinchi marta yaratilmaydi.
 /// Natijalar (bosish, buyurtma, tushum) — `target_key` + UTM bo'yicha visit_stats va orders dan.
 model AdLink {
