@@ -48,6 +48,15 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   'order.status': "Buyurtma holati o'zgardi",
   'order.update': "Buyurtma ma'lumotlari o'zgardi",
   'setting.telegram': "Telegram sozlamalari o'zgardi",
+  'setting.update': "Sozlamalar o'zgardi",
+  'banner.create': "Banner qo'shildi",
+  'banner.update': "Banner o'zgardi",
+  'banner.delete': "Banner o'chirildi",
+  'banner.reorder': "Bannerlar tartibi o'zgardi",
+  'home.update': "Bosh sahifa bloklari o'zgardi",
+  'page.create': "Sahifa qo'shildi",
+  'page.update': "Sahifa o'zgardi",
+  'page.delete': "Sahifa o'chirildi",
   'system.seed': "Sinov ma'lumotlari yozildi",
 };
 

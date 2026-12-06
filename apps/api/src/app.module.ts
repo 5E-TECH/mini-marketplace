@@ -4,6 +4,7 @@ import { AdminsModule } from './admins/admins.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
+import { ContentModule } from './content/content.module.js';
 import { validateEnv } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
 import { MediaModule } from './media/media.module.js';
@@ -14,6 +15,7 @@ import { ProductsModule } from './products/products.module.js';
 import { PromotionsModule } from './promotions/promotions.module.js';
 import { QueueModule } from './queue/queue.module.js';
 import { RedisModule } from './redis/redis.module.js';
+import { SettingsModule } from './settings/settings.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { SystemModule } from './system/system.module.js';
 
@@ -35,6 +37,9 @@ import { SystemModule } from './system/system.module.js';
     PromotionsModule,
     OrdersModule,
     NotificationsModule,
+    ContentModule,
+    // Oxirida: /admin/settings/telegram (NotificationsModule) /admin/settings/:section dan oldin ro'yxatdan o'tadi
+    SettingsModule,
   ],
 })
 export class AppModule {}
