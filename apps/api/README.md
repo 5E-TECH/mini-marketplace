@@ -231,6 +231,47 @@ Muhit o'zgaruvchilari noto'g'ri yoki yetishmaydi (.env.example ga qarang):
 
 `TELEGRAM_API_URL` — Bot API manzili (odatda o'zgartirilmaydi; testlarda soxta server).
 
+## Bannerlar, sahifalar va sozlamalar (BE-12)
+
+Hammasi faqat Administrator uchun (Menejerga 403).
+
+**Bannerlar** — `/admin/banners`:
+- uz/ru sarlavha va tugma matni; desktop (1440×560) va mobil (750×560) rasm — avval `POST /admin/media`.
+- Qayerga olib boradi: aksiya, kategoriya, mahsulot yoki havola. Havola faqat `https://` yoki `/…` — `javascript:`, `data:`, `http:`, `//…` rad.
+- Fon rangi, yoqilgan/o'chirilgan, muddat (Toshkent vaqti).
+- **Holat muddat bo'yicha o'zi:** rejalashtirilgan → faol → tugagan. Alohida vazifa kerak emas — so'rov paytida hisoblanadi.
+- `PUT /admin/banners/order` — slayder tartibi.
+- O'chirilgan yoki almashtirilgan rasm boshqa joyda ishlatilmasa — xotiradan ham o'chadi.
+- Yuqori e'lon satri — `PATCH /admin/settings/announcement`.
+
+**Bosh sahifa bloklari** — `/admin/home-blocks`: 5 blok (slayder, aksiyalar, kategoriyalar, yangi, xit), tartib va ko'rinish.
+
+**Statik sahifalar** — `/admin/pages`:
+- uz/ru, qoralama/nashr (qoralama — saytda 404), «Footerda ko'rsatish», SEO.
+- `version` bilan saqlanadi; avtosaqlash — `PUT /admin/pages/:id/draft`.
+- Ruscha matn bo'lmasa — adminda `RU_MISSING` ogohlantirishi, saytda o'zbekcha (`fallback: true`).
+- **Doimiy sahifalar:** biz-haqimizda, yetkazib-berish-va-tolov, aloqa, ommaviy-oferta, maxfiylik-siyosati. Manzili o'zgarmaydi va o'chirilmaydi (qoralama qilish mumkin). Band manzil — 409.
+
+**Sozlamalar** — `GET /admin/settings`, `PATCH /admin/settings/:section` (faqat yuborilgan maydonlar):
+
+| Bo'lim | Nima saqlanadi |
+| --- | --- |
+| `shop` | do'kon nomi, telefon, Telegram, Instagram, Facebook/YouTube/TikTok, manzil va ish vaqti (uz/ru) |
+| `delivery` | Toshkent shahri / viloyati / boshqa viloyatlar narxi, bepul yetkazish chegarasi, olib ketish manzili |
+| `deliveryTerms` | «To'lov va yetkazish» umumiy matni |
+| `announcement` | e'lon satri |
+| `meta` | Pixel ID, CAPI tokeni (bazada shifrlangan, javobda faqat oxirgi 4 belgi), domen tasdiqlash kodi |
+| `languages` | rus tili yoqilganmi |
+| `inventory` | «qoldiq kam» chegarasi |
+| `orderPage` | buyurtma sahifasidagi afzalliklar va savol-javob |
+
+Telegram — `/admin/settings/telegram` (BE-11).
+
+**Sayt** (ochiq, `Cache-Control: public, max-age=60` — admin o'zgarishi 1 daqiqa ichida ko'rinadi):
+- `GET /site/config?lang=` — kontaktlar, e'lon satri, footer sahifalari, tillar, yetkazish narxlari, Meta Pixel.
+- `GET /site/home?lang=` — ko'rinadigan bloklar tartibi va hozir faol bannerlar (yo'q bo'lsa — bo'sh ro'yxat). `path` — til prefiksisiz yo'l yoki https:// havola.
+- `GET /site/pages/:slug?lang=` — «yetkazib-berish-va-tolov» narxlar jadvali (`delivery`), «aloqa» kontaktlar (`contacts`) bilan.
+
 ## Harakatlar jurnali (BE-04)
 
 Mahsulot, aksiya, buyurtma, banner, sahifa, sozlama va adminlardagi har bir o'zgarish `audit_logs` ga yoziladi. Jurnalni faqat Administrator ko'radi: `GET /admin/audit-logs` (filtr: kim, bo'lim, harakat, sana — Toshkent kuni, qidiruv; sahifalash), `GET /admin/audit-logs/:id`, `GET /admin/audit-logs/meta` (filtr ro'yxatlari), `GET /admin/audit-logs/export` (Excel). Yozuvni o'zgartirish yoki o'chirish endpointi yo'q, bazada trigger ham taqiqlaydi.

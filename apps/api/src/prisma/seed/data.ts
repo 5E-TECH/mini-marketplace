@@ -206,7 +206,9 @@ export const SETTINGS: Record<string, unknown> = {
     textRu: 'Осенняя акция: −20% на выбранную одежду',
     path: '/promotions',
   },
-  meta: { pixelId: null, capiToken: null },
+  /** CAPI tokeni — admin › Sozlamalar › Meta (bazada shifrlangan, BE-12) */
+  meta: { pixelId: null, domainVerification: null },
+  languages: { ruEnabled: true },
   /** Bot tokeni va guruh — admin › Sozlamalar › Telegram (token bazada shifrlangan, BE-11) */
   telegram: { chatId: null, notifyNewOrder: true, notifyLowStock: true },
   inventory: { lowStockThreshold: 3 },

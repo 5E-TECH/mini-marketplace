@@ -97,7 +97,7 @@ Cheklovlar: `total = subtotal + delivery_fee`, `line_total = unit_price × quant
 
 | Jadval | Nima saqlanadi |
 | --- | --- |
-| `settings` | Kalit → JSON: `shop` (kontaktlar), `delivery` (narxlar), `deliveryTerms` (umumiy to'lov/yetkazish matni), `announcement` (yuqori e'lon satri), `meta` (Pixel, CAPI tokeni), `telegram` (bot tokeni — shifrlangan, guruh chat ID, qaysi xabarlar yuboriladi), `telegramStatus` (guruhga oxirgi yuborish natijasi — ilova yozadi), `inventory` (kam qoldiq chegarasi), `orderPage` (buyurtma sahifasidagi afzalliklar va savol-javob) |
+| `settings` | Kalit → JSON: `shop` (kontaktlar), `delivery` (narxlar), `deliveryTerms` (umumiy to'lov/yetkazish matni), `announcement` (yuqori e'lon satri), `meta` (Pixel ID, CAPI tokeni — shifrlangan, domen tasdiqlash kodi), `languages` (rus tili yoqilganmi), `telegram` (bot tokeni — shifrlangan, guruh chat ID, qaysi xabarlar yuboriladi), `telegramStatus` (guruhga oxirgi yuborish natijasi — ilova yozadi), `inventory` (kam qoldiq chegarasi), `orderPage` (buyurtma sahifasidagi afzalliklar va savol-javob) |
 | `admin_users` | Login (kichik harf), parol hash'i (Argon2id), ism, rol, faol/o'chirilgan, parol tiklash uchun Telegram chat ID |
 | `admin_sessions` | Admin sessiyalari (BE-03): cookie tokenining SHA-256 hash'i, «eslab qolish», IP, brauzer, harakatsizlik va mutlaq muddat. Chiqish — qatorni o'chirish |
 | `audit_logs` | Kim (admin / tizim / kirmagan), qachon, nima (`action`), bo'lim (`entity_type`) va obyekt, eski va yangi qiymat (`changes`), IP, brauzer. Yozish — `AuditService` (BE-04); maxfiy qiymatlar yozilmaydi |
@@ -144,7 +144,7 @@ npm run db:seed -- --reset # hamma jadvallarni tozalab, qaytadan to'ldiradi
 
 Docker ichida: `docker compose exec api node dist/prisma/seed/main.js`.
 
-Nima yoziladi: 18 kategoriya (5 ota + 13 bola), 50 mahsulot (46 nashr, 2 qoralama, 2 yashirin; 2 tasida ruscha nom yo'q), 5 aksiya (faol, 2 rejalashtirilgan, tugagan, o'chirilgan), 20 buyurtma (har xil holat, manba va UTM), 2 admin (`admin` — Administrator, `menejer` — Menejer), 8 sozlama, 5 statik sahifa, bosh sahifa bloklari va 2 muharrir shabloni. Ma'lumot har safar bir xil (urug'li tasodif), sanalar bugungi kunga nisbatan.
+Nima yoziladi: 18 kategoriya (5 ota + 13 bola), 50 mahsulot (46 nashr, 2 qoralama, 2 yashirin; 2 tasida ruscha nom yo'q), 5 aksiya (faol, 2 rejalashtirilgan, tugagan, o'chirilgan), 20 buyurtma (har xil holat, manba va UTM), 2 admin (`admin` — Administrator, `menejer` — Menejer), 9 sozlama, 5 statik sahifa, bosh sahifa bloklari va 2 muharrir shabloni. Ma'lumot har safar bir xil (urug'li tasodif), sanalar bugungi kunga nisbatan.
 
 Admin parollari `SEED_ADMIN_PASSWORD` va `SEED_MANAGER_PASSWORD` dan olinadi; berilmasa tasodifiy parol yaratilib, bir marta ekranga chiqadi. Productionda seed ishlamaydi (staging uchun `--force`).
 

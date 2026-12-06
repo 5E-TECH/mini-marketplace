@@ -29,7 +29,7 @@ describe('Seed', () => {
     const result = await seed(prisma, options);
     expect(result).toEqual({
       skipped: false,
-      counts: { categories: 18, products: 50, promotions: 5, orders: 20, admins: 2, pages: 5, settings: 8 },
+      counts: { categories: 18, products: 50, promotions: 5, orders: 20, admins: 2, pages: 5, settings: 9 },
     });
 
     expect(await prisma.category.count({ where: { parentId: null } })).toBe(5);

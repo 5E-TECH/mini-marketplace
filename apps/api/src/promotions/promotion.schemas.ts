@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { FieldError } from '../common/errors.js';
+import { isRealMoment, localDateTime } from '../common/time-input.js';
 import { fromTashkentTime } from '../common/time.js';
 
 const text = (max: number) =>
@@ -11,21 +12,6 @@ const text = (max: number) =>
     .nullable()
     .optional();
 
-const isRealMoment = (value: string) => {
-  try {
-    fromTashkentTime(value);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-/** Toshkent vaqti: «2026-12-31T23:59» */
-const localDateTime = z
-  .string()
-  .trim()
-  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'Sana-vaqt YYYY-MM-DDTHH:mm ko‘rinishida (Toshkent vaqti)')
-  .refine(isRealMoment, "Bunday sana-vaqt yo'q");
 
 const fields = {
   nameUz: z.string().trim().min(1, 'Aksiya nomini kiriting').max(120, "Ko'pi bilan 120 belgi"),
