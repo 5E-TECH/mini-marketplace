@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AdminsModule } from './admins/admins.module.js';
+import { AnalyticsModule } from './analytics/analytics.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
@@ -37,6 +38,7 @@ import { SystemModule } from './system/system.module.js';
     ProductsModule,
     PromotionsModule,
     OrdersModule,
+    AnalyticsModule,
     NotificationsModule,
     ContentModule,
     EditorModule,

@@ -20,6 +20,7 @@ Har bir qism o'z kartasi bilan quriladi; papka hali yo'q bo'lsa, u keyingi karta
 - [docs/cards/](docs/cards/) — Trello kartalarining qabul mezonlari va test punktlari.
 - [docs/database.md](docs/database.md) — ma'lumotlar bazasi: jadvallar, qoidalar, indekslar, seed.
 - [docs/editor.md](docs/editor.md) — muharrir (TipTap) hujjati sxemasi: ruxsat etilgan bloklar, XSS tozalash, shablonlar.
+- [docs/analytics.md](docs/analytics.md) — dashboard raqamlari qanday hisoblanadi, sayt yuboradigan hodisalar, reklama havolalari.
 
 ## Branchlar
 

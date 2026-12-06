@@ -79,6 +79,7 @@ services:
       S3_BUCKET: ${S3_BUCKET:-nafis-media}
       # Brauzer rasmlarni shu manzildan oladi (konteyner ichidagi minio:9000 emas)
       MEDIA_PUBLIC_URL: ${MEDIA_PUBLIC_URL:-http://localhost:9100/nafis-media}
+      SITE_URL: ${SITE_URL:-http://localhost:3000}
       ADMIN_ORIGINS: ${ADMIN_ORIGINS:-}
       AUTH_SECRET: ${AUTH_SECRET:-dev-only-auth-secret-change-me-0123456789}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}

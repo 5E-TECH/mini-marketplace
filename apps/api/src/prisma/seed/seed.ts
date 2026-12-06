@@ -45,6 +45,7 @@ export interface SeedCounts {
   admins: number;
   pages: number;
   settings: number;
+  adLinks: number;
 }
 
 export type SeedResult = { skipped: true } | { skipped: false; counts: SeedCounts };
@@ -343,6 +344,8 @@ async function fill(tx: Prisma.TransactionClient, { now, adminHash, managerHash 
   ];
   const sources: OrderSource[] = [OrderSource.CART, OrderSource.ORDER_PAGE, OrderSource.ONE_CLICK, OrderSource.CART];
   const orderCounts = new Map<number, number>();
+  /** Reklama bilan kelgan buyurtmalar — ulardan reklama havolalari yasaladi (BE-14) */
+  const adLanding: { kind: 'order' | 'product'; product: SeededProduct; utm: NonNullable<(typeof UTM_SETS)[number]> }[] = [];
 
   for (const [i, status] of statuses.entries()) {
     const createdAt = at(-(i * 16 + int(0, 5)) * HOUR_MS - int(1, 50) * 60_000);
@@ -378,6 +381,7 @@ async function fill(tx: Prisma.TransactionClient, { now, adminHash, managerHash 
     const reached = (offsetMs: number) => new Date(Math.min(createdAt.getTime() + offsetMs, now.getTime()));
     const isAfter = (...list: OrderStatus[]) => list.includes(status);
     const landingSlug = picked[0].slug;
+    if (utm) adLanding.push({ kind: source === OrderSource.ORDER_PAGE ? 'order' : 'product', product: picked[0], utm });
 
     await tx.order.create({
       data: {
@@ -419,6 +423,50 @@ async function fill(tx: Prisma.TransactionClient, { now, adminHash, managerHash 
     await tx.product.update({ where: { id: productId }, data: { orderCount } });
   }
 
+  // ── Statistika (BE-14): 30 kunlik ko'rishlar, reklama havolalari va ular bilan kirishlar ──
+  const tashkentDayAt = (offsetDays: number) => new Date(`${toTashkentInput(at(offsetDays * DAY_MS)).slice(0, 10)}T00:00:00Z`);
+  const viewRows: Prisma.ProductViewStatCreateManyInput[] = [];
+  for (let offset = 0; offset < 30; offset++) {
+    for (const product of products) {
+      if (product.status !== ProductStatus.PUBLISHED) continue;
+      const views = int(0, 2);
+      if (views) viewRows.push({ productId: product.id, day: tashkentDayAt(-offset), views });
+    }
+  }
+  await tx.productViewStat.createMany({ data: viewRows });
+
+  const adLinks = new Map<string, (typeof adLanding)[number]>();
+  for (const landing of adLanding) {
+    const key = `${landing.kind}:${landing.product.id}|${landing.utm.source}|${landing.utm.campaign}`;
+    if (!adLinks.has(key) && adLinks.size < 3) adLinks.set(key, landing);
+  }
+  for (const landing of adLinks.values()) {
+    const targetKey = `${landing.kind}:${landing.product.id}`;
+    await tx.adLink.create({
+      data: {
+        targetType: landing.kind === 'order' ? 'ORDER_PAGE' : 'PRODUCT_PAGE',
+        productId: landing.product.id,
+        targetKey,
+        targetName: landing.product.nameUz,
+        utmSource: landing.utm.source,
+        utmMedium: landing.utm.medium,
+        utmCampaign: landing.utm.campaign,
+        utmContent: landing.utm.medium === 'paid_social' ? '{{ad.name}}' : '',
+        createdAt: at(-20 * DAY_MS),
+      },
+    });
+    await tx.visitStat.createMany({
+      data: Array.from({ length: 14 }, (_, offset) => ({
+        day: tashkentDayAt(-offset),
+        utmSource: landing.utm.source,
+        utmMedium: landing.utm.medium,
+        utmCampaign: landing.utm.campaign,
+        target: targetKey,
+        visits: int(8, 60),
+      })),
+    });
+  }
+
   // ── Kontent: sahifalar, bosh sahifa bloklari, shablonlar ──
   for (const [position, page] of PAGES.entries()) {
     await tx.page.create({
@@ -449,6 +497,7 @@ async function fill(tx: Prisma.TransactionClient, { now, adminHash, managerHash 
     admins: 2,
     pages: PAGES.length,
     settings: Object.keys(SETTINGS).length,
+    adLinks: adLinks.size,
   };
 
   await tx.auditLog.create({

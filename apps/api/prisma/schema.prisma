@@ -123,6 +123,17 @@ enum PageStatus {
   @@map("page_status")
 }
 
+/// Reklama havolasi qayerga olib boradi (BE-14, TZ 7.4)
+enum AdLinkTarget {
+  ORDER_PAGE // mahsulotning buyurtma sahifasi /order/<slug> — target uchun tavsiya
+  PRODUCT_PAGE // mahsulot sahifasi /product/<slug>
+  CATEGORY // /catalog/<slug>
+  PROMOTION // /promotions?promotion=<id>
+  HOME // bosh sahifa
+
+  @@map("ad_link_target")
+}
+
 enum AuditActorType {
   ADMIN
   SYSTEM // «Tizim»: aksiyaning o'zi yoqilishi va h.k.
@@ -155,6 +166,7 @@ model Category {
   slugRedirects CategorySlugRedirect[]
   promotions    PromotionCategory[]
   banners       Banner[]
+  adLinks       AdLink[]
 
   @@index([parentId, position])
   @@index([iconId])
@@ -246,6 +258,8 @@ model Product {
   orderItems      OrderItem[]
   templateUsages  ProductTemplateUsage[]
   banners         Banner[]
+  viewStats       ProductViewStat[]
+  adLinks         AdLink[]
 
   // Katalog: kategoriya + narx filtri va narx bo'yicha saralash
   @@index([status, categoryId, effectivePrice])
@@ -362,6 +376,7 @@ model Promotion {
   appliedProducts Product[]           @relation("ProductActivePromotion")
   orderItems      OrderItem[]
   banners         Banner[]
+  adLinks         AdLink[]
 
   // Aksiyalar vazifasi: vaqti kelganlarni yoqish va o'chirish
   @@index([status, startsAt])
@@ -601,6 +616,72 @@ model ProductTemplateUsage {
   @@id([productId, templateId])
   @@index([templateId])
   @@map("product_template_usages")
+}
+
+// ───────────────────────────── Statistika (BE-14) ─────────────────────────────
+
+/// Mahsulot ko'rishlari — kun (Toshkent) bo'yicha yig'indi. Qoida: bitta sessiyada bir mahsulot bir kunda
+/// bir marta sanaladi, botlar sanalmaydi. Hodisa jadvali yo'q — 10 000 lab buyurtmada ham tez.
+model ProductViewStat {
+  productId Int      @map("product_id")
+  /// Toshkent kuni
+  day       DateTime @db.Date
+  views     Int      @default(0)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, day])
+  // Dashboard: davr bo'yicha
+  @@index([day])
+  @@map("product_view_stats")
+}
+
+/// Reklama bilan kirishlar (UTM'li sessiya) — kun bo'yicha yig'indi; reklama havolalari jadvalidagi «bosishlar».
+/// Bo'sh qiymat — '' (unikal kalit NULL'larni teng deb bilmaydi).
+model VisitStat {
+  id          Int      @id @default(autoincrement())
+  day         DateTime @db.Date
+  utmSource   String   @map("utm_source") @db.VarChar(255)
+  utmMedium   String   @default("") @map("utm_medium") @db.VarChar(255)
+  utmCampaign String   @default("") @map("utm_campaign") @db.VarChar(255)
+  /// Qaysi sahifaga tushdi: order:12, product:12, category:5, promotion:3, home; '' — boshqa sahifa
+  target      String   @default("") @db.VarChar(40)
+  visits      Int      @default(0)
+
+  // Dashboard va havolalar jadvali: davr bo'yicha (kalit `day` bilan boshlanadi)
+  @@unique([day, utmSource, utmMedium, utmCampaign, target])
+  @@map("visit_stats")
+}
+
+/// Admin yaratgan reklama havolasi (ADM-12). Bir xil havola ikkinchi marta yaratilmaydi.
+/// Natijalar (bosish, buyurtma, tushum) — `target_key` + UTM bo'yicha visit_stats va orders dan.
+model AdLink {
+  id          Int          @id @default(autoincrement())
+  targetType  AdLinkTarget @map("target_type")
+  productId   Int?         @map("product_id")
+  categoryId  Int?         @map("category_id")
+  promotionId Int?         @map("promotion_id")
+  /// order:12, product:12, category:5, promotion:3, home — mahsulot o'chsa ham natijalar shu kalit bilan qoladi
+  targetKey   String       @map("target_key") @db.VarChar(40)
+  /// Yaratilgandagi nomi (keyin o'chirilsa ham jadvalda ko'rinadi)
+  targetName  String       @map("target_name") @db.VarChar(200)
+  locale      Locale       @default(uz)
+  utmSource   String       @map("utm_source") @db.VarChar(50)
+  utmMedium   String       @map("utm_medium") @db.VarChar(50)
+  utmCampaign String       @map("utm_campaign") @db.VarChar(100)
+  /// '{{ad.name}}' — Meta e'lon nomini o'zi qo'yadi; '' — yo'q
+  utmContent  String       @default("") @map("utm_content") @db.VarChar(50)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  product   Product?   @relation(fields: [productId], references: [id], onDelete: SetNull)
+  category  Category?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  promotion Promotion? @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+
+  @@unique([targetKey, locale, utmSource, utmMedium, utmCampaign, utmContent])
+  @@index([productId])
+  @@index([categoryId])
+  @@index([promotionId])
+  @@map("ad_links")
 }
 
 // ───────────────────────────── Tizim ─────────────────────────────

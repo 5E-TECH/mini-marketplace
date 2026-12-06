@@ -55,7 +55,7 @@ async function main(): Promise<number> {
     const { counts } = result;
     console.log(
       `Seed tayyor: ${counts.categories} kategoriya, ${counts.products} mahsulot, ${counts.promotions} aksiya, ` +
-        `${counts.orders} buyurtma, ${counts.admins} admin, ${counts.pages} sahifa, ${counts.settings} sozlama.`,
+        `${counts.orders} buyurtma, ${counts.admins} admin, ${counts.pages} sahifa, ${counts.settings} sozlama, ${counts.adLinks} reklama havolasi.`,
     );
     if (generated.length > 0) {
       console.log("Parollar yaratildi (SEED_*_PASSWORD berilmagan) — saqlab qo'ying, qayta ko'rsatilmaydi:");

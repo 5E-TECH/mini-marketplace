@@ -40,6 +40,10 @@ erDiagram
   products ||--o{ product_template_usages : ""
   admin_users |o--o{ audit_logs : ""
   admin_users ||--o{ admin_sessions : ""
+  products ||--o{ product_view_stats : "kunlik ko'rishlar"
+  products |o--o{ ad_links : "o'chirilsa NULL"
+  categories |o--o{ ad_links : ""
+  promotions |o--o{ ad_links : ""
 ```
 
 ### Katalog
@@ -93,6 +97,16 @@ Cheklovlar: `total = subtotal + delivery_fee`, `line_total = unit_price × quant
 | `editor_templates` | Muharrir shablonlari; `is_shared` — umumiy blok: mahsulot matnida `sharedBlock` tuguni, shablon o'zgarsa qo'yilgan hamma mahsulot bir tranzaksiyada yangilanadi; qaysi mahsulotda turgani — `product_template_usages` (o'chirishdan oldin soni ko'rsatiladi) |
 | `product_template_usages` | Umumiy blok qaysi mahsulotlarda ishlatilgani |
 
+### Statistika va reklama havolalari (BE-14)
+
+| Jadval | Nima saqlanadi |
+| --- | --- |
+| `product_view_stats` | Mahsulot ko'rishlari: mahsulot + Toshkent kuni → son. Bitta sessiyada bir mahsulot bir kunda bir marta, botlarsiz. Hodisa jadvali yo'q — yig'indi. Umumiy hisob — `products.view_count` («Ommabop» saralash) |
+| `visit_stats` | Reklama bilan kirishlar (UTM'li sessiya): kun + `utm_source/medium/campaign` + tushgan sahifa (`order:12`, `product:12`, `category:5`, `promotion:3`, `home`) → son. Bo'sh qiymat — `''`. Reklama havolalaridagi «bosishlar» |
+| `ad_links` | Admin yaratgan reklama havolasi: qayerga (buyurtma/mahsulot sahifasi, kategoriya, aksiya, bosh sahifa), til, UTM. Bir xil havola ikki marta yozilmaydi (unikal kalit). Natijalar `target_key` + UTM bo'yicha — mahsulot o'chsa ham qoladi |
+
+Qoidalar va hisob-kitob — [analytics.md](analytics.md).
+
 ### Tizim
 
 | Jadval | Nima saqlanadi |
@@ -104,7 +118,7 @@ Cheklovlar: `total = subtotal + delivery_fee`, `line_total = unit_price × quant
 
 Rollar qat'iy ikkita (TZ 6-bo'lim), shuning uchun alohida jadval emas — `admin_role` enumi: `ADMIN` (Administrator) va `MANAGER` (Menejer). Har bir endpointdagi ruxsat — BE-03.
 
-Login bloki va parol tiklash kodlari bazada emas, Redis'da (o'z muddati bilan o'chadi). Keyingi kartalar o'z jadvallarini qo'shadi: statistika va reklama havolalari (BE-14, ADM-12), mashhur qidiruvlar (BE-15).
+Login bloki va parol tiklash kodlari bazada emas, Redis'da (o'z muddati bilan o'chadi). Keyingi kartalar o'z jadvallarini qo'shadi: mashhur qidiruvlar (BE-15).
 
 ## Indekslar
 
@@ -118,6 +132,8 @@ Login bloki va parol tiklash kodlari bazada emas, Redis'da (o'z muddati bilan o'
 | `promotions (status, starts_at)`, `(status, ends_at)` | Aksiyalarni vaqtida yoqish va o'chirish |
 | `orders (status, created_at DESC)`, `(created_at)`, `(utm_source, created_at)` | Admin ro'yxati, dashboard, eksport |
 | `orders (customer_phone, created_at)` | Bir telefondan qisqa vaqtda takroriy buyurtma |
+| `product_view_stats (day)`, `visit_stats (day, utm_source, utm_medium, utm_campaign, target)` unikal | Dashboard va havolalar jadvali davr bo'yicha; kirish qo'shilganda `ON CONFLICT … DO UPDATE` |
+| `ad_links (target_key, locale, utm_source, utm_medium, utm_campaign, utm_content)` unikal | Bir xil havola ikkinchi marta yaratilmaydi |
 | `audit_logs (created_at DESC)`, `(actor_id, created_at)`, `(entity_type, created_at DESC)`, `(entity_type, entity_id)`, `(action, created_at)` | Jurnal filtrlari va obyekt tarixi |
 
 Tashqi kalitlarning hammasida indeks bor.
@@ -144,7 +160,7 @@ npm run db:seed -- --reset # hamma jadvallarni tozalab, qaytadan to'ldiradi
 
 Docker ichida: `docker compose exec api node dist/prisma/seed/main.js`.
 
-Nima yoziladi: 18 kategoriya (5 ota + 13 bola), 50 mahsulot (46 nashr, 2 qoralama, 2 yashirin; 2 tasida ruscha nom yo'q), 5 aksiya (faol, 2 rejalashtirilgan, tugagan, o'chirilgan), 20 buyurtma (har xil holat, manba va UTM), 2 admin (`admin` — Administrator, `menejer` — Menejer), 9 sozlama, 5 statik sahifa, bosh sahifa bloklari va 2 muharrir shabloni. Ma'lumot har safar bir xil (urug'li tasodif), sanalar bugungi kunga nisbatan.
+Nima yoziladi: 18 kategoriya (5 ota + 13 bola), 50 mahsulot (46 nashr, 2 qoralama, 2 yashirin; 2 tasida ruscha nom yo'q), 5 aksiya (faol, 2 rejalashtirilgan, tugagan, o'chirilgan), 20 buyurtma (har xil holat, manba va UTM), 2 admin (`admin` — Administrator, `menejer` — Menejer), 9 sozlama, 5 statik sahifa, bosh sahifa bloklari, 2 muharrir shabloni, 30 kunlik mahsulot ko'rishlari, 3 reklama havolasi (UTM'li buyurtmalardan) va ular bilan 14 kunlik kirishlar. Ma'lumot har safar bir xil (urug'li tasodif), sanalar bugungi kunga nisbatan.
 
 Admin parollari `SEED_ADMIN_PASSWORD` va `SEED_MANAGER_PASSWORD` dan olinadi; berilmasa tasodifiy parol yaratilib, bir marta ekranga chiqadi. Productionda seed ishlamaydi (staging uchun `--force`).
 

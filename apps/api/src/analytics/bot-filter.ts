@@ -1,0 +1,73 @@
+/**
+ * Qidiruv tizimlari, ijtimoiy tarmoq havola ko'rinishi (Meta, Telegram, WhatsApp), tezlik va monitoring xizmatlari,
+ * skriptlar. Ularning so'rovi ko'rish va bosish hisobiga kirmaydi.
+ * Instagram, Facebook va Telegram ichki brauzerlari — oddiy foydalanuvchi (bot emas).
+ */
+const BOT_PATTERN = new RegExp(
+  [
+    'googlebot',
+    'google-inspectiontool',
+    'adsbot',
+    'mediapartners-google',
+    'apis-google',
+    'feedfetcher',
+    'bingbot',
+    'bingpreview',
+    'yandex(?:bot|images|metrika|direct|accessibility|mobilebot)',
+    'duckduckbot',
+    'baiduspider',
+    'applebot',
+    'petalbot',
+    'ahrefsbot',
+    'semrushbot',
+    'mj12bot',
+    'dotbot',
+    'facebookexternalhit',
+    'facebookcatalog',
+    'meta-externalagent',
+    'meta-externalfetcher',
+    'twitterbot',
+    'telegrambot',
+    'whatsapp/',
+    'slackbot',
+    'discordbot',
+    'linkedinbot',
+    'pinterestbot',
+    'skypeuripreview',
+    'vkshare',
+    'bot/\\d',
+    'crawler',
+    'spider',
+    'slurp',
+    'headlesschrome',
+    'lighthouse',
+    'pagespeed',
+    'gtmetrix',
+    'pingdom',
+    'uptimerobot',
+    'uptime-kuma',
+    'python-requests',
+    'python-urllib',
+    'aiohttp',
+    'curl/',
+    'wget/',
+    'okhttp',
+    'axios/',
+    'node-fetch',
+    'undici',
+    'go-http-client',
+    'java/',
+    'libwww',
+    'scrapy',
+    'httpclient',
+    'postmanruntime',
+    '\\+https?://',
+  ].join('|'),
+  'i',
+);
+
+/** Bot yoki skript. User-Agent yo'q yoki juda qisqa bo'lsa ham — sanalmaydi */
+export function isBot(userAgent: string | null | undefined): boolean {
+  if (!userAgent || userAgent.trim().length < 10) return true;
+  return BOT_PATTERN.test(userAgent);
+}
