@@ -50,6 +50,11 @@ export const envSchema = z
       .url({ error: 'URL formatida bo‘lishi kerak, masalan: https://cdn.nafis.uz' })
       .optional(),
 
+    /** Saytning ochiq manzili — reklama havolalari shu bilan yasaladi (BE-14). Productionda majburiy */
+    SITE_URL: z
+      .url({ error: 'URL formatida bo‘lishi kerak, masalan: https://nafis.uz' })
+      .default('http://localhost:3000'),
+
     /** Admin panel manzillari (vergul bilan). Bo'sh bo'lsa ishlab chiqishda http://localhost:5173 */
     ADMIN_ORIGINS: csv,
     /** Parol tiklash kodlarini imzolash uchun maxfiy kalit, kamida 32 belgi */
@@ -76,6 +81,13 @@ export const envSchema = z
     TELEGRAM_API_URL: z.url({ error: "to'liq manzil bo'lishi kerak, masalan https://api.telegram.org" }).optional(),
   })
   .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(env.SITE_URL)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SITE_URL'],
+        message: 'productionda saytning haqiqiy manzili kerak (masalan, https://nafis.uz) — reklama havolalari shu bilan yasaladi',
+      });
+    }
     if (
       env.NODE_ENV === 'production' &&
       env.AUTH_SECRET.startsWith('dev-only')

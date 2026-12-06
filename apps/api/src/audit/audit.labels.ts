@@ -10,6 +10,7 @@ export const AUDIT_SECTIONS = {
   banner: 'Bannerlar',
   page: 'Sahifalar',
   template: 'Shablonlar',
+  adLink: 'Reklama havolalari',
   setting: 'Sozlamalar',
   admin: 'Adminlar',
   auth: 'Kirish',
@@ -61,6 +62,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   'template.create': "Muharrir shabloni qo'shildi",
   'template.update': "Muharrir shabloni o'zgardi",
   'template.delete': "Muharrir shabloni o'chirildi",
+  'adLink.create': 'Reklama havolasi yaratildi',
+  'adLink.delete': "Reklama havolasi o'chirildi",
   'system.seed': "Sinov ma'lumotlari yozildi",
 };
 

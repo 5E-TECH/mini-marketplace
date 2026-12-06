@@ -283,6 +283,16 @@ To'liq sxema va qoidalar — [docs/editor.md](../../docs/editor.md).
 - **To'lov va yetkazish:** mahsulotda alohida matn bo'lsa — o'sha (`source: "product"`), bo'sh yoki `null` bo'lsa — sozlamalardagi umumiy matn (`source: "default"`).
 - Chegaralar: 40 qavat ichma-ich, 50 000 element, HTML 1 000 000 belgi — oshsa 400 (maydon nomi bilan).
 
+## Dashboard va reklama havolalari (BE-14)
+
+Qoidalar va saytning hodisalari — [docs/analytics.md](../../docs/analytics.md).
+
+- `GET /admin/dashboard?period=today|7d|30d` (Administrator va Menejer): bugun/kecha, davrdagi buyurtmalar va tushum (oldingi davr bilan), javob kutayotganlar, ko'rishlar va konversiya, grafik, UTM manbalari, eng ko'p ko'rilgan mahsulotlar, so'nggi buyurtmalar.
+- **Buyurtmalar ro'yxati bilan bir xil:** son — davrdagi hamma buyurtmalar (`from/to` filtri), tushum — bekor qilinganlarsiz (ro'yxatda ham `revenue`), manbalar yig'indisi = jami.
+- **Sayt hodisalari** (ochiq): `POST /track/product-view`, `POST /track/visit` — bitta sessiyada kuniga bir marta, botlar sanalmaydi.
+- **Reklama havolalari** — `/admin/ad-links` (faqat Administrator): tayyor UTM havola (`SITE_URL` bilan), reklamaga tayyorlik, saqlash (takror yozuv yo'q), natijalar (bosish, buyurtma, tushum, konversiya).
+- 10 000 buyurtmada ham javob ~25 ms (talab — 1 soniyadan kam).
+
 ## Harakatlar jurnali (BE-04)
 
 Mahsulot, aksiya, buyurtma, banner, sahifa, sozlama va adminlardagi har bir o'zgarish `audit_logs` ga yoziladi. Jurnalni faqat Administrator ko'radi: `GET /admin/audit-logs` (filtr: kim, bo'lim, harakat, sana — Toshkent kuni, qidiruv; sahifalash), `GET /admin/audit-logs/:id`, `GET /admin/audit-logs/meta` (filtr ro'yxatlari), `GET /admin/audit-logs/export` (Excel). Yozuvni o'zgartirish yoki o'chirish endpointi yo'q, bazada trigger ham taqiqlaydi.
@@ -339,6 +349,7 @@ src/
   audit/             harakatlar jurnali: yozish (AuditService), ko'rish, filtr, Excel
   categories/        2 darajali kategoriyalar: admin daraxti va sayt menyusi
   products/          mahsulotlar: admin (CRUD, nusxa, ommaviy, Excel) va sayt katalogi
+  analytics/         dashboard, sayt statistikasi (ko'rish, reklama bilan kirish), reklama havolalari (docs/analytics.md)
   editor/            muharrir matni: XSS tozalash, HTML import, shablonlar va umumiy bloklar (docs/editor.md)
   promotions/        aksiyalar: dvigatel (eng katta chegirma, vaqtida yoqish), admin va sayt API
   orders/            buyurtmalar: savat narxi, buyurtma berish, holatlar va qoldiq, Telegram, Excel

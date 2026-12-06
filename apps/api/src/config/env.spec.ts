@@ -66,7 +66,16 @@ describe('validateEnv', () => {
   it('AUTH_SECRET: qisqa bo‘lsa yoki productionda namunadagi qiymat bo‘lsa — rad', () => {
     expect(() => validateEnv({ ...valid, AUTH_SECRET: 'qisqa' })).toThrow(/AUTH_SECRET: kamida 32 belgili/);
     expect(() => validateEnv({ ...valid, NODE_ENV: 'production' })).toThrow(/AUTH_SECRET: productionda namunadagi/);
-    expect(validateEnv({ ...valid, NODE_ENV: 'production', AUTH_SECRET: 'x'.repeat(48) }).AUTH_SECRET).toHaveLength(48);
+    expect(validateEnv({ ...valid, NODE_ENV: 'production', AUTH_SECRET: 'x'.repeat(48), SITE_URL: 'https://nafis.uz' }).AUTH_SECRET).toHaveLength(48);
+  });
+
+  it('SITE_URL: ishlab chiqishda standart; productionda localhost — rad (reklama havolalari shu bilan yasaladi)', () => {
+    expect(validateEnv(valid).SITE_URL).toBe('http://localhost:3000');
+    const production = { ...valid, NODE_ENV: 'production', AUTH_SECRET: 'x'.repeat(48) };
+    expect(() => validateEnv(production)).toThrow(/SITE_URL: productionda saytning haqiqiy manzili kerak/);
+    expect(() => validateEnv({ ...production, SITE_URL: 'http://127.0.0.1:3000' })).toThrow(/SITE_URL/);
+    expect(() => validateEnv({ ...valid, SITE_URL: 'nafis.uz' })).toThrow(/SITE_URL: URL formatida/);
+    expect(validateEnv({ ...production, SITE_URL: 'https://nafis.uz' }).SITE_URL).toBe('https://nafis.uz');
   });
 
   it('ADMIN_ORIGINS vergul bilan o‘qiladi', () => {

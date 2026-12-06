@@ -49,9 +49,10 @@ export class AdminOrdersController {
   @Get()
   @ApiOperation({
     summary: "Ro'yxat: holat, sana (Toshkent kuni), manba, utm_source (`direct` — UTMsiz), qidiruv (ism, telefon yoki uning oxirgi raqamlari, raqam)",
-    description: '`total` va `totalSum` — filtrga mos son va summa (Excel bilan bir xil); `statusCounts` — tablar uchun.',
+    description:
+      "`total` va `totalSum` — filtrga mos son va summa (Excel bilan bir xil); `revenue` — tushum, bekor qilinganlarsiz (dashboard bilan bir xil); `statusCounts` — tablar uchun.",
   })
-  @ApiOkResponse({ example: { items: [row], page: 1, pageSize: 20, total: 85, totalSum: 24_680_000, statusCounts: { all: 85, NEW: 3, CONFIRMED: 6, SHIPPED: 4, DELIVERED: 70, CANCELLED: 2 } } })
+  @ApiOkResponse({ example: { items: [row], page: 1, pageSize: 20, total: 85, totalSum: 24_680_000, revenue: 24_300_000, statusCounts: { all: 85, NEW: 3, CONFIRMED: 6, SHIPPED: 4, DELIVERED: 70, CANCELLED: 2 } } })
   list(@Query({ schema: orderListSchema }) query: OrderListQuery) {
     return this.orders.list(query);
   }

@@ -235,7 +235,7 @@ export class OrdersService {
     const { page, pageSize, status, ...filter } = query;
     const base = this.whereOf(filter);
     const where: Prisma.OrderWhereInput = { ...base, ...(status ? { status } : {}) };
-    const [items, totals, byStatus] = await this.prisma.$transaction([
+    const [items, totals, revenue, byStatus] = await this.prisma.$transaction([
       this.prisma.order.findMany({
         where,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -244,6 +244,8 @@ export class OrdersService {
         include: { _count: { select: { items: true } } },
       }),
       this.prisma.order.aggregate({ where, _count: { _all: true }, _sum: { total: true } }),
+      // Tushum — bekor qilinmaganlar (dashboard bilan bir xil qoida)
+      this.prisma.order.aggregate({ where: { AND: [where, { status: { not: OrderStatus.CANCELLED } }] }, _sum: { total: true } }),
       this.prisma.order.groupBy({ by: ['status'], where: base, _count: { _all: true }, orderBy: { status: 'asc' } }),
     ]);
     const counts = Object.fromEntries(byStatus.map((row) => [row.status, (row._count as { _all: number })._all]));
@@ -268,6 +270,8 @@ export class OrdersService {
       /** Filtrga mos jami — Excel bilan bir xil */
       total: totals._count._all,
       totalSum: totals._sum.total ?? 0,
+      /** Tushum: bekor qilinganlarsiz — dashboard bilan bir xil */
+      revenue: revenue._sum.total ?? 0,
       statusCounts: {
         all: Object.values(counts).reduce((sum, count) => sum + count, 0),
         NEW: counts.NEW ?? 0,
