@@ -239,7 +239,8 @@ describe('Statik sahifalar (TC3, TC4, TC8, chekka)', () => {
 
   it('yangi sahifa: band manzil → rad; doimiy sahifa manzili o‘zgarmaydi va o‘chirilmaydi; versiya to‘qnashuvi', async () => {
     expect((await admin.post('/admin/pages').send({ titleUz: 'Aloqa', slug: 'aloqa' }).expect(409)).body).toMatchObject({ code: 'SLUG_TAKEN', fields: [{ field: 'slug' }] });
-    const created = (await admin.post('/admin/pages').send({ titleUz: 'Qaytarish shartlari', contentUz: doc('14 kun') }).expect(201)).body;
+    // Formadagi bo'sh manzil maydoni — sarlavhadan yaratiladi
+    const created = (await admin.post('/admin/pages').send({ titleUz: 'Qaytarish shartlari', slug: '', contentUz: doc('14 kun') }).expect(201)).body;
     expect(created).toMatchObject({ slug: 'qaytarish-shartlari', status: 'DRAFT', showInFooter: false, isSystem: false, version: 1 });
     expect((await admin.patch(`/admin/pages/${created.id}`).send({ version: 1, slug: 'aloqa' }).expect(409)).body.code).toBe('SLUG_TAKEN');
     expect((await admin.patch(`/admin/pages/${created.id}`).send({ version: 1, slug: 'Yomon manzil!' }).expect(400)).body.fields[0].field).toBe('slug');

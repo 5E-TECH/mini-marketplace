@@ -12,14 +12,17 @@ const text = (max: number) =>
 const editorDoc = z.looseObject({ type: z.literal('doc', { error: 'Muharrir hujjati kutilgan ({ type: "doc" })' }) }).nullable().optional();
 
 const fields = {
-  /** Bo'sh bo'lsa — o'zbekcha nomdan */
-  slug: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .max(SLUG_MAX_LENGTH)
-    .regex(SLUG_PATTERN, 'Manzil: kichik lotin harflari, raqam va «-» (masalan, qaytarish-shartlari)')
-    .optional(),
+  /** Bo'sh (yoki faqat bo'sh joy) bo'lsa — yaratishda o'zbekcha nomdan, tahrirlashda o'zgarmaydi */
+  slug: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z
+      .string()
+      .trim()
+      .toLowerCase()
+      .max(SLUG_MAX_LENGTH)
+      .regex(SLUG_PATTERN, 'Manzil: kichik lotin harflari, raqam va «-» (masalan, qaytarish-shartlari)')
+      .optional(),
+  ),
   titleUz: z.string({ error: 'Sarlavhani kiriting' }).trim().min(1, 'Sarlavhani kiriting').max(200, "Ko'pi bilan 200 belgi"),
   titleRu: text(200),
   contentUz: editorDoc,
