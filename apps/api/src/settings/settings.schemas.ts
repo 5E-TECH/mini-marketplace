@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isSafeLink, SAFE_LINK_MESSAGE } from '../common/safe-link.js';
+import { editorContent } from '../editor/editor-content.schema.js';
 import { normalizeUzPhone } from '../orders/phone.js';
 
 /** Bo'sh satr — null */
@@ -16,7 +17,6 @@ const text = (max: number) =>
 const localized = (max: number, label: string) =>
   z.strictObject({ uz: z.string({ error: `${label}ni kiriting` }).trim().min(1, `${label}ni kiriting`).max(max, `Ko'pi bilan ${max} belgi`), ru: text(max) });
 
-const editorDoc = z.looseObject({ type: z.literal('doc', { error: 'Muharrir hujjati kutilgan ({ type: "doc" })' }) });
 const price = z.number({ error: 'Narx so‘mda, butun son' }).int('Butun son').min(0, "Manfiy bo'lmaydi").max(100_000_000).nullable();
 const httpsUrl = z
   .url({ protocol: /^https$/, error: 'Havola https:// bilan boshlanishi kerak' })
@@ -76,7 +76,8 @@ export const deliverySchema = z
   })
   .partial();
 
-export const deliveryTermsSchema = z.strictObject({ uz: editorDoc, ru: editorDoc.nullable() }).partial();
+/** Muharrir hujjati yoki HTML — saqlashda tozalanadi (BE-13). null — o'chirish (mahsulotlarda umumiy matn chiqmaydi) */
+export const deliveryTermsSchema = z.strictObject({ uz: editorContent.nullable(), ru: editorContent.nullable() }).partial();
 
 export const announcementSchema = z
   .strictObject({

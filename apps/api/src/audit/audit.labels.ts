@@ -9,6 +9,7 @@ export const AUDIT_SECTIONS = {
   promotion: 'Aksiyalar',
   banner: 'Bannerlar',
   page: 'Sahifalar',
+  template: 'Shablonlar',
   setting: 'Sozlamalar',
   admin: 'Adminlar',
   auth: 'Kirish',
@@ -57,6 +58,9 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   'page.create': "Sahifa qo'shildi",
   'page.update': "Sahifa o'zgardi",
   'page.delete': "Sahifa o'chirildi",
+  'template.create': "Muharrir shabloni qo'shildi",
+  'template.update': "Muharrir shabloni o'zgardi",
+  'template.delete': "Muharrir shabloni o'chirildi",
   'system.seed': "Sinov ma'lumotlari yozildi",
 };
 

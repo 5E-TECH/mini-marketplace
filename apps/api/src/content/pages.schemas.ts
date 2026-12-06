@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SLUG_MAX_LENGTH, SLUG_PATTERN } from '../common/slug.js';
+import { editorContent } from '../editor/editor-content.schema.js';
 
 const text = (max: number) =>
   z
@@ -9,7 +10,8 @@ const text = (max: number) =>
     .transform((value) => (value === '' ? null : value))
     .nullable()
     .optional();
-const editorDoc = z.looseObject({ type: z.literal('doc', { error: 'Muharrir hujjati kutilgan ({ type: "doc" })' }) }).nullable().optional();
+/** Muharrir hujjati yoki HTML — saqlashdan oldin tozalanadi (BE-13) */
+const editorDoc = editorContent.nullable().optional();
 
 const fields = {
   /** Bo'sh (yoki faqat bo'sh joy) bo'lsa — yaratishda o'zbekcha nomdan, tahrirlashda o'zgarmaydi */

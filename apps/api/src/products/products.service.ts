@@ -5,6 +5,9 @@ import { AppException, ErrorCode, type FieldError } from '../common/errors.js';
 import { escapeLike, normalizeSearch } from '../common/search.js';
 import { slugify } from '../common/slug.js';
 import { inBatches, streamXlsx } from '../common/xlsx.js';
+import { EditorService } from '../editor/editor.service.js';
+import { PRODUCT_DOC_FIELDS } from '../editor/shared-blocks.js';
+import { type ProductDocs, TemplatesService } from '../editor/templates.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { ProductStatus } from '../generated/prisma/enums.js';
 import { foldersInContent, MediaCleanupService } from '../media/media-cleanup.service.js';
@@ -45,6 +48,10 @@ const EXPORT_LIMIT = 20_000;
 
 const notFound = () => new AppException(HttpStatus.NOT_FOUND, ErrorCode.NotFound, 'Mahsulot topilmadi');
 
+/** Tozalangan body'dagi muharrir maydonlari (berilganlari) */
+const docsOf = (body: Partial<CreateProductBody>): ProductDocs =>
+  Object.fromEntries(PRODUCT_DOC_FIELDS.filter((field) => body[field] !== undefined).map((field) => [field, body[field]])) as ProductDocs;
+
 /** JSON ustunni bo'shatish uchun SQL NULL */
 const json = (value: unknown) => (value === null ? Prisma.DbNull : (value as Prisma.InputJsonValue | undefined));
 
@@ -75,6 +82,8 @@ export class ProductsService {
     private readonly engine: PromotionEngine,
     private readonly lowStock: LowStockService,
     private readonly mediaCleanup: MediaCleanupService,
+    private readonly editor: EditorService,
+    private readonly templates: TemplatesService,
   ) {}
 
   // ───────────── O'qish ─────────────
@@ -113,7 +122,9 @@ export class ProductsService {
 
   // ───────────── Yozish ─────────────
 
-  async create(body: CreateProductBody) {
+  async create(input: CreateProductBody) {
+    // Muharrir matni: XSS tozalash, HTML → hujjat (BE-13)
+    const body = this.editor.cleanFields(input, PRODUCT_DOC_FIELDS, { sharedBlocks: true });
     const product = await this.write(async (tx) => {
       if (body.categoryId) await this.assertCategory(tx, body.categoryId);
       if (body.images?.length) await this.assertMedia(tx, body.images.map((image) => image.mediaId));
@@ -127,10 +138,12 @@ export class ProductsService {
       const sku = body.sku ?? (await this.nextSku(tx));
       if (await tx.product.findUnique({ where: { sku }, select: { id: true } })) throw this.skuTaken();
       const slug = await this.allocateSlug(tx, body.slug ?? body.nameUz, undefined, body.slug !== undefined);
+      // Umumiy bloklar — shablonning joriy matni bilan
+      const shared = await this.templates.fillProduct(tx, docsOf(body));
 
       const created = await tx.product.create({
         data: {
-          ...this.scalarData(body),
+          ...this.scalarData({ ...body, ...shared.docs } as Partial<CreateProductBody>),
           sku,
           slug,
           status,
@@ -141,6 +154,7 @@ export class ProductsService {
         },
         include: adminProductInclude,
       });
+      await this.templates.syncUsages(tx, created.id, shared.used);
       await this.audit.recordChange(
         { action: 'product.create', section: 'product', entityId: created.id, entityLabel: created.nameUz, before: {}, after: auditSnapshot(created) },
         tx,
@@ -152,13 +166,18 @@ export class ProductsService {
     return this.get(product.id);
   }
 
-  async update(id: number, body: UpdateProductBody) {
+  async update(id: number, input: UpdateProductBody) {
+    const body = this.editor.cleanFields(input, PRODUCT_DOC_FIELDS, { sharedBlocks: true });
     let stockBefore = 0;
     const updated = await this.write(async (tx) => {
       const before = await tx.product.findUnique({ where: { id }, include: adminProductInclude });
       if (!before) throw notFound();
       stockBefore = before.stock;
       if (before.version !== body.version) throw this.conflict(before);
+      // Umumiy bloklar: shablonning joriy matni (ochiq formadagi eski nusxa emas). Mahsulot qatoriga tegishdan
+      // OLDIN — shablon o'zgartirish tranzaksiyasi bilan qulflar bir tartibda olinadi (deadlock bo'lmaydi)
+      const shared = await this.templates.fillProduct(tx, docsOf(body), before);
+      await this.templates.syncUsages(tx, id, shared.used);
 
       if (body.categoryId) await this.assertCategory(tx, body.categoryId);
       if (body.images?.length) await this.assertMedia(tx, body.images.map((image) => image.mediaId));
@@ -204,7 +223,7 @@ export class ProductsService {
           // Versiya sharti: oradagi parallel saqlash ham ushlanadi
           where: { id, version: body.version },
           data: {
-            ...this.scalarData(body),
+            ...this.scalarData({ ...body, ...shared.docs } as Partial<CreateProductBody>),
             ...(body.price !== undefined ? { price: body.price } : {}),
             ...sale,
             ...(body.sku ? { sku: body.sku } : {}),
@@ -239,7 +258,9 @@ export class ProductsService {
   }
 
   /** Avtosaqlash: nashr etilgan ma'lumotga tegmaydi, versiyani oshirmaydi, jurnalga yozilmaydi. */
-  async saveDraft(id: number, data: Record<string, unknown>) {
+  async saveDraft(id: number, input: Record<string, unknown>) {
+    // Forma ichidagi muharrir maydonlari ham tozalanadi (admin panelda qayta ochiladi)
+    const data = this.editor.cleanDraft(input, PRODUCT_DOC_FIELDS, { sharedBlocks: true });
     const draftSavedAt = new Date();
     const { count } = await this.prisma.product.updateMany({
       where: { id },
@@ -293,6 +314,8 @@ export class ProductsService {
         },
         include: adminProductInclude,
       });
+      // Nusxadagi umumiy bloklar ham kuzatiladi (shablon o'zgarsa nusxa ham yangilanadi)
+      await this.templates.syncUsages(tx, created.id, (await this.templates.fillProduct(tx, {}, source)).used);
       await this.audit.record(
         {
           action: 'product.duplicate',

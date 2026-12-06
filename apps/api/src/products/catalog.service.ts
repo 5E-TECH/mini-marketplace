@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { visibleCategoryWhere } from '../categories/category-visibility.js';
 import { AppException, ErrorCode } from '../common/errors.js';
 import { type Locale, localized } from '../common/locale.js';
+import { EditorService } from '../editor/editor.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { ProductStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -80,6 +81,7 @@ export class CatalogService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly editor: EditorService,
   ) {}
 
   async list(query: CatalogQuery) {
@@ -235,7 +237,9 @@ export class CatalogService {
 
   detailView(product: DetailProduct, locale: Locale, defaultTerms: { uz: unknown; ru: unknown } | null) {
     const name = localized(product.nameUz, product.nameRu, locale);
-    const ownTerms = localized(product.deliveryTermsUz, product.deliveryTermsRu, locale);
+    // Muharrir matni saytga qayta tozalanib beriladi (eski yozuvlar ham); bo'sh matn — null
+    const site = (doc: unknown) => this.editor.forSite(doc);
+    const ownTerms = localized(site(product.deliveryTermsUz), site(product.deliveryTermsRu), locale);
     const promotion = product.salePrice !== null && product.activePromotion?.status === 'ACTIVE' ? product.activePromotion : null;
     const category = product.category;
     return {
@@ -244,12 +248,12 @@ export class CatalogService {
       brand: product.brand,
       videoUrl: product.videoUrl,
       shortDescription: localized(product.shortDescriptionUz, product.shortDescriptionRu, locale),
-      description: localized(product.descriptionUz, product.descriptionRu, locale),
-      /** To'lov va yetkazish: mahsulotning o'z matni yoki sozlamalardagi umumiy matn */
+      description: localized(site(product.descriptionUz), site(product.descriptionRu), locale),
+      /** To'lov va yetkazish: mahsulotning o'z matni yoki (u bo'sh bo'lsa) sozlamalardagi umumiy matn */
       deliveryTerms:
         ownTerms !== null
           ? { source: 'product', content: ownTerms }
-          : { source: 'default', content: defaultTerms ? localized(defaultTerms.uz, defaultTerms.ru as unknown, locale) : null },
+          : { source: 'default', content: defaultTerms ? localized(site(defaultTerms.uz), site(defaultTerms.ru), locale) : null },
       images: product.images.map((image) => ({ ...siteImage(image.media, this.storage), alt: localized(image.altUz, image.altRu, locale) ?? name })),
       attributes: product.attributes.map((attribute) => ({
         name: localized(attribute.nameUz, attribute.nameRu, locale),

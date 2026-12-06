@@ -7,6 +7,13 @@ describe('Muharrir hujjatida matn bormi', () => {
     expect(docHasContent({ type: 'doc', content: [{ type: 'table', content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'S' }] }] }] }] }] })).toBe(true);
   });
 
+  it('matnsiz bloklar (galereya, video, tugma, ajratuvchi) — ha; bo‘sh jadval — yo‘q', () => {
+    for (const type of ['gallery', 'video', 'youtube', 'instagram', 'button', 'horizontalRule']) {
+      expect(docHasContent({ type: 'doc', content: [{ type }] })).toBe(true);
+    }
+    expect(docHasContent({ type: 'doc', content: [{ type: 'table', content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [{ type: 'paragraph' }] }] }] }] })).toBe(false);
+  });
+
   it('bo‘sh hujjat, bo‘sh paragraflar, faqat bo‘sh joy, null — yo‘q', () => {
     expect(docHasContent(null)).toBe(false);
     expect(docHasContent({ type: 'doc', content: [] })).toBe(false);

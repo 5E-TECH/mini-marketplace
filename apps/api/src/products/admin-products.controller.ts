@@ -109,7 +109,9 @@ export class AdminProductsController {
   @Post()
   @ApiOperation({
     summary: "Mahsulot qo'shish (standart: qoralama)",
-    description: "Artikul bo'sh bo'lsa avtomatik (NF-1051…), havola nomdan. Javobdagi `warnings` — masalan narx tannarxdan past.",
+    description:
+      "Artikul bo'sh bo'lsa avtomatik (NF-1051…), havola nomdan. Javobdagi `warnings` — masalan narx tannarxdan past." +
+      " Tavsif va to'lov matni — muharrir hujjati yoki HTML: saqlashdan oldin tozalanadi (XSS; docs/editor.md), bo'sh matn — null. Umumiy blok (`sharedBlock`) ichi shablonning joriy matni bilan to'ldiriladi.",
   })
   @ApiCreatedResponse({ description: "To'liq mahsulot (GET /admin/products/:id bilan bir xil)", example: { ...listItem, status: 'DRAFT', version: 1, warnings: [] } })
   @ApiBadRequestResponse({ example: validation })
@@ -148,7 +150,9 @@ export class AdminProductsController {
   @Patch(':id')
   @ApiOperation({
     summary: "Tahrirlash (faqat yuborilgan maydonlar). `version` majburiy — boshqa admin orada saqlagan bo'lsa 409",
-    description: "Nom o'zgarsa havola ham o'zgaradi, eskisi 301 bilan yangisiga olib boradi. `attributes` va `images` yuborilsa — to'liq almashtiriladi.",
+    description:
+      "Nom o'zgarsa havola ham o'zgaradi, eskisi 301 bilan yangisiga olib boradi. `attributes` va `images` yuborilsa — to'liq almashtiriladi." +
+      " Tavsif va to'lov matni — muharrir hujjati yoki HTML: saqlashdan oldin tozalanadi (XSS; docs/editor.md), bo'sh matn — null. Umumiy blok (`sharedBlock`) ichi shablonning joriy matni bilan to'ldiriladi.",
   })
   @ApiOkResponse({ example: { ...listItem, version: 4, warnings: [{ code: 'PRICE_BELOW_COST', message: 'Narx tannarxdan past' }] } })
   @ApiBadRequestResponse({ example: validation })
@@ -159,7 +163,10 @@ export class AdminProductsController {
   }
 
   @Put(':id/draft')
-  @ApiOperation({ summary: 'Avtosaqlash: formaning joriy holati (saytdagi mahsulotga tegmaydi)' })
+  @ApiOperation({
+    summary: 'Avtosaqlash: formaning joriy holati (saytdagi mahsulotga tegmaydi)',
+    description: "Versiya oshmaydi, jurnalga yozilmaydi. Forma ichidagi muharrir maydonlari (descriptionUz/Ru, deliveryTermsUz/Ru) ham tozalanadi.",
+  })
   @ApiOkResponse({ example: { draftSavedAt: '2026-12-03T09:04:00.000Z' } })
   @ApiNotFoundResponse({ example: notFound })
   saveDraft(@Param('id', { schema: productIdSchema }) id: number, @Body({ schema: productDraftSchema }) body: ProductDraftBody) {

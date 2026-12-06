@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SLUG_PATTERN } from '../common/slug.js';
+import { editorContent } from '../editor/editor-content.schema.js';
 
 /** Bo'sh satr → null («o'chirish» ma'nosida) */
 const text = (max: number, message?: string) =>
@@ -17,8 +18,8 @@ const money = z
   .min(0, "Manfiy bo'lmasligi kerak")
   .max(2_000_000_000, 'Juda katta qiymat');
 
-/** Muharrir (TipTap) hujjati. Tarkibini tozalash — BE-13 */
-const editorDoc = z.looseObject({ type: z.literal('doc', { error: 'Muharrir hujjati kutilgan ({ type: "doc" })' }) }).nullable().optional();
+/** Muharrir (TipTap) hujjati yoki HTML. Saqlashdan oldin tozalanadi (BE-13, docs/editor.md); bo'sh matn — null */
+const editorDoc = editorContent.nullable().optional();
 
 const attribute = z.strictObject({
   nameUz: z.string().trim().min(1, 'Xususiyat nomini kiriting').max(100),

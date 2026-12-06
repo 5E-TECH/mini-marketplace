@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { EditorModule } from '../editor/editor.module.js';
 import { MediaModule } from '../media/media.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { AdminBannersController } from './admin-banners.controller.js';
@@ -12,7 +13,7 @@ import { SiteService } from './site.service.js';
 
 /** Bannerlar, bosh sahifa bloklari, statik sahifalar va sayt uchun ochiq ma'lumot */
 @Module({
-  imports: [MediaModule, SettingsModule],
+  imports: [MediaModule, SettingsModule, EditorModule],
   controllers: [AdminBannersController, AdminHomeController, AdminPagesController, SiteController],
   providers: [BannersService, HomeBlocksService, PagesService, SiteService],
 })

@@ -3,7 +3,9 @@ import { vi } from 'vitest';
 import type { AuditService } from '../audit/audit.service.js';
 import { ValidationException } from '../common/errors.js';
 import type { Env } from '../config/env.js';
+import { EditorService } from '../editor/editor.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import type { StorageService } from '../storage/storage.service.js';
 import { SettingsService } from './settings.service.js';
 
 const TOKEN = 'EAAGm0PX4ZCpsBAFakeCapiTokenForUnitTests1234Zx9Q';
@@ -34,7 +36,8 @@ function setup(initial: Record<string, unknown> = {}) {
   const recordChange = vi.fn((_entry: { before: unknown; after: unknown; entityLabel: string }) => Promise.resolve(true));
   const audit = { recordChange } as unknown as AuditService;
   const config = { get: () => 'unit-test-secret-at-least-32-characters!!' } as unknown as ConfigService<Env, true>;
-  return { service: new SettingsService(prisma, audit, config), store, recordChange };
+  const editor = new EditorService({ publicUrl: (key: string) => `http://localhost:9100/nafis-media/${key}` } as unknown as StorageService);
+  return { service: new SettingsService(prisma, audit, config, editor), store, recordChange };
 }
 
 describe('SettingsService', () => {
