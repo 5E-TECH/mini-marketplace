@@ -10,13 +10,19 @@ const TOKEN = 'EAAGm0PX4ZCpsBAFakeCapiTokenForUnitTests1234Zx9Q';
 
 function setup(initial: Record<string, unknown> = {}) {
   const store = new Map<string, unknown>(Object.entries(initial));
-  const upsert = vi.fn(({ where, create }: { where: { key: string }; create: { value: unknown } }) => {
-    store.set(where.key, create.value);
+  const update = vi.fn(({ where, data }: { where: { key: string }; data: { value: unknown } }) => {
+    if (!store.has(where.key)) return Promise.reject(new Error('Yozuv yo‘q — avval bo‘sh yozuv qo‘shilishi kerak'));
+    store.set(where.key, data.value);
     return Promise.resolve({});
   });
   const tx = {
+    // INSERT … ON CONFLICT DO NOTHING — yozuv bo'lmasa bo'sh qiymat bilan
+    $executeRaw: vi.fn((_sql: TemplateStringsArray, key: string) => {
+      if (!store.has(key)) store.set(key, {});
+      return Promise.resolve(1);
+    }),
     $queryRaw: vi.fn((_sql: TemplateStringsArray, key: string) => Promise.resolve(store.has(key) ? [{ value: store.get(key) }] : [])),
-    setting: { upsert },
+    setting: { update },
   };
   const prisma = {
     setting: {

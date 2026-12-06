@@ -75,7 +75,10 @@ export class SettingsService {
     if (!Object.keys(body).length) throw new AppException(HttpStatus.BAD_REQUEST, 'NOTHING_TO_UPDATE', "Kamida bitta maydonni o'zgartiring");
 
     const { before, after } = await this.prisma.$transaction(async (tx) => {
-      // Bir vaqtda ikki admin saqlasa — navbat bilan (biri ikkinchisining o'zgarishini o'chirib yubormaydi)
+      // Bir vaqtda ikki admin saqlasa — navbat bilan (biri ikkinchisining o'zgarishini o'chirib yubormaydi).
+      // Yozuv hali yo'q bo'lsa ham qulflanadigan qator bo'lsin: avval bo'sh yozuv (bor bo'lsa — tegilmaydi),
+      // ikkinchi so'rov birinchisi tugashini kutadi va uning natijasi ustiga qo'shadi.
+      await tx.$executeRaw`INSERT INTO settings (key, value, updated_at) VALUES (${section}, '{}'::jsonb, now()) ON CONFLICT (key) DO NOTHING`;
       const [row] = await tx.$queryRaw<{ value: Json }[]>`SELECT value FROM settings WHERE key = ${section} FOR UPDATE`;
       const stored = { ...SETTING_DEFAULTS[section], ...row?.value };
       const next: Json = { ...stored, ...body };
@@ -83,8 +86,7 @@ export class SettingsService {
         next.capiTokenEnc = body.capiToken ? this.box.seal(body.capiToken as string) : null;
       }
       delete next.capiToken;
-      const value = next as Prisma.InputJsonObject;
-      await tx.setting.upsert({ where: { key: section }, create: { key: section, value }, update: { value } });
+      await tx.setting.update({ where: { key: section }, data: { value: next as Prisma.InputJsonObject } });
       return { before: stored, after: next };
     });
 

@@ -308,4 +308,17 @@ describe('Sozlamalar (TC5, TC6, 1 daqiqa)', () => {
     expect((await site('/site/config').expect(200)).body.languages.available).toEqual(['uz']);
     await admin.patch('/admin/settings/languages').send({ ruEnabled: true }).expect(200);
   });
+
+  it('bo‘limga birinchi marta ikki admin bir vaqtda saqlasa — ikkala o‘zgarish ham qoladi', async () => {
+    for (let round = 1; round <= 5; round++) {
+      await t.prisma.setting.deleteMany({ where: { key: 'announcement' } });
+      await Promise.all([
+        admin.patch('/admin/settings/announcement').send({ textUz: `Uz ${round}` }).expect(200),
+        admin.patch('/admin/settings/announcement').send({ textRu: `Ru ${round}` }).expect(200),
+      ]);
+      const stored = (await t.prisma.setting.findUniqueOrThrow({ where: { key: 'announcement' } })).value;
+      expect(stored, `${round}-urinish`).toMatchObject({ textUz: `Uz ${round}`, textRu: `Ru ${round}` });
+    }
+    await t.prisma.setting.deleteMany({ where: { key: 'announcement' } });
+  });
 });
