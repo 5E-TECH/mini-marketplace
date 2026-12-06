@@ -79,7 +79,10 @@ export class AdminPagesController {
   }
 
   @Post()
-  @ApiOperation({ summary: "Sahifa qo'shish", description: "`slug` bo'sh bo'lsa — o'zbekcha sarlavhadan. Standart: qoralama, footerda yo'q." })
+  @ApiOperation({
+    summary: "Sahifa qo'shish",
+    description: "`slug` bo'sh bo'lsa — o'zbekcha sarlavhadan. Standart: qoralama, footerda yo'q. Matn — muharrir hujjati yoki HTML: saqlashdan oldin tozalanadi (XSS; docs/editor.md).",
+  })
   @ApiCreatedResponse({ example: { ...pageExample, id: 6, slug: 'qaytarish-shartlari', isSystem: false } })
   @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, PATH, [{ field: 'titleUz', message: 'Sarlavhani kiriting' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan") })
   @ApiConflictResponse({ example: slugTaken })

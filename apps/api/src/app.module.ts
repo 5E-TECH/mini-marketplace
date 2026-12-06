@@ -5,6 +5,7 @@ import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { ContentModule } from './content/content.module.js';
+import { EditorModule } from './editor/editor.module.js';
 import { validateEnv } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
 import { MediaModule } from './media/media.module.js';
@@ -38,6 +39,7 @@ import { SystemModule } from './system/system.module.js';
     OrdersModule,
     NotificationsModule,
     ContentModule,
+    EditorModule,
     // Oxirida: /admin/settings/telegram (NotificationsModule) /admin/settings/:section dan oldin ro'yxatdan o'tadi
     SettingsModule,
   ],

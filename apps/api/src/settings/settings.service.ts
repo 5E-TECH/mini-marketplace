@@ -6,6 +6,7 @@ import { AppException, ValidationException } from '../common/errors.js';
 import { SecretBox } from '../common/secret-box.js';
 import { toFieldErrors } from '../common/validation.js';
 import type { Env } from '../config/env.js';
+import { EditorService } from '../editor/editor.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { type SettingSection, SETTING_SECTIONS } from './settings.schemas.js';
@@ -38,6 +39,7 @@ export class SettingsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     config: ConfigService<Env, true>,
+    private readonly editor: EditorService,
   ) {
     this.box = new SecretBox(config.get('AUTH_SECRET', { infer: true }));
   }
@@ -71,8 +73,10 @@ export class SettingsService {
   async update(section: SettingSection, input: unknown) {
     const parsed = SETTING_SECTIONS[section].schema.safeParse(input);
     if (!parsed.success) throw new ValidationException(toFieldErrors(parsed.error.issues));
-    const body = parsed.data as Json;
+    let body = parsed.data as Json;
     if (!Object.keys(body).length) throw new AppException(HttpStatus.BAD_REQUEST, 'NOTHING_TO_UPDATE', "Kamida bitta maydonni o'zgartiring");
+    // Muharrir matni: XSS tozalash, HTML → hujjat (BE-13)
+    if (section === 'deliveryTerms') body = this.editor.cleanFields(body, ['uz', 'ru']);
 
     const { before, after } = await this.prisma.$transaction(async (tx) => {
       // Bir vaqtda ikki admin saqlasa — navbat bilan (biri ikkinchisining o'zgarishini o'chirib yubormaydi).

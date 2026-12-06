@@ -258,7 +258,7 @@ Hammasi faqat Administrator uchun (Menejerga 403).
 | --- | --- |
 | `shop` | do'kon nomi, telefon, Telegram, Instagram, Facebook/YouTube/TikTok, manzil va ish vaqti (uz/ru) |
 | `delivery` | Toshkent shahri / viloyati / boshqa viloyatlar narxi, bepul yetkazish chegarasi, olib ketish manzili |
-| `deliveryTerms` | «To'lov va yetkazish» umumiy matni |
+| `deliveryTerms` | «To'lov va yetkazish» umumiy matni (`uz`, `ru`; muharrir hujjati yoki HTML — tozalanadi; `null` — o'chirish) |
 | `announcement` | e'lon satri |
 | `meta` | Pixel ID, CAPI tokeni (bazada shifrlangan, javobda faqat oxirgi 4 belgi), domen tasdiqlash kodi |
 | `languages` | rus tili yoqilganmi |
@@ -271,6 +271,17 @@ Telegram — `/admin/settings/telegram` (BE-11).
 - `GET /site/config?lang=` — kontaktlar, e'lon satri, footer sahifalari, tillar, yetkazish narxlari, Meta Pixel.
 - `GET /site/home?lang=` — ko'rinadigan bloklar tartibi va hozir faol bannerlar (yo'q bo'lsa — bo'sh ro'yxat). `path` — til prefiksisiz yo'l yoki https:// havola.
 - `GET /site/pages/:slug?lang=` — «yetkazib-berish-va-tolov» narxlar jadvali (`delivery`), «aloqa» kontaktlar (`contacts`) bilan.
+
+## Muharrir: tozalash va shablonlar (BE-13)
+
+To'liq sxema va qoidalar — [docs/editor.md](../../docs/editor.md).
+
+- **XSS himoyasi:** muharrir maydonlari (mahsulot tavsifi va to'lov matni, sahifa, umumiy to'lov matni, shablon, avtosaqlangan forma) saqlashdan oldin tozalanadi — faqat ruxsat etilgan tugunlar, atributlar, havolalar (`https`, `/`, `tel:`, `mailto:`) va video manbalari (YouTube, Instagram Reels, o'z faylimiz). Saytga berishda yana bir marta tozalanadi.
+- Maydonga TipTap hujjati yoki **HTML** yuboriladi — HTML (Word, Google Docs, Telegram nusxasi) brauzer kabi tuzatib o'qiladi, ortiqcha uslublar olib tashlanadi.
+- `POST /admin/editor/clean` — saqlamasdan tozalash: toza hujjat va `removed` (nima olib tashlangani — admin ogohlantirishi uchun).
+- **Shablonlar** — `/admin/editor/templates` (Administrator va Menejer). Umumiy blok (`isShared: true`) o'zgarsa, u turgan hamma mahsulot shu so'rovda yangilanadi (`updatedProducts`). Ishlatilgan umumiy blokni o'chirish — 409 `TEMPLATE_IN_USE` (`usageCount`), keyin `?confirm=true` (`content=keep|remove`).
+- **To'lov va yetkazish:** mahsulotda alohida matn bo'lsa — o'sha (`source: "product"`), bo'sh yoki `null` bo'lsa — sozlamalardagi umumiy matn (`source: "default"`).
+- Chegaralar: 40 qavat ichma-ich, 50 000 element, HTML 1 000 000 belgi — oshsa 400 (maydon nomi bilan).
 
 ## Harakatlar jurnali (BE-04)
 
@@ -328,6 +339,7 @@ src/
   audit/             harakatlar jurnali: yozish (AuditService), ko'rish, filtr, Excel
   categories/        2 darajali kategoriyalar: admin daraxti va sayt menyusi
   products/          mahsulotlar: admin (CRUD, nusxa, ommaviy, Excel) va sayt katalogi
+  editor/            muharrir matni: XSS tozalash, HTML import, shablonlar va umumiy bloklar (docs/editor.md)
   promotions/        aksiyalar: dvigatel (eng katta chegirma, vaqtida yoqish), admin va sayt API
   orders/            buyurtmalar: savat narxi, buyurtma berish, holatlar va qoldiq, Telegram, Excel
   telegram/          Telegram Bot API va xabarlar navbati

@@ -9,7 +9,7 @@ PostgreSQL 17, Prisma 7. Sxema: [apps/api/prisma/schema.prisma](../apps/api/pris
 | Narx butun son, so'mda | Hamma pul ustunlari `integer` (tiyin yo'q). Manfiy narx, qoldiq, summa — `CHECK` bilan rad |
 | Vaqt UTC da | Hamma vaqt ustunlari `timestamptz(3)`. Admin Toshkent vaqtida kiritadi va ko'radi: `fromTashkentTime()`, `formatTashkent()` ([src/common/time.ts](../apps/api/src/common/time.ts)). Toshkentda yozgi vaqt yo'q (UTC+5) |
 | uz/ru alohida | Har bir matn ikki ustunda: `name_uz` (majburiy) va `name_ru` (ixtiyoriy). Ruschasi bo'sh bo'lsa o'zbekchasi ko'rsatiladi: `localized()` ([src/common/locale.ts](../apps/api/src/common/locale.ts)) |
-| Muharrir matni | TipTap hujjati `jsonb` ustunda (`description_uz`, `content_uz` ...). HTML'ni tozalash va chiqarish — BE-13 |
+| Muharrir matni | TipTap hujjati `jsonb` ustunda (`description_uz`, `content_uz` ...). Saqlashdan oldin va saytga berishda tozalanadi (XSS), HTML ham qabul qilinadi — [editor.md](editor.md) |
 | Slug | Kichik lotin harflari, raqam, tire (`CHECK`). Nomdan: `slugify()` ([src/common/slug.ts](../apps/api/src/common/slug.ts)). Eski sluglar alohida jadvalda — 301 yo'naltirish uchun |
 | Artikul | Unikal, katta harfda saqlanadi (`CHECK`), API kiritilganini katta harfga o'tkazadi |
 | Buyurtma tarixi | Buyurtma qatorida nom, artikul va narx buyurtma paytidagi holatida saqlanadi. Mahsulot o'chirilsa `product_id` → `NULL`, qolgani joyida |
@@ -90,7 +90,7 @@ Cheklovlar: `total = subtotal + delivery_fee`, `line_total = unit_price × quant
 | `banners` | Slayder banneri: uz/ru sarlavha va tugma matni, qayerga olib borishi (aksiya / kategoriya / mahsulot / havola), desktop (1440×560) va mobil (750×560) rasm, fon rangi, tartib, muddat. Havola faqat `https://` yoki `/` bilan (`javascript:` rad) |
 | `home_blocks` | Bosh sahifa bloklari (bannerlar, aksiyalar, kategoriyalar, yangi, xit) va tartibi |
 | `pages` | Statik sahifalar: slug, uz/ru sarlavha va matn (TipTap JSON), qoralama/nashr, footerda ko'rsatish, SEO |
-| `editor_templates` | Muharrir shablonlari; `is_shared` — umumiy blok (o'zgarsa hamma joyda yangilanadi) |
+| `editor_templates` | Muharrir shablonlari; `is_shared` — umumiy blok: mahsulot matnida `sharedBlock` tuguni, shablon o'zgarsa qo'yilgan hamma mahsulot bir tranzaksiyada yangilanadi; qaysi mahsulotda turgani — `product_template_usages` (o'chirishdan oldin soni ko'rsatiladi) |
 | `product_template_usages` | Umumiy blok qaysi mahsulotlarda ishlatilgani |
 
 ### Tizim

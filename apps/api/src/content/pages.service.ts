@@ -9,7 +9,8 @@ import { PageStatus } from '../generated/prisma/enums.js';
 import { foldersInContent, MediaCleanupService } from '../media/media-cleanup.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { docHasContent } from './editor-doc.js';
+import { docHasContent } from '../editor/editor-doc.js';
+import { EditorService } from '../editor/editor.service.js';
 import type { CreatePageBody, UpdatePageBody } from './pages.schemas.js';
 
 /** Saytning doimiy sahifalari: manzili o'zgarmaydi va o'chirilmaydi (buyurtma formasi, footer, BE-10 shularga havola qiladi) */
@@ -24,6 +25,8 @@ const SYSTEM_SLUGS = new Set<string>(Object.values(SYSTEM_PAGES));
 const LEGAL_SLUGS = new Set<string>([SYSTEM_PAGES.offer, SYSTEM_PAGES.privacy]);
 
 export const PageErrorCode = { SlugTaken: 'SLUG_TAKEN', VersionConflict: 'VERSION_CONFLICT', SystemPage: 'SYSTEM_PAGE' } as const;
+const PAGE_DOC_FIELDS = ['contentUz', 'contentRu'] as const;
+
 export const PAGE_STATUS_LABELS = { DRAFT: 'Qoralama', PUBLISHED: 'Nashr etilgan' } as const;
 
 type Page = Prisma.PageGetPayload<object>;
@@ -42,6 +45,7 @@ export class PagesService {
     private readonly audit: AuditService,
     private readonly settings: SettingsService,
     private readonly mediaCleanup: MediaCleanupService,
+    private readonly editor: EditorService,
   ) {}
 
   // ───────────── Admin ─────────────
@@ -69,7 +73,9 @@ export class PagesService {
     return this.adminView(await this.find(id));
   }
 
-  async create(body: CreatePageBody) {
+  async create(input: CreatePageBody) {
+    // Muharrir matni: XSS tozalash, HTML → hujjat (BE-13)
+    const body = this.editor.cleanFields(input, PAGE_DOC_FIELDS);
     const page = await this.write(async (tx) => {
       const slug = body.slug ?? slugify(body.titleUz);
       if (!slug) throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan", [{ field: 'slug', message: 'Manzilni kiriting' }]);
@@ -93,7 +99,8 @@ export class PagesService {
     return this.adminView(page);
   }
 
-  async update(id: number, body: UpdatePageBody) {
+  async update(id: number, input: UpdatePageBody) {
+    const body = this.editor.cleanFields(input, PAGE_DOC_FIELDS);
     const page = await this.write(async (tx) => {
       const before = await tx.page.findUnique({ where: { id } });
       if (!before) throw notFound();
@@ -138,7 +145,8 @@ export class PagesService {
   }
 
   /** Avtosaqlash: nashr etilgan matnga tegmaydi, versiyani oshirmaydi */
-  async saveDraft(id: number, data: Record<string, unknown>) {
+  async saveDraft(id: number, input: Record<string, unknown>) {
+    const data = this.editor.cleanDraft(input, PAGE_DOC_FIELDS);
     const draftSavedAt = new Date();
     const { count } = await this.prisma.page.updateMany({ where: { id }, data: { draft: data as Prisma.InputJsonValue, draftSavedAt } });
     if (!count) throw notFound();
@@ -168,12 +176,15 @@ export class PagesService {
   async publicPage(slug: string, locale: Locale) {
     const page = await this.prisma.page.findUnique({ where: { slug } });
     if (!page || page.status !== PageStatus.PUBLISHED) throw notFound();
-    const ruContent = docHasContent(page.contentRu);
+    // Saytga qayta tozalanib beriladi (eski yozuvlar ham)
+    const contentUz = this.editor.forSite(page.contentUz);
+    const contentRu = this.editor.forSite(page.contentRu);
+    const ruContent = contentRu !== null;
     const fallback = locale === 'ru' && (!ruContent || !page.titleRu);
     return {
       slug: page.slug,
       title: localized(page.titleUz, page.titleRu, locale),
-      content: locale === 'ru' && ruContent ? page.contentRu : page.contentUz,
+      content: locale === 'ru' && ruContent ? contentRu : contentUz,
       /** Matn qaysi tilda qaytdi (ruscha so'ralgan, lekin yo'q bo'lsa — uz) */
       locale: locale === 'ru' && ruContent ? 'ru' : 'uz',
       fallback,
