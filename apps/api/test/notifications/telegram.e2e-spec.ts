@@ -1,7 +1,11 @@
+import { getQueueToken } from '@nestjs/bullmq';
+import type { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import request from 'supertest';
+import { ORDERS_QUEUE } from '../../src/orders/orders.constants.js';
 import { truncateAllTables } from '../../src/prisma/seed/seed.js';
 import { telegramError } from '../../src/telegram/telegram.errors.js';
+import { TELEGRAM_QUEUE } from '../../src/telegram/telegram.queue.js';
 import { clearRateLimits, createAdmin, createTestApp, loginAgent, type TestApp } from '../support/app.js';
 
 /**
@@ -57,6 +61,12 @@ async function waitUntil<T>(read: () => Promise<T>, done: (value: T) => boolean,
   }
 }
 const telegramStatus = async () => (await admin.get(SETTINGS).expect(200)).body.status as { state: string; error: { kind: string } | null };
+/**
+ * Soxta Telegram xabarni ishchi uni «yuborildi» deb belgilashidan oldin oladi: holat (recordSuccess) va
+ * `telegramSentAt` undan keyin, asinxron yoziladi — shuning uchun ular kutiladi, darhol tekshirilmaydi.
+ */
+const telegramSentAt = (id: number) => t.prisma.order.findUniqueOrThrow({ where: { id }, select: { telegramSentAt: true } }).then((row) => row.telegramSentAt);
+const failedJobs = (queue: string) => t.app.get<Queue>(getQueueToken(queue)).getJobs(['failed']);
 
 beforeAll(async () => {
   t = await createTestApp();
@@ -180,7 +190,7 @@ describe('Yangi buyurtma xabari (TC1–TC3)', () => {
     expect(lines).toContain(`• ${item.nameUz} (NF-TC1) × 2 — 478 000 so'm`);
     expect(lines).toContain("Jami: 478 000 so'm");
     expect(lines).toContain('Yetkazish: Kuryer — Chilonzor 9');
-    expect((await t.prisma.order.findUniqueOrThrow({ where: { id: number } })).telegramSentAt).not.toBeNull();
+    await waitUntil(() => telegramSentAt(number), (value) => value !== null);
   });
 
   it('TC3: buyurtma sahifasidan, utm instagram → «Manba: Buyurtma sahifasi · instagram»', async () => {
@@ -267,7 +277,8 @@ describe('Chekka holatlar', () => {
     await t.telegram.waitFor(GROUP, 15_000, (text) => text.includes(`#${number}`));
     expect(Date.now() - started).toBeGreaterThanOrEqual(1_900);
     expect(messagesWith(`#${number}`)).toHaveLength(1);
-    expect((await telegramStatus()).state).toBe('OK');
+    // 429 holatni FAILING qilgan; muvaffaqiyatli yuborishdan keyin OK bo'ladi
+    await waitUntil(telegramStatus, (value) => value.state === 'OK');
   });
 
   it('bot guruhdan chiqarilsa → adminda ogohlantirish, buyurtma saqlanadi; bot qaytarilgach yuborilmagan xabarlar guruhga keladi', async () => {
@@ -275,7 +286,8 @@ describe('Chekka holatlar', () => {
     const item = await product({ sku: 'NF-KICK', stock: 3 });
     const { number } = await order({ items: [{ productId: item.id, quantity: 1 }] });
 
-    const status = await waitUntil(telegramStatus, (value) => value.state === 'FAILING');
+    // Aynan shu xato kutiladi — oldingi testdan qolgan boshqa FAILING emas
+    const status = await waitUntil(telegramStatus, (value) => value.state === 'FAILING' && value.error?.kind === 'BOT_REMOVED');
     expect(status.error).toMatchObject({ kind: 'BOT_REMOVED', message: "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing" });
     const alerts = (await manager.get('/admin/alerts').expect(200)).body;
     expect(alerts).toEqual([expect.objectContaining({ code: 'TELEGRAM_BOT_REMOVED', level: 'error', title: 'Telegram xabarlari yuborilmayapti', section: 'settings.telegram' })]);
@@ -287,6 +299,15 @@ describe('Chekka holatlar', () => {
       () => t.prisma.product.findUniqueOrThrow({ where: { id: item.id } }),
       (value) => value.lowStockNotifiedAt !== null,
     );
+    // Bot qaytarilganda faqat navbatda «yiqilgan» (failed) vazifalar qayta yuboriladi — ikkala xabar ham shu holatga
+    // yetguncha kutiladi (hali ishlanayotgani tiklanishdan keyin yiqilsa, qayta yuborilmay qolardi)
+    await waitUntil(
+      async () => ({
+        order: (await failedJobs(ORDERS_QUEUE)).some((job) => job?.id === `order-${number}`),
+        lowStock: (await failedJobs(TELEGRAM_QUEUE)).some((job) => String(job?.data.text).includes('(NF-KICK)')),
+      }),
+      (value) => value.order && value.lowStock,
+    );
     // Doimiy xato — qayta urinib guruhni (va Telegram'ni) bezovta qilmaydi
     await sleep(1_000);
     expect(messagesWith(`#${number}`)).toHaveLength(0);
@@ -297,7 +318,7 @@ describe('Chekka holatlar', () => {
     await t.telegram.waitFor(GROUP, 10_000, (text) => text.includes(`#${number}`));
     const resent = await t.telegram.waitFor(GROUP, 10_000, (text) => text.includes('Qoldiq kam') && text.includes('(NF-KICK)'));
     expect(resent.text).toContain('(NF-KICK) — 2 dona');
-    expect((await t.prisma.order.findUniqueOrThrow({ where: { id: number } })).telegramSentAt).not.toBeNull();
+    await waitUntil(() => telegramSentAt(number), (value) => value !== null);
     expect((await manager.get('/admin/alerts').expect(200)).body).toEqual([]);
   });
 

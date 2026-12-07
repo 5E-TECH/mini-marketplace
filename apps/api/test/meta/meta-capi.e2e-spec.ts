@@ -260,9 +260,11 @@ describe('Xatolar va qayta urinish', () => {
     const created = await order().expect(201);
     const saved = await t.prisma.order.findUniqueOrThrow({ where: { id: created.body.number } });
 
+    // Holatni ishchi `failed` hodisasida (onFailed) yozadi — vazifa xato ro'yxatiga tushgandan keyin, asinxron:
+    // ikkalasi ham ko'rinmaguncha kutiladi
     const overview = await until(
       () => admin.get('/admin/meta/capi').then((res) => res.body),
-      (body) => body.failed.some((job: { orderId: number }) => job.orderId === saved.id),
+      (body) => body.failed.some((job: { orderId: number }) => job.orderId === saved.id) && body.status.state === 'FAILING',
       20_000,
     );
     expect(graph.events(saved.metaEventId)).toHaveLength(6);
@@ -301,7 +303,8 @@ describe('Xatolar va qayta urinish', () => {
 
     tokenFixed = true;
     await until(() => t.prisma.order.findUniqueOrThrow({ where: { id: saved.id } }), (row) => row.metaCapiSentAt !== null, 15_000);
-    expect((await admin.get('/admin/meta/capi').expect(200)).body.status.state).toBe('OK');
+    // Holat (markSuccess) metaCapiSentAt'dan keyin yoziladi
+    await until(() => admin.get('/admin/meta/capi').then((res) => res.body.status.state as string), (state) => state === 'OK');
   });
 
   it('server qayta ishga tushsa → navbatdagi hodisa yo‘qolmaydi', async () => {
