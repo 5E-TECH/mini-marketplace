@@ -3,13 +3,14 @@ import { cloneElement, createElement, Fragment, isValidElement, type ReactElemen
 import { renderToString } from 'react-dom/server';
 import ProductPage, { generateMetadata } from '@/app/[locale]/(site)/product/[slug]/page';
 import { resetRefreshOnExpiry } from '@/components/home/RefreshOnExpiry';
+import { ProductRichText } from '@/components/product/ProductRichText';
+import { hasRichContent } from '@/components/rich-text/RichText';
 import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
 import type { EditorDoc, EditorNode, ProductCardData, ProductDetail, ProductPhoto, SiteConfig } from '@/lib/api/types';
 import { GALLERY_MAIN_SIZES } from '@/lib/product';
 import { addToCart, CART_MAX_ITEMS, clearCart, getCart } from '@/lib/cart/store';
-import { hasContent, RichText } from './RichText';
 
 const navigation = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 vi.mock('next/navigation', () => ({
@@ -861,7 +862,7 @@ describe('Tavsif (muharrir bloklari)', () => {
   const renderDoc = (value: EditorDoc, locale: Locale = 'uz') =>
     render(
       <I18nProvider locale={locale} messages={getMessages(locale)}>
-        <RichText doc={value} locale={locale} fallbackAlt="Futbolka" playLabel="Videoni koʻrish" />
+        <ProductRichText doc={value} locale={locale} fallbackAlt="Futbolka" />
       </I18nProvider>,
     );
   const cell = (type: 'tableHeader' | 'tableCell', value: string, attrs?: Record<string, unknown>): EditorNode => ({
@@ -893,6 +894,8 @@ describe('Tavsif (muharrir bloklari)', () => {
     // Jadval keng bo'lsa — o'rovchi suriladi, sahifa emas
     expect(table.parentElement).toHaveClass('overflow-x-auto', 'overscroll-x-contain');
     expect(table).toHaveClass('w-max', 'min-w-full');
+    // Uzun matnli katak jadvalni cheksiz kengaytirmaydi
+    expect(within(table).getByRole('cell', { name: 'M' }).firstElementChild).toHaveClass('max-w-72');
   });
 
   it('jadvalda bo‘sh birinchi qator — ortiqcha «0» chiqmaydi, sarlavha qatori yo‘q', () => {
@@ -928,7 +931,8 @@ describe('Tavsif (muharrir bloklari)', () => {
       ),
     );
     expect(screen.getAllByRole('img', { name: /^G\d$/ })).toHaveLength(3);
-    expect(screen.getByRole('img', { name: 'Futbolka' }).closest('figure')).toHaveTextContent('Mato yaqindan');
+    // Alt bo'sh — izoh, izoh ham bo'lmasa — mahsulot nomi
+    expect(screen.getByRole('img', { name: 'Mato yaqindan' }).closest('figure')).toHaveTextContent('Mato yaqindan');
     const summary = screen.getByText('Yuvsa boʻladimi?');
     expect(summary.closest('details')).not.toHaveAttribute('open');
     expect(summary.closest('details')).toHaveTextContent('Ha, 30 °C da.');
@@ -999,10 +1003,45 @@ describe('Tavsif (muharrir bloklari)', () => {
     expect(videos[1]).not.toHaveAttribute('poster');
   });
 
-  it('bo‘sh tavsif aniqlanadi: noma’lum media tugun (instagram) bo‘limni ochmaydi', () => {
-    expect(hasContent(doc({ type: 'instagram', attrs: { src: 'https://instagram.com/p/x' } }))).toBe(false);
-    expect(hasContent(doc(paragraph()))).toBe(false);
-    expect(hasContent(doc({ type: 'video', attrs: { src: 'https://cdn.nafis.uz/v/a.mp4' } }))).toBe(true);
-    expect(hasContent(doc(paragraph(text('Matn'))))).toBe(true);
+  it('bo‘sh tavsif aniqlanadi: bo‘sh paragraflar bo‘limni ochmaydi', () => {
+    expect(hasRichContent(doc(paragraph(), paragraph(text('  '))))).toBe(false);
+    expect(hasRichContent(doc({ type: 'video', attrs: { src: 'https://cdn.nafis.uz/v/a.mp4' } }))).toBe(true);
+    expect(hasRichContent(doc(paragraph(text('Matn'))))).toBe(true);
+  });
+
+  it('rasm alt-matnsiz va izohsiz — mahsulot nomi; 4 rasmli galereya desktopda bir qatorda', () => {
+    renderDoc(
+      doc(
+        { type: 'image', attrs: { src: 'http://media.test/a.jpg' } },
+        {
+          type: 'gallery',
+          content: [1, 2, 3, 4].map((n) => ({
+            type: 'image',
+            attrs: { src: `http://media.test/g${n}.jpg`, alt: `G${n}` },
+          })),
+        },
+      ),
+    );
+    expect(screen.getByRole('img', { name: 'Futbolka' })).toHaveAttribute('src', 'http://media.test/a.jpg');
+    const grid = screen.getByRole('img', { name: 'G1' }).closest('figure')!.parentElement;
+    expect(grid).toHaveClass('grid-cols-2', 'md:grid-cols-4');
+  });
+
+  it('youtu.be havolasi ham taniladi (?t= — boshlanish), tugmalar telefonda to‘liq kenglikda, WhatsApp — ikonka bilan', () => {
+    const { container } = renderDoc(
+      doc(
+        { type: 'youtube', attrs: { src: 'https://youtu.be/dQw4w9WgXcQ?t=45' } },
+        { type: 'button', attrs: { kind: 'whatsapp', text: 'WhatsApp orqali', href: 'https://wa.me/998901234567' } },
+      ),
+    );
+    expect(screen.getByRole('link', { name: /^Videoni koʻrish/ })).toHaveAttribute(
+      'href',
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=45',
+    );
+    // Sahifa ochilganda iframe yo'q — faqat muqova
+    expect(container.querySelector('iframe')).toBeNull();
+    const whatsapp = screen.getByRole('link', { name: 'WhatsApp orqali' });
+    expect(whatsapp).toHaveClass('max-sm:w-full');
+    expect(whatsapp.querySelector('svg')).not.toBeNull();
   });
 });

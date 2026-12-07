@@ -9,9 +9,10 @@ import { ProductActions } from '@/components/product/ProductActions';
 import { ProductGallery } from '@/components/product/ProductGallery';
 import { ProductInfo } from '@/components/product/ProductInfo';
 import { ProductJsonLd, productJsonLd } from '@/components/product/ProductJsonLd';
+import { ProductRichText } from '@/components/product/ProductRichText';
 import { ProductViewTracker } from '@/components/product/ProductViewTracker';
-import { hasContent, RichText } from '@/components/product/RichText';
 import { SimilarProducts, SimilarProductsSkeleton } from '@/components/product/SimilarProducts';
+import { hasRichContent } from '@/components/rich-text/RichText';
 import { Badge } from '@/components/ui/Badge';
 import { getT, isLocale } from '@/i18n';
 import { getProduct } from '@/lib/api/product';
@@ -84,9 +85,9 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
   const price = currentPrice(product, now);
   const video = parseVideo(product.videoUrl);
   const outOfStock = product.availability.code === 'OUT_OF_STOCK';
-  const textContext = { locale, fallbackAlt: product.name, playLabel: t('product.playVideo') };
-  const description = hasContent(product.description) ? product.description : null;
-  const delivery = hasContent(product.deliveryTerms.content) ? product.deliveryTerms.content : null;
+  const textContext = { locale, fallbackAlt: product.name };
+  const description = hasRichContent(product.description) ? product.description : null;
+  const delivery = hasRichContent(product.deliveryTerms.content) ? product.deliveryTerms.content : null;
   preloadMainImage(product.images[0]);
 
   const badge = outOfStock ? (
@@ -137,7 +138,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
             <h2 id="product-description" className={cn(sectionTitle, 'mb-3 md:mb-4')}>
               {t('product.description')}
             </h2>
-            <RichText doc={description} {...textContext} />
+            <ProductRichText doc={description} {...textContext} />
           </section>
         )}
 
@@ -171,7 +172,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
             <h2 id="product-delivery" className={cn(sectionTitle, 'mb-3 md:text-xl md:leading-7 md:font-bold')}>
               {t('product.delivery')}
             </h2>
-            <RichText
+            <ProductRichText
               doc={delivery}
               {...textContext}
               className="rounded-2xl bg-surface p-4 text-sm leading-[21px] md:border md:border-line md:bg-white md:text-[15px] md:leading-[23px]"

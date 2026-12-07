@@ -158,6 +158,9 @@ admin matni (`components/rich-text/RichText`), desktopda yon menyu (footer sahif
 - **Admin matni:** `RichText` — server komponent, JavaScript'siz (`details` — brauzerniki). Faqat docs/editor.md
   dagi tugunlar; havolalar yana tekshiriladi (`safeHref`), sayt ichidagi `/yo'l` ga til qo'shiladi. Jadval — o'z
   ichida suriladi, YouTube — `youtube-nocookie`, rasm va video — lazy. 20 betlik oferta ~25 KB gzip, TTFB ~0,1 s.
+  Ikkala sahifada: sarlavha qatori — `<thead>`, sayt ichidagi havola — `next/link`, YouTube — `watch`, `youtu.be`,
+  `shorts`, `embed` (`lib/product` `parseVideo`), alt bo'lmasa — izoh, WhatsApp tugmasida ikonka. Mahsulot sahifasi
+  `components/product/ProductRichText` orqali ishlatadi (`variant="product"`, FE-07 bo'limi).
 - **404:** uch joy, bitta mazmun (`components/pages/NotFoundView`): sabab, qidiruv (`/search?q=`), «Katalogni ko'rish»,
   «Bosh sahifaga» va «Hozir aksiyada» (4 ta, chegirmasi amaldagi va sotuvdagi; API ishlamasa — blok yo'q).
   - noma'lum manzil — `global-not-found.tsx` (oddiy sarlavha bilan, serverda to'liq chiziladi);
@@ -177,7 +180,7 @@ admin matni (`components/rich-text/RichText`), desktopda yon menyu (footer sahif
 - **Eski slug:** API 301 beradi, `fetch` yangisiga o'tadi; sahifa slug farqini ko'rib 308 qiladi va so'rov parametrlarini
   (utm, fbclid) saqlaydi. Yashirilgan, qoralama yoki o'chirilgan mahsulot — `notFound()`. Next 16 da ildiz layout
   `[locale]` ichida bo'lgani uchun sahifadan chaqirilgan `notFound()` ning HTML'i xato qobig'i (`__next_error__`) bo'ladi:
-  status 404 va `noindex` to'g'ri, 404 sahifasi brauzerda chiziladi (FE-11 ga eslatma).
+  status 404 va `noindex` to'g'ri, 404 sahifasi brauzerda chiziladi (FE-11 dagi «404» bandi).
 - **Galereya:** CSS scroll-snap (JS siz ham suriladi), `overscroll-x-contain` — sahifa yon tomonga siljimaydi. Hisoblagich va
   kichik rasmlar faqat 2+ slaydda. Video (`videoUrl`: YouTube yoki mp4/webm) — oxirgi slayd; YouTube avval muqova, bosilganda
   `youtube-nocookie` pleyeri. Rasm bosilsa — `<dialog>` da ×2.5 kattalashtirish (bosilgan joyga); ochilganda tarixga yozuv
@@ -199,9 +202,11 @@ admin matni (`components/rich-text/RichText`), desktopda yon menyu (footer sahif
 - **Aksiya:** narx, chizilgan eski narx, galereyada foiz va taymer `ProductTimer` (maket: «Kuzgi aksiya tugashiga [2 kun]
   [14:32:08]», har soniyada; ekran o'quvchi nomi — daqiqagacha, bosh sahifa `PromoTimer` bilan bir xil tugash vaqti);
   muddat tugaganda `RefreshOnExpiry` (+1 s va +35 s) — sahifa qayta yuklanmasdan yangilanadi.
-- **Tavsif va to'lov matni:** `components/product/RichText.tsx` muharrir hujjatini (docs/editor.md) o'z komponentlari bilan
-  chizadi — xom HTML yo'q. Jadval o'z ichida gorizontal suriladi, sarlavhalar bir daraja pastga (H2 → `h3`), havolalar
-  qayta tekshiriladi (`safeHref`), noma'lum tugun ichidagi matn yo'qolmaydi. **FE-12:** yangi blok `BLOCKS` ga qo'shiladi
-  (`instagram` hozircha chizilmaydi). Muharrir rasmlari asl fayl bilan (API ularga variant bermaydi).
+- **Tavsif va to'lov matni:** `ProductRichText` — umumiy `components/rich-text/RichText` (FE-11) `variant="product"`
+  va `fallbackAlt` (mahsulot nomi) bilan, xom HTML yo'q. Client komponentlar (`VideoEmbed`, `DeferredMedia`) prop bilan
+  beriladi: umumiy renderer ularni import qilsa, chizilmasa ham statik sahifalar JS'iga tushardi. Mahsulotda: sarlavhalar bir daraja pastga (H2 → `h3`; `h1` — mahsulot nomi,
+  `h2` — bo'limlar), YouTube — muqova, bosilganda pleyer (`VideoEmbed`), rasmlar `DeferredMedia` ichida, jadval kengligi
+  mazmunga qarab (katak ≤ 288 px, o'z ichida suriladi), 4 rasmli galereya desktopda 4 ustun, tugmalar telefonda to'liq
+  kenglikda. Muharrir rasmlari asl fayl bilan (API ularga variant bermaydi).
 - **Kengaytirish (FE-09):** `ProductActions` ning `quickOrder` va `share` slotlari — «Tez buyurtma» va «Ulashish» shu yerga
   qo'yiladi; hozir chizilmaydi.
