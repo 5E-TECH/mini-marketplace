@@ -13,6 +13,7 @@ import { formatTashkent, fromTashkentTime } from '../common/time.js';
 import { inBatches, streamXlsx } from '../common/xlsx.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { AuditActorType, OrderStatus, ProductStatus } from '../generated/prisma/enums.js';
+import { MetaEventsService, type PurchaseVisitor } from '../meta/meta-events.service.js';
 import { LowStockService } from '../notifications/low-stock.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateOrderBody, OrderFilter, OrderListQuery, QuoteBody, UpdateOrderBody } from './order.schemas.js';
@@ -65,6 +66,7 @@ export class OrdersService {
     private readonly throttle: AuthThrottleService,
     @InjectQueue(ORDERS_QUEUE) private readonly queue: Queue,
     private readonly lowStock: LowStockService,
+    private readonly meta: MetaEventsService,
   ) {}
 
   // ───────────── Sayt ─────────────
@@ -76,7 +78,7 @@ export class OrdersService {
   }
 
   /** Savat, «Bir klikda» va buyurtma sahifasi — bitta endpoint */
-  async create(body: CreateOrderBody, idempotencyKey: string | undefined, client: ClientInfo) {
+  async create(body: CreateOrderBody, idempotencyKey: string | undefined, client: ClientInfo, visitor: PurchaseVisitor = {}) {
     const key = idempotencyKey ?? body.idempotencyKey;
     if (key) {
       const existing = await this.prisma.order.findUnique({ where: { idempotencyKey: key }, select: { id: true } });
@@ -108,7 +110,7 @@ export class OrdersService {
       }
     }
 
-    let created: { id: number; pricing: CartPricing };
+    let created: { id: number; metaEventId: string; pricing: CartPricing };
     try {
       created = await this.prisma.$transaction(async (tx) => {
         const pricing = await this.price(tx, body.items, body.deliveryMethod ?? null, body.deliveryZone, body.lang);
@@ -180,7 +182,7 @@ export class OrdersService {
           },
           tx,
         );
-        return { id: order.id, pricing };
+        return { id: order.id, metaEventId: order.metaEventId, pricing };
       });
     } catch (error) {
       // Bir xil kalit bilan parallel yuborish: ikkinchisi birinchisini qaytaradi
@@ -195,6 +197,10 @@ export class OrdersService {
     await this.queue
       .add(job.name, job.data, job.opts)
       .catch((error: Error) => this.logger.error(`#${created.id} Telegram navbatiga qo'yilmadi: ${error.message}`));
+    // Meta Conversions API — Purchase (Pixel bilan bir xil event_id). Navbat ishlamasa ham buyurtma qabul qilingan
+    await this.meta
+      .purchase(created, visitor)
+      .catch((error: Error) => this.logger.error(`#${created.id} Meta Purchase navbatiga qo'yilmadi: ${error.message}`));
 
     return { replayed: false, order: await this.receipt(created.id, created.pricing.priceChanges) };
   }

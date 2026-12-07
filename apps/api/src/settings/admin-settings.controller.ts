@@ -32,7 +32,7 @@ const allExample = {
   delivery: { tashkentCity: 30_000, tashkentRegion: 45_000, otherRegions: null, freeFrom: 500_000, pickupAddress: { uz: 'Toshkent, Chilonzor 1', ru: null } },
   deliveryTerms: { uz: { type: 'doc', content: [] }, ru: null },
   announcement: { enabled: true, textUz: 'Kuzgi aksiya: −20%', textRu: 'Осенняя акция: −20%', path: '/promotions' },
-  meta: { pixelId: '123456789012345', domainVerification: null, capiToken: { set: true, hint: '…Zx9Q', unreadable: false } },
+  meta: { pixelId: '123456789012345', domainVerification: null, testEventCode: null, capiToken: { set: true, hint: '…Zx9Q', unreadable: false } },
   languages: { ruEnabled: true },
   inventory: { lowStockThreshold: 3 },
   orderPage: { benefits: [{ titleUz: 'Koʻrib, keyin toʻlaysiz', textUz: 'Toʻlov qoʻlingizga yetganda' }], faq: [] },

@@ -455,6 +455,8 @@ model Order {
   /// Rahmat sahifasi birinchi marta ochilgan vaqt — Purchase qayta yuborilmaydi
   thankYouViewedAt DateTime? @map("thank_you_viewed_at") @db.Timestamptz(3)
   telegramSentAt   DateTime? @map("telegram_sent_at") @db.Timestamptz(3)
+  /// Meta Conversions API'ga Purchase yuborilgan vaqt (META-03) — qayta yuborilmaydi
+  metaCapiSentAt   DateTime? @map("meta_capi_sent_at") @db.Timestamptz(3)
   clientIp         String?   @map("client_ip") @db.VarChar(45)
   userAgent        String?   @map("user_agent") @db.VarChar(500)
 

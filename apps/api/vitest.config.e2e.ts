@@ -31,6 +31,9 @@ export default defineConfig({
       MEDIA_RETRY_DELAY_MS: '200',
       // Feed har so'rovda yangidan (kesh alohida testda tekshiriladi)
       FEED_CACHE_SECONDS: '0',
+      // Meta Conversions API: haqiqiy Meta'ga emas — testdagi soxta Graph serveriga; qayta urinish tez
+      META_GRAPH_URL: 'http://127.0.0.1:4590',
+      META_RETRY_DELAY_MS: '200',
     },
     // Test fayllari bitta bazani bo'lishadi — ketma-ket ishlaydi
     fileParallelism: false,

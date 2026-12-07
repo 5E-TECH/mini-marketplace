@@ -104,6 +104,15 @@ export const metaSchema = z
       .trim()
       .regex(/^[a-z0-9]{20,40}$/, 'Domen tasdiqlash kodi — 20–40 ta kichik harf va raqam')
       .nullable(),
+    /**
+     * Events Manager › Test Events kodi (masalan, TEST12345). Kiritilsa server hodisalari «Test Events» ga tushadi
+     * va reklama statistikasiga kirmaydi — tekshirib bo'lgach o'chiring (null)
+     */
+    testEventCode: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9]{4,30}$/, 'Test Events kodi — 4–30 ta lotin harf va raqam (masalan, TEST12345)')
+      .nullable(),
   })
   .partial();
 

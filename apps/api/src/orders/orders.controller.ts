@@ -12,6 +12,7 @@ import {
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { clientInfo } from '../auth/auth.types.js';
+import { readCookie } from '../auth/cookies.js';
 import { RateLimit } from '../auth/rate-limit.js';
 import { AppException, ErrorCode } from '../common/errors.js';
 import { errorExample } from '../common/swagger.js';
@@ -119,7 +120,9 @@ export class OrdersController {
         { field: 'Idempotency-Key', message: '8–100 belgi: lotin harflari, raqam, - yoki _' },
       ]);
     }
-    const result = await this.orders.create(body, key, clientInfo(req));
+    // Meta Purchase (server): body'da bo'lmasa — so'rovdagi `_fbp` / `_fbc` cookie'lari (sayt va API bitta domenda bo'lsa)
+    const meta = { fbp: body.meta?.fbp ?? readCookie(req, '_fbp'), fbc: body.meta?.fbc ?? readCookie(req, '_fbc'), pageUrl: body.meta?.pageUrl };
+    const result = await this.orders.create(body, key, clientInfo(req), meta);
     if (result.replayed) res.status(HttpStatus.OK);
     return result.order;
   }
