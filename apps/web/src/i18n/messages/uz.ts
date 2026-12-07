@@ -230,6 +230,53 @@ export const uz = {
       telegramText: 'Savollaringizga tez javob beramiz',
     },
   },
+  /** Aksiyalar sahifasi (FE-06) */
+  promotions: {
+    title: 'Aksiyalar',
+    description: 'Nafis aksiyalari: hozir amaldagi chegirmalar va tez orada boshlanadiganlari.',
+    breadcrumbs: 'Joylashuv',
+    /** Sarlavha yonida: «2 ta faol aksiya · 27 ta mahsulot chegirmada» */
+    activeCount: { one: '{count} ta faol aksiya', few: '{count} ta faol aksiya', many: '{count} ta faol aksiya' },
+    summary: '{promotions} · {products} chegirmada',
+    activeList: 'Faol aksiyalar',
+    /** Aksiya kartasi: «Faol · 1–30-noyabr» */
+    live: 'Faol · {period}',
+    productsNote: '{count} · chegirma narxda hisoblangan',
+    /** Taymer o'chirilgan aksiya: «30-noyabr, 23:59 gacha» */
+    until: '{date}, {time} gacha',
+    /** Aksiya kartasidagi taymer: «Tugashiga [2 kun] [14:32:08]», desktopda kun/soat/daqiqa/soniya qutilari */
+    timer: 'Tugashiga',
+    units: {
+      day: { one: 'kun', few: 'kun', many: 'kun' },
+      hour: { one: 'soat', few: 'soat', many: 'soat' },
+      minute: { one: 'daqiqa', few: 'daqiqa', many: 'daqiqa' },
+      second: { one: 'soniya', few: 'soniya', many: 'soniya' },
+    },
+    show: {
+      one: '{count} ta mahsulotni koʻrish',
+      few: '{count} ta mahsulotni koʻrish',
+      many: '{count} ta mahsulotni koʻrish',
+    },
+    /** Muddat: bir oyda — «1–30-noyabr», boshqa oylarda — «25-noyabr – 5-dekabr» */
+    periodSameMonth: '{from}–{to}-{month}',
+    period: '{from} – {to}',
+    /** Mahsulotlar bo'limi */
+    products: 'Aksiyadagi mahsulotlar',
+    filter: 'Aksiya boʻyicha filtr',
+    all: 'Hammasi',
+    note: 'Narxlar aksiya tugaguncha amal qiladi. Bir mahsulotga bir nechta aksiya toʻgʻri kelsa, chegirmalar qoʻshilmaydi — eng kattasi qoʻllanadi.',
+    /** Havoladagi aksiya tugagan (eski banner, ulashilgan havola) */
+    ended: 'Bu aksiya tugagan. Hozirgi barcha aksiyalar koʻrsatilmoqda.',
+    /** Havoladagi aksiya hali boshlanmagan (banner oldindan qo'yilgan) */
+    scheduled: '«{name}» {date}dan boshlanadi. Hozircha barcha faol aksiyalar koʻrsatilmoqda.',
+    emptyTitle: 'Hozir faol aksiya yoʻq',
+    emptyText: 'Yangi aksiyalar tez orada. Hozircha katalogdagi mahsulotlarni koʻring.',
+    /** «Tez orada» bloki */
+    upcoming: 'Tez orada',
+    startsFrom: '{date}dan boshlanadi',
+    telegramText: 'Boshlanganini birinchi boʻlib bilish uchun Telegram kanalimizga obuna boʻling.',
+    telegram: 'Telegram kanal',
+  },
   form: {
     name: 'Ismingiz',
     namePlaceholder: 'Ismingiz',
