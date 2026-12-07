@@ -58,6 +58,13 @@
 
   --color-divider-soft: #f1efea; /* menyu ro'yxatidagi ajratgich */
 
+  /* Aksiya kartalari (FE-06, MobilePromo / DesktopPromo) */
+  --color-promo-on-dark: #cfe3d6; /* to'q kartadagi izoh, muddat */
+  --color-promo-on-dark-text: #d9e8df; /* to'q kartadagi tavsif */
+  --color-promo-live: #7fd3a0; /* «Faol» nuqtasi to'q kartada */
+  --color-promo-soft: #f3ebe3; /* ikkinchi darajali aksiya kartasi foni */
+  --color-promo-upcoming: #7b818c; /* «Tez orada» foizi */
+
   /* Buyurtma sahifasi (FE-08) */
   --color-brand-soft: #e6eee9; /* «Savolingiz bormi?» Telegram bloki foni */
 
@@ -118,13 +125,17 @@
   }
 }
 
-/* Ko'rinishi kichik (36 px) tugma uchun bosish maydoni 44 px gacha kengayadi */
+/*
+ * Ko'rinishi kichik (36 px) tugma uchun bosish maydoni 44 px gacha kengayadi. `::after` padding qutisiga nisbatan
+ * joylashadi: chegarali tugmada chegara qalinligini `--hit-border` ga yozing (`[--hit-border:1px]`), aks holda
+ * maydon har tomonga 4 px emas, 4 − chegara px chiqadi (36 px chip → 42 px).
+ */
 @utility hit-area {
   position: relative;
   &::after {
     content: '';
     position: absolute;
-    inset: -4px;
+    inset: calc(-4px - var(--hit-border, 0px));
   }
 }
 

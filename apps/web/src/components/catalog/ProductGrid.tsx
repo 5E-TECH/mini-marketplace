@@ -293,7 +293,7 @@ export function ProductGrid({
               <button
                 type="button"
                 onClick={loadMore}
-                className="hit-area h-9 shrink-0 rounded-[10px] border border-sale bg-white px-3 text-caption font-semibold text-sale hover:bg-sale-soft"
+                className="hit-area h-9 shrink-0 rounded-[10px] border border-sale bg-white [--hit-border:1px] px-3 text-caption font-semibold text-sale hover:bg-sale-soft"
               >
                 {t('common.retry')}
               </button>

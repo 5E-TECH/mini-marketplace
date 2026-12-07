@@ -61,6 +61,8 @@ src/
 - Statik sahifalar (`footerPages`) manzili: `/{til}/page/<slug>`.
 - Bosiladigan elementlar ≥ 44 px. `hit-area` har tomonga atigi 4 px qo'shadi (36 px tugma → 44 px); undan kichik
   element (masalan, banner nuqtalari, matnli havola) o'z bosish maydonini oladi (padding/manfiy chet yoki `::after`).
+  Chegarali tugmada chegara qalinligi `[--hit-border:1px]` bilan beriladi: `::after` padding qutisidan hisoblanadi,
+  usiz 36 px chip 42 px bo'lib qoladi.
 - **Gorizontal suriladigan konteyner** (`overflow-x-auto`) doim `relative` bilan: aks holda ichidagi `sr-only`
   (absolute) matnlar undan «qochib» sahifani kengaytiradi — telefonda sahifa 1024 px bo'lib kichrayib ko'rinadi.
   `layout-rules.spec.ts` tekshiradi.
@@ -210,6 +212,31 @@ admin matni (`components/rich-text/RichText`), desktopda yon menyu (footer sahif
   kenglikda. Muharrir rasmlari asl fayl bilan (API ularga variant bermaydi).
 - **Kengaytirish (FE-09):** `ProductActions` ning `quickOrder` va `share` slotlari — «Tez buyurtma» va «Ulashish» shu yerga
   qo'yiladi; hozir chizilmaydi.
+
+## Aksiyalar (FE-06)
+
+`app/[locale]/(site)/promotions/page.tsx` → `components/promotions/PromotionsView.tsx`. Bosh sahifa, footer, banner va
+404 havolalari: `/uz/promotions`, `/uz/promotions?promotion=<id>`. Ma'lumot — `/catalog/promotions` (`no-store`):
+admin aksiyani o'chirsa yoki to'xtatsa, keyingi ochilishda yo'q (TC3).
+
+- **Aksiya kartalari** (`PromotionCards`): «Faol · 1–30-noyabr», nomi, chegirma, tavsif, mahsulotlar soni, taymer
+  (`PromotionTimer`: mobilda «Tugashiga [2 kun] [14:32:08]», desktopda kun/soat/daqiqa/soniya qutilari) yoki taymer
+  o'chirilgan bo'lsa «30-noyabr, 23:59 gacha». Taymer hisobi mahsulot sahifasidagi `ProductTimer` bilan umumiy
+  (`components/ui/countdown.ts`) — bir paytda ikkalasida bir xil raqamlar (TC6); bosh sahifa `PromoTimer` — daqiqa
+  aniqligida (maketida soniya yo'q). Sanalar Toshkent vaqtida (`lib/promotions/format.ts`, UTC+5). Birinchisi (API
+  tartibi — eng tez tugaydigani) to'q. Mobilda bir nechta karta — suriladigan qator, desktopda — ikki ustun.
+- **Mahsulotlar:** katalog komponentlari (`ProductGrid`, «Yana yuklash», `SortSelect`) — so'rov `onSale=true` (chegirma
+  narxini faqat aksiya qo'yadi), chip tanlansa `promotion=<id>`. API har mahsulotni bitta — eng katta chegirmali —
+  aksiyaga yozadi: ikki aksiyadagi mahsulot bir marta, katta chegirma bilan. Son (sarlavha, «Hammasi», ro'yxat) —
+  faol aksiyalar yig'indisi (TC1).
+- **Saralash:** `discount` (standart, URL'ga yozilmaydi — `promotionsHref`), `cheap`, `expensive`, `new`. «Ommabop» va
+  katalogning boshqa filtrlari (narx, mavjudlik) bu sahifada yo'q — URL'da bo'lsa tashlanadi.
+- **Muddat:** API tugagan aksiyani ~30 soniya «faol» qaytaradi — muddati o'tgani ko'rsatilmaydi. Sahifa ochiq turganda
+  aksiya tugasa yoki rejalashtirilgani boshlansa — `RefreshOnExpiry` (+1 s, +35 s) sahifani serverdan yangilaydi:
+  tugagani yo'qoladi, narxlar oddiyga qaytadi. Vaqt API ro'yxatidan olinadi (filtrlangan emas): +35 s dagi yangilanish
+  birinchisidan keyin ham qoladi. Havoladagi aksiya tugagan yoki hali boshlanmagan bo'lsa — xabar va hamma aksiyalar.
+- **«Tez orada»** (`UpcomingPromotions`): rejalashtirilganlar boshlanish sanasi bilan («10-dekabrdan boshlanadi»),
+  pastida do'kon Telegram kanali (sozlamalarda bo'lsa). Faol aksiya yo'q — bo'sh holat va katalogga havola.
 
 ## Buyurtma sahifasi (FE-08)
 
