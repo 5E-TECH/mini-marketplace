@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { ContentModule } from './content/content.module.js';
 import { EditorModule } from './editor/editor.module.js';
+import { FeedsModule } from './feeds/feeds.module.js';
 import { validateEnv } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
 import { MediaModule } from './media/media.module.js';
@@ -41,6 +42,7 @@ import { SystemModule } from './system/system.module.js';
     PromotionsModule,
     OrdersModule,
     AnalyticsModule,
+    FeedsModule,
     NotificationsModule,
     ContentModule,
     EditorModule,

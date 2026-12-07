@@ -1,4 +1,6 @@
 import { Redis } from 'ioredis';
+import { vi } from 'vitest';
+import { MetaFeedService } from '../../src/feeds/meta-feed.service.js';
 import request from 'supertest';
 import { truncateAllTables } from '../../src/prisma/seed/seed.js';
 import { clearRateLimits, createAdmin, createTestApp, loginAgent, type TestApp } from '../support/app.js';
@@ -36,7 +38,7 @@ beforeAll(async () => {
       childIds.push((await t.prisma.category.create({ data: { slug: `bola-${p}-${c}`, nameUz: `Bola ${p}.${c}`, parentId: parent.id } })).id);
     }
   }
-  const media = await t.prisma.media.create({ data: { storageKey: 'products/load/1.jpg', mimeType: 'image/jpeg', sizeBytes: 1000, status: 'READY' } });
+  const media = await t.prisma.media.create({ data: { storageKey: 'products/load/1.jpg', mimeType: 'image/jpeg', sizeBytes: 1000, width: 1600, height: 1600, status: 'READY' } });
   const description = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Sifatli mahsulot. '.repeat(30) }] }] };
 
   const rows = Array.from({ length: PRODUCT_COUNT }, (_, i) => {
@@ -120,4 +122,26 @@ describe('5,000 mahsulotda qidiruv takliflari 200 ms dan tez', () => {
     console.info(`[BE-15] /catalog/search ${JSON.stringify(query)} — ${ms.toFixed(1)} ms`);
     expect(ms).toBeLessThan(LIMIT_MS);
   });
+});
+
+/** META-04: 5,000 mahsulotda Meta katalog feed — 30 soniyadan kam, keshda esa darhol */
+describe('5,000 mahsulotda Meta katalog feed', () => {
+  it('yangidan yasash 30 soniyadan kam; keshdan — 300 ms dan kam; hamma nashr etilgan mahsulot feedda', async () => {
+    const started = performance.now();
+    const res = await request(t.server).get('/feeds/meta.xml').expect(200);
+    const buildMs = performance.now() - started;
+    const items = res.text.match(/<item>/g)?.length ?? 0;
+    const published = await t.prisma.product.count({ where: { status: 'PUBLISHED' } });
+    console.info(`[META-04] /feeds/meta.xml yangidan — ${buildMs.toFixed(0)} ms, ${items} ta mahsulot, ${(res.text.length / 1024 / 1024).toFixed(1)} MB`);
+    expect(items).toBe(published);
+    expect(buildMs).toBeLessThan(30_000);
+
+    const service = t.app.get(MetaFeedService);
+    const cache = vi.spyOn(service, 'cacheSeconds', 'get').mockReturnValue(600);
+    await request(t.server).get('/feeds/meta.xml').expect(200);
+    const ms = await timed(() => request(t.server).get('/feeds/meta.xml'));
+    console.info(`[META-04] /feeds/meta.xml keshdan — ${ms.toFixed(1)} ms`);
+    expect(ms).toBeLessThan(LIMIT_MS);
+    cache.mockRestore();
+  }, 60_000);
 });

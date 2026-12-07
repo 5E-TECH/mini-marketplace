@@ -1,0 +1,222 @@
+import { XMLParser, XMLValidator } from 'fast-xml-parser';
+import request from 'supertest';
+import { vi } from 'vitest';
+import { MetaFeedService } from '../../src/feeds/meta-feed.service.js';
+import type { Prisma } from '../../src/generated/prisma/client.js';
+import { PromotionEngine } from '../../src/promotions/promotion-engine.js';
+import { truncateAllTables } from '../../src/prisma/seed/seed.js';
+import { REDIS } from '../../src/redis/redis.module.js';
+import { clearRateLimits, createAdmin, createTestApp, loginAgent, type TestApp } from '../support/app.js';
+
+/** META-04: Meta katalog feed /feeds/meta.xml */
+let t: TestApp;
+let admin: ReturnType<typeof request.agent>;
+let manager: ReturnType<typeof request.agent>;
+let ids: Record<string, number>;
+
+const GROUP = '-1001234567890';
+type Item = Record<string, string | string[]>;
+const parser = new XMLParser({ ignoreAttributes: false, parseTagValue: false, isArray: (name) => name === 'item' || name === 'g:additional_image_link' });
+
+async function feed(lang = 'uz') {
+  const res = await request(t.server).get('/feeds/meta.xml').query({ lang }).expect(200);
+  expect(res.headers['content-type']).toBe('application/xml; charset=utf-8');
+  expect(XMLValidator.validate(res.text)).toBe(true);
+  const items = (parser.parse(res.text).rss.channel.item ?? []) as Item[];
+  return { res, items, byId: new Map(items.map((item) => [Number(item['g:id']), item])) };
+}
+
+const media = (data: Partial<Prisma.MediaCreateInput> & { storageKey: string; mimeType: string }) =>
+  t.prisma.media.create({ data: { sizeBytes: 1000, status: 'READY', ...data } });
+
+beforeAll(async () => {
+  t = await createTestApp();
+  await truncateAllTables(t.prisma);
+  await clearRateLimits(t.app.get(REDIS));
+  await t.app.get(REDIS).del('feed:meta:error', 'feed:meta:notified');
+  const administrator = await createAdmin(t.prisma);
+  const menejer = await createAdmin(t.prisma, { role: 'MANAGER' });
+  admin = await loginAgent(t.server, administrator.login, administrator.password);
+  manager = await loginAgent(t.server, menejer.login, menejer.password);
+
+  const kiyim = await t.prisma.category.create({ data: { slug: 'kiyim', nameUz: 'Kiyim', nameRu: 'Одежда' } });
+  const futbolkalar = await t.prisma.category.create({ data: { slug: 'futbolkalar', nameUz: 'Futbolkalar', nameRu: 'Футболки', parentId: kiyim.id } });
+  const yashirin = await t.prisma.category.create({ data: { slug: 'yashirin', nameUz: 'Yashirin', isVisible: false } });
+
+  const key = (n: number, file: string) => `media/2026/12/0b6f3a4e-1c2d-4e5f-8a9b-${String(n).padStart(12, '0')}/${file}`;
+  const jpeg = await media({ storageKey: key(1, 'original.jpg'), mimeType: 'image/jpeg', width: 1600, height: 2000 });
+  const jpeg2 = await media({ storageKey: key(2, 'original.png'), mimeType: 'image/png', width: 800, height: 800 });
+  // WebP asl rasm — Meta uchun OG (JPEG 1200×630) olinadi
+  const webp = await media({
+    storageKey: key(3, 'original.webp'),
+    mimeType: 'image/webp',
+    width: 1000,
+    height: 1000,
+    variants: [{ format: 'jpeg', purpose: 'og', width: 1200, height: 630, key: key(3, 'og.jpg'), sizeBytes: 100 }],
+  });
+  // Kichik PNG, siqilmagan — mos rasm yo'q
+  const small = await media({ storageKey: key(4, 'original.png'), mimeType: 'image/png', width: 300, height: 300, status: 'PENDING' });
+
+  const doc = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
+  const rows: { key: string; data: Prisma.ProductUncheckedCreateInput; images?: number[] }[] = [
+    {
+      key: 'jpeg',
+      data: { sku: 'NF-1', slug: 'paxta-futbolka', nameUz: 'Paxta futbolka', nameRu: 'Хлопковая футболка', price: 239_000, stock: 12, brand: 'Nafis', categoryId: futbolkalar.id, descriptionUz: doc('Paxta & poliester <b>qalin</b> <script>alert(1)</script> mato'), descriptionRu: doc('Хлопок') },
+      images: [jpeg.id, jpeg2.id],
+    },
+    { key: 'webp', data: { sku: 'NF-2', slug: 'polo', nameUz: 'Polo futbolka', price: 159_000, stock: 0, categoryId: futbolkalar.id, shortDescriptionUz: 'Qisqa tavsif' }, images: [webp.id] },
+    { key: 'order', data: { sku: 'NF-3', slug: 'buyurtmaga', nameUz: 'Buyurtmaga tikiladi', price: 99_000, stock: 0, isMadeToOrder: true, categoryId: kiyim.id }, images: [jpeg2.id] },
+    { key: 'noImage', data: { sku: 'NF-4', slug: 'rasmsiz', nameUz: 'Rasmsiz mahsulot', price: 50_000, stock: 5, categoryId: kiyim.id } },
+    { key: 'notReady', data: { sku: 'NF-5', slug: 'kichik-rasm', nameUz: 'Kichik rasm', price: 50_000, stock: 5, categoryId: kiyim.id }, images: [small.id] },
+    { key: 'hiddenCategory', data: { sku: 'NF-6', slug: 'yashirin-kat', nameUz: 'Yashirin kategoriyada', price: 50_000, stock: 5, categoryId: yashirin.id }, images: [jpeg.id] },
+    { key: 'draft', data: { sku: 'NF-7', slug: 'qoralama', nameUz: 'Qoralama', price: 50_000, stock: 5, categoryId: kiyim.id, status: 'DRAFT' }, images: [jpeg.id] },
+    { key: 'hidden', data: { sku: 'NF-8', slug: 'yashirilgan', nameUz: 'Yashirilgan', price: 50_000, stock: 5, categoryId: kiyim.id, status: 'HIDDEN' }, images: [jpeg.id] },
+  ];
+  ids = {};
+  for (const row of rows) {
+    const product = await t.prisma.product.create({ data: { status: 'PUBLISHED', publishedAt: new Date(), ...row.data } });
+    ids[row.key] = product.id;
+    for (const [position, mediaId] of (row.images ?? []).entries()) await t.prisma.productImage.create({ data: { productId: product.id, mediaId, position } });
+  }
+});
+
+afterAll(async () => {
+  vi.restoreAllMocks();
+  await t?.app.close();
+});
+
+describe('Feed tarkibi (TC1, TC3, TC5)', () => {
+  it('TC1: yaroqli XML, har mahsulotda majburiy maydonlar; TC3: faqat faol mahsulotlar', async () => {
+    const { items, byId } = await feed();
+    const byNumber = (a: number, b: number) => a - b;
+    expect([...byId.keys()].sort(byNumber)).toEqual([ids.jpeg, ids.webp, ids.order].sort(byNumber));
+    for (const item of items) {
+      for (const field of ['g:id', 'g:title', 'g:description', 'g:availability', 'g:condition', 'g:price', 'g:link', 'g:image_link', 'g:brand']) expect(item[field]).toBeTruthy();
+    }
+    for (const key of ['draft', 'hidden', 'hiddenCategory', 'noImage', 'notReady']) expect(byId.has(ids[key])).toBe(false);
+  });
+
+  it('g:id = mahsulot ID (Pixel content_ids); havola, rasm, brend, kategoriya', async () => {
+    const { byId } = await feed();
+    const item = byId.get(ids.jpeg)!;
+    expect(item).toMatchObject({
+      'g:id': String(ids.jpeg),
+      'g:title': 'Paxta futbolka',
+      'g:condition': 'new',
+      'g:link': 'http://localhost:3000/uz/product/paxta-futbolka',
+      'g:brand': 'Nafis',
+      'g:product_type': 'Kiyim > Futbolkalar',
+    });
+    expect(item['g:image_link']).toMatch(/\/media\/2026\/12\/.+000000000001\/original\.jpg$/);
+    expect(item['g:additional_image_link']).toEqual([expect.stringMatching(/000000000002\/original\.png$/)]);
+    // WebP asl — OG JPEG; brend yo'q — do'kon nomi
+    expect(byId.get(ids.webp)!['g:image_link']).toMatch(/og\.jpg$/);
+    expect(byId.get(ids.webp)!['g:brand']).toBe('Nafis');
+  });
+
+  it('TC5: qoldiq 0 → «out of stock»; «Buyurtma asosida» → «available for order»; tavsif bo‘lmasa — qisqa tavsif yoki nom', async () => {
+    const { byId } = await feed();
+    expect(byId.get(ids.jpeg)!['g:availability']).toBe('in stock');
+    expect(byId.get(ids.webp)!['g:availability']).toBe('out of stock');
+    expect(byId.get(ids.order)!['g:availability']).toBe('available for order');
+    expect(byId.get(ids.webp)!['g:description']).toBe('Qisqa tavsif');
+    expect(byId.get(ids.order)!['g:description']).toBe('Buyurtmaga tikiladi');
+  });
+
+  it('tavsifda HTML va & → tozalangan, XML buzilmaydi', async () => {
+    const { res, byId } = await feed();
+    expect(byId.get(ids.jpeg)!['g:description']).toBe('Paxta & poliester qalin alert(1) mato');
+    expect(res.text).toContain('Paxta &amp; poliester qalin');
+    expect(res.text).not.toMatch(/<script|<b>/);
+  });
+});
+
+describe('Narx va chegirma saytdagi bilan bir xil (TC4)', () => {
+  it('aksiya boshlanishi → sale_price va sale_price_effective_date (+05:00); narx va mavjudlik saytdagi bilan', async () => {
+    const promotion = await t.prisma.promotion.create({
+      data: {
+        nameUz: 'Qishki aksiya',
+        type: 'PERCENT',
+        value: 20,
+        scope: 'PRODUCTS',
+        status: 'ACTIVE',
+        startsAt: new Date('2026-11-30T19:00:00Z'), // 1-dekabr 00:00 Toshkent
+        endsAt: new Date('2027-01-31T18:59:00Z'), // 31-yanvar 23:59 Toshkent
+        products: { create: [{ productId: ids.jpeg }] },
+      },
+    });
+    await t.app.get(PromotionEngine).recalculate([ids.jpeg]);
+    const site = (await request(t.server).get('/catalog/products/paxta-futbolka').expect(200)).body;
+    const item = (await feed()).byId.get(ids.jpeg)!;
+    expect(site.salePrice).not.toBeNull();
+    expect(item['g:price']).toBe(`${site.price} UZS`);
+    expect(item['g:sale_price']).toBe(`${site.salePrice} UZS`);
+    expect(item['g:sale_price_effective_date']).toBe('2026-12-01T00:00+05:00/2027-01-31T23:59+05:00');
+    expect(site.saleEndsAt).toBe('2027-01-31T18:59:00.000Z');
+    expect(site.availability.code).toBe('IN_STOCK');
+
+    // Aksiya tugadi → chegirma yo'q
+    await t.prisma.promotion.update({ where: { id: promotion.id }, data: { status: 'ENDED' } });
+    await t.app.get(PromotionEngine).recalculate([ids.jpeg]);
+    expect((await feed()).byId.get(ids.jpeg)!).not.toHaveProperty('g:sale_price');
+  });
+
+  it('ruscha feed: ruscha nom, tavsif va /ru/ havola (ruscha nom yo‘q — o‘zbekcha)', async () => {
+    const { byId } = await feed('ru');
+    expect(byId.get(ids.jpeg)).toMatchObject({ 'g:title': 'Хлопковая футболка', 'g:description': 'Хлопок', 'g:link': 'http://localhost:3000/ru/product/paxta-futbolka', 'g:product_type': 'Одежда > Футболки' });
+    expect(byId.get(ids.webp)!['g:title']).toBe('Polo futbolka');
+  });
+
+  it('ETag bilan qayta so‘rov → 304', async () => {
+    const service = t.app.get(MetaFeedService);
+    const cache = vi.spyOn(service, 'cacheSeconds', 'get').mockReturnValue(600);
+    const first = await request(t.server).get('/feeds/meta.xml').expect(200);
+    await request(t.server).get('/feeds/meta.xml').set('If-None-Match', first.headers.etag).expect(304);
+    cache.mockRestore();
+  });
+});
+
+describe('Admin: feedga tushmagan mahsulotlar va rollar', () => {
+  it('rasmsiz, rasmi tayyor emas va yashirin kategoriyadagi — sababi bilan ro‘yxatda', async () => {
+    const status = (await manager.get('/admin/feeds/meta').expect(200)).body;
+    expect(status).toMatchObject({ url: 'http://localhost:3000/feeds/meta.xml', published: 6, items: 3, excludedCount: 3, stale: false, error: null });
+    const reasons = Object.fromEntries((status.excluded as { id: number; reasons: { code: string }[] }[]).map((row) => [row.id, row.reasons.map((r) => r.code)]));
+    expect(reasons).toEqual({ [ids.noImage]: ['NO_IMAGE'], [ids.notReady]: ['IMAGE_NOT_READY'], [ids.hiddenCategory]: ['CATEGORY_HIDDEN'] });
+  });
+
+  it('tokensiz 401; Menejer va Administrator 200; noto‘g‘ri til — 400', async () => {
+    await request(t.server).get('/admin/feeds/meta').expect(401);
+    await admin.get('/admin/feeds/meta').expect(200);
+    expect((await request(t.server).get('/feeds/meta.xml').query({ lang: 'en' }).expect(400)).body.fields[0]).toEqual({ field: 'lang', message: 'Til: uz yoki ru' });
+  });
+});
+
+describe('Feed xato bersa — monitoring', () => {
+  it('eski nusxa beriladi (X-Feed-Stale), admin panelda ogohlantirish, Telegram guruhga xabar; tuzalgach — o‘chadi', async () => {
+    await admin.patch('/admin/settings/telegram').send({ chatId: GROUP }).expect(200);
+    await feed(); // kesh to'ldi
+    const findMany = vi.spyOn(t.prisma.product, 'findMany').mockRejectedValueOnce(new Error('connection terminated'));
+
+    const stale = await request(t.server).get('/feeds/meta.xml').expect(200);
+    expect(stale.headers['x-feed-stale']).toBe('1');
+    expect(XMLValidator.validate(stale.text)).toBe(true);
+    const alerts = (await manager.get('/admin/alerts').expect(200)).body as { code: string; message: string }[];
+    expect(alerts.find((alert) => alert.code === 'META_FEED_FAILED')?.message).toContain('connection terminated');
+    const message = await t.telegram.waitFor(GROUP, 5_000, (text) => text.includes('Meta katalog'));
+    expect(message?.text).toContain('connection terminated');
+    expect((await manager.get('/admin/feeds/meta').expect(200)).body.error).toBeNull(); // shu so'rovda qayta yasaldi va tuzaldi
+
+    expect((await manager.get('/admin/alerts').expect(200)).body.some((alert: { code: string }) => alert.code === 'META_FEED_FAILED')).toBe(false);
+    findMany.mockRestore();
+  });
+
+  it('hech qachon yasalmagan bo‘lsa — 503 (Meta keyinroq qayta oladi)', async () => {
+    const service = t.app.get(MetaFeedService);
+    (service as unknown as { cache: Map<string, unknown> }).cache.clear();
+    const findMany = vi.spyOn(t.prisma.product, 'findMany').mockRejectedValueOnce(new Error('db down'));
+    const res = await request(t.server).get('/feeds/meta.xml').expect(503);
+    expect(res.body).toMatchObject({ code: 'FEED_UNAVAILABLE' });
+    findMany.mockRestore();
+    await request(t.server).get('/feeds/meta.xml').expect(200);
+  });
+});

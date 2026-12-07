@@ -283,6 +283,15 @@ To'liq sxema va qoidalar — [docs/editor.md](../../docs/editor.md).
 - **To'lov va yetkazish:** mahsulotda alohida matn bo'lsa — o'sha (`source: "product"`), bo'sh yoki `null` bo'lsa — sozlamalardagi umumiy matn (`source: "default"`).
 - Chegaralar: 40 qavat ichma-ich, 50 000 element, HTML 1 000 000 belgi — oshsa 400 (maydon nomi bilan).
 
+## Meta katalog feed (META-04)
+
+Batafsil va Commerce Manager'ga ulash — [docs/meta-catalog.md](../../docs/meta-catalog.md).
+
+- `GET /feeds/meta.xml` (ochiq; `?lang=ru` — ruscha): nashr etilgan, ko'rinadigan va rasmli mahsulotlar — `g:id` (= mahsulot ID, Pixel `content_ids` bilan bir xil), nom, tavsif (oddiy matn), mavjudlik, narx, chegirmali narx va muddati (+05:00), havola, rasmlar, brend, kategoriya. Saytdagi narx va mavjudlik bilan bir xil.
+- Keshlanadi (`FEED_CACHE_SECONDS`, standart 10 daqiqa), `ETag` → 304. 5 000 mahsulot ~0,3 s.
+- `GET /admin/feeds/meta` (Administrator va Menejer): feeddagi va tushmagan mahsulotlar (rasmsiz, rasmi tayyor emas, yashirin kategoriya), oxirgi xato.
+- Yasab bo'lmasa — oxirgi tayyor nusxa (`X-Feed-Stale: 1`), admin panelda `META_FEED_FAILED` ogohlantirishi va Telegram guruhiga xabar.
+
 ## Qidiruv va takliflar (BE-15)
 
 Qoidalar — [docs/search.md](../../docs/search.md).
@@ -358,6 +367,7 @@ src/
   audit/             harakatlar jurnali: yozish (AuditService), ko'rish, filtr, Excel
   categories/        2 darajali kategoriyalar: admin daraxti va sayt menyusi
   products/          mahsulotlar: admin (CRUD, nusxa, ommaviy, Excel) va sayt katalogi
+  feeds/             Meta katalog feed /feeds/meta.xml (docs/meta-catalog.md)
   search/            sayt qidiruvi: natijalar, takliflar, mashhur so'rovlar (docs/search.md)
   analytics/         dashboard, sayt statistikasi (ko'rish, reklama bilan kirish), reklama havolalari (docs/analytics.md)
   editor/            muharrir matni: XSS tozalash, HTML import, shablonlar va umumiy bloklar (docs/editor.md)
