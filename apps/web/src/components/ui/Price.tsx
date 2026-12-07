@@ -9,8 +9,8 @@ interface PriceProps {
   price: number;
   /** Chegirmali narx; bo'lsa — qizil, asl narx chizilgan holda yonida */
   salePrice?: number | null;
-  /** `lg` — detail sahifa (28/36), `md` — kartochka (16 px) */
-  size?: 'lg' | 'md';
+  /** `lg` — detail sahifa (28/36), `md` — 16 px, `card` — mahsulot kartochkasi (mobil 16 px, desktop 18 px) */
+  size?: 'lg' | 'md' | 'card';
   className?: string;
 }
 
@@ -25,6 +25,7 @@ export function Price({ locale, price, salePrice, size = 'md', className }: Pric
         className={cn(
           'font-display font-extrabold whitespace-nowrap',
           size === 'lg' ? 'text-price' : 'text-base',
+          size === 'card' && 'md:text-lg',
           onSale ? 'text-sale' : 'text-ink',
         )}
       >
@@ -33,7 +34,13 @@ export function Price({ locale, price, salePrice, size = 'md', className }: Pric
         {formatPrice(current, locale)}
       </span>
       {onSale && (
-        <s className={cn('whitespace-nowrap text-muted', size === 'lg' ? 'text-base' : 'text-xs')}>
+        <s
+          className={cn(
+            'whitespace-nowrap text-muted',
+            size === 'lg' ? 'text-base' : 'text-xs',
+            size === 'card' && 'md:text-[13px]',
+          )}
+        >
           <span className="sr-only">{t('price.old')} </span>
           {formatNumber(price)}
         </s>

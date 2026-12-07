@@ -147,3 +147,39 @@ export const TiktokIcon = (props: IconProps) => (
     <path d="M14 3a5 5 0 0 0 5 5" />
   </Svg>
 );
+
+/** Aksiya taymeri */
+export const ClockIcon = (props: IconProps) => (
+  <Svg strokeWidth={2} strokeLinecap="round" {...props}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </Svg>
+);
+
+/** Yetkazib berish (afzalliklar) */
+export const TruckIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.7} strokeLinejoin="round" {...props}>
+    <path d="M3 6h11v10H3z" />
+    <path d="M14 9h4l3 3v4h-7" />
+    <circle cx="7" cy="17" r="2" />
+    <circle cx="17" cy="17" r="2" />
+  </Svg>
+);
+
+/** Qalqon va belgi — «Koʻrib, keyin toʻlaysiz» */
+export const ShieldCheckIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.7} strokeLinejoin="round" {...props}>
+    <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z" />
+    <path d="M9 12l2 2 4-4" />
+  </Svg>
+);
+
+/** Ikonkasi yuklanmagan kategoriya uchun umumiy belgi */
+export const CategoryIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.6} strokeLinejoin="round" {...props}>
+    <rect x="4" y="4" width="7" height="7" rx="1.5" />
+    <rect x="13" y="4" width="7" height="7" rx="1.5" />
+    <rect x="4" y="13" width="7" height="7" rx="1.5" />
+    <rect x="13" y="13" width="7" height="7" rx="1.5" />
+  </Svg>
+);

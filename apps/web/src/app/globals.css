@@ -117,6 +117,14 @@
   }
 }
 
+/* Gorizontal suriladigan qatorlar (banner, kategoriyalar, mahsulotlar): barmoq bilan suriladi, chiziq ko'rinmaydi */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;

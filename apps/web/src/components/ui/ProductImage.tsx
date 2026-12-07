@@ -10,7 +10,7 @@ interface ProductImageProps {
   alt: string;
   /** `next/image` uchun: qaysi kenglikda ko'rinadi */
   sizes?: string;
-  /** Birinchi ekrandagi rasm (LCP) — lazy emas */
+  /** Birinchi ekrandagi rasm (LCP): lazy emas, yuqori ustuvorlik bilan oldindan yuklanadi */
   priority?: boolean;
   className?: string;
   dimmed?: boolean;
@@ -39,6 +39,8 @@ export function ProductImage({
           fill
           sizes={sizes}
           priority={priority}
+          // Next 16 `priority` faqat lazy'ni olib tashlaydi va preload qiladi — ustuvorlikni alohida beramiz
+          fetchPriority={priority ? 'high' : undefined}
           className={cn('object-cover', dimmed && 'opacity-60')}
         />
       ) : (
