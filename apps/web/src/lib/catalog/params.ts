@@ -2,9 +2,9 @@ import type { CatalogQuery, CatalogSort } from '@/lib/api/types';
 
 /**
  * Katalog filtrlari URL'da (TC7: havolani boshqa telefonda ochsa — xuddi shu natija). Kalit nomlari API
- * bilan bir xil (`/catalog?sort=new` — FE-03 bilan kelishuv), lekin sahifa `searchParams` API ga hech qachon
- * to'g'ridan-to'g'ri uzatilmaydi: faqat shu yerda tanilgan kalitlar o'qiladi (utm va boshqalar tashlanadi),
- * qiymatlar tekshiriladi va API ga `catalogApiQuery` orqali boradi.
+ * bilan bir xil (bosh sahifa «Barchasi»: `/catalog?isNew=1&sort=new`, `/catalog?isHit=1`), lekin sahifa
+ * `searchParams` API ga hech qachon to'g'ridan-to'g'ri uzatilmaydi: faqat shu yerda tanilgan kalitlar o'qiladi
+ * (utm va boshqalar tashlanadi), qiymatlar tekshiriladi va API ga `catalogApiQuery` orqali boradi.
  */
 
 /** Bir sahifada (va har «Yana yuklash» da) shuncha mahsulot: «28 tadan 12 tasi» */

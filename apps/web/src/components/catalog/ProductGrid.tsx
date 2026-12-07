@@ -10,7 +10,13 @@ import type { CatalogQuery, ProductCardData } from '@/lib/api/types';
 import { cn } from '@/lib/cn';
 import { browserFetchList } from '@/lib/catalog/browser';
 import { appendUnique, loadCatalogSlice } from '@/lib/catalog/load';
-import { CATALOG_PAGE_SIZE, catalogHref, parseCatalogParams, type CatalogFilters } from '@/lib/catalog/params';
+import {
+  CATALOG_PAGE_SIZE,
+  catalogHref,
+  catalogSearch,
+  parseCatalogParams,
+  type CatalogFilters,
+} from '@/lib/catalog/params';
 import { formatNumber } from '@/lib/format';
 import { nextExpiry } from '@/lib/sale';
 import { useCatalog } from './CatalogContext';
@@ -51,6 +57,20 @@ const isPlainClick = (event: {
   altKey: boolean;
 }) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
+/**
+ * Joriy tarix yozuvidagi bizning kalitlar (masalan filtr oynasi belgisi), Next'ning ichki kalitlarisiz: ular
+ * bo'lmasa Next yozuvni o'zi to'ldiradi va yangi URL'ni biladi (`__NA` bilan esa routerni chetlab o'tadi).
+ */
+function customHistoryState(): Record<string, unknown> {
+  const {
+    __NA: _na,
+    _N: _pages,
+    __PRIVATE_NEXTJS_INTERNALS_TREE: _tree,
+    ...custom
+  } = (window.history.state ?? {}) as Record<string, unknown>;
+  return custom;
+}
+
 function readSavedScroll(): number | null {
   const value = (window.history.state as Record<string, unknown> | null)?.[SCROLL_HISTORY_KEY];
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -87,6 +107,13 @@ export function ProductGrid({
   /** Sahifadagi havola bosilgan sari oshadi: javob kelguncha boshqa sahifaga o'tilgan bo'lishi mumkin */
   const linkClicks = useRef(0);
   const inFlight = useRef<AbortController | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
+  /**
+   * «Yana yuklash» / «Qayta urinish» klaviatura bilan bosilgan: tugma yo'qolsa (oxirgi sahifa, xato, qayta
+   * urinish o'tdi) fokus `<body>` ga tushmasin — `index` — birinchi yangi kartochka
+   */
+  const focusAfterLoad = useRef<{ index: number } | null>(null);
 
   /**
    * `fromPage` dan keyingi `count` sahifa (holat faqat javobdan keyin o'zgaradi). Javob kelguncha foydalanuvchi
@@ -122,8 +149,9 @@ export function ProductGrid({
         setPages(loaded);
         if (slice.items.length === 0) setExhausted(true);
         setLoad({ status: 'idle' });
-        // `null` — Next tarix holatini o'zi to'ldiradi va yangi URL'ni biladi (router.refresh shu sahifani oladi)
-        window.history.replaceState(null, '', catalogHref(path, filters, loaded));
+        // Next yangi URL'ni biladi (router.refresh shu sahifani oladi); javob filtr oynasi ochiq turganda kelsa —
+        // oynaning tarix belgisi saqlanadi (× / «Orqaga» bitta bosishda yopadi)
+        window.history.replaceState(customHistoryState(), '', catalogHref(path, filters, loaded));
         return 'done';
       } catch {
         if (stale()) {
@@ -155,9 +183,37 @@ export function ProductGrid({
 
   const loadMore = () => {
     if (busy.current) return;
+    const focused = document.activeElement;
+    focusAfterLoad.current =
+      focused && controlsRef.current?.contains(focused) ? { index: listRef.current?.children.length ?? 0 } : null;
     setLoad({ status: 'loading' });
     void fetchPages(pages, 1);
   };
+
+  // Javobdan keyin: bosilgan tugma yo'qolgan bo'lsa — xatoda «Qayta urinish», ro'yxat davom etsa «Yana yuklash»,
+  // tugagan bo'lsa birinchi yangi kartochka (yo'q bo'lsa — «N tadan M tasi»). Fokus boshqa joyda — tegilmaydi
+  useEffect(() => {
+    const request = focusAfterLoad.current;
+    if (!request || load.status === 'loading') return;
+    focusAfterLoad.current = null;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const control = controlsRef.current?.querySelector<HTMLElement>('button');
+    const card = listRef.current?.children[request.index]?.querySelector<HTMLElement>('a[href]');
+    (control ?? card ?? controlsRef.current?.querySelector<HTMLElement>('[data-shown]'))?.focus();
+  }, [load, items]);
+
+  // Filtr oynasi «Yana yuklash» javobidan keyin yopilsa, tarix oyna ochilishidan oldingi yozuvga (`page`siz)
+  // qaytadi, ro'yxat esa joyida — URL'dagi `page` yuklanganiga tenglashtiriladi (yangilash o'sha ro'yxatni beradi)
+  useEffect(() => {
+    const onPopState = () => {
+      if (window.location.pathname !== path) return;
+      const current = parseCatalogParams(new URLSearchParams(window.location.search));
+      if (current.page >= pages || catalogSearch(current.filters) !== catalogSearch(filters)) return;
+      window.history.replaceState(customHistoryState(), '', catalogHref(path, filters, pages));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [path, filters, pages]);
 
   // «Orqaga» qaytilganda: yetishmagan sahifalar va scroll joyi. Faqat birinchi chizilganda — ro'yxat (filtr,
   // server yangilanishi) o'zgarsa komponent kalit bilan qayta yaratiladi
@@ -204,6 +260,7 @@ export function ProductGrid({
   return (
     <div className="flex flex-col">
       <ul
+        ref={listRef}
         onClickCapture={rememberScroll}
         className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 md:grid-cols-[repeat(auto-fill,minmax(230px,1fr))] md:gap-x-5 md:gap-y-7"
       >
@@ -219,8 +276,8 @@ export function ProductGrid({
         ))}
       </ul>
 
-      <div className="mt-7 flex flex-col items-center gap-2.5 md:mt-8">
-        <p aria-live="polite" className="text-caption text-muted md:text-sm">
+      <div ref={controlsRef} className="mt-7 flex flex-col items-center gap-2.5 md:mt-8">
+        <p data-shown tabIndex={-1} aria-live="polite" className="text-caption text-muted outline-none md:text-sm">
           {t('catalog.shown', { total: formatNumber(total), shown: formatNumber(shown) })}
         </p>
         <div aria-hidden="true" className="h-1 w-full overflow-hidden rounded-sm bg-line-soft md:w-60">

@@ -76,13 +76,13 @@ tartibni o'zgartirsa yoki blokni yashirsa — saytda ham shunday), oxirida doim 
 `/site/home` ishlamasa — standart tartib (`BANNERS, PROMOTIONS, CATEGORIES, NEW_PRODUCTS, HIT_PRODUCTS`), bannerlarsiz.
 Blok sarlavhasi admin bergan nom, bo'sh bo'lsa — lug'atdagi nom.
 
-| Blok           | Ma'lumot                                                                                           | «Barchasi»              |
-| -------------- | -------------------------------------------------------------------------------------------------- | ----------------------- |
-| `BANNERS`      | `/site/home` → `banners` (muddati o'tganini API chiqarmaydi); bo'sh bo'lsa blok va joyi yo'q       | —                       |
-| `PROMOTIONS`   | `/catalog/promotions` (`showOnHome`, `endsAt > hozir`), eng tez tugaydigan 3 tasining mahsulotlari | `/promotions`           |
-| `CATEGORIES`   | `/catalog/categories` → yuqori daraja, `showOnHome`                                                | `/catalog`              |
-| `NEW_PRODUCTS` | `/catalog/products?isNew=true&sort=new&pageSize=8`                                                 | `/catalog?sort=new`     |
-| `HIT_PRODUCTS` | `/catalog/products?isHit=true&sort=popular&pageSize=8`                                             | `/catalog?sort=popular` |
+| Blok           | Ma'lumot                                                                                           | «Barchasi»                  |
+| -------------- | -------------------------------------------------------------------------------------------------- | --------------------------- |
+| `BANNERS`      | `/site/home` → `banners` (muddati o'tganini API chiqarmaydi); bo'sh bo'lsa blok va joyi yo'q       | —                           |
+| `PROMOTIONS`   | `/catalog/promotions` (`showOnHome`, `endsAt > hozir`), eng tez tugaydigan 3 tasining mahsulotlari | `/promotions`               |
+| `CATEGORIES`   | `/catalog/categories` → yuqori daraja, `showOnHome`                                                | `/catalog`                  |
+| `NEW_PRODUCTS` | `/catalog/products?isNew=true&sort=new&pageSize=8`                                                 | `/catalog?isNew=1&sort=new` |
+| `HIT_PRODUCTS` | `/catalog/products?isHit=true&sort=popular&pageSize=8`                                             | `/catalog?isHit=1`          |
 
 - **Katalog bilan kelishuv (FE-04):** `/catalog?sort=` qiymatlari API dagi bilan bir xil (`popular | cheap | expensive |
 new | discount`) — katalog sahifasi ularni API ga o'zgartirmasdan uzatadi. API sxemasi qat'iy: sahifa

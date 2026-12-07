@@ -680,8 +680,8 @@ describe('Kategoriyalar, yangi va xit bloklari', () => {
     const link = (title: string) => screen.getByRole('link', { name: new RegExp(`\\(${title}\\)$`) });
     expect(link('Kategoriyalar')).toHaveAttribute('href', '/uz/catalog');
     expect(link('Aksiyalar')).toHaveAttribute('href', '/uz/promotions');
-    expect(link('Yangi')).toHaveAttribute('href', '/uz/catalog?sort=new');
-    expect(link('Xit')).toHaveAttribute('href', '/uz/catalog?sort=popular');
+    expect(link('Yangi')).toHaveAttribute('href', '/uz/catalog?isNew=1&sort=new');
+    expect(link('Xit')).toHaveAttribute('href', '/uz/catalog?isHit=1');
     // Mobil — qisqa, desktop — to'liq matn; ekran o'quvchiga bo'lim nomi bilan
     expect(link('Kategoriyalar')).toHaveTextContent('BarchasiBarcha kategoriyalar (Kategoriyalar)');
     expect(link('Aksiyalar')).toHaveTextContent('BarchasiBarcha aksiyalar (Aksiyalar)');
@@ -704,8 +704,8 @@ describe('Kategoriyalar, yangi va xit bloklari', () => {
     expect(link('Категории')).toHaveTextContent('ВсеВсе категории (Категории)');
     expect(link('Акции')).toHaveAttribute('href', '/ru/promotions');
     expect(link('Акции')).toHaveTextContent('Все акцииВсе акции (Акции)');
-    expect(link('Новинки')).toHaveAttribute('href', '/ru/catalog?sort=new');
-    expect(link('Хиты продаж')).toHaveAttribute('href', '/ru/catalog?sort=popular');
+    expect(link('Новинки')).toHaveAttribute('href', '/ru/catalog?isNew=1&sort=new');
+    expect(link('Хиты продаж')).toHaveAttribute('href', '/ru/catalog?isHit=1');
     expect(link('Хиты продаж')).toHaveTextContent('ВсеСмотреть все (Хиты продаж)');
   });
 });

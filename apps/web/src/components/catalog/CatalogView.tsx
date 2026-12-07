@@ -21,7 +21,7 @@ import { FilterAside } from './FilterAside';
 import { FilterSheet } from './FilterSheet';
 import { ProductGrid } from './ProductGrid';
 import { SortSelect } from './SortSelect';
-import type { CatalogTypeOption, CatalogTypes } from './types';
+import { typeOptionsForPrice, type CatalogTypeOption, type CatalogTypes } from './types';
 
 const categoryPath = (locale: Locale, slug: string) => localePath(locale, `/catalog/${slug}`);
 
@@ -112,7 +112,8 @@ export async function CatalogView({ locale, category, searchParams }: CatalogVie
         }),
   ]);
 
-  const types = buildTypes(locale, category, isChild ? siblings : slice.facets?.categories, menu);
+  const built = buildTypes(locale, category, isChild ? siblings : slice.facets?.categories, menu);
+  const types: CatalogTypes = { ...built, options: typeOptionsForPrice(built.options, filters) };
   const price = slice.facets?.price;
   const priceBounds = price && price.max > 0 ? { min: price.min, max: price.max } : null;
   const renderedAt = Date.now();

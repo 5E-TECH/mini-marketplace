@@ -18,7 +18,7 @@ import {
 import { useCatalog } from './CatalogContext';
 import { SwitchRow, TypeChips } from './FilterControls';
 import { PriceRange } from './PriceRange';
-import type { CatalogTypes, PriceBounds } from './types';
+import { typeOptionsForPrice, type CatalogTypes, type PriceBounds } from './types';
 import { useBodyScrollLock } from './useBodyScrollLock';
 
 const DESKTOP_QUERY = '(min-width: 900px)';
@@ -237,7 +237,7 @@ export function FilterSheet({ types, priceBounds, total, className }: FilterShee
                     {t('catalog.types')}
                   </h3>
                   <TypeChips
-                    options={types.options}
+                    options={typeOptionsForPrice(types.options, draftFilters)}
                     selected={draft.type}
                     onSelect={(type) => setDraft((current) => ({ ...current, type }))}
                   />
@@ -282,7 +282,8 @@ export function FilterSheet({ types, priceBounds, total, className }: FilterShee
               <button
                 type="button"
                 onClick={submit}
-                className="h-[52px] truncate rounded-btn bg-brand px-3 text-[15px] font-semibold text-white hover:bg-ink"
+                // Tor ekranda (360 px, uz) matn 2 qatorga o'tadi — kesilmaydi
+                className="h-[52px] rounded-btn bg-brand px-3 text-[15px] leading-[18px] font-semibold text-balance text-white hover:bg-ink"
               >
                 <span aria-live="polite">{showButtonLabel(count, locale, t)}</span>
               </button>

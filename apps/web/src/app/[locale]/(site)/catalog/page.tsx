@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 /**
- * Butun katalog (FE-04): `/uz/catalog`, `/uz/catalog?sort=new` (bosh sahifadagi «Barchasi»).
+ * Butun katalog (FE-04): `/uz/catalog`, `/uz/catalog?isNew=1&sort=new` (bosh sahifadagi «Barchasi»).
  * Kategoriya sahifasi — `catalog/[slug]`. Filtrlar URL'da (`lib/catalog/params.ts`).
  * Mahsulotlar oqimda keladi (`Suspense`), o'rnida skeleton (SiteStates «Yuklanish»).
  */

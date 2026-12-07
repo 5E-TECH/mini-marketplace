@@ -69,7 +69,7 @@ export function TypeChipsRow({
   return (
     <nav aria-label={t('catalog.types')} className={className}>
       {/* py-1: chiplarning 44 px bosish maydoni qirqilmaydi; oxiridagi ::after — so'nggi chipdan keyin 16 px */}
-      <ul className="-my-1 flex snap-x scroll-pl-4 gap-2 overflow-x-auto py-1 pl-4 scrollbar-none after:w-2 after:shrink-0 after:content-['']">
+      <ul className="relative -my-1 flex snap-x scroll-pl-4 gap-2 overflow-x-auto py-1 pl-4 scrollbar-none after:w-2 after:shrink-0 after:content-['']">
         <li className="flex">
           <Link
             href={catalogHref(types.all.path, filters)}

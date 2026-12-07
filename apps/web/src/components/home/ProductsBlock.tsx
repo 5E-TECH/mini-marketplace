@@ -3,6 +3,7 @@ import { getT } from '@/i18n';
 import { localePath, type Locale } from '@/i18n/config';
 import { getProducts } from '@/lib/api/catalog';
 import type { CatalogQuery } from '@/lib/api/types';
+import { catalogHref, type CatalogFilters } from '@/lib/catalog/params';
 import { cn } from '@/lib/cn';
 import { nextExpiry } from '@/lib/sale';
 import { RefreshOnExpiry } from './RefreshOnExpiry';
@@ -11,13 +12,24 @@ import { SectionHeader } from './SectionHeader';
 export type ProductsBlockType = 'NEW_PRODUCTS' | 'HIT_PRODUCTS';
 
 /**
- * Blok so'rovi va «Barchasi» manzili. `sort` qiymati API dagi bilan bir xil — katalog sahifasi (FE-04)
- * `/catalog?sort=new|popular` ni to'g'ridan-to'g'ri API ga uzatadi.
+ * Blok so'rovi va «Barchasi» manzili: katalogda (FE-04) xuddi shu mahsulotlar — `/catalog?isNew=1&sort=new`,
+ * `/catalog?isHit=1` (filtr chip bilan ko'rinadi, olib tashlansa — butun katalog).
  */
 const BLOCKS = {
-  NEW_PRODUCTS: { id: 'home-new', query: { isNew: true, sort: 'new', pageSize: 8 } },
-  HIT_PRODUCTS: { id: 'home-hit', query: { isHit: true, sort: 'popular', pageSize: 8 } },
-} as const satisfies Record<ProductsBlockType, { id: string; query: CatalogQuery & { sort: string } }>;
+  NEW_PRODUCTS: {
+    id: 'home-new',
+    query: { isNew: true, sort: 'new', pageSize: 8 },
+    all: { isNew: true, sort: 'new' },
+  },
+  HIT_PRODUCTS: {
+    id: 'home-hit',
+    query: { isHit: true, sort: 'popular', pageSize: 8 },
+    all: { isHit: true, sort: 'popular' },
+  },
+} as const satisfies Record<
+  ProductsBlockType,
+  { id: string; query: CatalogQuery & { sort: string }; all: CatalogFilters }
+>;
 
 /** Mobil — 156 px kartochkalar qatori, desktop — 3–4 ustun (≤ 290 px) */
 const SIZES = '(min-width: 1200px) 290px, (min-width: 900px) 33vw, 156px';
@@ -40,7 +52,7 @@ export async function ProductsBlock({
   title: string;
   eager?: boolean;
 }) {
-  const { id, query } = BLOCKS[type];
+  const { id, query, all } = BLOCKS[type];
   const list = await getProducts(locale, query).catch((error: unknown) => {
     console.error(`[home] ${type}:`, error);
     return null;
@@ -54,7 +66,7 @@ export async function ProductsBlock({
       <SectionHeader
         id={id}
         title={title}
-        href={localePath(locale, `/catalog?sort=${query.sort}`)}
+        href={catalogHref(localePath(locale, '/catalog'), all)}
         mobileLabel={t('home.all')}
         desktopLabel={t('menu.all')}
         className="px-4 md:px-0"

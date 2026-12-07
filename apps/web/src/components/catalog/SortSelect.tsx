@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, type ChangeEvent } from 'react';
 import { ChevronDownIcon } from '@/components/icons';
 import { useT } from '@/i18n/provider';
 import type { CatalogSort } from '@/lib/api/types';
@@ -26,44 +26,53 @@ export function SortSelect({ variant, options = CATALOG_SORT_OPTIONS, className 
   const id = useId();
   const { filters, apply } = useCatalog();
   const list = options.includes(filters.sort) ? options : [...options, filters.sort];
+  const choices = list.map((sort) => (
+    <option key={sort} value={sort}>
+      {t(`catalog.sorts.${sort}`)}
+    </option>
+  ));
+  const onChange = (event: ChangeEvent<HTMLSelectElement>) =>
+    apply({ ...filters, sort: event.target.value as CatalogSort });
 
-  const select = (
-    <span className={cn('relative flex', variant === 'button' && 'h-full w-full')}>
-      <select
-        id={id}
-        value={filters.sort}
-        aria-label={variant === 'button' ? t('catalog.sort') : undefined}
-        onChange={(event) => apply({ ...filters, sort: event.target.value as CatalogSort })}
-        className={cn(
-          'w-full cursor-pointer appearance-none border border-field bg-white font-semibold text-ink',
-          variant === 'button'
-            ? 'h-11 rounded-btn-sm pr-9 pl-4 text-center text-sm [text-align-last:center]'
-            : 'h-10 rounded-[10px] pr-8 pl-2.5 text-sm',
-        )}
-      >
-        {list.map((sort) => (
-          <option key={sort} value={sort}>
-            {t(`catalog.sorts.${sort}`)}
-          </option>
-        ))}
-      </select>
-      <ChevronDownIcon
-        size={16}
-        className={cn(
-          'pointer-events-none absolute top-1/2 -translate-y-1/2',
-          variant === 'button' ? 'right-3.5' : 'right-2.5',
-        )}
-      />
-    </span>
-  );
-
-  if (variant === 'button') return <div className={className}>{select}</div>;
+  if (variant === 'button') {
+    // Yarim kenglikdagi tugma: tanlangan nom alohida yozuvda (360 px da ham kesilmaydi — sig'masa 2 qatorga
+    // o'tadi), ustida shaffof `<select>` — bosilsa tizim ro'yxati. 16 px — iOS fokusda sahifani kattalashtirmaydi
+    return (
+      <div className={className}>
+        <span className="relative flex h-11 w-full items-center justify-center gap-1.5 rounded-btn-sm border border-field bg-white px-2.5 text-ink has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-offset-2 has-[select:focus-visible]:outline-brand">
+          <span aria-hidden="true" className="min-w-0 text-center text-sm leading-4 font-semibold">
+            {t(`catalog.sorts.${filters.sort}`)}
+          </span>
+          <ChevronDownIcon size={16} className="shrink-0" />
+          <select
+            id={id}
+            value={filters.sort}
+            aria-label={t('catalog.sort')}
+            onChange={onChange}
+            className="absolute inset-0 cursor-pointer appearance-none rounded-btn-sm text-base opacity-0"
+          >
+            {choices}
+          </select>
+        </span>
+      </div>
+    );
+  }
   return (
     <div className={cn('flex items-center gap-2', className)}>
       <label htmlFor={id} className="text-sm text-muted">
         {t('catalog.sort')}
       </label>
-      {select}
+      <span className="relative flex">
+        <select
+          id={id}
+          value={filters.sort}
+          onChange={onChange}
+          className="h-10 w-full cursor-pointer appearance-none rounded-[10px] border border-field bg-white pr-8 pl-2.5 text-sm font-semibold text-ink"
+        >
+          {choices}
+        </select>
+        <ChevronDownIcon size={16} className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2" />
+      </span>
     </div>
   );
 }

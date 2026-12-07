@@ -386,6 +386,22 @@ describe('katalog sahifalari', () => {
     expect(screen.getAllByRole('button', { name: /150–300 ming soʻm/ }).length).toBeGreaterThan(0);
   });
 
+  it("«Turi» soni narx tanlanganda ko'rsatilmaydi (API facets narxsiz hisoblaydi — BE-05)", async () => {
+    const typeTexts = () =>
+      [
+        ...screen.getAllByRole('link', { name: /^Koʻylaklar/ }),
+        ...screen.queryAllByRole('button', { name: /^Koʻylaklar/, hidden: true }),
+      ].map((item) => item.textContent);
+    const view = await renderPage(page('kiyim'));
+    expect(typeTexts()).toContain('Koʻylaklar4');
+    view.unmount();
+
+    // 200 000 dan: ko'ylaklar (160–190 ming) yo'q, API esa baribir «4» beradi — bo'sh sahifaga olib borardi
+    await renderPage(page('kiyim', { priceFrom: '200000' }));
+    expect(typeTexts().length).toBeGreaterThan(1);
+    expect(typeTexts().every((text) => text === 'Koʻylaklar')).toBe(true);
+  });
+
   it("C: URL'da «dan» > «gacha» — sahifa ochiladi, API ga to'g'ri tartibda boradi", async () => {
     await renderPage(page('kiyim', { priceFrom: '300000', priceTo: '150000' }));
     expect(productRequests().every((params) => params.get('priceFrom') === '150000')).toBe(true);
@@ -432,7 +448,7 @@ describe('ProductGrid — «Yana yuklash» (TC5)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yana yuklash' }));
     await waitFor(() => expect(cards()).toHaveLength(24));
     expect(plain(screen.getByText(/tadan/).textContent)).toBe('28 tadan 24 tasi koʻrsatildi');
-    expect(replaceState).toHaveBeenLastCalledWith(null, '', `${PATH}?page=2`);
+    expect(replaceState).toHaveBeenLastCalledWith({}, '', `${PATH}?page=2`);
 
     fireEvent.click(screen.getByRole('button', { name: 'Yana yuklash' }));
     await waitFor(() => expect(cards()).toHaveLength(28));
@@ -443,6 +459,30 @@ describe('ProductGrid — «Yana yuklash» (TC5)', () => {
     // Tugagan — belgi bilan
     expect(within(card(27)).getByText('Tugagan')).toBeInTheDocument();
     replaceState.mockRestore();
+  });
+
+  it('javob filtr oynasi ochiq turganda kelsa — oynaning tarix belgisi saqlanadi, Next kalitlari olinmaydi', async () => {
+    await renderGrid();
+    let release: () => void = () => {};
+    productGate = new Promise((resolve) => {
+      release = resolve;
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Yana yuklash' }));
+    // Oyna ochildi (shu URL, yangi yozuv belgisi bilan); Next ichki kalitlari ham yozuvda
+    window.history.pushState({ __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: 'tree', [SHEET_HISTORY_KEY]: 'ochiq' }, '');
+    await act(async () => release());
+    await waitFor(() => expect(cards()).toHaveLength(24));
+    expect(window.location.search).toBe('?page=2');
+    expect(window.history.state).toEqual({ [SHEET_HISTORY_KEY]: 'ochiq' });
+
+    // Oyna yopildi (× → history.back): oldingi yozuv `page`siz — URL yuklangan ro'yxatga tenglashtiriladi
+    const popped = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+    await act(async () => {
+      window.history.back();
+      await popped;
+    });
+    expect(window.location.search).toBe('?page=2');
+    expect(cards()).toHaveLength(24);
   });
 
   it('C: tarmoq uzilsa — xabar va «Qayta urinish», yuklanganlar joyida qoladi', async () => {
@@ -456,6 +496,37 @@ describe('ProductGrid — «Yana yuklash» (TC5)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Qayta urinish' }));
     await waitFor(() => expect(cards()).toHaveLength(24));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it("klaviatura: tugma yo'qolsa fokus <body> ga tushmaydi (xato — «Qayta urinish», oxiri — yangi kartochka)", async () => {
+    await renderGrid();
+    const loadMore = () => screen.getByRole('button', { name: 'Yana yuklash' });
+    networkDown = true;
+    loadMore().focus();
+    fireEvent.click(loadMore());
+    await screen.findByRole('alert');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Qayta urinish' }));
+
+    networkDown = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Qayta urinish' }));
+    await waitFor(() => expect(cards()).toHaveLength(24));
+    expect(document.activeElement).toBe(loadMore());
+
+    // Oxirgi sahifa: tugma yo'qoladi — fokus birinchi yangi kartochkada (25-chi)
+    fireEvent.click(loadMore());
+    await waitFor(() => expect(cards()).toHaveLength(28));
+    expect(document.activeElement).toBe(within(card(24)).getByRole('link'));
+  });
+
+  it("sichqoncha bilan bosilganda (fokus tugmada emas) — fokus ko'chirilmaydi", async () => {
+    await renderGrid({ pages: 2 });
+    const search = document.createElement('input');
+    document.body.append(search);
+    search.focus();
+    fireEvent.click(screen.getByRole('button', { name: 'Yana yuklash' }));
+    await waitFor(() => expect(cards()).toHaveLength(28));
+    expect(document.activeElement).toBe(search);
+    search.remove();
   });
 
   it("C: internet yo'q (offline) — «Internet aloqasi yoʻq»", async () => {
@@ -756,6 +827,17 @@ describe('FilterSheet — mobil filtr oynasi', () => {
     expect(productRequests().at(-1)?.get('priceTo')).toBe('500000');
     fireEvent.click(sheetButton());
     expect(navigation.replace).toHaveBeenCalledWith(`${PATH}?priceFrom=100000&priceTo=500000`, { scroll: true });
+  });
+
+  it('oynada narx kiritilsa turlar soni yashiriladi (API facets narxsiz — BE-05)', () => {
+    renderWith(<FilterSheet types={TYPES_PROP} priceBounds={null} total={28} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Filtr' }));
+    const chip = () => within(dialog()).getByRole('button', { name: /^Futbolkalar/, hidden: true });
+    expect(chip().textContent).toBe('Futbolkalar5');
+    const from = within(dialog()).getByLabelText('Narx, dan');
+    fireEvent.focus(from);
+    fireEvent.change(from, { target: { value: '200000' } });
+    expect(chip().textContent).toBe('Futbolkalar');
   });
 
   it("S2: telefonning «Orqaga» tugmasi — oyna yopiladi, sahifa o'zgarmaydi", async () => {

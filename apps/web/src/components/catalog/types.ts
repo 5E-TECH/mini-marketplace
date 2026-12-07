@@ -25,3 +25,16 @@ export interface PriceBounds {
   min: number;
   max: number;
 }
+
+/**
+ * API `facets.categories` turlar sonini narx filtrisiz hisoblaydi (BE-05: `catalog.service.ts` dagi groupBy
+ * `where` ida narx yo'q). Narx tanlanganda son natijaga mos kelmaydi («Koʻylaklar 4» → bo'sh sahifa), shuning
+ * uchun API tuzatilguncha bu holatda son ko'rsatilmaydi.
+ */
+export function typeOptionsForPrice(
+  options: CatalogTypeOption[],
+  price: { priceFrom?: number; priceTo?: number },
+): CatalogTypeOption[] {
+  if (price.priceFrom === undefined && price.priceTo === undefined) return options;
+  return options.map((option) => (option.count === null ? option : { ...option, count: null }));
+}
