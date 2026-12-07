@@ -17,7 +17,13 @@ export function FieldsDemo() {
   return (
     <div className="grid gap-6 md:grid-cols-3">
       <TextField label={t('uiKit.fieldDefault')} placeholder={t('form.namePlaceholder')} autoComplete="off" />
-      <TextField label={t('uiKit.fieldFocus')} value={name} onChange={(event) => setName(event.target.value)} />
+      {/* Maketdagidek doim fokus ko'rinishida (2 px to'q yashil chegara) — solishtirish uchun */}
+      <TextField
+        label={t('uiKit.fieldFocus')}
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        className="[&>input]:border-brand [&>input]:ring-1 [&>input]:ring-brand [&>input]:ring-inset"
+      />
       <PhoneField
         label={t('uiKit.fieldError')}
         value={phone}

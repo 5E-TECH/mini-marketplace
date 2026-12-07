@@ -39,8 +39,13 @@ describe('Price', () => {
   it('chegirmada — yangi narx qizil, eski narx chizilgan', () => {
     const { container } = render(<Price locale="ru" price={239_000} salePrice={189_000} />);
     const current = container.querySelector('.text-sale');
-    expect(plain(current?.textContent ?? null)).toBe('189 000 сум');
-    expect(plain(container.querySelector('s')?.textContent ?? null)).toBe('239 000');
+    expect(plain(current?.textContent ?? null)).toBe('Цена со скидкой: 189 000 сум');
+    expect(plain(container.querySelector('s')?.textContent ?? null)).toBe('Старая цена: 239 000');
+    // Ko'rinadigan qism — faqat raqamlar, izohlar ekran o'quvchi uchun
+    expect([...container.querySelectorAll('.sr-only')].map((el) => el.textContent?.trim())).toEqual([
+      'Цена со скидкой:',
+      'Старая цена:',
+    ]);
   });
 
   it("chegirmali narx asl narxdan katta bo'lsa — chegirma ko'rsatilmaydi", () => {

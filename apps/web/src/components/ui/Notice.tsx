@@ -63,7 +63,11 @@ export function Toast({ kind = 'success', title, description, action, icon, clas
   return (
     <div
       role="status"
-      className={cn('flex items-center gap-3 rounded-card bg-ink py-3 pr-3 pl-3.5 text-white shadow-toast', className)}
+      // To'q fonda fokus chizig'i oq (brend rangi ko'rinmaydi)
+      className={cn(
+        'flex items-center gap-3 rounded-card bg-ink py-3 pr-3 pl-3.5 text-white shadow-toast [&_:focus-visible]:outline-white',
+        className,
+      )}
     >
       <span
         className={cn(

@@ -24,6 +24,10 @@ export const uz = {
     productImage: 'Rasm: {name}',
     noImage: 'Rasm yoʻq',
   },
+  price: {
+    current: 'Chegirmali narx:',
+    old: 'Eski narx:',
+  },
   badge: {
     new: 'Yangi',
     hit: 'Xit',

@@ -4,8 +4,10 @@ export const UZ_PHONE_DIGITS = 9;
 /** Kiritilgan matndan faqat +998 dan keyingi raqamlarni oladi (ko'pi bilan 9 ta). */
 export function phoneDigits(input: string): string {
   let digits = input.replace(/\D/g, '');
-  // Butun raqam nusxalab qo'yilgan bo'lsa (998901234567) — mamlakat kodi olib tashlanadi
-  if (digits.length > UZ_PHONE_DIGITS && digits.startsWith('998')) digits = digits.slice(3);
+  // Butun raqam nusxalab qo'yilgan bo'lsa (+998 90 123 45 67, 998901234567) — mamlakat kodi olib tashlanadi.
+  // 10–11 raqam (to'liq «99 812 34 56» ga bitta ortiqcha raqam) — mamlakat kodi emas, ortig'i kesiladi.
+  const international = digits.length >= UZ_PHONE_DIGITS + 3 || /^\s*\+\s*998/.test(input);
+  if (international && digits.startsWith('998')) digits = digits.slice(3);
   return digits.slice(0, UZ_PHONE_DIGITS);
 }
 

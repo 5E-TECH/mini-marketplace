@@ -146,7 +146,7 @@ export default async function UiKitPage({ params }: { params: Params }) {
           </div>
         </Section>
 
-        <div className="grid gap-12 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-3">
           <Section title={t('uiKit.typography')}>
             <div className="flex flex-col gap-4">
               <Spec label="Sarlavha 1 · Manrope 800 · 28/36">
@@ -220,7 +220,7 @@ export default async function UiKitPage({ params }: { params: Params }) {
           <FieldsDemo />
         </Section>
 
-        <div className="grid gap-12 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-12 md:grid-cols-2">
           <Section title={t('uiKit.availability')}>
             <div className="flex flex-col gap-3">
               <AvailabilityStatus locale={locale} code="IN_STOCK" count={12} />
@@ -265,7 +265,7 @@ export default async function UiKitPage({ params }: { params: Params }) {
           </Section>
         </div>
 
-        <div className="grid gap-12 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-12 md:grid-cols-2">
           <Section title={t('uiKit.skeleton')}>
             <div className="flex flex-col gap-3.5">
               <Skeleton className="h-3.5 w-1/2" />

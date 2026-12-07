@@ -46,9 +46,10 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
   return (
     <>
       <SimpleHeader locale={locale} />
-      <main className="flex-1 pt-10 pb-16 md:pt-20">
+      <main className="flex-1 pt-10 pb-16 md:pt-14">
         <EmptyState
           as="h1"
+          variant="page"
           icon={online ? <AlertIcon size={48} /> : <OfflineIcon size={48} />}
           title={online ? t('error.title') : t('error.offline')}
           text={t('error.text')}

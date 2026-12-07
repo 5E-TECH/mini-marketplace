@@ -25,6 +25,10 @@ export const ru: PartialMessages = {
     productImage: 'Фото: {name}',
     noImage: 'Нет фото',
   },
+  price: {
+    current: 'Цена со скидкой:',
+    old: 'Старая цена:',
+  },
   badge: {
     new: 'Новинка',
     hit: 'Хит',

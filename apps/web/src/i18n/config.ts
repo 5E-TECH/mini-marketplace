@@ -6,6 +6,9 @@ export const DEFAULT_LOCALE: Locale = 'uz';
 export const LOCALE_COOKIE = 'NEXT_LOCALE';
 export const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
+/** Proxy so'rovga qo'yadigan sarlavha: layout'siz sahifalar (global 404) ham tilni biladi. */
+export const LOCALE_HEADER = 'x-nafis-locale';
+
 /** Til tanlagichda ko'rinadigan nomlar — har biri o'z tilida. */
 export const LOCALE_LABELS: Record<Locale, string> = {
   uz: 'Oʻzbekcha',

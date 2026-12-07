@@ -15,14 +15,14 @@ oq ekran emas, «Sahifani ochib bo'lmadi» xato sahifasini ko'rsatadi.
 
 Hammasini Docker'da (sayt bilan): repo ildizida `docker compose up -d --build`.
 
-| Buyruq | Nima qiladi |
-| --- | --- |
-| `npm run dev` | Ishlab chiqish serveri |
-| `npm run build` | Production build (`output: standalone`, API ga bog'liq emas) |
-| `npm run lint` | oxlint |
-| `npm run format` / `format:check` | Prettier |
-| `npm run typecheck` | `next typegen` + `tsc` |
-| `npm test` | Vitest (komponentlar, i18n, API klienti, proxy, tokenlar) |
+| Buyruq                            | Nima qiladi                                                  |
+| --------------------------------- | ------------------------------------------------------------ |
+| `npm run dev`                     | Ishlab chiqish serveri                                       |
+| `npm run build`                   | Production build (`output: standalone`, API ga bog'liq emas) |
+| `npm run lint`                    | oxlint                                                       |
+| `npm run format` / `format:check` | Prettier                                                     |
+| `npm run typecheck`               | `next typegen` + `tsc`                                       |
+| `npm test`                        | Vitest (komponentlar, i18n, API klienti, proxy, tokenlar)    |
 
 ## Tuzilma
 
@@ -34,8 +34,9 @@ src/
     fonts.ts          Manrope (sarlavha, narx) va Inter (matn), lotin + kirill
     [locale]/         har bir sahifa til ichida; layout <html lang> va hreflang qo'yadi
       error.tsx       sahifa xatosi (API o'chgan va h.k.)
-      not-found.tsx   404
+      not-found.tsx   404 (til ichida notFound() chaqirilganda)
       ui-kit/         komponentlar sahifasi (noindex) — maket bilan solishtirish uchun
+    global-not-found.tsx  hech bir yo'lga mos kelmagan manzil (/uz/yoq, /foo.png) — SSR 404, to'g'ri til bilan
     healthz/          Docker healthcheck
   components/ui/      UI-kit: Button, Badge, Price, ProductCard, TextField, PhoneField, Notice, Skeleton, …
   i18n/               lug'atlar (uz — asosiy), tarjima funksiyasi, provider
@@ -52,3 +53,7 @@ src/
   `/product/<slug>`, `/order/<slug>`, `/catalog/<slug>`, `/promotions`.
 - **Narx** `formatPrice()` yoki `<Price>`: «1 250 000 soʻm» / «1 250 000 сум».
 - Bosiladigan elementlar ≥ 44 px (ko'rinishi kichik bo'lsa — `hit-area`).
+- **Brauzerlar** (`package.json` → `browserslist`): TZ bo'yicha iOS 15+ va so'nggi Chrome/Firefox/Edge. JS shu
+  ro'yxatga moslab yig'iladi (Next'ning standarti Safari 16.4+ edi — iOS 15 da gidratsiya buzilardi). Cheklov:
+  iOS 15.0–15.3 Safari CSS `@layer` ni bilmaydi (15.4 da qo'shilgan), Tailwind 4 stillari esa qatlamlarda —
+  u yerda sahifa stilsiz ochiladi. iOS 15.4+ da ishlaydi.

@@ -38,6 +38,11 @@ describe('til yo‘naltirish (proxy)', () => {
     }
   });
 
+  it("tilli so'rovga til sarlavhasi qo'yiladi (global 404 uchun)", () => {
+    expect(run('/ru/yoq-sahifa').headers.get('x-middleware-request-x-nafis-locale')).toBe('ru');
+    expect(run('/uz').headers.get('x-middleware-request-x-nafis-locale')).toBe('uz');
+  });
+
   it("Next fayllari, feed va statik fayllar proxy'dan o'tmaydi", () => {
     const pattern = new RegExp(`^${config.matcher[0]?.replace('/((?!', '/(?!').replace(').*)', ').*')}$`);
     expect(pattern.test('/_next/static/chunk.js')).toBe(false);
@@ -45,6 +50,7 @@ describe('til yo‘naltirish (proxy)', () => {
     expect(pattern.test('/favicon.ico')).toBe(false);
     expect(pattern.test('/robots.txt')).toBe(false);
     expect(pattern.test('/healthz')).toBe(false);
+    expect(pattern.test('/healthzz')).toBe(true);
     expect(pattern.test('/catalog/kiyim')).toBe(true);
     expect(pattern.test('/')).toBe(true);
   });
