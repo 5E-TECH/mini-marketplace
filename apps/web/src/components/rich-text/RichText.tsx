@@ -237,10 +237,11 @@ function trimBlank(nodes: EditorNode[]): EditorNode[] {
 
 /* ---------- Matn va belgilar ---------- */
 
-function applyMark(mark: EditorMark, child: ReactNode, ctx: Ctx): ReactNode {
+function applyMark(mark: EditorMark, child: ReactNode, ctx: Ctx, linked: boolean): ReactNode {
   switch (mark.type) {
     case 'bold':
-      return <strong className="font-semibold text-ink">{child}</strong>;
+      // Qalin matn — to'qroq (`text-ink`, asosiy matn `text-ink-2`); havola ichida — havola rangida
+      return <strong className={linked ? 'font-semibold' : 'font-semibold text-ink'}>{child}</strong>;
     case 'italic':
       return <em>{child}</em>;
     case 'underline':
@@ -290,10 +291,16 @@ function applyMark(mark: EditorMark, child: ReactNode, ctx: Ctx): ReactNode {
 function inline(node: EditorNode, ctx: Ctx): ReactNode {
   if (node.type === 'hardBreak') return <br />;
   if (node.type !== 'text' || !node.text) return null;
-  // Havola eng tashqarida: qalin yoki rangli matn ichidagi havola ham bitta <a> bo'lib chiziladi
-  const marks = [...(node.marks ?? [])].sort((a, b) => Number(a.type === 'link') - Number(b.type === 'link'));
-  return marks.reduce<ReactNode>((child, mark) => applyMark(mark, child, ctx), node.text);
+  // Natija marklar tartibiga bog'liq emas (API HTML importi `[bold, textStyle]`, TipTap `[textStyle, bold]` beradi):
+  // rang va fon eng ichkarida (qalin matnning `text-ink` i rangni bosib ketmaydi), havola eng tashqarida (qalin yoki
+  // rangli matn ichidagi havola ham bitta <a>)
+  const marks = [...(node.marks ?? [])].sort((a, b) => markOrder(a) - markOrder(b));
+  const linked = marks.some((mark) => mark.type === 'link' && safeHref(mark.attrs?.href, ctx.locale) !== null);
+  return marks.reduce<ReactNode>((child, mark) => applyMark(mark, child, ctx, linked), node.text);
 }
+
+const markOrder = (mark: EditorMark): number =>
+  mark.type === 'textStyle' || mark.type === 'highlight' ? 0 : mark.type === 'link' ? 2 : 1;
 
 function Inline({ nodes, ctx }: { nodes: EditorNode[] | undefined; ctx: Ctx }) {
   if (!nodes?.length) return null;
@@ -642,6 +649,13 @@ function Table({ node, ctx }: { node: EditorNode; ctx: Ctx }) {
 const IMAGE_ALIGN: Record<string, string> = { left: 'mr-auto w-fit', center: 'mx-auto w-fit', right: 'ml-auto w-fit' };
 
 /**
+ * figure ichida rasm (mahsulotda — kattalashtirish havolasi) ham tekislanadi va cho'zilmaydi: flex ustunning
+ * `stretch` i o'lchamsiz rasmni ustun eniga kattalashtirib (xira), havolani rasm yonidagi bo'sh joyga yoyardi.
+ * Tekislanmagan rasm — chapda.
+ */
+const IMAGE_ITEMS: Record<string, string> = { left: 'items-start', center: 'items-center', right: 'items-end' };
+
+/**
  * Rasm ma'lumoti. Alt-matn bo'lmasa — izoh (rasmni eng yaxshi tasvirlaydi), izoh ham bo'lmasa — mahsulotda mahsulot
  * nomi (FE-12 C), statik sahifada bo'sh (bezak rasm).
  */
@@ -718,7 +732,7 @@ function Figure({
           index={index}
           name={ctx.fallbackAlt ?? image.alt}
           label={zoomLabel}
-          className={inGallery || sized ? 'size-full' : undefined}
+          className={inGallery || sized ? 'size-full' : 'max-w-full'}
         >
           {img}
         </Zoom>
@@ -751,20 +765,30 @@ function Figure({
     );
   }
 
+  const aligned = !inGallery && pick(IMAGE_ALIGN, attrs.align) !== undefined;
   return (
     // Galereya katagida uzun izoh ustundan chiqib ketmasin (`min-w-0`). Mahsulotda tekislangan rasm (`mx-auto` —
-    // eni mazmunga qarab) ajratilgan joy (`width: Npx`) bilan sahifadan kengaymasin — `max-w-full`
+    // eni mazmunga qarab) ajratilgan joy (`width: Npx`) bilan sahifadan kengaymasin — `max-w-full`.
+    // Foizli rasm figure enini to'ldiradi (`stretch`), qolganlari — `IMAGE_ITEMS`.
     <figure
       className={cn(
         'm-0 flex flex-col gap-1.5',
         inGallery ? 'min-w-0' : pick(IMAGE_ALIGN, attrs.align),
+        !inGallery && percent === null && (pick(IMAGE_ITEMS, attrs.align) ?? 'items-start'),
+        // Tekislangan rasm izohi rasm eniga qarab o'raladi, lekin juda tor bo'lmaydi (rasm hali yuklanmagan yoki
+        // kichik bo'lsa) — kamida 240 px yoki ustun
+        aligned && percent === null && caption && 'min-w-[min(100%,15rem)]',
         ctx.product && 'max-w-full',
       )}
       // Foizli rasm: eni — ustunning N% (inline `width` tekislashdagi `w-fit` dan ustun)
       style={percent !== null ? { width: `${percent}%` } : undefined}
     >
       {media}
-      {caption && <figcaption className="text-caption text-muted">{caption}</figcaption>}
+      {caption && (
+        // Izoh figure enini kengaytirmaydi (`w-0`), uning eniga o'raladi (`min-w-full`): rasmdan uzun izoh
+        // tekislangan figure'ni ustun eniga yoyib, rasmni chap chetga surardi
+        <figcaption className="w-0 min-w-full text-caption text-muted">{caption}</figcaption>
+      )}
     </figure>
   );
 }

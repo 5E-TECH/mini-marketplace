@@ -964,3 +964,95 @@ describe('statik sahifa JS‘i o‘zgarmaydi', () => {
     }
   });
 });
+
+describe('Review 2: tekislangan rasm va uzun izoh, o‘lchamsiz rasm, qalin matn rangi', () => {
+  const longCaption =
+    'Model boʻyi 180 sm, M oʻlcham kiygan — rang haqiqiyga yaqin, kunduzgi yorugʻlikda suratga olingan';
+
+  it.each([
+    ['statik sahifa', false],
+    ['mahsulot', true],
+  ])(
+    '%s: tekislangan rasm uzun izoh bilan ham joyida — figure ichi tekislanadi, izoh figure’ni kengaytirmaydi',
+    (_, product) => {
+      const value = doc(
+        image('markaz', { align: 'center', caption: longCaption }),
+        image('ong', { align: 'right', caption: longCaption }),
+        image('chap', { align: 'left', caption: 'Qisqa' }),
+      );
+      const { container } = product ? renderProduct(value) : render(<RichText locale="uz" doc={value} />);
+      const [center, right, left] = [...container.querySelectorAll('figure')];
+      expect(center).toHaveClass('mx-auto', 'w-fit', 'items-center', 'min-w-[min(100%,15rem)]');
+      expect(right).toHaveClass('ml-auto', 'w-fit', 'items-end');
+      expect(left).toHaveClass('mr-auto', 'w-fit', 'items-start');
+      for (const figcaption of container.querySelectorAll('figcaption')) {
+        // `w-0` — izoh figure enini belgilamaydi, `min-w-full` — rasm eniga o'raladi
+        expect(figcaption).toHaveClass('w-0', 'min-w-full');
+      }
+    },
+  );
+
+  it('statik sahifa: eni/bo‘yi yo‘q rasm ustun eniga cho‘zilmaydi (items-start), foizli rasm — figure enini to‘ldiradi', () => {
+    const { container } = render(
+      <RichText locale="uz" doc={doc(image('kichik'), image('yarim', { width: '50%', align: 'center' }))} />,
+    );
+    const [small, half] = [...container.querySelectorAll('figure')];
+    expect(small).toHaveClass('flex-col', 'items-start');
+    expect(small?.querySelector('img')).not.toHaveClass('w-full');
+    // Foizli: figure — ustunning 50%, rasm uni to'ldiradi (`stretch` + `w-full`), keng rasm `max-w-full` bilan qisqaradi
+    expect(half).toHaveStyle({ width: '50%' });
+    expect(half).not.toHaveClass('items-start', 'items-center', 'items-end');
+    expect(half?.querySelector('img')).toHaveClass('w-full', 'max-w-full');
+    expect(small?.querySelector('img')).toHaveClass('max-w-full');
+  });
+
+  it('mahsulot: o‘lchamsiz rasmning kattalashtirish havolasi rasm eniga (bo‘sh joy oynani ochmaydi)', () => {
+    const { container } = renderProduct(doc(image('kichik'), image('olchamli', { width: 300, height: 200 })));
+    const [small, sized] = [...container.querySelectorAll('figure')];
+    expect(small).toHaveClass('items-start');
+    const link = within(small as HTMLElement).getByRole('link');
+    expect(link).toHaveClass('block', 'max-w-full');
+    expect(link).not.toHaveClass('size-full', 'w-full');
+    // O'lchamli rasm — ajratilgan joyni to'ldiradi
+    expect(within(sized as HTMLElement).getByRole('link')).toHaveClass('size-full');
+  });
+
+  it.each([
+    ['API HTML importi: [bold, textStyle]', [{ type: 'bold' }, { type: 'textStyle', attrs: { color: '#ff0000' } }]],
+    ['TipTap: [textStyle, bold]', [{ type: 'textStyle', attrs: { color: '#ff0000' } }, { type: 'bold' }]],
+    ['[highlight, bold]', [{ type: 'bold' }, { type: 'highlight', attrs: { color: '#fbf1dc' } }]],
+  ])('qalin rangli matn rangini yo‘qotmaydi — %s', (_, marks) => {
+    render(<RichText locale="uz" doc={doc(p(text('Oldindan toʻlov yoʻq', marks as EditorNode['marks'])))} />);
+    const inner = screen.getByText('Oldindan toʻlov yoʻq');
+    // Rang (yoki fon) eng ichkarida — `strong` ning `text-ink` i uni bosib keta olmaydi
+    expect(inner.tagName).not.toBe('STRONG');
+    expect(inner.closest('strong')).toHaveClass('font-semibold', 'text-ink');
+    if (marks.some((mark) => mark.type === 'textStyle')) expect(inner).toHaveStyle({ color: '#ff0000' });
+  });
+
+  it('qalin havola havola rangida, oddiy qalin matn — to‘q (text-ink)', () => {
+    render(
+      <RichText
+        locale="uz"
+        doc={doc(
+          p(
+            text('Katalog', [{ type: 'bold' }, { type: 'link', attrs: { href: '/catalog' } }]),
+            text(' va '),
+            text('muhim', [{ type: 'bold' }]),
+            text(' ', []),
+            text('buzuq', [{ type: 'bold' }, { type: 'link', attrs: { href: 'javascript:alert(1)' } }]),
+          ),
+        )}
+      />,
+    );
+    const link = screen.getByRole('link', { name: 'Katalog' });
+    expect(link).toHaveClass('text-brand');
+    const strong = within(link).getByText('Katalog');
+    expect(strong.tagName).toBe('STRONG');
+    expect(strong).not.toHaveClass('text-ink');
+    expect(screen.getByText('muhim')).toHaveClass('font-semibold', 'text-ink');
+    // Havola tashlansa — oddiy qalin matn
+    expect(screen.getByText('buzuq')).toHaveClass('text-ink');
+    expect(screen.queryByRole('link', { name: 'buzuq' })).toBeNull();
+  });
+});
