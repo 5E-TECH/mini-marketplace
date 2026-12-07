@@ -348,4 +348,10 @@ export const uz = {
     emptyCategoryText: 'Tez orada qoʻshiladi. Hozircha boshqa boʻlimlarni koʻring.',
     toCatalog: 'Katalogga oʻtish',
   },
+  /** Muharrir bloklari saytda (FE-12, `components/rich-text`) */
+  richText: {
+    videoUnavailable: 'Video mavjud emas',
+    videoUnavailableHint: 'Video oʻchirilgan yoki yopilgan boʻlishi mumkin.',
+    instagramReels: 'Instagram Reels',
+  },
 } as const;

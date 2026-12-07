@@ -317,4 +317,10 @@ export const ru: PartialMessages = {
     emptyCategoryText: 'Скоро появятся. А пока посмотрите другие разделы.',
     toCatalog: 'Перейти в каталог',
   },
+  /** Muharrir bloklari saytda (FE-12) */
+  richText: {
+    videoUnavailable: 'Видео недоступно',
+    videoUnavailableHint: 'Возможно, видео удалено или скрыто.',
+    instagramReels: 'Instagram Reels',
+  },
 };
