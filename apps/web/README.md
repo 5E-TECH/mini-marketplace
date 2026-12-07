@@ -210,3 +210,51 @@ admin matni (`components/rich-text/RichText`), desktopda yon menyu (footer sahif
   kenglikda. Muharrir rasmlari asl fayl bilan (API ularga variant bermaydi).
 - **Kengaytirish (FE-09):** `ProductActions` ning `quickOrder` va `share` slotlari — «Tez buyurtma» va «Ulashish» shu yerga
   qo'yiladi; hozir chizilmaydi.
+
+## Buyurtma sahifasi (FE-08)
+
+`app/[locale]/order/[slug]/page.tsx` (reklama havolasi) va `…/success/page.tsx` (rahmat sahifasi) — `(site)` guruhidan
+tashqarida: do'kon sarlavhasi, menyu, qidiruv va savat yo'q, o'z sarlavhasi (logo, telefon, Telegram) va footeri (aloqa,
+oferta, maxfiylik, yetkazish, til). Komponentlar — `components/order-page/`, sof funksiyalar — `lib/order-page/`, buyurtma
+mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham shundan foydalanadi), Pixel Purchase —
+`lib/meta/checkout.ts` (`trackPurchase`).
+
+- **Ma'lumot:** `GET /catalog/order-page/:slug` — mahsulot (`ProductDetail`), holat (`AVAILABLE` / `SOLD_OUT` /
+  `UNAVAILABLE`), afzalliklar, savol-javob, aloqa, huquqiy sahifalar, boshqa mahsulotlar; `no-store`, metadata va sahifa
+  `cache()` orqali bitta so'rov. Galereya, taymer, tavsif — FE-07 komponentlari. Serverdagi so'rovlarga mijoz IP'si
+  `X-Forwarded-For` bilan uzatiladi (`clientIpHeaders`): API buyurtma sahifasini daqiqasiga 120, rahmat sahifasini 60 ta
+  bilan IP bo'yicha cheklaydi — IP uzatilmasa reklama tushganda hamma mijoz bitta IP bo'lib 429 oladi. Sayt oldidagi
+  proksi `X-Forwarded-For` ni qo'yishi kerak (oxirgi qiymat olinadi).
+- **Manzil:** eski slug → 308 yangisiga, utm va fbclid saqlanadi. Hech qachon bo'lmagan slug — 404; tugagan yoki sotuvdan
+  olingan mahsulot 404 emas: «Tugagan», «Telegramda so'rash», qo'ng'iroq va boshqa mahsulotlar (`OrderSoldOut`).
+  Kanonik — mahsulot sahifasi, `og:url` — buyurtma sahifasi; og:title — «nom — narx», og:description boshida narx
+  (chegirmada — eski narx bilan). Sotuvdan olingani va rahmat sahifasi — `noindex`, kanoniksiz (bosh sahifaniki meros
+  qolmaydi).
+- **Forma (`OrderForm`):** miqdor, ism, telefon (majburiy), manzil (ixtiyoriy), jami. Bo'sh yoki chala yuborish — har
+  maydon ostida xato, fokus birinchi xatoga, so'rov ketmaydi. `POST /orders`: `source: ORDER_PAGE`, `lang`, utm, fbclid,
+  `landingPath`, `referrer`, Meta `fbp`/`fbc`/`pageUrl`, narx bilan `onPriceChange: 'ask'`. `Idempotency-Key` ma'lumot
+  (ism, telefon, manzil, mahsulot, miqdor, narx) o'zgarmaguncha bir xil — tez bosish, internet uzilib qayta yuborish va
+  javob yo'qolib sahifa qayta yuklangach yuborish ham bitta buyurtma. Gidratsiyagacha tugma yubormaydi (brauzerning
+  GET yuborishi utm/fbclid ni o'chirardi). Ism maydonida «Keyingi» — telefonga o'tadi. Javoblar: 400 — maydon ostida; 409 `DUPLICATE_ORDER` — «Yana bittasini berasizmi?» → `confirmDuplicate`;
+  409 `PRICE_CHANGED` — yangi narx va jami, tasdiqlansa yangi narx bilan; 409 `CART_PROBLEMS` — miqdor qoldiqqa
+  tushiriladi yoki «tugadi»; 429 — necha soniyadan keyin; tarmoq — «Qayta urinish», ma'lumot qoladi. Aksiya sahifa
+  ochiqligida tugasa (`RefreshOnExpiry`) narx yangilanadi va yuborishda tasdiq so'raladi. Formadagi narx (jami va
+  yuboriladigani) — API oladigani (`salePrice ?? price`): muddat o'tgach aksiya tekshiruvi chegirmani o'chirguncha
+  (≤30 s) ko'rsatilgan narx bilan server narxi farq qiladi, forma server narxida qoladi — qarama-qarshi ikki savol yo'q. Matnlar lug'atdan (API matni
+  faqat o'zbekcha).
+- **Qoralama va manba:** kiritilgan ma'lumot `sessionStorage` da (`nafis:order-draft:v1:<id>`) — sahifa qayta yuklansa
+  ham qoladi, buyurtmadan keyin o'chadi; server HTML va gidratsiya — bo'sh forma, qoralama keyin `useSyncExternalStore`
+  orqali o'sha maydonlarga qo'yiladi (forma qayta mount qilinmaydi — yangi DOM tugunlari LCP ni surardi). Urinish
+  (`nafis:order-attempt:v1:<id>`): `Idempotency-Key` va `InitiateCheckout` belgisi — qayta yuklash, oferta sahifasidan
+  qaytish yoki til almashtirishda ham hodisa bir marta. utm/fbclid tab davomida `nafis:order-attribution:v1` da: til almashtirilsa yoki oferta ochib
+  qaytilsa ham yo'qolmaydi, yangi reklama havolasi eskisining ustidan yoziladi.
+- **Telefonda:** pastda doimiy «Buyurtma berish» (`OrderStickyBar`) — forma ekranda bo'lsa yashirin (`inert`; JS
+  yuklanmaguncha faqat CSS bilan, JS o'chiq bo'lsa oddiy `#buyurtma` havolasi), bosilsa
+  formaga va ism maydoniga fokus; safe area hisobga olinadi. Klaviatura ochilganda faol maydon ham, yuborish tugmasi ham
+  ko'rinsin (`useKeepSubmitVisible`, `visualViewport`). Desktopda forma o'ng ustunda yopishib turadi (`StickyAside`): ustun
+  ekrandan baland bo'lsa `top` manfiy — tugma doim ko'rinadi.
+- **Rahmat sahifasi:** `/uz/order/<slug>/success?t=<publicToken>` — `GET /orders/thank-you/:token` so'rovda bir marta
+  (API birinchi ochilishni belgilaydi). Pixel `Purchase` faqat `purchase.alreadySent === false` bo'lsa, server Conversions
+  API bilan bir xil `eventID` da; `trackPurchase` belgisi Orqaga/Oldinga takrorini to'xtatadi; Pixel kech yuklansa
+  `PurchaseTracker` 5 soniyagacha kutadi, bloklangan bo'lsa jim o'tadi. Yangilash yangi buyurtma yaratmaydi. `noindex`.
+  Muvaffaqiyatdan keyin `router.replace` — «Orqaga» to'ldirilgan formaga qaytarmaydi.
