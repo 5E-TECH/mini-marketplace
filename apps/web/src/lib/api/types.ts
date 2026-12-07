@@ -195,3 +195,45 @@ export interface SiteHome {
   blocks: HomeBlock[];
   banners: HomeBanner[];
 }
+
+/** Muharrir (TipTap) hujjati — docs/editor.md. API saytga faqat tozalangan hujjat beradi. */
+export interface EditorMark {
+  type: string;
+  attrs?: Record<string, unknown>;
+}
+
+export interface EditorNode {
+  type: string;
+  attrs?: Record<string, unknown>;
+  content?: EditorNode[];
+  text?: string;
+  marks?: EditorMark[];
+}
+
+export interface EditorDoc extends EditorNode {
+  type: 'doc';
+  content: EditorNode[];
+}
+
+/** «Aloqa» sahifasidagi kontaktlar — `/site/config` dagi `shop` bilan bir xil */
+export type SitePageContacts = ShopInfo;
+
+/**
+ * GET /site/pages/:slug — nashr etilgan statik sahifa (qoralama yoki yo'q — 404).
+ * Ruscha matn yo'q bo'lsa o'zbekchasi keladi: `locale: 'uz'`, `fallback: true`.
+ */
+export interface SitePage {
+  slug: string;
+  title: string;
+  /** Bo'sh bo'lsa — null */
+  content: EditorDoc | null;
+  /** Matn qaysi tilda keldi */
+  locale: 'uz' | 'ru';
+  fallback: boolean;
+  seo: { title: string; description: string | null };
+  updatedAt: string;
+  /** Faqat «yetkazib-berish-va-tolov» sahifasida — sozlamalardagi narxlar */
+  delivery?: DeliveryPrices;
+  /** Faqat «aloqa» sahifasida */
+  contacts?: SitePageContacts;
+}

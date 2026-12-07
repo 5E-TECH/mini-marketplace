@@ -104,3 +104,34 @@ new | discount`) — katalog sahifasi ularni API ga o'zgartirmasdan uzatadi. API
   darhol, `fetchpriority="high"` bilan yuklanadi (mobilda kartochka rasmi banner rasmidan katta — LCP o'sha), qolganlari
   lazy. Banner `sizes` — `object-cover` bilan chiziladigan en (1440×560 rasm mobil kartochkada ~474 px, desktopda
   ~1080 px), kartochka eni emas.
+
+## Statik sahifalar va 404 (FE-11)
+
+`app/[locale]/(site)/page/[slug]/page.tsx` → `components/static-page/`. Biz haqimizda, Yetkazib berish va to'lov, Aloqa,
+oferta, maxfiylik va admin qo'shgan boshqa sahifalar — bitta shablon: non ushoqlari, sarlavha, «Oxirgi yangilanish»,
+admin matni (`components/rich-text/RichText`), desktopda yon menyu (footer sahifalari, joriy — `aria-current`) va
+«Savolingiz qoldimi?» kartasi.
+
+- **Ma'lumot:** `/site/pages/:slug?lang=` (`getSitePage`). Qoralama yoki yo'q sahifa — API 404 → `notFound()`;
+  noto'g'ri slug (katta harf, belgi) API ga bormaydi. Boshqa xato (API ishlamaydi) — `error.tsx`, 404 emas.
+- **Ruscha matn yo'q:** API o'zbekchasini `fallback: true` bilan beradi — sahifada eslatma, matn `lang="uz"` bilan.
+- **Yetkazib berish narxlari:** jadval matnga yozilmaydi — `delivery` (sozlamalar) dan: 3 hudud, olib ketish manzili
+  bo'lsa «Do'kondan olib ketish — bepul», `freeFrom` bo'lsa ostida eslatma. `null` — «Menejer bilan kelishiladi».
+  `freeFrom: 0` — buyurtmadagidek (API `deliveryFeeFor`) hamma hudud «Bepul», eslatmasiz.
+  Tor ekranda jadval o'z ichida suriladi (klaviatura bilan ham — `tabIndex=0`, `role="region"`).
+- **Aloqa:** kontakt kartalari (`lib/contacts.ts`; telefon va Telegram — `ContactLink`, Meta `Contact`) va xarita.
+  Sozlamalarda koordinata yo'q — Yandex vidjeti manzil matnini o'zi topadi (`ol=geo`). Vidjet ~450×400 dan kichik
+  oynada natijani tanlamaydi (nuqta chiqmaydi), shuning uchun iframe kamida 480×420 da chiziladi va `scale` bilan
+  joyiga sig'diriladi. Xarita bosilmaguncha sahifa surilishini ushlamaydi (ustida shaffof tugma; «×» yoki sichqoncha
+  chiqsa — qaytadi). Manzil, «Xaritada ochish» (Yandex) va «Google xaritada» — xarita ostida, iframe yuklanmasa ham
+  ko'rinadi.
+- **Admin matni:** `RichText` — server komponent, JavaScript'siz (`details` — brauzerniki). Faqat docs/editor.md
+  dagi tugunlar; havolalar yana tekshiriladi (`safeHref`), sayt ichidagi `/yo'l` ga til qo'shiladi. Jadval — o'z
+  ichida suriladi, YouTube — `youtube-nocookie`, rasm va video — lazy. 20 betlik oferta ~25 KB gzip, TTFB ~0,1 s.
+- **404:** uch joy, bitta mazmun (`components/pages/NotFoundView`): sabab, qidiruv (`/search?q=`), «Katalogni ko'rish»,
+  «Bosh sahifaga» va «Hozir aksiyada» (4 ta, chegirmasi amaldagi va sotuvdagi; API ishlamasa — blok yo'q).
+  - noma'lum manzil — `global-not-found.tsx` (oddiy sarlavha bilan, serverda to'liq chiziladi);
+  - `(site)` ichida `notFound()` (yashirilgan mahsulot, qoralama sahifa) — `(site)/not-found.tsx`, sayt sarlavhasi
+    va footeri bilan. Status 404, lekin Next 16 bunday sahifani `__next_error__` qobig'i bilan beradi va mazmunni
+    brauzer chizadi (React SSR xato chegarasini bilmaydi);
+  - til `x-nafis-locale` sarlavhasidan, bo'lmasa cookie'dan (`lib/request-locale.ts`).
