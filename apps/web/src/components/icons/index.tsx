@@ -156,6 +156,30 @@ export const ClockIcon = (props: IconProps) => (
   </Svg>
 );
 
+/** Manzil belgisi (Aloqa: «Xaritada ochish») */
+export const MapPinIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinejoin="round" {...props}>
+    <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" />
+    <circle cx="12" cy="9.5" r="2.5" />
+  </Svg>
+);
+
+/** Ma'lumot belgisi (eslatma bloki) */
+export const InfoIcon = (props: IconProps) => (
+  <Svg strokeWidth={2} strokeLinecap="round" {...props}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5M12 8h.01" />
+  </Svg>
+);
+
+/** Xaritadagi do'kon nuqtasi: to'ldirilgan, ranglari class orqali (`fill-sale stroke-white`) */
+export const MapMarkerIcon = ({ size = 34, ...props }: IconProps) => (
+  <svg width={size} height={(size * 40) / 34} viewBox="0 0 24 28" aria-hidden="true" focusable="false" {...props}>
+    <path d="M12 27s-9-8.3-9-15A9 9 0 0 1 21 12c0 6.7-9 15-9 15z" strokeWidth={2} />
+    <circle cx="12" cy="12" r="3.2" className="fill-white stroke-none" />
+  </svg>
+);
+
 /** Yetkazib berish (afzalliklar) */
 export const TruckIcon = (props: IconProps) => (
   <Svg strokeWidth={1.7} strokeLinejoin="round" {...props}>
@@ -181,6 +205,16 @@ export const CategoryIcon = (props: IconProps) => (
     <rect x="13" y="4" width="7" height="7" rx="1.5" />
     <rect x="4" y="13" width="7" height="7" rx="1.5" />
     <rect x="13" y="13" width="7" height="7" rx="1.5" />
+  </Svg>
+);
+
+/** Filtr (katalog) */
+export const FilterIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinecap="round" {...props}>
+    <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" />
+    <circle cx="16" cy="6" r="2" />
+    <circle cx="10" cy="12" r="2" />
+    <circle cx="18" cy="18" r="2" />
   </Svg>
 );
 
@@ -216,14 +250,6 @@ export const ZoomOutIcon = (props: IconProps) => (
   <Svg strokeWidth={2} strokeLinecap="round" {...props}>
     <circle cx="11" cy="11" r="7" />
     <path d="M20 20l-3.5-3.5M8 11h6" />
-  </Svg>
-);
-
-/** Eslatma bloki (muharrir `callout`) */
-export const InfoCircleIcon = (props: IconProps) => (
-  <Svg strokeWidth={2} strokeLinecap="round" {...props}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 11v5M12 8h.01" />
   </Svg>
 );
 

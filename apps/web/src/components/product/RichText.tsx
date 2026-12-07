@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { ChevronDownIcon, InfoCircleIcon, PhoneIcon, TelegramIcon, WhatsappIcon } from '@/components/icons';
+import { ChevronDownIcon, InfoIcon, PhoneIcon, TelegramIcon, WhatsappIcon } from '@/components/icons';
 import { ContactLink } from '@/components/layout/ContactLink';
 import { isLocale, localePath, type Locale } from '@/i18n/config';
 import type { EditorDoc, EditorMark, EditorNode } from '@/lib/api/types';
@@ -322,7 +322,7 @@ const BLOCKS: Record<string, Render> = {
           style.box,
         )}
       >
-        <InfoCircleIcon size={20} className={cn('mt-px shrink-0', style.icon)} />
+        <InfoIcon size={20} className={cn('mt-px shrink-0', style.icon)} />
         <div className="min-w-0 flex-1 [&>:first-child]:mt-0">{children(node, ctx)}</div>
       </div>
     );

@@ -6,6 +6,8 @@ interface EmptyStateProps {
   icon: ReactNode;
   title: ReactNode;
   text?: ReactNode;
+  /** Matn va tugmalar orasidagi qo'shimcha qism (404 dagi qidiruv) */
+  children?: ReactNode;
   /** Tugmalar — mobilda ustma-ust, kengroq ekranda yonma-yon */
   actions?: ReactNode;
   /** Sahifaning asosiy sarlavhasi bo'lsa — h1 */
@@ -40,6 +42,7 @@ export function EmptyState({
   icon,
   title,
   text,
+  children,
   actions,
   as: Heading = 'h2',
   variant = 'empty',
@@ -56,6 +59,7 @@ export function EmptyState({
       </div>
       <Heading className={cn('mt-2 font-display font-extrabold', s.title)}>{title}</Heading>
       {text && <p className={s.text}>{text}</p>}
+      {children}
       {actions && (
         <div className="mt-3 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:justify-center">{actions}</div>
       )}

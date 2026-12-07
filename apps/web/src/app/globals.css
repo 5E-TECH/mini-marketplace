@@ -23,6 +23,7 @@
   --color-disabled: #6b707c; /* faol emas tugma matni */
   --color-placeholder: #ede7df; /* rasm o'rnidagi fon */
   --color-placeholder-ink: #8a8f99; /* rasm o'rnidagi belgi, tugagan nuqtasi */
+  --color-switch-off: #cfccc4; /* o'chiq tumbler yo'li (katalog filtri) */
 
   /* Chegirma va xato */
   --color-sale: #c73e15; /* aksiya narxi, belgilar, xato chegarasi */
@@ -47,6 +48,13 @@
   --color-on-dark-subtle: #9298a3; /* ustun sarlavhasi, © */
   --color-on-dark-line: #2e323a; /* ajratgich */
   --color-on-dark-border: #3a3f48; /* ikonka tugma chegarasi */
+
+  /* Xarita o'rnidagi fon (Aloqa, DesktopContact): xarita yuklanguncha yoki yuklanmasa */
+  --color-map: #e9ece5;
+  --color-map-park: #d5e4d0;
+  --color-map-block: #e1e3db;
+  --color-map-water: #cfe0ea;
+  --color-map-road: #f8f8f5;
 
   --color-divider-soft: #f1efea; /* menyu ro'yxatidagi ajratgich */
 
@@ -173,5 +181,15 @@
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+/* Katalog filtri oynasi (mobil) pastdan chiqadi: `motion-safe:animate-[sheet-in_220ms_ease-out]` */
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
   }
 }
