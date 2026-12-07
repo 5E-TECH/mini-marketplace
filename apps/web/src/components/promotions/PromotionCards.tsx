@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { PromoTimer } from '@/components/home/PromoTimer';
 import { ClockIcon } from '@/components/icons';
 import { getT } from '@/i18n';
 import type { Locale } from '@/i18n/config';
@@ -9,6 +8,7 @@ import type { CatalogFilters } from '@/lib/catalog/params';
 import { cn } from '@/lib/cn';
 import { promotionPeriod, promotionUntil, showProductsLabel } from '@/lib/promotions/format';
 import { promotionsHref } from '@/lib/promotions/view';
+import { PromotionTimer } from './PromotionTimer';
 
 /** Mahsulotlar bo'limi — kartadagi tugma shu joyga olib boradi */
 export const PRODUCTS_ANCHOR = 'promo-products';
@@ -27,8 +27,8 @@ interface PromotionCardsProps {
  * Faol aksiya kartalari (MobilePromo / DesktopPromo): «Faol · 1–30-noyabr», nomi, chegirma, tavsif, mahsulotlar
  * soni, taymer (admin o'chirgan bo'lsa — «30-noyabr, 23:59 gacha») va «21 ta mahsulotni koʻrish».
  * Birinchisi — to'q (eng tez tugaydigan, API tartibi), qolganlari — och. Mobilda bir nechta bo'lsa — barmoq
- * bilan suriladigan qator; desktopda — ikki ustunli to'r. Taymer bosh sahifa va mahsulot sahifasidagi bilan bir
- * xil (`PromoTimer`): daqiqa aniqligida, Toshkent vaqtiga bog'liq emas (TC6).
+ * bilan suriladigan qator; desktopda — ikki ustunli to'r. Taymer (`PromotionTimer`) soniya aniqligida, hisobi
+ * mahsulot sahifasidagi `ProductTimer` bilan umumiy — bir paytda bir xil raqamlar, Toshkent vaqtiga bog'liq emas (TC6).
  */
 export function PromotionCards({ promotions, locale, path, filters, now }: PromotionCardsProps) {
   const t = getT(locale);
@@ -117,16 +117,9 @@ export function PromotionCards({ promotions, locale, path, filters, now }: Promo
 
                 <div className="mt-auto flex flex-col gap-3 pt-1 md:gap-4">
                   {promotion.showTimer ? (
-                    <PromoTimer
-                      endsAt={promotion.endsAt}
-                      serverNow={now}
-                      className={cn(
-                        'mt-0 self-start rounded-xl px-3 py-2.5 text-sm leading-5 font-semibold md:mt-0 md:text-[15px]',
-                        dark ? 'bg-white/10 text-white' : 'bg-white text-sale',
-                      )}
-                    />
+                    <PromotionTimer endsAt={promotion.endsAt} serverNow={now} dark={dark} />
                   ) : (
-                    // Taymer bilan bir xil ko'rinish: oq fonda qizil (och kartada ham kontrast ≥ 4.5)
+                    // Taymer qatori kabi: oq fonda qizil (och kartada ham kontrast ≥ 4.5)
                     <p
                       className={cn(
                         'flex items-center gap-1.5 self-start rounded-xl px-3 py-2.5 text-sm leading-5 font-semibold md:gap-2 md:text-[15px]',

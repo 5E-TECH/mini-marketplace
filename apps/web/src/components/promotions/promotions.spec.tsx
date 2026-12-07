@@ -10,6 +10,7 @@ import {
 } from 'react';
 import PromotionsPage, { generateMetadata } from '@/app/[locale]/(site)/promotions/page';
 import { resetRefreshOnExpiry } from '@/components/home/RefreshOnExpiry';
+import { ProductTimer } from '@/components/product/ProductTimer';
 import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
@@ -274,6 +275,12 @@ const cards = () =>
 const cardNames = () => cards().map((card) => within(card).getByText(/^Mahsulot \d+$/).textContent ?? '');
 const chips = () =>
   within(screen.getByRole('navigation', { name: /Aksiya boʻyicha filtr|Фильтр/ })).getAllByRole('link');
+/** Taymer chiplari (mobil qator / mahsulot sahifasi): «19 kun», «08:59:00» */
+const timerChips = (timer: HTMLElement) =>
+  [...timer.querySelectorAll('span.rounded-lg')].map((chip) => chip.textContent);
+/** Desktop qutilari: [raqam, birlik] */
+const timerBoxes = (timer: HTMLElement) =>
+  [...timer.querySelectorAll('span.rounded-xl')].map((box) => [...box.children].map((part) => part.textContent));
 const promoCard = (name: string) => {
   const card = screen.getByRole('heading', { level: 3, name }).closest('article');
   if (!card) throw new Error(`«${name}» kartasi yo'q`);
@@ -346,8 +353,16 @@ describe('aksiyalar sahifasi', () => {
     expect(within(autumn).getByText('−20%')).toBeInTheDocument();
     expect(within(autumn).getByText('Kuzgi kolleksiyaga chegirma')).toBeInTheDocument();
     expect(within(autumn).getByText('8 ta mahsulot · chegirma narxda hisoblangan')).toBeInTheDocument();
-    // TC6: bosh sahifa va mahsulot sahifasidagi bilan bir xil taymer (`PromoTimer`), Toshkent vaqti
-    expect(within(autumn).getByRole('timer')).toHaveTextContent('Tugashiga 19 kun 08:59 qoldi');
+    // Taymer soniyagacha: mobilda «Tugashiga [19 kun] [08:59:00]», desktopda qutilar
+    const timer = within(autumn).getByRole('timer');
+    expect(timerChips(timer)).toEqual(['19 kun', '08:59:00']);
+    expect(timerBoxes(timer)).toEqual([
+      ['19', 'kun'],
+      ['08', 'soat'],
+      ['59', 'daqiqa'],
+      ['00', 'soniya'],
+    ]);
+    expect(timer).toHaveAttribute('aria-label', 'Aksiya tugashiga 19 kun 8 soat 59 daqiqa qoldi');
     expect(within(autumn).getByRole('link', { name: '8 ta mahsulotni koʻrish' })).toHaveAttribute(
       'href',
       '/uz/promotions?promotion=1#promo-products',
@@ -362,6 +377,30 @@ describe('aksiyalar sahifasi', () => {
     // API tartibi: birinchisi (eng tez tugaydigani) — to'q karta
     expect(second.className).toContain('bg-brand');
     expect(autumn.className).not.toContain('bg-brand');
+  });
+
+  it('TC6: kartadagi taymer — mahsulot sahifasidagi `ProductTimer` bilan bir paytda bir xil, soniyagacha', async () => {
+    // Soniya chegarasida emas: daqiqa yaxlitlansa ham, soniya ham bir xil bo'lishi kerak
+    vi.useFakeTimers({ now: NOW + 12_345, toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    await renderPromotions();
+    const product = render(
+      <I18nProvider locale="uz" messages={getMessages('uz')}>
+        <ProductTimer endsAt={promotion().endsAt} serverNow={Date.now()} name="Kuzgi aksiya" />
+      </I18nProvider>,
+    );
+    const cardTimer = () => within(promoCard('Kuzgi aksiya')).getByRole('timer');
+    const productTimer = () => within(product.container).getByRole('timer');
+
+    expect(timerChips(productTimer())).toEqual(['19 kun', '08:58:48']);
+    expect(timerChips(cardTimer())).toEqual(timerChips(productTimer()));
+    expect(cardTimer().getAttribute('aria-label')).toBe(productTimer().getAttribute('aria-label'));
+    expect(timerBoxes(cardTimer()).map(([value]) => value)).toEqual(['19', '08', '58', '48']);
+
+    // Keyingi soniya chegarasida ikkalasi birga o'zgaradi
+    act(() => vi.advanceTimersByTime(655));
+    expect(timerChips(productTimer())).toEqual(['19 kun', '08:58:47']);
+    expect(timerChips(cardTimer())).toEqual(['19 kun', '08:58:47']);
+    expect(timerBoxes(cardTimer()).at(-1)).toEqual(['47', 'soniya']);
   });
 
   it('TC2: «Kuzgi aksiya» filtri — faqat shu aksiya mahsulotlari', async () => {
@@ -538,9 +577,13 @@ describe('aksiyalar sahifasi', () => {
     setPromotions([winter({ endsAt: iso(2 * MINUTE + 30_000), showTimer: true }), promotion()], []);
     await renderPromotions();
     const card = promoCard('Qishki savdo');
-    expect(within(card).getByRole('timer')).toHaveTextContent('Tugashiga 00:03 qoldi');
+    // Bir kundan kam — kun chipi va qutisi yo'q
+    expect(timerChips(within(card).getByRole('timer'))).toEqual(['00:02:30']);
+    expect(timerBoxes(within(card).getByRole('timer')).map(([value]) => value)).toEqual(['00', '02', '30']);
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(timerChips(within(promoCard('Qishki savdo')).getByRole('timer'))).toEqual(['00:02:29']);
 
-    act(() => vi.advanceTimersByTime(2 * MINUTE + 30_000));
+    act(() => vi.advanceTimersByTime(2 * MINUTE + 29_000));
     expect(within(promoCard('Qishki savdo')).queryByRole('timer')).toBeNull();
     expect(navigation.refresh).not.toHaveBeenCalled();
     // +1 s — server tugagan aksiyani ko'rsatmaydi; +35 s — API ning 30 soniyalik tekshiruvidan keyin
@@ -563,8 +606,9 @@ describe('aksiyalar sahifasi', () => {
   it('S: filtr chiplari ≥ 44 px bosish maydoni; mobilda chiplar va kartalar suriladi', async () => {
     await renderPromotions();
     for (const chip of chips()) {
-      // `hit-area` — ::after −4 px: 36 px chip → 44 px
+      // `hit-area` ::after padding qutisidan hisoblanadi: 1 px chegara `--hit-border` da — 36 px chip → 44 px
       expect(chip.className).toContain('hit-area');
+      expect(chip.className).toContain('[--hit-border:1px]');
       expect(chip.className).toContain('h-9');
     }
     // Uzun nom (120 belgigacha) chipdan chiqmaydi: qisqartiriladi, to'liqi `title` da
@@ -596,6 +640,10 @@ describe('aksiyalar sahifasi', () => {
     expect(chips()[0]).toHaveAttribute('href', '/ru/promotions');
     expect(within(promoCard('Kuzgi aksiya')).getByText('Идёт · 27 ноября – 27 декабря')).toBeInTheDocument();
     expect(within(promoCard('Qishki savdo')).getByText('до 15 декабря, 23:59')).toBeInTheDocument();
+    const timer = within(promoCard('Kuzgi aksiya')).getByRole('timer');
+    expect(timerChips(timer)).toEqual(['19 дней', '08:59:00']);
+    expect(timerBoxes(timer).map(([, unit]) => unit)).toEqual(['дней', 'часов', 'минут', 'секунд']);
+    expect(timer).toHaveTextContent('До конца');
     expect(within(promoCard('Kuzgi aksiya')).getByRole('link', { name: 'Смотреть 8 товаров' })).toHaveAttribute(
       'href',
       '/ru/promotions?promotion=1#promo-products',

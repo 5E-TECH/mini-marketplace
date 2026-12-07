@@ -122,13 +122,17 @@
   }
 }
 
-/* Ko'rinishi kichik (36 px) tugma uchun bosish maydoni 44 px gacha kengayadi */
+/*
+ * Ko'rinishi kichik (36 px) tugma uchun bosish maydoni 44 px gacha kengayadi. `::after` padding qutisiga nisbatan
+ * joylashadi: chegarali tugmada chegara qalinligini `--hit-border` ga yozing (`[--hit-border:1px]`), aks holda
+ * maydon har tomonga 4 px emas, 4 − chegara px chiqadi (36 px chip → 42 px).
+ */
 @utility hit-area {
   position: relative;
   &::after {
     content: '';
     position: absolute;
-    inset: -4px;
+    inset: calc(-4px - var(--hit-border, 0px));
   }
 }
 

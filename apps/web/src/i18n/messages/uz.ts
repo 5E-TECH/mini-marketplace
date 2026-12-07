@@ -244,6 +244,14 @@ export const uz = {
     productsNote: '{count} · chegirma narxda hisoblangan',
     /** Taymer o'chirilgan aksiya: «30-noyabr, 23:59 gacha» */
     until: '{date}, {time} gacha',
+    /** Aksiya kartasidagi taymer: «Tugashiga [2 kun] [14:32:08]», desktopda kun/soat/daqiqa/soniya qutilari */
+    timer: 'Tugashiga',
+    units: {
+      day: { one: 'kun', few: 'kun', many: 'kun' },
+      hour: { one: 'soat', few: 'soat', many: 'soat' },
+      minute: { one: 'daqiqa', few: 'daqiqa', many: 'daqiqa' },
+      second: { one: 'soniya', few: 'soniya', many: 'soniya' },
+    },
     show: {
       one: '{count} ta mahsulotni koʻrish',
       few: '{count} ta mahsulotni koʻrish',

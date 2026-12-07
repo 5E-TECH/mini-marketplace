@@ -18,13 +18,13 @@ interface PromotionChipsProps {
 
 /**
  * Aksiya bo'yicha filtr: «Hammasi 27», «Kuzgi aksiya 21»… Har biri havola (`?promotion=<id>`, saralash saqlanadi),
- * tanlangani to'q fonda. Bosish maydoni ≥ 44 px (`hit-area`). Mobilda — barmoq bilan suriladigan qator,
- * desktopda — o'raladi.
+ * tanlangani to'q fonda. Bosish maydoni 44 px: 36 px chip + `hit-area` (1 px chegarasi `--hit-border` da).
+ * Mobilda — barmoq bilan suriladigan qator, desktopda — o'raladi.
  */
 export function PromotionChips({ promotions, total, path, filters, t, className }: PromotionChipsProps) {
   const chip = (current: boolean) =>
     cn(
-      'hit-area flex h-9 max-w-[85vw] shrink-0 snap-start items-center gap-1.5 rounded-full border px-3.5 text-sm whitespace-nowrap no-underline md:h-10 md:max-w-full md:gap-2 md:px-4 md:font-semibold',
+      'hit-area flex h-9 max-w-[85vw] [--hit-border:1px] shrink-0 snap-start items-center gap-1.5 rounded-full border px-3.5 text-sm whitespace-nowrap no-underline md:h-10 md:max-w-full md:gap-2 md:px-4 md:font-semibold',
       current
         ? 'border-ink bg-ink font-semibold text-white hover:text-white'
         : 'border-field bg-white font-medium text-ink hover:border-ink hover:text-ink',

@@ -222,6 +222,13 @@ export const ru: PartialMessages = {
     live: 'Идёт · {period}',
     productsNote: '{count} · скидка уже в цене',
     until: 'до {date}, {time}',
+    timer: 'До конца',
+    units: {
+      day: { one: 'день', few: 'дня', many: 'дней' },
+      hour: { one: 'час', few: 'часа', many: 'часов' },
+      minute: { one: 'минута', few: 'минуты', many: 'минут' },
+      second: { one: 'секунда', few: 'секунды', many: 'секунд' },
+    },
     show: {
       one: 'Смотреть {count} товар',
       few: 'Смотреть {count} товара',
