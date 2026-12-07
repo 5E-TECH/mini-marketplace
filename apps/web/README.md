@@ -61,6 +61,9 @@ src/
 - Statik sahifalar (`footerPages`) manzili: `/{til}/page/<slug>`.
 - Bosiladigan elementlar ≥ 44 px. `hit-area` har tomonga atigi 4 px qo'shadi (36 px tugma → 44 px); undan kichik
   element (masalan, banner nuqtalari, matnli havola) o'z bosish maydonini oladi (padding/manfiy chet yoki `::after`).
+- **Gorizontal suriladigan konteyner** (`overflow-x-auto`) doim `relative` bilan: aks holda ichidagi `sr-only`
+  (absolute) matnlar undan «qochib» sahifani kengaytiradi — telefonda sahifa 1024 px bo'lib kichrayib ko'rinadi.
+  `layout-rules.spec.ts` tekshiradi.
 - **Brauzerlar** (`package.json` → `browserslist`): TZ bo'yicha iOS 15+ va so'nggi Chrome/Firefox/Edge. JS shu
   ro'yxatga moslab yig'iladi (Next'ning standarti Safari 16.4+ edi — iOS 15 da gidratsiya buzilardi). Cheklov:
   iOS 15.0–15.3 Safari CSS `@layer` ni bilmaydi (15.4 da qo'shilgan), Tailwind 4 stillari esa qatlamlarda —
