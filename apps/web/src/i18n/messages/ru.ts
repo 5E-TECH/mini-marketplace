@@ -29,6 +29,35 @@ export const ru: PartialMessages = {
     current: 'Цена со скидкой:',
     old: 'Старая цена:',
   },
+  header: {
+    categories: 'Категории',
+    allCategories: 'Все категории',
+    searchPlaceholder: 'Поиск по названию или артикулу',
+    cartCount: {
+      one: 'Корзина, {count} товар',
+      few: 'Корзина, {count} товара',
+      many: 'Корзина, {count} товаров',
+      other: 'Корзина, {count} товара',
+    },
+  },
+  menu: {
+    open: 'Меню',
+    close: 'Закрыть меню',
+    title: 'Меню',
+    nav: 'Основное меню',
+    categories: 'Категории',
+    all: 'Смотреть все',
+    forBuyers: 'Покупателям',
+    callUs: 'Есть вопросы — позвоните',
+  },
+  footer: {
+    tagline: 'Повседневная одежда и аксессуары — напрямую от продавца.',
+    contacts: 'Контакты',
+  },
+  contact: {
+    call: 'Позвонить',
+    writeTelegram: 'Написать в Telegram',
+  },
   badge: {
     new: 'Новинка',
     hit: 'Хит',
@@ -60,7 +89,6 @@ export const ru: PartialMessages = {
     soon: 'Сайт готовится к запуску',
     soonText: 'Скоро здесь появятся акции, новинки и категории.',
     uiKit: 'Страница компонентов',
-    contacts: 'Контакты',
   },
   form: {
     name: 'Ваше имя',

@@ -92,3 +92,58 @@ export const PhoneIcon = (props: IconProps) => (
     <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />
   </Svg>
 );
+
+export const MenuIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinecap="round" {...props}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </Svg>
+);
+
+export const ChevronDownIcon = (props: IconProps) => (
+  <Svg strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M6 9l6 6 6-6" />
+  </Svg>
+);
+
+export const ChevronRightIcon = (props: IconProps) => (
+  <Svg strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M9 6l6 6-6 6" />
+  </Svg>
+);
+
+/** Aksiyalar belgisi (%) */
+export const PercentIcon = (props: IconProps) => (
+  <Svg strokeWidth={2} strokeLinecap="round" {...props}>
+    <path d="M19 5L5 19" />
+    <circle cx="7" cy="7" r="2.5" />
+    <circle cx="17" cy="17" r="2.5" />
+  </Svg>
+);
+
+export const InstagramIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} {...props}>
+    <rect x="3" y="3" width="18" height="18" rx="5" />
+    <circle cx="12" cy="12" r="4" />
+    <circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" />
+  </Svg>
+);
+
+export const FacebookIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M15 3h-2a4 4 0 0 0-4 4v3H7v4h2v7h4v-7h3l1-4h-4V7a1 1 0 0 1 1-1h2z" />
+  </Svg>
+);
+
+export const YoutubeIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinejoin="round" {...props}>
+    <rect x="2.5" y="5.5" width="19" height="13" rx="4" />
+    <path d="M10 9.5v5l4.5-2.5z" fill="currentColor" />
+  </Svg>
+);
+
+export const TiktokIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5" />
+    <path d="M14 3a5 5 0 0 0 5 5" />
+  </Svg>
+);

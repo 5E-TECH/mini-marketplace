@@ -10,7 +10,7 @@ import '../globals.css';
 /*
  * generateStaticParams ataylab yo'q: sahifalar build paytida emas, so'rov kelganda SSR qilinadi.
  * Aks holda build API ga bog'lanib qoladi (CI va Docker build'da API yo'q).
- * API ma'lumotlari fetch keshida saqlanadi (`revalidate`), shuning uchun har so'rovda API ga bormaydi.
+ * Header/footer ma'lumotlari har so'rovda API dan olinadi (`no-store`, lib/api/site.ts) — admin o'zgarishi darhol ko'rinadi.
  */
 type Params = Promise<{ locale: string }>;
 

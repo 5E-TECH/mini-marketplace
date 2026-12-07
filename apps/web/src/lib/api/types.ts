@@ -80,3 +80,41 @@ export interface ProductCardData {
   image: ProductImage | null;
   category: { slug: string; name: string } | null;
 }
+
+/** GET /catalog/categories — menyu daraxti (bo'sh kategoriyalar chiqmaydi). */
+export interface MenuCategory {
+  slug: string;
+  name: string;
+  /** Kategoriya ikonkasi (MinIO dagi rasm) */
+  icon: { url: string } | null;
+  showOnHome: boolean;
+  /** Nashr etilgan mahsulotlar soni (ota — o'zi va bolalari) */
+  count: number;
+  children: { slug: string; name: string; icon: { url: string } | null; count: number }[];
+}
+
+export type PromotionType = 'PERCENT' | 'AMOUNT' | 'FIXED_PRICE';
+
+/** Faol aksiya (aksiyalar sahifasi, menyu kartasi). */
+export interface PromotionCard {
+  id: number;
+  name: string;
+  description: string | null;
+  /** «−20%» */
+  badge: string;
+  type: PromotionType;
+  value: number;
+  startsAt: string;
+  endsAt: string;
+  showTimer: boolean;
+  showOnHome: boolean;
+  productCount: number;
+}
+
+/** GET /catalog/promotions — faollari faqat mahsuloti borlari */
+export interface PromotionsList {
+  active: PromotionCard[];
+  /** «Tez orada» — hali boshlanmagan */
+  upcoming: Omit<PromotionCard, 'productCount'>[];
+  totals: { active: number; products: number };
+}
