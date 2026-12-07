@@ -1,0 +1,150 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useId, useRef, useState } from 'react';
+import { BagIcon, MinusIcon, PlusIcon } from '@/components/icons';
+import { Button } from '@/components/ui/Button';
+import { Toast } from '@/components/ui/Notice';
+import { localePath } from '@/i18n/config';
+import { useLocale, useT } from '@/i18n/provider';
+import type { Availability } from '@/lib/api/types';
+import { addToCart, getCart, useCart } from '@/lib/cart/store';
+import { cn } from '@/lib/cn';
+import { trackMetaEvent } from '@/lib/meta/track';
+import { addableQuantity, clampQuantity } from '@/lib/product';
+
+/** Bildirishnoma shuncha vaqtdan keyin o'zi yopiladi (SiteStates: 4 soniya) */
+export const TOAST_MS = 4000;
+
+interface AddToCartProps {
+  productId: number;
+  name: string;
+  /** Hozirgi narx (chegirma amalda bo'lsa — chegirmali): savatdagi «mijoz ko'rgan narx» va AddToCart qiymati */
+  unitPrice: number;
+  availability: Pick<Availability, 'canOrder' | 'maxQuantity'>;
+  /** «Savatga qo'shish» yoki «Buyurtma berish» (buyurtma asosida) */
+  label: string;
+}
+
+const stepButton =
+  'flex h-11 w-11 items-center justify-center text-ink disabled:cursor-not-allowed disabled:text-placeholder-ink md:h-[52px] md:w-12';
+
+/**
+ * Miqdor va «Savatga qo'shish». Miqdor qoldiqdan (savatda turgani hisobga olinadi) oshmaydi: qoldiq 1 bo'lsa
+ * «+» faol emas. Bosilganda: savatga qo'shiladi (sarlavhadagi son darhol o'zgaradi), pastda «Savatga qo'shildi»
+ * bildirishnomasi chiqadi (4 soniya) va Meta `AddToCart` (Pixel + server, bitta eventId) yuboriladi.
+ * Savatga tushmasa (savatda 50 xil mahsulot bor yoki brauzer xotirasiga yozib bo'lmadi) — xato bildirishnomasi,
+ * hodisa yuborilmaydi.
+ */
+export function AddToCart({ productId, name, unitPrice, availability, label }: AddToCartProps) {
+  const t = useT();
+  const locale = useLocale();
+  const labelId = useId();
+  const cart = useCart();
+  const inCart = cart.find((item) => item.productId === productId)?.quantity ?? 0;
+  const limit = addableQuantity(availability, inCart);
+  const [chosen, setChosen] = useState(1);
+  const quantity = clampQuantity(chosen, limit);
+  /** `key` — har bosishda yangi bildirishnoma (0 — yopiq), `ok` — savatga tushdimi */
+  const [toast, setToast] = useState({ key: 0, ok: true });
+  const timer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const add = () => {
+    if (quantity > limit) return;
+    // `addToCart` savat to'la bo'lsa yoki yozib bo'lmasa jim qaytadi — natija savatning o'zidan o'qiladi
+    const countInCart = () => getCart().find((item) => item.productId === productId)?.quantity ?? 0;
+    const before = countInCart();
+    addToCart(productId, quantity, unitPrice);
+    const added = countInCart() - before;
+    if (added > 0) {
+      trackMetaEvent('AddToCart', { contentIds: [productId], value: unitPrice * added, numItems: added });
+      setChosen(1);
+    }
+    setToast((prev) => ({ key: prev.key + 1, ok: added > 0 }));
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setToast((prev) => ({ ...prev, key: 0 })), TOAST_MS);
+  };
+
+  const cartLink = (
+    <Link
+      href={localePath(locale, '/cart')}
+      className="hit-area flex h-9 items-center rounded-[10px] bg-white px-3 text-[13px] font-semibold whitespace-nowrap text-ink no-underline hover:text-ink"
+    >
+      {t('toast.goToCart')}
+    </Link>
+  );
+
+  return (
+    <>
+      <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:gap-3">
+        <div className="mb-1 flex items-center justify-between gap-3 md:mb-0">
+          <span id={labelId} className="text-sm font-semibold md:sr-only">
+            {t('product.quantity')}
+          </span>
+          <div
+            role="group"
+            aria-labelledby={labelId}
+            className="flex items-center rounded-field border border-field md:rounded-btn"
+          >
+            <button
+              type="button"
+              aria-label={t('product.decrease')}
+              disabled={quantity <= 1}
+              onClick={() => setChosen(quantity - 1)}
+              className={stepButton}
+            >
+              <MinusIcon size={18} />
+            </button>
+            <span
+              aria-live="polite"
+              className="min-w-8 text-center text-[15px] font-semibold tabular-nums md:text-base"
+            >
+              {quantity}
+            </span>
+            <button
+              type="button"
+              aria-label={t('product.increase')}
+              disabled={quantity >= limit}
+              onClick={() => setChosen(quantity + 1)}
+              className={stepButton}
+            >
+              <PlusIcon size={18} />
+            </button>
+          </div>
+        </div>
+        <Button
+          block
+          disabled={limit === 0}
+          onClick={add}
+          icon={<BagIcon size={20} strokeWidth={1.8} />}
+          className="md:h-[54px] md:w-auto md:flex-[1_1_200px]"
+        >
+          {label}
+        </Button>
+      </div>
+      {limit === 0 && inCart > 0 && (
+        <p className="text-caption text-muted">
+          <Link href={localePath(locale, '/cart')} className="font-semibold">
+            {t('product.allInCart', { count: inCart })}
+          </Link>
+        </p>
+      )}
+
+      <div
+        className={cn(
+          'fixed inset-x-4 bottom-[calc(16px+env(safe-area-inset-bottom))] z-40 md:right-8 md:bottom-8 md:left-auto md:w-[400px]',
+          !toast.key && 'pointer-events-none',
+        )}
+      >
+        {toast.key > 0 &&
+          (toast.ok ? (
+            <Toast key={toast.key} title={t('toast.addedToCart')} description={name} action={cartLink} />
+          ) : (
+            <Toast key={toast.key} kind="error" icon="alert" title={t('product.notAdded')} action={cartLink} />
+          ))}
+      </div>
+    </>
+  );
+}

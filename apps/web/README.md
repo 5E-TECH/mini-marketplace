@@ -101,3 +101,32 @@ new | discount`) — katalog sahifasi ularni API ga o'zgartirmasdan uzatadi. API
   darhol, `fetchpriority="high"` bilan yuklanadi (mobilda kartochka rasmi banner rasmidan katta — LCP o'sha), qolganlari
   lazy. Banner `sizes` — `object-cover` bilan chiziladigan en (1440×560 rasm mobil kartochkada ~474 px, desktopda
   ~1080 px), kartochka eni emas.
+
+## Mahsulot sahifasi (FE-07)
+
+`app/[locale]/(site)/product/[slug]/page.tsx`, komponentlar — `components/product/`, sof funksiyalar — `lib/product.ts`.
+
+- **Ma'lumot:** `GET /catalog/products/:slug` (`lib/api/product.ts`, `no-store`, bitta so'rov — sahifa va metadata
+  `cache()` orqali bo'lishadi) va `GET /catalog/products/:slug/similar?limit=8`. Asosiy qism `Suspense`siz serverda
+  to'liq chiziladi: manbada nom, narx, tavsif, telefon va Telegram havolasi bor, JS yuklanmasa ham ishlaydi. Faqat
+  «Sizga yoqishi mumkin» oqimda keladi (skeleti JS siz yashiriladi).
+- **Eski slug:** API 301 beradi, `fetch` yangisiga o'tadi; sahifa slug farqini ko'rib 308 qiladi va so'rov parametrlarini
+  (utm, fbclid) saqlaydi. Yashirilgan, qoralama yoki o'chirilgan mahsulot — `notFound()`. Next 16 da ildiz layout
+  `[locale]` ichida bo'lgani uchun sahifadan chaqirilgan `notFound()` ning HTML'i xato qobig'i (`__next_error__`) bo'ladi:
+  status 404 va `noindex` to'g'ri, 404 sahifasi brauzerda chiziladi (FE-11 ga eslatma).
+- **Galereya:** CSS scroll-snap (JS siz ham suriladi), `overscroll-x-contain` — sahifa yon tomonga siljimaydi. Hisoblagich va
+  kichik rasmlar faqat 2+ slaydda. Video (`videoUrl`: YouTube yoki mp4/webm) — oxirgi slayd; YouTube avval muqova, bosilganda
+  `youtube-nocookie` pleyeri. Rasm bosilsa — `<dialog>` da ×2.5 kattalashtirish (bosilgan joyga). Birinchi rasm `<picture>`
+  (API `sources`: AVIF/WebP 400–1600w) bilan darhol, `fetchpriority="high"`; rasm bo'lmasa — video muqovasi.
+- **Savat:** miqdor 1 dan «qoldiq − savatdagi» gacha (`addableQuantity`); bosilganda `addToCart` (narx — hozirgi, chegirmali),
+  pastda 4 soniyalik bildirishnoma va Meta `AddToCart`. Savatga tushmasa (50 xil mahsulot bor yoki `localStorage` yozilmadi) —
+  xato bildirishnomasi, hodisa yuborilmaydi. Ochilganda Meta `ViewContent` va `POST /track/product-view`
+  (`lib/analytics/track.ts`, sessiya ID `sessionStorage` da) — bir marta.
+- **Aksiya:** narx, chizilgan eski narx, galereyada foiz, aksiya nomi va taymer (`PromoTimer`); muddat tugaganda
+  `RefreshOnExpiry` (+1 s va +35 s) — sahifa qayta yuklanmasdan yangilanadi.
+- **Tavsif va to'lov matni:** `components/product/RichText.tsx` muharrir hujjatini (docs/editor.md) o'z komponentlari bilan
+  chizadi — xom HTML yo'q. Jadval o'z ichida gorizontal suriladi, sarlavhalar bir daraja pastga (H2 → `h3`), havolalar
+  qayta tekshiriladi (`safeHref`), noma'lum tugun ichidagi matn yo'qolmaydi. **FE-12:** yangi blok `BLOCKS` ga qo'shiladi
+  (`instagram` hozircha chizilmaydi). Muharrir rasmlari asl fayl bilan (API ularga variant bermaydi).
+- **Kengaytirish (FE-09):** `ProductActions` ning `quickOrder` va `share` slotlari — «Tez buyurtma» va «Ulashish» shu yerga
+  qo'yiladi; hozir chizilmaydi.
