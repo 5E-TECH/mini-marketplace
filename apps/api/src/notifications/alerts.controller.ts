@@ -5,6 +5,7 @@ import { ErrorCode } from '../common/errors.js';
 import { errorExample } from '../common/swagger.js';
 import { FEED_ERROR_KEY } from '../feeds/meta-feed.service.js';
 import { AdminRole } from '../generated/prisma/enums.js';
+import { META_CAPI_STATUS_KEY, type MetaCapiStatus } from '../meta/meta.constants.js';
 import { Redis } from 'ioredis';
 import { REDIS } from '../redis/redis.module.js';
 import { type AdminAlert, TelegramSettingsService } from './telegram-settings.service.js';
@@ -25,7 +26,8 @@ export class AlertsController {
     summary: 'Admin panel tepasidagi ogohlantirishlar',
     description:
       "Masalan: Telegram xabarlari yuborilmayapti (bot guruhdan chiqarilgan, token bekor qilingan) yoki Telegram ulanmagan. Bo'sh ro'yxat — hammasi joyida. " +
-      "Vaqtinchalik uzilish (tarmoq, 429) 5 daqiqadan oshsa ko'rsatiladi. Meta katalog feed yasalmasa — `META_FEED_FAILED`.",
+      "Vaqtinchalik uzilish (tarmoq, 429) 5 daqiqadan oshsa ko'rsatiladi. Meta katalog feed yasalmasa — `META_FEED_FAILED`; " +
+      "Conversions API'ga hodisalar yetmasa (token noto'g'ri, Meta javob bermaydi) — `META_CAPI_FAILED`.",
   })
   @ApiOkResponse({
     example: [
@@ -40,7 +42,35 @@ export class AlertsController {
     ],
   })
   async list(): Promise<AdminAlert[]> {
-    return [...(await this.settings.alerts()), ...(await this.feedAlerts())];
+    return [...(await this.settings.alerts()), ...(await this.feedAlerts()), ...(await this.capiAlerts())];
+  }
+
+  /** Meta Conversions API'ga hodisalar yetmayapti (META-03) — holatni navbat ishchisi Redis'ga yozadi */
+  private async capiAlerts(): Promise<AdminAlert[]> {
+    try {
+      const raw = await this.redis.get(META_CAPI_STATUS_KEY);
+      if (!raw) return [];
+      const status = JSON.parse(raw) as MetaCapiStatus;
+      if (status.state !== 'FAILING') return [];
+      const hint =
+        status.kind === 'TOKEN'
+          ? "Conversions API tokeni noto'g'ri yoki muddati o'tgan — Sozlamalar › Meta'da yangi token kiriting. Hodisalar navbatda: token tuzatilgach qayta yuboriladi"
+          : status.kind === 'REQUEST'
+            ? "Meta hodisani qabul qilmadi — Pixel ID va Test Events kodini tekshiring"
+            : "Meta javob bermayapti — hodisalar 5 marta qayta yuborildi, yetmaganlari xato ro'yxatida (Sozlamalar › Meta)";
+      return [
+        {
+          code: 'META_CAPI_FAILED',
+          level: 'error',
+          title: 'Meta Conversions API: hodisalar yuborilmayapti',
+          message: `${hint}. Buyurtmalar qabul qilinmoqda. Xato: ${status.message ?? '—'}`,
+          since: status.since,
+          section: 'settings.meta',
+        },
+      ];
+    } catch {
+      return [];
+    }
   }
 
   /** Meta katalog feed yasalmayapti (META-04) — xatoni feed xizmati Redis'ga yozadi */

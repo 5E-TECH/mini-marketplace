@@ -11,6 +11,7 @@ import { FeedsModule } from './feeds/feeds.module.js';
 import { validateEnv } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
 import { MediaModule } from './media/media.module.js';
+import { MetaModule } from './meta/meta.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -43,6 +44,7 @@ import { SystemModule } from './system/system.module.js';
     OrdersModule,
     AnalyticsModule,
     FeedsModule,
+    MetaModule,
     NotificationsModule,
     ContentModule,
     EditorModule,

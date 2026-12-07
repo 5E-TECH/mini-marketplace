@@ -207,7 +207,7 @@ export const SETTINGS: Record<string, unknown> = {
     path: '/promotions',
   },
   /** CAPI tokeni — admin › Sozlamalar › Meta (bazada shifrlangan, BE-12) */
-  meta: { pixelId: null, domainVerification: null },
+  meta: { pixelId: null, domainVerification: null, testEventCode: null },
   languages: { ruEnabled: true },
   /** Bot tokeni va guruh — admin › Sozlamalar › Telegram (token bazada shifrlangan, BE-11) */
   telegram: { chatId: null, notifyNewOrder: true, notifyLowStock: true },

@@ -19,7 +19,7 @@ export const SETTING_DEFAULTS: Record<SettingSection, Json> = {
   delivery: { tashkentCity: null, tashkentRegion: null, otherRegions: null, freeFrom: null, pickupAddress: null },
   deliveryTerms: { uz: null, ru: null },
   announcement: { enabled: false, textUz: null, textRu: null, path: null },
-  meta: { pixelId: null, domainVerification: null },
+  meta: { pixelId: null, domainVerification: null, testEventCode: null },
   languages: { ruEnabled: true },
   inventory: { lowStockThreshold: 3 },
   orderPage: { benefits: [], faq: [] },
@@ -68,6 +68,15 @@ export class SettingsService {
   /** Meta CAPI tokeni (META kartasi ishlatadi) */
   async metaCapiToken(): Promise<string | null> {
     return this.box.open((await this.raw('meta')).capiTokenEnc as string | undefined);
+  }
+
+  /** Conversions API ulanishi (META-03): Pixel ID, token va Test Events kodi. Pixel yoki token bo'lmasa — null */
+  async metaCapi(): Promise<{ pixelId: string; token: string; testEventCode: string | null } | null> {
+    const meta = await this.raw('meta');
+    const token = this.box.open(meta.capiTokenEnc as string | undefined);
+    const pixelId = typeof meta.pixelId === 'string' ? meta.pixelId : null;
+    if (!pixelId || !token) return null;
+    return { pixelId, token, testEventCode: typeof meta.testEventCode === 'string' ? meta.testEventCode : null };
   }
 
   async update(section: SettingSection, input: unknown) {

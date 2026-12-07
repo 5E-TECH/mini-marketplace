@@ -50,7 +50,7 @@ describe('SettingsService', () => {
   it('TC6: CAPI tokeni — bazada shifrlangan; javobda va jurnalda faqat oxirgi 4 belgi / yashirin', async () => {
     const { service, store, recordChange } = setup({ meta: { pixelId: null, capiToken: null } });
     const view = await service.update('meta', { pixelId: '123456789012345', capiToken: TOKEN });
-    expect(view).toEqual({ pixelId: '123456789012345', domainVerification: null, capiToken: { set: true, hint: '…Zx9Q', unreadable: false } });
+    expect(view).toEqual({ pixelId: '123456789012345', domainVerification: null, testEventCode: null, capiToken: { set: true, hint: '…Zx9Q', unreadable: false } });
     const stored = store.get('meta') as Record<string, unknown>;
     expect(JSON.stringify(stored)).not.toContain(TOKEN);
     expect(stored).not.toHaveProperty('capiToken');

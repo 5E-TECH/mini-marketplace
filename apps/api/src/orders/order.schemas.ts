@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { fromTashkentTime } from '../common/time.js';
+import { orderMetaSchema } from '../meta/meta.schemas.js';
 import { normalizeUzPhone } from './phone.js';
 
 /** Boshqaruv belgilari olib tashlanadi, uzun qiymat kesiladi (xato emas), bo'sh → null */
@@ -62,6 +63,11 @@ export const createOrderSchema = z
     fbclid: clean(500),
     landingPath: clean(500),
     referrer: clean(500),
+    /**
+     * Meta Conversions API uchun (META-03): brauzerdagi `_fbp`, `_fbc` va buyurtma berilgan sahifa (`location.href`).
+     * Ixtiyoriy; noto'g'ri bo'lsa e'tiborga olinmaydi — buyurtma to'xtamaydi. Cookie'lar so'rovda kelsa, ular ham olinadi
+     */
+    meta: orderMetaSchema,
     /** Takroriy yuborishdan himoya (yoki `Idempotency-Key` sarlavhasi) */
     idempotencyKey: z.string().trim().regex(IDEMPOTENCY_KEY, "8–100 belgi: lotin harflari, raqam, - yoki _").optional(),
     /** Shu raqamdan 1 daqiqa ichida buyurtma bo'lsa ham yaratish (mijoz ogohlantirishni tasdiqladi) */

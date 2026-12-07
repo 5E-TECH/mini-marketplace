@@ -281,7 +281,7 @@ describe('Sozlamalar (TC5, TC6, 1 daqiqa)', () => {
   it('TC6: CAPI tokeni → bazada shifrlangan, API javobida faqat oxirgi 4 belgi; jurnalda yo‘q', async () => {
     const token = 'EAAGm0PX4ZCpsBAE2eFakeCapiTokenOnlyForTestsAbCd';
     const res = await admin.patch('/admin/settings/meta').send({ pixelId: '123456789012345', capiToken: token }).expect(200);
-    expect(res.body).toEqual({ pixelId: '123456789012345', domainVerification: null, capiToken: { set: true, hint: '…AbCd', unreadable: false } });
+    expect(res.body).toEqual({ pixelId: '123456789012345', domainVerification: null, testEventCode: null, capiToken: { set: true, hint: '…AbCd', unreadable: false } });
     const stored = (await t.prisma.setting.findUniqueOrThrow({ where: { key: 'meta' } })).value;
     expect(JSON.stringify(stored)).not.toContain(token);
     expect(stored).toMatchObject({ capiTokenEnc: expect.stringMatching(/^v1\./) });

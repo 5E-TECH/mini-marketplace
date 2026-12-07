@@ -175,6 +175,7 @@ Muhit o'zgaruvchilari noto'g'ri yoki yetishmaydi (.env.example ga qarang):
   - `Idempotency-Key` sarlavhasi — takroriy bosishda o'sha buyurtma qaytadi (200).
   - Bitta IP'dan daqiqada 5 tadan ko'p — 429. Sotuvdan olingan yoki qoldiq yetmagan mahsulot — 409 va `problems` (savat tozalanmaydi).
   - UTM va `fbclid` saqlanadi (uzun qiymat kesiladi). Javobdagi `tracking` — Meta Purchase uchun (`eventId`).
+  - Ixtiyoriy `meta: { fbp, fbc, pageUrl }` — Conversions API uchun (META-03); noto'g'ri bo'lsa e'tiborga olinmaydi.
 - Yetkazish narxi sozlamalardan (`delivery`): olib ketish bepul, kuryer — Toshkent narxi, `freeFrom` dan yuqori bepul; usul tanlanmasa — menejer bilan kelishiladi.
 
 **Admin** (`/admin/orders`, Administrator va Menejer):
@@ -292,6 +293,16 @@ Batafsil va Commerce Manager'ga ulash — [docs/meta-catalog.md](../../docs/meta
 - `GET /admin/feeds/meta` (Administrator va Menejer): feeddagi va tushmagan mahsulotlar (rasmsiz, rasmi tayyor emas, yashirin kategoriya), oxirgi xato.
 - Yasab bo'lmasa — oxirgi tayyor nusxa (`X-Feed-Stale: 1`), admin panelda `META_FEED_FAILED` ogohlantirishi va Telegram guruhiga xabar.
 
+## Meta Conversions API (META-03)
+
+Batafsil, Test Events bilan tekshirish va sayt uchun misol — [docs/meta-capi.md](../../docs/meta-capi.md).
+
+- Yangi buyurtma → `Purchase` serverdan, rasmiy SDK (`facebook-nodejs-business-sdk`) orqali, BullMQ navbatida (`meta-capi`). `event_id` — Pixel bilan bir xil (`tracking.eventId`), Meta dublikatni o'zi birlashtiradi.
+- Telefon (`998XXXXXXXXX`), ism, familiya — SHA-256; `fbp`, `fbc` (yoki `fbclid` dan), IP, user agent; `content_ids` — katalog `g:id` bilan bir xil.
+- `POST /track/meta` (ochiq) — brauzer hodisalarining server nusxasi (PageView, ViewContent, AddToCart, InitiateCheckout, Contact).
+- Meta ishlamasa buyurtma to'xtamaydi: 5 marta qayta urinish, keyin xato ro'yxati va `META_CAPI_FAILED` ogohlantirishi; token noto'g'ri bo'lsa — darhol. `GET /admin/meta/capi`, `POST /admin/meta/capi/retry` (Administrator).
+- Purchase bir buyurtmaga bir marta (`metaCapiSentAt`); loglarda telefon va token yo'q.
+
 ## Qidiruv va takliflar (BE-15)
 
 Qoidalar — [docs/search.md](../../docs/search.md).
@@ -368,6 +379,7 @@ src/
   categories/        2 darajali kategoriyalar: admin daraxti va sayt menyusi
   products/          mahsulotlar: admin (CRUD, nusxa, ommaviy, Excel) va sayt katalogi
   feeds/             Meta katalog feed /feeds/meta.xml (docs/meta-catalog.md)
+  meta/              Meta Conversions API: server hodisalari, navbat va qayta urinish (docs/meta-capi.md)
   search/            sayt qidiruvi: natijalar, takliflar, mashhur so'rovlar (docs/search.md)
   analytics/         dashboard, sayt statistikasi (ko'rish, reklama bilan kirish), reklama havolalari (docs/analytics.md)
   editor/            muharrir matni: XSS tozalash, HTML import, shablonlar va umumiy bloklar (docs/editor.md)
