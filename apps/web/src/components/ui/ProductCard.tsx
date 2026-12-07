@@ -81,7 +81,8 @@ export function ProductCard({ product, locale, priority, sizes, className }: Pro
           <CardBadge product={product} locale={locale} onSale={onSale} />
         </span>
       </ProductImage>
-      <span className="line-clamp-2 text-sm leading-5 font-medium group-hover:underline md:text-[15px] md:leading-[22px]">
+      {/* Nom joyi doim 2 qator (maket: 40 px) — qatordagi kartochkalar narxi bir chiziqda */}
+      <span className="line-clamp-2 min-h-10 text-sm leading-5 font-medium group-hover:underline md:min-h-11 md:text-[15px] md:leading-[22px]">
         {product.name}
       </span>
       <Price locale={locale} price={product.price} salePrice={onSale ? product.salePrice : null} size="card" />
