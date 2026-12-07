@@ -1,0 +1,18 @@
+import type { Locale } from '@/i18n/config';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { Logo } from '@/components/ui/Logo';
+
+/**
+ * Vaqtinchalik sarlavha: logotip va til almashtirish.
+ * To'liq header (menyu, qidiruv, savat) FE-02 kartasida shu joyga qo'yiladi.
+ */
+export function SimpleHeader({ locale }: { locale: Locale }) {
+  return (
+    <header className="sticky top-0 z-10 border-b border-line-soft bg-white pt-[env(safe-area-inset-top)]">
+      <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-4 md:h-[72px] md:px-8">
+        <Logo locale={locale} />
+        <LanguageSwitcher />
+      </div>
+    </header>
+  );
+}

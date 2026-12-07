@@ -1,0 +1,147 @@
+@import 'tailwindcss';
+
+/*
+ * Dizayn tokenlari — rang, shrift, radius va soya faqat shu yerda (docs/design/UiKit, SiteStates).
+ * Tailwind'ning standart rang palitrasi o'chirilgan: kodda faqat shu nomlar ishlaydi
+ * (`bg-brand`, `text-muted`, …), tarqoq hex rang yozib bo'lmaydi.
+ */
+@theme {
+  --color-*: initial;
+
+  /* Asosiy */
+  --color-brand: #1f3a2e; /* tugmalar, banner, logotip */
+  --color-ink: #16181d; /* matn, sarlavhalar */
+  --color-ink-2: #2c3038; /* ikkinchi darajali qorong'i matn */
+  --color-muted: #5b6070; /* izohlar, eski narx */
+  --color-white: #ffffff;
+
+  /* Yuzalar va chiziqlar */
+  --color-surface: #f4f3ef; /* kartalar, qidiruv maydoni */
+  --color-line: #e4e2dc; /* ajratgichlar, chegaralar */
+  --color-line-soft: #eceae4; /* nozik ajratgich, faol bo'lmagan tugma, skeleton */
+  --color-field: #dad7cf; /* maydon va chip chegarasi */
+  --color-disabled: #6b707c; /* faol emas tugma matni */
+  --color-placeholder: #ede7df; /* rasm o'rnidagi fon */
+  --color-placeholder-ink: #8a8f99; /* rasm o'rnidagi belgi, tugagan nuqtasi */
+
+  /* Chegirma va xato */
+  --color-sale: #c73e15; /* aksiya narxi, belgilar, xato chegarasi */
+  --color-sale-ink: #8f2a0b; /* xato xabari matni */
+  --color-sale-soft: #fbede7; /* xato bloki foni */
+  --color-sale-line: #f3c7b8; /* xato bloki chegarasi */
+
+  /* Mavjudlik */
+  --color-ok: #1f7a4d; /* «Mavjud» holati */
+  --color-ok-ink: #1a6942;
+  --color-ok-soft: #e6f2eb;
+  --color-warn: #d08a1e; /* «Kam qoldi» nuqtasi */
+  --color-warn-ink: #7a4b00;
+  --color-warn-soft: #fbf1dc;
+  --color-info: #24477a; /* «Buyurtma asosida» */
+  --color-out-ink: #4e535e; /* «Tugagan» matni */
+  --color-toast-sub: #c9cdd4; /* bildirishnomadagi ikkinchi qator */
+
+  /* Shriftlar: Manrope — sarlavha va narx, Inter — matn */
+  --font-sans: var(--font-inter), Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: var(--font-manrope), Manrope, var(--font-inter), system-ui, sans-serif;
+
+  /* Matn o'lchamlari (UI-kit) */
+  --text-h1: 28px;
+  --text-h1--line-height: 36px;
+  --text-h2: 20px;
+  --text-h2--line-height: 26px;
+  --text-h3: 17px;
+  --text-h3--line-height: 24px;
+  --text-price: 28px;
+  --text-price--line-height: 36px;
+  --text-body: 15px;
+  --text-body--line-height: 24px;
+  --text-caption: 13px;
+  --text-caption--line-height: 18px;
+
+  /* Burchaklar */
+  --radius-btn: 14px; /* katta tugma (52 px) */
+  --radius-btn-sm: 12px; /* o'rta tugma (44 px) */
+  --radius-field: 12px;
+  --radius-card: 14px; /* mahsulot rasmi */
+  --radius-panel: 20px;
+
+  --shadow-toast: 0 6px 16px rgb(22 24 29 / 0.2);
+
+  /* Mobil birinchi: 390 px maket, 1440 px desktop */
+  --breakpoint-sm: 600px;
+  --breakpoint-md: 900px;
+  --breakpoint-lg: 1200px;
+
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+  @keyframes shimmer {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.55;
+    }
+  }
+}
+
+/* Ko'rinishi kichik (36 px) tugma uchun bosish maydoni 44 px gacha kengayadi */
+@utility hit-area {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-white font-sans text-ink antialiased;
+    font-size: 15px;
+    line-height: 24px;
+  }
+
+  /* Telefonda bosish darhol ishlaydi (300 ms kutish yo'q), ikki marta bosib kattalashtirish o'chadi */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  summary {
+    touch-action: manipulation;
+  }
+
+  a {
+    color: var(--color-brand);
+  }
+
+  a:hover {
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
