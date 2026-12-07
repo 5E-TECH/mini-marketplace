@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import sharp, { type Sharp } from 'sharp';
+import sharp, { type Sharp, type SharpOptions } from 'sharp';
 import type { RasterMime } from './file-kind.js';
 import { MAX_IMAGE_PIXELS, OG_SIZE, ORIGINAL_MAX_SIDE, VARIANT_WIDTHS } from './media.constants.js';
 
@@ -21,7 +21,7 @@ export class BrokenImageError extends Error {}
 
 const EXT: Record<RasterMime, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
 
-const open = (input: string | Buffer, options: sharp.SharpOptions = {}) => sharp(input, { limitInputPixels: MAX_IMAGE_PIXELS, ...options });
+const open = (input: string | Buffer, options: SharpOptions = {}) => sharp(input, { limitInputPixels: MAX_IMAGE_PIXELS, ...options });
 
 /**
  * sharp bilan rasm ishlovi. Metadata (EXIF, GPS, kamera) hech qachon chiqishga yozilmaydi —
