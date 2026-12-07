@@ -59,8 +59,45 @@ src/
 - **Narx** `formatPrice()` yoki `<Price>`: «1 250 000 soʻm» / «1 250 000 сум».
 - **Aloqa tugmalari** (telefon, Telegram) faqat `<ContactLink>` orqali — bosilganda Meta `Contact` hodisasi ketadi.
 - Statik sahifalar (`footerPages`) manzili: `/{til}/page/<slug>`.
-- Bosiladigan elementlar ≥ 44 px (ko'rinishi kichik bo'lsa — `hit-area`).
+- Bosiladigan elementlar ≥ 44 px. `hit-area` har tomonga atigi 4 px qo'shadi (36 px tugma → 44 px); undan kichik
+  element (masalan, banner nuqtalari, matnli havola) o'z bosish maydonini oladi (padding/manfiy chet yoki `::after`).
 - **Brauzerlar** (`package.json` → `browserslist`): TZ bo'yicha iOS 15+ va so'nggi Chrome/Firefox/Edge. JS shu
   ro'yxatga moslab yig'iladi (Next'ning standarti Safari 16.4+ edi — iOS 15 da gidratsiya buzilardi). Cheklov:
   iOS 15.0–15.3 Safari CSS `@layer` ni bilmaydi (15.4 da qo'shilgan), Tailwind 4 stillari esa qatlamlarda —
   u yerda sahifa stilsiz ochiladi. iOS 15.4+ da ishlaydi.
+
+## Bosh sahifa (FE-03)
+
+`app/[locale]/(site)/page.tsx` → `components/home/`. Bloklar `/site/home` dagi `blocks` tartibida chiziladi (admin
+tartibni o'zgartirsa yoki blokni yashirsa — saytda ham shunday), oxirida doim afzalliklar qatori (matni lug'atda).
+`/site/home` ishlamasa — standart tartib (`BANNERS, PROMOTIONS, CATEGORIES, NEW_PRODUCTS, HIT_PRODUCTS`), bannerlarsiz.
+Blok sarlavhasi admin bergan nom, bo'sh bo'lsa — lug'atdagi nom.
+
+| Blok           | Ma'lumot                                                                                           | «Barchasi»              |
+| -------------- | -------------------------------------------------------------------------------------------------- | ----------------------- |
+| `BANNERS`      | `/site/home` → `banners` (muddati o'tganini API chiqarmaydi); bo'sh bo'lsa blok va joyi yo'q       | —                       |
+| `PROMOTIONS`   | `/catalog/promotions` (`showOnHome`, `endsAt > hozir`), eng tez tugaydigan 3 tasining mahsulotlari | `/promotions`           |
+| `CATEGORIES`   | `/catalog/categories` → yuqori daraja, `showOnHome`                                                | `/catalog`              |
+| `NEW_PRODUCTS` | `/catalog/products?isNew=true&sort=new&pageSize=8`                                                 | `/catalog?sort=new`     |
+| `HIT_PRODUCTS` | `/catalog/products?isHit=true&sort=popular&pageSize=8`                                             | `/catalog?sort=popular` |
+
+- **Katalog bilan kelishuv (FE-04):** `/catalog?sort=` qiymatlari API dagi bilan bir xil (`popular | cheap | expensive |
+new | discount`) — katalog sahifasi ularni API ga o'zgartirmasdan uzatadi. API sxemasi qat'iy: sahifa
+  `searchParams` (utm va h.k.) API ga to'g'ridan-to'g'ri yuborilmaydi, faqat `CatalogQuery` kalitlari (`getProducts`).
+- **Taymer:** blokda bitta — eng tez tugaydigan, taymeri yoqilgan aksiyaniki. «Tugashiga 2 kun 14:32 qoldi», soniyasiz,
+  daqiqa yuqoriga yaxlitlanadi. Hisob `Date.parse(endsAt) - Date.now()` (UTC) — telefonning vaqt mintaqasiga bog'liq emas;
+  gidratsiyada server vaqti ishlatiladi (matn farqi yo'q).
+- **Muddat tugaganda:** API tugagan aksiyani ~30 soniya «faol» deb qaytaradi (aksiyalar har 30 s da tekshiriladi). Shuning
+  uchun server muddati o'tgan aksiyani ko'rsatmaydi, kartochka muddati o'tgan chegirmani oddiy narx deb chizadi
+  (`isSaleActive`), blok esa muddatdan +1 s va +35 s keyin `router.refresh()` qiladi (`RefreshOnExpiry`) — aksiya
+  bloki yo'qoladi, narxlar yangilanadi. Sahifa chizilgandan keyin o'tib ketgan qadam (Orqaga qaytish, telefon uxlashi)
+  darhol yangilanadi: o'rnatilganda, `visibilitychange` va `pageshow` da. Bir xil muddatni kutayotgan bloklar sahifani
+  bir marta yangilaydi.
+- **Yuklanish:** qidiruv qatoridan pastki qism `Suspense` bilan oqimda keladi, har bir ma'lumot oladigan blok — o'z
+  `Suspense`ida o'z skeleti bilan (sekin blok boshqalarini kutdirmaydi). Blok xato bersa yoki bo'sh bo'lsa — o'zi
+  chiqmaydi, sahifa ochiladi. `loading.tsx` ataylab yo'q (u (site) guruhining boshqa sahifalariga ham tushardi);
+  layout'ning o'z so'rovlari (sozlamalar, menyu) qobiqni baribir kutdiradi.
+- **Rasmlar (LCP):** birinchi banner rasmi va admin tartibidagi birinchi mahsulotlar blokining birinchi 2 kartochkasi
+  darhol, `fetchpriority="high"` bilan yuklanadi (mobilda kartochka rasmi banner rasmidan katta — LCP o'sha), qolganlari
+  lazy. Banner `sizes` — `object-cover` bilan chiziladigan en (1440×560 rasm mobil kartochkada ~474 px, desktopda
+  ~1080 px), kartochka eni emas.

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { localePath, type Locale } from '@/i18n/config';
 import type { SiteConfig } from '@/lib/api/types';
+import { resolveSiteLink } from '@/lib/site-link';
 
 const barClass =
   'flex min-h-9 items-center justify-center bg-brand px-4 py-1.5 text-center text-xs font-medium tracking-[0.01em] text-white md:text-[13px]';
@@ -19,18 +20,19 @@ export function AnnouncementBar({
   locale: Locale;
 }) {
   if (!announcement?.text) return null;
-  const { text, path } = announcement;
+  const { text } = announcement;
+  const link = resolveSiteLink(announcement.path);
 
-  if (path && /^https:\/\//i.test(path)) {
+  if (link?.external) {
     return (
-      <a href={path} target="_blank" rel="noopener noreferrer" className={linkClass}>
+      <a href={link.href} target="_blank" rel="noopener noreferrer" className={linkClass}>
         {text}
       </a>
     );
   }
-  if (path?.startsWith('/') && !path.startsWith('//')) {
+  if (link) {
     return (
-      <Link href={localePath(locale, path)} className={linkClass}>
+      <Link href={localePath(locale, link.path)} className={linkClass}>
         {text}
       </Link>
     );

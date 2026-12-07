@@ -86,9 +86,43 @@ export const uz = {
     code: 'Xato kodi: {code}',
   },
   home: {
-    soon: 'Sayt tayyorlanmoqda',
-    soonText: 'Tez orada bu yerda aksiyalar, yangi mahsulotlar va kategoriyalar chiqadi.',
-    uiKit: 'Komponentlar sahifasi',
+    /** Blok sarlavhalari — admin sarlavhani bo'sh qoldirsa */
+    promotions: 'Aksiyalar',
+    categories: 'Kategoriyalar',
+    newProducts: 'Yangi mahsulotlar',
+    hitProducts: 'Xit mahsulotlar',
+    /** «Barchasi» havolalari: mobil (qisqa) va desktop matni */
+    all: 'Barchasi',
+    allPromotionsShort: 'Barchasi',
+    allPromotions: 'Barcha aksiyalar',
+    /** Banner slayderi */
+    banners: 'Bannerlar',
+    prevBanner: 'Oldingi banner',
+    nextBanner: 'Keyingi banner',
+    goToBanner: '{n}-bannerga oʻtish',
+    /** Aksiya taymeri: soniyasiz, daqiqa yuqoriga yaxlitlanadi; shakl kunlar soniga qarab (ruschada 3 xil) */
+    timer: {
+      withDays: {
+        one: 'Tugashiga {days} kun {time} qoldi',
+        few: 'Tugashiga {days} kun {time} qoldi',
+        many: 'Tugashiga {days} kun {time} qoldi',
+      },
+      short: 'Tugashiga {time} qoldi',
+      /** Ekran o'quvchi uchun so'z bilan: «Aksiya tugashiga 2 kun 14 soat 32 daqiqa qoldi» */
+      label: 'Aksiya tugashiga {parts} qoldi',
+      day: { one: '{count} kun', few: '{count} kun', many: '{count} kun' },
+      hour: { one: '{count} soat', few: '{count} soat', many: '{count} soat' },
+      minute: { one: '{count} daqiqa', few: '{count} daqiqa', many: '{count} daqiqa' },
+    },
+    advantages: {
+      title: 'Afzalliklar',
+      deliveryTitle: 'Yetkazib berish',
+      deliveryText: 'Toshkent va viloyatlarga',
+      paymentTitle: 'Koʻrib, keyin toʻlaysiz',
+      paymentText: 'Toʻlov mahsulot qoʻlingizga yetganda',
+      telegramTitle: 'Telegram orqali maslahat',
+      telegramText: 'Savollaringizga tez javob beramiz',
+    },
   },
   form: {
     name: 'Ismingiz',

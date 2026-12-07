@@ -81,6 +81,44 @@ export interface ProductCardData {
   category: { slug: string; name: string } | null;
 }
 
+/** Katalog ro'yxati so'rovi: `GET /catalog/products`. */
+export type CatalogSort = 'popular' | 'cheap' | 'expensive' | 'new' | 'discount';
+
+/**
+ * `GET /catalog/products` parametrlari — API sxemasi qat'iy (strict): faqat shu kalitlar.
+ * Sahifa `searchParams` (utm va h.k.) hech qachon to'g'ridan-to'g'ri uzatilmaydi — API 400 qaytaradi.
+ */
+export interface CatalogQuery {
+  /** Kategoriya slug'i */
+  category?: string;
+  priceFrom?: number;
+  priceTo?: number;
+  inStock?: boolean;
+  onSale?: boolean;
+  /** Aksiya id'si */
+  promotion?: number;
+  isNew?: boolean;
+  isHit?: boolean;
+  sort?: CatalogSort;
+  /** 1 dan boshlanadi */
+  page?: number;
+  /** 1–60 (API cheklovi) */
+  pageSize?: number;
+}
+
+/** GET /catalog/products — kartochkalar sahifasi. */
+export interface ProductList {
+  items: ProductCardData[];
+  total: number;
+  page: number;
+  pageSize: number;
+  /** Katalog filtrlari uchun (bosh sahifada ishlatilmaydi) */
+  facets?: {
+    price: { min: number; max: number };
+    categories: { slug: string; name: string; count: number }[];
+  };
+}
+
 /** GET /catalog/categories — menyu daraxti (bo'sh kategoriyalar chiqmaydi). */
 export interface MenuCategory {
   slug: string;
@@ -117,4 +155,43 @@ export interface PromotionsList {
   /** «Tez orada» — hali boshlanmagan */
   upcoming: Omit<PromotionCard, 'productCount'>[];
   totals: { active: number; products: number };
+}
+
+/** Saytdagi rasm: asl fayl va siqilgan variantlar (siqilguncha `sources` bo'sh). */
+export interface SiteImage {
+  /** Asl rasm — har doim ishlaydi */
+  url: string;
+  width: number | null;
+  height: number | null;
+  /** AVIF/WebP: `srcset` — «… 400w, … 800w» */
+  sources: { type: string; srcset: string }[];
+}
+
+/** Bosh sahifa bloklari (admin tartibida keladi). */
+export type HomeBlockType = 'BANNERS' | 'PROMOTIONS' | 'CATEGORIES' | 'NEW_PRODUCTS' | 'HIT_PRODUCTS';
+
+export interface HomeBlock {
+  type: HomeBlockType;
+  /** Admin bergan sarlavha; bo'sh bo'lsa — lug'atdagi nom */
+  title: string | null;
+}
+
+/** Bosh sahifa banneri: muddati o'tgani API'da chiqmaydi. */
+export interface HomeBanner {
+  id: number;
+  title: string;
+  buttonText: string | null;
+  /** '#RRGGBB'; bo'lmasa — brend rangi */
+  backgroundColor: string | null;
+  /** Sayt yo'li ('/promotions?promotion=1', '/catalog/<slug>') yoki 'https://…'; null — bosilmaydi */
+  path: string | null;
+  /** desktop 1440×560, mobil 750×560 (mobil bo'lmasa — desktop rasmi) */
+  image: { desktop: SiteImage & { alt: string }; mobile: (SiteImage & { alt: string }) | null };
+  endsAt: string | null;
+}
+
+/** GET /site/home — ko'rinadigan bloklar admin tartibida va faol bannerlar. */
+export interface SiteHome {
+  blocks: HomeBlock[];
+  banners: HomeBanner[];
 }

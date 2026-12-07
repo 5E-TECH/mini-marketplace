@@ -1,0 +1,87 @@
+import { ProductCard } from '@/components/ui/ProductCard';
+import { getT } from '@/i18n';
+import { localePath, type Locale } from '@/i18n/config';
+import { getProducts } from '@/lib/api/catalog';
+import type { CatalogQuery } from '@/lib/api/types';
+import { cn } from '@/lib/cn';
+import { nextExpiry } from '@/lib/sale';
+import { RefreshOnExpiry } from './RefreshOnExpiry';
+import { SectionHeader } from './SectionHeader';
+
+export type ProductsBlockType = 'NEW_PRODUCTS' | 'HIT_PRODUCTS';
+
+/**
+ * Blok so'rovi va «Barchasi» manzili. `sort` qiymati API dagi bilan bir xil — katalog sahifasi (FE-04)
+ * `/catalog?sort=new|popular` ni to'g'ridan-to'g'ri API ga uzatadi.
+ */
+const BLOCKS = {
+  NEW_PRODUCTS: { id: 'home-new', query: { isNew: true, sort: 'new', pageSize: 8 } },
+  HIT_PRODUCTS: { id: 'home-hit', query: { isHit: true, sort: 'popular', pageSize: 8 } },
+} as const satisfies Record<ProductsBlockType, { id: string; query: CatalogQuery & { sort: string } }>;
+
+/** Mobil — 156 px kartochkalar qatori, desktop — 3–4 ustun (≤ 290 px) */
+const SIZES = '(min-width: 1200px) 290px, (min-width: 900px) 33vw, 156px';
+/** Mobil ekranda birinchi ko'rinadigan 2 ta. Ko'prog'i birinchi chizishni kechiktiradi (tarmoq bo'linadi) */
+const EAGER_CARDS = 2;
+
+/**
+ * «Yangi mahsulotlar» / «Xit mahsulotlar» bloki: 8 ta kartochka. Mobil — barmoq bilan suriladigan qator,
+ * desktop — bitta qator (md — 3, lg — 4). Mahsulot yo'q yoki olinmasa — blok chiqmaydi.
+ * `eager` — sahifadagi birinchi mahsulotlar bloki: birinchi kartochkalar rasmi mobilda LCP, darhol yuklanadi.
+ */
+export async function ProductsBlock({
+  locale,
+  type,
+  title,
+  eager,
+}: {
+  locale: Locale;
+  type: ProductsBlockType;
+  title: string;
+  eager?: boolean;
+}) {
+  const { id, query } = BLOCKS[type];
+  const list = await getProducts(locale, query).catch((error: unknown) => {
+    console.error(`[home] ${type}:`, error);
+    return null;
+  });
+  if (!list?.items.length) return null;
+  const t = getT(locale);
+  const now = Date.now();
+
+  return (
+    <section aria-labelledby={id}>
+      <SectionHeader
+        id={id}
+        title={title}
+        href={localePath(locale, `/catalog?sort=${query.sort}`)}
+        mobileLabel={t('home.all')}
+        desktopLabel={t('menu.all')}
+        className="px-4 md:px-0"
+      />
+      {/* Oxiridagi ::after — so'nggi kartochkadan keyin 16 px (barcha brauzerlarda; padding-right surilishda yo'qolardi) */}
+      <ul className="-my-1 flex snap-x snap-mandatory scroll-pl-4 gap-3 overflow-x-auto py-1 pl-4 scrollbar-none after:w-1 after:shrink-0 after:content-[''] md:my-0 md:grid md:grid-cols-3 md:gap-x-5 md:gap-y-7 md:overflow-visible md:p-0 md:after:content-none lg:grid-cols-4">
+        {list.items.map((product, index) => (
+          <li
+            key={product.id}
+            className={cn(
+              'w-[156px] shrink-0 snap-start md:w-auto',
+              // Desktopda bitta qator: md — 3 ta, lg — 4 ta
+              index === 3 && 'md:max-lg:hidden',
+              index >= 4 && 'md:hidden',
+            )}
+          >
+            <ProductCard product={product} locale={locale} sizes={SIZES} priority={eager && index < EAGER_CARDS} />
+          </li>
+        ))}
+      </ul>
+      <RefreshOnExpiry
+        at={nextExpiry(
+          list.items.map((product) => product.saleEndsAt),
+          now,
+        )}
+        renderedAt={now}
+      />
+    </section>
+  );
+}

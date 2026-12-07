@@ -1,19 +1,22 @@
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
+import { HomeContent } from '@/components/home/HomeContent';
+import { HomeSkeleton } from '@/components/home/HomeSkeleton';
 import { SearchForm } from '@/components/layout/SearchForm';
-import { ButtonLink } from '@/components/ui/Button';
-import { getT, isLocale, localePath } from '@/i18n';
-import { getSiteConfig } from '@/lib/api/site';
+import { getT, isLocale } from '@/i18n';
 
 /**
- * Vaqtinchalik bosh sahifa: API dan do'kon ma'lumotini oladi (API o'chsa — xato sahifasi).
- * Haqiqiy bosh sahifa (banner, aksiyalar, bloklar) FE-03 kartasida.
- * Sarlavha, footer (kontaktlar) va aloqa tugmasi — `(site)/layout.tsx`.
+ * Bosh sahifa (FE-03): banner, aksiyalar, kategoriyalar, yangi va xit bloklari admin tartibida, oxirida
+ * afzalliklar. Sarlavha, footer va aloqa tugmasi — `(site)/layout.tsx`.
+ *
+ * Qidiruv qatoridan pastki qism oqim bilan keladi (`Suspense`): API sekin bo'lsa o'rnida skeleton turadi.
+ * `loading.tsx` ataylab yo'q — u (site) guruhidagi boshqa sahifalarga ham tushardi. Eslatma: layout'ning o'z
+ * so'rovlari (sozlamalar, kategoriyalar, aksiyalar) qobiqni baribir kutdiradi — bu FE-03 doirasidan tashqarida.
  */
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const t = getT(locale);
-  const { shop } = await getSiteConfig(locale);
 
   return (
     <>
@@ -21,16 +24,17 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       <div className="px-4 py-2 md:hidden">
         <SearchForm locale={locale} label={t('header.searchPlaceholder')} />
       </div>
-      <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-8 px-4 py-6 md:px-8 md:py-12">
-        <section className="flex flex-col gap-3 rounded-panel bg-brand p-6 text-white md:p-12">
-          <h1 className="font-display text-h1 font-extrabold md:text-4xl md:leading-[44px]">{shop.name}</h1>
-          <p className="font-display text-h3 font-bold">{t('home.soon')}</p>
-          <p className="max-w-xl text-body text-line">{t('home.soonText')}</p>
-        </section>
-
-        <ButtonLink href={localePath(locale, '/ui-kit')} variant="secondary" size="md" className="self-start">
-          {t('home.uiKit')}
-        </ButtonLink>
+      {/*
+        Mobilda bo'limlar o'z chetlarini o'zi beradi (suriladigan qatorlar ekran chetigacha boradi).
+        pt-3: birinchi bo'lim qidiruv qatoridan 20 px pastda (banner bo'lmasa yoki admin boshqa blokni birinchi qo'ysa);
+        banner o'zi 8 px yuqoriga chiqadi — maketdagidek 12 px.
+      */}
+      <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-7 pt-3 md:gap-16 md:px-8 md:pt-6">
+        {/* Banner bo'lmasligi mumkin — sahifa sarlavhasi ko'rinmas, bo'lim sarlavhalari h2 */}
+        <h1 className="sr-only">{t('meta.defaultTitle')}</h1>
+        <Suspense fallback={<HomeSkeleton />}>
+          <HomeContent locale={locale} />
+        </Suspense>
       </main>
     </>
   );
