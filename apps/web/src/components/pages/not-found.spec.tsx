@@ -17,6 +17,7 @@ vi.mock('next/image', () => ({
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
   usePathname: () => '/ru/yoq-sahifa',
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 /** proxy qo'ygan til sarlavhasi va eslab qolingan til (cookie) */
@@ -110,7 +111,7 @@ describe('404 — mazmuni', () => {
     const search = screen.getByRole('search', { name: 'Mahsulot qidirish' });
     expect(search).toHaveAttribute('action', '/uz/search');
     expect(search).toHaveAttribute('method', 'get');
-    const input = within(search).getByRole('searchbox');
+    const input = within(search).getByRole('combobox');
     expect(input).toHaveAttribute('name', 'q');
     expect(input).toBeRequired();
     expect(within(search).getByRole('button', { name: 'Qidirish' })).toHaveAttribute('type', 'submit');

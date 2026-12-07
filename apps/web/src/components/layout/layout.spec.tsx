@@ -16,6 +16,7 @@ const navigation = vi.hoisted(() => ({ pathname: '/uz', push: vi.fn() }));
 vi.mock('next/navigation', () => ({
   usePathname: () => navigation.pathname,
   useRouter: () => ({ push: navigation.push }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 // jsdom'da <dialog> modal rejimi yo'q — brauzerdagidek ochiladi/yopiladi
@@ -397,7 +398,8 @@ describe('SiteHeader', () => {
     expect(names).toEqual(['K0', 'K1', 'K2', 'K3', 'K4', 'K5', 'Barcha kategoriyalar', 'Aksiyalar']);
     const search = screen.getByRole('search');
     expect(search).toHaveAttribute('action', '/uz/search');
-    expect(within(search).getByRole('searchbox')).toHaveAttribute('name', 'q');
+    // FE-05: maydon — takliflar bilan combobox
+    expect(within(search).getByRole('combobox')).toHaveAttribute('name', 'q');
     expect(screen.getAllByRole('link', { name: 'Savat' })).toHaveLength(2);
 
     // Til: ko'rinadigan «UZ»/«RU» nomning boshida qoladi (ovozli boshqaruv «RU» deb bosa oladi)

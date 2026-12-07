@@ -165,3 +165,30 @@ admin matni (`components/rich-text/RichText`), desktopda yon menyu (footer sahif
     va footeri bilan. Status 404, lekin Next 16 bunday sahifani `__next_error__` qobig'i bilan beradi va mazmunni
     brauzer chizadi (React SSR xato chegarasini bilmaydi);
   - til `x-nafis-locale` sarlavhasidan, bo'lmasa cookie'dan (`lib/request-locale.ts`).
+
+## Qidiruv (FE-05)
+
+`app/[locale]/(site)/search/page.tsx` → `components/search/`, yordamchilar `lib/search/`. Qidiruv maydoni bitta
+(`SearchBox`): sarlavhada (`layout/SearchForm`), qidiruv sahifasining mobil qatorida (`SearchPageBar`, «Orqaga» bilan)
+va 404 da.
+
+| URL kaliti | API (`/catalog/search`)                             | Izoh                                                        |
+| ---------- | --------------------------------------------------- | ----------------------------------------------------------- |
+| `q`        | `q`                                                 | bo'sh joylar qisqaradi, 200 belgigacha; bo'sh — so'rov yo'q |
+| `category` | `category`                                          | tab; yo'q/yashirilgan kategoriya (API 404) — kategoriyasiz  |
+| `onSale`   | `true`                                              | «Aksiyadagilar» tabi, URL'da `1`                            |
+| `sort`     | `relevance` (standart), `cheap`, `expensive`, `new` | standart qiymat URL'ga yozilmaydi                           |
+| `page`     | — (`page`/`pageSize` o'zi)                          | «Yana yuklash» (katalogdagi `ProductGrid`, `source` prop)   |
+
+- **Takliflar** (`/catalog/search/suggest`): yozish to'xtagach 150 ms da bitta so'rov, oldingisi bekor qilinadi.
+  Javobdagi `query` joriy matnga teng bo'lmasa tashlanadi — eski takliflar miltillamaydi; yangisi kelguncha eski ro'yxat
+  faqat matn uning davomi bo'lsa turadi. Mos qism qalin (`lib/search/key.ts` — API `searchKey` qoidasi: kirill/lotin,
+  apostrof, tire farq qilmaydi). ARIA combobox: ↑ ↓ variantlar, Enter — tanlangani yoki qidiruv, Esc — yopadi (ikkinchi
+  Esc — tozalaydi), × — tozalaydi.
+- **Telefonda** takliflar oynasi ekran enida (chetlarida 16 px), balandligi `visualViewport` bo'yicha — klaviatura
+  ochiq bo'lsa ham oxirigacha suriladi. Ochiq oyna suzuvchi aloqa tugmasidan yuqorida, sarlavhadan pastda.
+- **Natijalar:** birinchi `page` × 12 serverda, yangi so'rovda skeleton (`Suspense key={q}`), tab va saralash
+  almashganda eski ro'yxat xiralashadi. Hech narsa topilmasa — maslahatlar, ommabop kategoriyalar, mashhur so'rovlar va
+  Telegram kartasi. `/search` (`q` siz) — «Nima qidiryapsiz?». Qidiruv sahifasi `noindex, follow`.
+- **Statistika:** natijalar sahifasi brauzerda ochilganda `POST /track/search` (har so'rov uchun bir marta, SSR'da
+  emas); `sessionId` — `sessionStorage` `nafis:session:v1`.
