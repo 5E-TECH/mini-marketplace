@@ -115,7 +115,8 @@ describe('Yuklash va siqish (TC1–TC7)', () => {
     const original = await download(created!.url);
     expect(original).toMatchObject({ status: 200, type: 'image/jpeg', cache: 'public, max-age=31536000, immutable' });
 
-    const ready = await waitStatus(created!.id);
+    // 4000×3000 tasodifiy piksel — eng og'ir holat; CI'ning 2 yadroli mashinasida ~25 s (lokal ~5 s)
+    const ready = await waitStatus(created!.id, undefined, 90_000);
     expect(ready.status).toBe('READY');
     expect(ready.variants.filter((v) => v.purpose === 'responsive').map((v) => `${v.format}:${v.width}`)).toEqual([
       'webp:400', 'avif:400', 'webp:800', 'avif:800', 'webp:1200', 'avif:1200', 'webp:1600', 'avif:1600',
@@ -128,7 +129,7 @@ describe('Yuklash va siqish (TC1–TC7)', () => {
     expect(webp).toMatchObject({ status: 200, type: 'image/webp', cache: 'public, max-age=31536000, immutable' });
     expect((await sharp(webp.body).metadata()).width).toBe(800);
     expect((await download(ready.variants.find((v) => v.format === 'avif')!.url)).type).toBe('image/avif');
-  }, 60_000);
+  }, 120_000);
 
   it('TC2: PNG shaffof fon → buzilmaydi (asl va variantlarda)', async () => {
     const png = await sharp({ create: { width: 500, height: 500, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })

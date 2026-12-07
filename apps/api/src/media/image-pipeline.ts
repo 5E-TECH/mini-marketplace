@@ -57,7 +57,8 @@ export class ImagePipeline {
     for (const size of widths) {
       const base = () => open(original).resize({ width: size, withoutEnlargement: true });
       result.push({ ...(await this.render(base().webp({ quality: 80, effort: 4 }), 'image/webp', 'webp')), format: 'webp', purpose: 'responsive' });
-      result.push({ ...(await this.render(base().avif({ quality: 50, effort: 4 }), 'image/avif', 'avif')), format: 'avif', purpose: 'responsive' });
+      // tune 'ssim' — sharp 0.35 dan oldingi natija: standart ('auto' = 'iq') bir xil sifat raqamida fayl ~2,4 barobar katta va sekinroq
+      result.push({ ...(await this.render(base().avif({ quality: 50, effort: 4, tune: 'ssim' }), 'image/avif', 'avif')), format: 'avif', purpose: 'responsive' });
     }
     return result;
   }
