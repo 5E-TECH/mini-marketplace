@@ -77,6 +77,8 @@ export const envSchema = z
     TELEGRAM_BOT_TOKEN: z.string().trim().optional(),
     /** Rasmni siqish yiqilsa qayta urinish oralig'i, ms (keyingilari ikki barobar). Testlarda qisqa */
     MEDIA_RETRY_DELAY_MS: z.coerce.number().int().min(100).max(600_000).default(5_000),
+    /** Meta katalog feed keshi, soniya (Commerce Manager soatda bir oladi). 0 — keshsiz (testlar) */
+    FEED_CACHE_SECONDS: z.coerce.number().int().min(0).max(86_400).default(600),
     /** Telegram Bot API manzili (odatda o'zgartirilmaydi; testlarda soxta server) */
     TELEGRAM_API_URL: z.url({ error: "to'liq manzil bo'lishi kerak, masalan https://api.telegram.org" }).optional(),
   })

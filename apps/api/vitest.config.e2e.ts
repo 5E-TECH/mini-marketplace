@@ -29,6 +29,8 @@ export default defineConfig({
       MEDIA_PUBLIC_URL: '',
       // Rasm siqish yiqilsa qayta urinish tez bo'lsin
       MEDIA_RETRY_DELAY_MS: '200',
+      // Feed har so'rovda yangidan (kesh alohida testda tekshiriladi)
+      FEED_CACHE_SECONDS: '0',
     },
     // Test fayllari bitta bazani bo'lishadi — ketma-ket ishlaydi
     fileParallelism: false,
