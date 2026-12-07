@@ -210,3 +210,37 @@ admin matni (`components/rich-text/RichText`), desktopda yon menyu (footer sahif
   kenglikda. Muharrir rasmlari asl fayl bilan (API ularga variant bermaydi).
 - **Kengaytirish (FE-09):** `ProductActions` ning `quickOrder` va `share` slotlari — «Tez buyurtma» va «Ulashish» shu yerga
   qo'yiladi; hozir chizilmaydi.
+
+## Savat va buyurtma (FE-10)
+
+`/uz/cart` (`app/[locale]/(site)/cart/page.tsx`, mijoz qismi `components/cart/CartView.tsx`) va
+`/uz/cart/thank-you/<token>` (rahmat sahifasi). Ro'yxatdan o'tish yo'q, saytda to'lov olinmaydi.
+
+- **Savat brauzerda:** `lib/cart/store.ts` (`localStorage`, `nafis:cart:v1`). Qo'shilganda (`AddToCart`) nom, slug, kichik
+  rasm (`cartThumbnail` — WebP 400w) va chegirmasiz narx ham yoziladi: sahifa server javobini kutmasdan chiziladi. Server
+  savatni ko'rmaydi — gidratsiyagacha skelet, keyin mahsulotlar yoki bo'sh holat (aksiyalar va katalogga havola).
+- **Narx serverdan:** `POST /cart/quote` (`components/cart/useCartQuote.ts`) — ochilganda darhol, miqdor/usul/hudud
+  o'zgarsa 300 ms kutib, sahifaga qaytilganda (60 s dan eski bo'lsa, bfcache). Summa javobni kutmaydi (`lib/cart/pricing.ts`
+  API `order-pricing` bilan bir xil hisoblaydi), javob kelgach serverniki ko'rsatiladi. Narx o'zgargan bo'lsa — xabar va
+  savatdagi narx yangilanadi; qoldiq yetmasa miqdor tushiriladi; sotuvda yo'q yoki tugagani belgilanib, buyurtmaga kirmaydi
+  (savatda qoladi).
+- **Yetkazish:** kuryer — hudud (Toshkent shahri / viloyati / boshqa) va manzil majburiy; narx sozlamalardan
+  (`delivery`), `freeFrom` dan yuqori — bepul, narxi kiritilmagan hudud — «Menejer bilan kelishiladi» (jamiga qo'shilmaydi).
+  Olib ketish — manzil o'rniga do'kon manzili (`delivery.pickupAddress`, bo'lmasa `shop.address`) va ish vaqti. Maketda hudud
+  yo'q edi: API kuryerga hudud narxini qo'shadi, sayt ham shuni ko'rsatadi (viloyatdagi mijozga Toshkent narxi chiqmasin).
+- **Forma:** ism, telefon (`PhoneField`, +998 qotgan, raqam klaviaturasi), usul, manzil, izoh (≤ 1000, chegaraga yaqin
+  hisoblagich). Xato — har maydon ostida va tepada umumiy xabar («3 ta maydonni toʻldiring: …»), fokus birinchi xatoga.
+  Forma va urinish kaliti `sessionStorage` da (`lib/cart/checkout.ts`): internet uzilsa yoki sahifa yangilansa yo'qolmaydi.
+  Izohdagi qator ko'chishi bo'shliqqa almashadi (API uni o'chiradi — so'zlar yopishib qolmasin).
+- **Buyurtma:** `POST /orders` (`lib/api/orders.ts`, FE-08 bilan umumiy klient) — `Idempotency-Key` = urinish kaliti:
+  3 marta tez bosish yoki qayta yuborish bitta buyurtma. `onPriceChange: 'ask'` — narx o'zgargan bo'lsa 409, yangi narx
+  ko'rsatilib, qayta yuboriladi. 409 `CART_PROBLEMS` — mahsulot belgilanadi; `DUPLICATE_ORDER` — «Yana buyurtma berasizmi?»
+  (`confirmDuplicate`); 429 — necha soniyadan keyin. UTM, `fbclid`, kirish sahifasi va tashqi referrer
+  (`lib/cart/attribution.ts`: oxirgi reklama 7 kun `localStorage` da, sessiyaning kirish sahifasi `sessionStorage` da;
+  `CartLink` har sahifada yozadi — META-05 to'liq atributsiyani qiladi). Muvaffaqiyatda buyurtmaga kirganlari savatdan
+  olinadi va rahmat sahifasiga `router.replace`.
+- **Rahmat sahifasi:** `GET /orders/thank-you/:token` (UUID, raqam bilan begona buyurtma ochilmaydi) — raqam, soni · jami ·
+  usul (`?delivery=`), keyingi 3 qadam, «Xaridni davom ettirish» va Telegram. `noindex`.
+- **Meta (`lib/meta/checkout.ts`):** `InitiateCheckout` — forma ekranga chiqqanda yoki birinchi fokusda, urinishga bir marta
+  (Pixel + `/track/meta`). `Purchase` — rahmat sahifasi birinchi ochilganda (API `alreadySent: false`), faqat Pixel,
+  buyurtmaning `eventId` si bilan (server nusxasini API yuboradi); qayta ochilsa yuborilmaydi (`localStorage` belgisi ham).
