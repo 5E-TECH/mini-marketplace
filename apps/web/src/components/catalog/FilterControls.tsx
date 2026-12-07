@@ -87,7 +87,9 @@ export function TypeChips({
             className={cn(
               // 38 px — bosish maydoni har tomonga 4 px (46 px)
               'hit-area h-[38px] rounded-full px-3.5 text-sm font-semibold',
-              on ? 'border-[1.5px] border-brand bg-brand text-white' : 'border border-field bg-white text-ink',
+              on
+                ? 'border-[1.5px] border-brand bg-brand text-white [--hit-border:1.5px]'
+                : 'border border-field bg-white text-ink [--hit-border:1px]',
             )}
           >
             {option.name}

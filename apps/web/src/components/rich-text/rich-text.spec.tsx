@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import type { EditorNode } from '@/lib/api/types';
@@ -230,6 +232,46 @@ describe('RichText — muharrir hujjati saytda', () => {
     const video = container.querySelector('video');
     expect(video).not.toHaveAttribute('autoplay');
     expect(video).toHaveAttribute('preload', 'metadata');
+  });
+
+  it('umumiy (FE-07 bilan): sarlavha qatori — thead, youtu.be/shorts — iframe, alt — izohdan, WhatsApp — ikonka', () => {
+    const { container } = render(
+      <RichText
+        locale="uz"
+        doc={doc(
+          {
+            type: 'table',
+            content: [
+              { type: 'tableRow', content: [cell('Oʻlcham', 'tableHeader'), cell('Koʻkrak', 'tableHeader')] },
+              { type: 'tableRow', content: [cell('M', 'tableHeader'), cell('96')] },
+            ],
+          },
+          { type: 'image', attrs: { src: 'http://localhost:9100/nafis-media/b.jpg', caption: 'Mato' } },
+          { type: 'youtube', attrs: { src: 'https://youtu.be/dQw4w9WgXcQ?t=45' } },
+          { type: 'youtube', attrs: { src: 'https://www.youtube.com/shorts/dQw4w9WgXcQ' } },
+          { type: 'button', attrs: { kind: 'whatsapp', text: '', href: 'https://wa.me/998901234567' } },
+          { type: 'heading', attrs: { level: 2 }, content: [text('Sarlavha')] },
+        )}
+      />,
+    );
+    const table = screen.getByRole('table');
+    expect(table.querySelectorAll('thead th[scope="col"]')).toHaveLength(2);
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(within(table).getByRole('rowheader', { name: 'M' })).toBeInTheDocument();
+    expect(screen.getByRole('img')).toHaveAttribute('alt', 'Mato');
+    const frames = container.querySelectorAll('iframe');
+    expect([...frames].map((frame) => frame.getAttribute('src'))).toEqual([
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=45',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+    ]);
+    expect(screen.getByRole('link', { name: /WhatsApp/ }).querySelector('svg')).not.toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: 'Sarlavha' })).toBeInTheDocument();
+  });
+
+  it('client komponent import qilinmaydi — chizilmasa ham statik sahifa JS‘iga tushardi (mahsulotniki — prop bilan)', () => {
+    const source = readFileSync(join(process.cwd(), 'src/components/rich-text/RichText.tsx'), 'utf8');
+    expect(source).not.toMatch(/from '@\/components\/product\//);
+    expect(source).not.toMatch(/^'use client'/m);
   });
 
   it('noma‘lum tugun — matni yo‘qolmaydi; boshqa tilda matn — lang bilan', () => {

@@ -249,3 +249,41 @@ export interface SitePage {
   /** Faqat «aloqa» sahifasida */
   contacts?: SitePageContacts;
 }
+
+/*
+ * Mahsulot sahifasi (FE-07): `GET /catalog/products/:slug`.
+ */
+
+/** Mahsulot rasmi: asl fayl, AVIF/WebP variantlar va alt (bo'sh bo'lsa — mahsulot nomi) */
+export type ProductPhoto = SiteImage & { alt: string };
+
+/** Non ushoqlari: ota kategoriya, keyin mahsulot kategoriyasi (yashirilgan kategoriya bo'lsa — bo'sh) */
+export interface BreadcrumbItem {
+  slug: string;
+  name: string;
+}
+
+/** GET /catalog/products/:slug — mahsulot sahifasi */
+export interface ProductDetail extends Omit<ProductCardData, 'image'> {
+  image: (SiteImage & { alt: string | null }) | null;
+  sku: string;
+  brand: string | null;
+  /** YouTube havolasi yoki video fayl (http/https) */
+  videoUrl: string | null;
+  shortDescription: string | null;
+  description: EditorDoc | null;
+  /** To'lov va yetkazish: mahsulotning o'z matni (`product`) yoki sozlamalardagi umumiy matn (`default`) */
+  deliveryTerms: { source: 'product' | 'default'; content: EditorDoc | null };
+  images: ProductPhoto[];
+  attributes: { name: string; value: string }[];
+  breadcrumbs: BreadcrumbItem[];
+  /** Mahsulotga narx bergan faol aksiya (taymer `showTimer` bo'lsa) */
+  promotion: { id: number; name: string; endsAt: string; showTimer: boolean } | null;
+  seo: {
+    title: string;
+    description: string | null;
+    /** og:image 1200×630 (rasm siqilguncha null) */
+    ogImage: { url: string; width: number; height: number } | null;
+  };
+  publishedAt: string | null;
+}

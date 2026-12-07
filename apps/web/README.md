@@ -61,6 +61,8 @@ src/
 - Statik sahifalar (`footerPages`) manzili: `/{til}/page/<slug>`.
 - Bosiladigan elementlar ≥ 44 px. `hit-area` har tomonga atigi 4 px qo'shadi (36 px tugma → 44 px); undan kichik
   element (masalan, banner nuqtalari, matnli havola) o'z bosish maydonini oladi (padding/manfiy chet yoki `::after`).
+  Chegarali tugmada chegara qalinligi `[--hit-border:1px]` bilan beriladi: `::after` padding qutisidan hisoblanadi,
+  usiz 36 px chip 42 px bo'lib qoladi.
 - **Gorizontal suriladigan konteyner** (`overflow-x-auto`) doim `relative` bilan: aks holda ichidagi `sr-only`
   (absolute) matnlar undan «qochib» sahifani kengaytiradi — telefonda sahifa 1024 px bo'lib kichrayib ko'rinadi.
   `layout-rules.spec.ts` tekshiradi.
@@ -158,6 +160,9 @@ admin matni (`components/rich-text/RichText`), desktopda yon menyu (footer sahif
 - **Admin matni:** `RichText` — server komponent, JavaScript'siz (`details` — brauzerniki). Faqat docs/editor.md
   dagi tugunlar; havolalar yana tekshiriladi (`safeHref`), sayt ichidagi `/yo'l` ga til qo'shiladi. Jadval — o'z
   ichida suriladi, YouTube — `youtube-nocookie`, rasm va video — lazy. 20 betlik oferta ~25 KB gzip, TTFB ~0,1 s.
+  Ikkala sahifada: sarlavha qatori — `<thead>`, sayt ichidagi havola — `next/link`, YouTube — `watch`, `youtu.be`,
+  `shorts`, `embed` (`lib/product` `parseVideo`), alt bo'lmasa — izoh, WhatsApp tugmasida ikonka. Mahsulot sahifasi
+  `components/product/ProductRichText` orqali ishlatadi (`variant="product"`, FE-07 bo'limi).
 - **404:** uch joy, bitta mazmun (`components/pages/NotFoundView`): sabab, qidiruv (`/search?q=`), «Katalogni ko'rish»,
   «Bosh sahifaga» va «Hozir aksiyada» (4 ta, chegirmasi amaldagi va sotuvdagi; API ishlamasa — blok yo'q).
   - noma'lum manzil — `global-not-found.tsx` (oddiy sarlavha bilan, serverda to'liq chiziladi);
@@ -165,6 +170,73 @@ admin matni (`components/rich-text/RichText`), desktopda yon menyu (footer sahif
     va footeri bilan. Status 404, lekin Next 16 bunday sahifani `__next_error__` qobig'i bilan beradi va mazmunni
     brauzer chizadi (React SSR xato chegarasini bilmaydi);
   - til `x-nafis-locale` sarlavhasidan, bo'lmasa cookie'dan (`lib/request-locale.ts`).
+
+## Mahsulot sahifasi (FE-07)
+
+`app/[locale]/(site)/product/[slug]/page.tsx`, komponentlar — `components/product/`, sof funksiyalar — `lib/product.ts`.
+
+- **Ma'lumot:** `GET /catalog/products/:slug` (`lib/api/product.ts`, `no-store`, bitta so'rov — sahifa va metadata
+  `cache()` orqali bo'lishadi) va `GET /catalog/products/:slug/similar?limit=8`. Asosiy qism `Suspense`siz serverda
+  to'liq chiziladi: manbada nom, narx, tavsif, telefon va Telegram havolasi bor, JS yuklanmasa ham ishlaydi. Faqat
+  «Sizga yoqishi mumkin» oqimda keladi (skeleti JS siz yashiriladi).
+- **Eski slug:** API 301 beradi, `fetch` yangisiga o'tadi; sahifa slug farqini ko'rib 308 qiladi va so'rov parametrlarini
+  (utm, fbclid) saqlaydi. Yashirilgan, qoralama yoki o'chirilgan mahsulot — `notFound()`. Next 16 da ildiz layout
+  `[locale]` ichida bo'lgani uchun sahifadan chaqirilgan `notFound()` ning HTML'i xato qobig'i (`__next_error__`) bo'ladi:
+  status 404 va `noindex` to'g'ri, 404 sahifasi brauzerda chiziladi (FE-11 dagi «404» bandi).
+- **Galereya:** CSS scroll-snap (JS siz ham suriladi), `overscroll-x-contain` — sahifa yon tomonga siljimaydi. Hisoblagich va
+  kichik rasmlar faqat 2+ slaydda. Video (`videoUrl`: YouTube yoki mp4/webm) — oxirgi slayd; YouTube avval muqova, bosilganda
+  `youtube-nocookie` pleyeri. Rasm bosilsa — `<dialog>` da ×2.5 kattalashtirish (bosilgan joyga); ochilganda tarixga yozuv
+  qo'shiladi (`LIGHTBOX_HISTORY_KEY`) — telefonning «Orqaga» tugmasi (ichki brauzerda ham) oynani yopadi, sahifadan chiqmaydi.
+  Slaydlarda fokus chizig'i ichkarida (`focus.ts`) — scroll-konteyner uni kesmaydi. Desktopda chapdagi kichik rasmlar ustuni
+  joyi faqat 2+ slaydda. Birinchi rasm `<picture>` (API `sources`: AVIF/WebP 400–1600w) bilan darhol, `fetchpriority="high"`;
+  rasm bo'lmasa — video muqovasi.
+- **Tezlik (LCP):** birinchi rasm `<head>` da `preload` (`fetchpriority="high"`, AVIF `imagesrcset`, `imagesizes` =
+  `GALLERY_MAIN_SIZES` — galereya bilan bitta qiymat, aks holda brauzer ikki xil variantni yuklaydi) va media domeniga
+  `preconnect`. Keyingi slaydlar va kichik rasmlar asosiy rasm yuklangandan keyin, tavsif rasmlari gidratsiyadan keyin
+  (`DeferredMedia`) so'raladi: `loading="lazy"` ekrandan 1250–2500 px oraliqdagi rasmlarni ham darhol yuklab, asosiy rasm
+  bilan tarmoqni bo'lishardi. JS siz — o'sha rasmlar `<noscript>` ichida (brauzer o'zi chizadi).
+- **Savat:** miqdor 1 dan «qoldiq − savatdagi» gacha (`addableQuantity`); bosilganda `addToCart` (narx — hozirgi, chegirmali),
+  pastda 4 soniyalik bildirishnoma va Meta `AddToCart`. Savatga tushmasa — xato bildirishnomasi («Yopish» bosilguncha turadi),
+  hodisa yuborilmaydi: 50 xil mahsulot bo'lsa «Savat to'la» + savatga havola, `localStorage` yozilmasa — Telegram yoki
+  telefon orqali buyurtma berish taklifi. Xarid tugmalari ekranda turganda FE-02 suzuvchi tugmasi yashiriladi
+  (`FloatingContactGuard`, `--floating-offset` bilan pastga): 390×844 da u «+» ni yopardi. Ochilganda Meta `ViewContent` va `POST /track/product-view`
+  (`lib/analytics/track.ts`, sessiya ID `sessionStorage` da) — bir marta.
+- **Aksiya:** narx, chizilgan eski narx, galereyada foiz va taymer `ProductTimer` (maket: «Kuzgi aksiya tugashiga [2 kun]
+  [14:32:08]», har soniyada; ekran o'quvchi nomi — daqiqagacha, bosh sahifa `PromoTimer` bilan bir xil tugash vaqti);
+  muddat tugaganda `RefreshOnExpiry` (+1 s va +35 s) — sahifa qayta yuklanmasdan yangilanadi.
+- **Tavsif va to'lov matni:** `ProductRichText` — umumiy `components/rich-text/RichText` (FE-11) `variant="product"`
+  va `fallbackAlt` (mahsulot nomi) bilan, xom HTML yo'q. Client komponentlar (`VideoEmbed`, `DeferredMedia`) prop bilan
+  beriladi: umumiy renderer ularni import qilsa, chizilmasa ham statik sahifalar JS'iga tushardi. Mahsulotda: sarlavhalar bir daraja pastga (H2 → `h3`; `h1` — mahsulot nomi,
+  `h2` — bo'limlar), YouTube — muqova, bosilganda pleyer (`VideoEmbed`), rasmlar `DeferredMedia` ichida, jadval kengligi
+  mazmunga qarab (katak ≤ 288 px, o'z ichida suriladi), 4 rasmli galereya desktopda 4 ustun, tugmalar telefonda to'liq
+  kenglikda. Muharrir rasmlari asl fayl bilan (API ularga variant bermaydi).
+- **Kengaytirish (FE-09):** `ProductActions` ning `quickOrder` va `share` slotlari — «Tez buyurtma» va «Ulashish» shu yerga
+  qo'yiladi; hozir chizilmaydi.
+
+## Aksiyalar (FE-06)
+
+`app/[locale]/(site)/promotions/page.tsx` → `components/promotions/PromotionsView.tsx`. Bosh sahifa, footer, banner va
+404 havolalari: `/uz/promotions`, `/uz/promotions?promotion=<id>`. Ma'lumot — `/catalog/promotions` (`no-store`):
+admin aksiyani o'chirsa yoki to'xtatsa, keyingi ochilishda yo'q (TC3).
+
+- **Aksiya kartalari** (`PromotionCards`): «Faol · 1–30-noyabr», nomi, chegirma, tavsif, mahsulotlar soni, taymer
+  (`PromotionTimer`: mobilda «Tugashiga [2 kun] [14:32:08]», desktopda kun/soat/daqiqa/soniya qutilari) yoki taymer
+  o'chirilgan bo'lsa «30-noyabr, 23:59 gacha». Taymer hisobi mahsulot sahifasidagi `ProductTimer` bilan umumiy
+  (`components/ui/countdown.ts`) — bir paytda ikkalasida bir xil raqamlar (TC6); bosh sahifa `PromoTimer` — daqiqa
+  aniqligida (maketida soniya yo'q). Sanalar Toshkent vaqtida (`lib/promotions/format.ts`, UTC+5). Birinchisi (API
+  tartibi — eng tez tugaydigani) to'q. Mobilda bir nechta karta — suriladigan qator, desktopda — ikki ustun.
+- **Mahsulotlar:** katalog komponentlari (`ProductGrid`, «Yana yuklash», `SortSelect`) — so'rov `onSale=true` (chegirma
+  narxini faqat aksiya qo'yadi), chip tanlansa `promotion=<id>`. API har mahsulotni bitta — eng katta chegirmali —
+  aksiyaga yozadi: ikki aksiyadagi mahsulot bir marta, katta chegirma bilan. Son (sarlavha, «Hammasi», ro'yxat) —
+  faol aksiyalar yig'indisi (TC1).
+- **Saralash:** `discount` (standart, URL'ga yozilmaydi — `promotionsHref`), `cheap`, `expensive`, `new`. «Ommabop» va
+  katalogning boshqa filtrlari (narx, mavjudlik) bu sahifada yo'q — URL'da bo'lsa tashlanadi.
+- **Muddat:** API tugagan aksiyani ~30 soniya «faol» qaytaradi — muddati o'tgani ko'rsatilmaydi. Sahifa ochiq turganda
+  aksiya tugasa yoki rejalashtirilgani boshlansa — `RefreshOnExpiry` (+1 s, +35 s) sahifani serverdan yangilaydi:
+  tugagani yo'qoladi, narxlar oddiyga qaytadi. Vaqt API ro'yxatidan olinadi (filtrlangan emas): +35 s dagi yangilanish
+  birinchisidan keyin ham qoladi. Havoladagi aksiya tugagan yoki hali boshlanmagan bo'lsa — xabar va hamma aksiyalar.
+- **«Tez orada»** (`UpcomingPromotions`): rejalashtirilganlar boshlanish sanasi bilan («10-dekabrdan boshlanadi»),
+  pastida do'kon Telegram kanali (sozlamalarda bo'lsa). Faol aksiya yo'q — bo'sh holat va katalogga havola.
 
 ## Qidiruv (FE-05)
 

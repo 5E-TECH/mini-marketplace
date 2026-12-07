@@ -156,6 +156,14 @@ export const ClockIcon = (props: IconProps) => (
   </Svg>
 );
 
+/** «Tez orada» aksiyasi (boshlanish sanasi) */
+export const CalendarIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinecap="round" {...props}>
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M3 10h18M8 3v4M16 3v4" />
+  </Svg>
+);
+
 /** Manzil belgisi (Aloqa: «Xaritada ochish») */
 export const MapPinIcon = (props: IconProps) => (
   <Svg strokeWidth={1.8} strokeLinejoin="round" {...props}>
@@ -215,5 +223,47 @@ export const FilterIcon = (props: IconProps) => (
     <circle cx="16" cy="6" r="2" />
     <circle cx="10" cy="12" r="2" />
     <circle cx="18" cy="18" r="2" />
+  </Svg>
+);
+
+/* Mahsulot sahifasi (FE-07) */
+
+export const MinusIcon = (props: IconProps) => (
+  <Svg strokeWidth={2} strokeLinecap="round" {...props}>
+    <path d="M5 12h14" />
+  </Svg>
+);
+
+export const PlusIcon = (props: IconProps) => (
+  <Svg strokeWidth={2} strokeLinecap="round" {...props}>
+    <path d="M12 5v14M5 12h14" />
+  </Svg>
+);
+
+/** Videoni ijro etish (to'ldirilgan uchburchak) */
+export const PlayIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.5} strokeLinejoin="round" fill="currentColor" {...props}>
+    <path d="M8 5.5v13l11-6.5-11-6.5z" />
+  </Svg>
+);
+
+export const ZoomInIcon = (props: IconProps) => (
+  <Svg strokeWidth={2} strokeLinecap="round" {...props}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-3.5-3.5M11 8v6M8 11h6" />
+  </Svg>
+);
+
+export const ZoomOutIcon = (props: IconProps) => (
+  <Svg strokeWidth={2} strokeLinecap="round" {...props}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-3.5-3.5M8 11h6" />
+  </Svg>
+);
+
+export const WhatsappIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinejoin="round" {...props}>
+    <path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.8L4 20z" />
+    <path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2L9 9.5z" />
   </Svg>
 );
