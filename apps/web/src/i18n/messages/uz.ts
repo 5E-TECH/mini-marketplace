@@ -52,8 +52,13 @@ export const uz = {
     call: 'Qoʻngʻiroq qilish',
     /** Qoldiqning hammasi savatda — yana qo'shib bo'lmaydi */
     allInCart: 'Savatda {count} dona — qoldiqning hammasi',
-    /** Savatda 50 xil mahsulot bor yoki brauzer xotirasiga yozib bo'lmadi */
-    notAdded: 'Savatga qoʻshib boʻlmadi — savat toʻla. Avval savatdagi mahsulotlardan birini oʻchiring',
+    /** Aksiya taymeri sarlavhasi (maket: «Kuzgi aksiya tugashiga [2 kun] [14:32:08]») */
+    timer: 'Aksiya tugashiga',
+    timerNamed: '{name} tugashiga',
+    /** Savatda 50 xil mahsulot bor */
+    cartFull: 'Savat toʻla — avval savatdagi mahsulotlardan birini oʻchiring',
+    /** Brauzer xotirasiga yozib bo'lmadi (maxfiy rejim, sayt ma'lumotlari bloklangan) */
+    notAdded: 'Savatga qoʻshib boʻlmadi — Telegram yoki telefon orqali buyurtma bering',
     telegramMessage: 'Assalomu alaykum! Shu mahsulot boʻyicha savolim bor: {name}\n{url}',
     telegramAskMessage: 'Assalomu alaykum! Bu mahsulot qachon sotuvga chiqadi? {name}\n{url}',
     description: 'Tavsif',

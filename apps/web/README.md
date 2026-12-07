@@ -119,14 +119,25 @@ new | discount`) — katalog sahifasi ularni API ga o'zgartirmasdan uzatadi. API
   status 404 va `noindex` to'g'ri, 404 sahifasi brauzerda chiziladi (FE-11 ga eslatma).
 - **Galereya:** CSS scroll-snap (JS siz ham suriladi), `overscroll-x-contain` — sahifa yon tomonga siljimaydi. Hisoblagich va
   kichik rasmlar faqat 2+ slaydda. Video (`videoUrl`: YouTube yoki mp4/webm) — oxirgi slayd; YouTube avval muqova, bosilganda
-  `youtube-nocookie` pleyeri. Rasm bosilsa — `<dialog>` da ×2.5 kattalashtirish (bosilgan joyga). Birinchi rasm `<picture>`
-  (API `sources`: AVIF/WebP 400–1600w) bilan darhol, `fetchpriority="high"`; rasm bo'lmasa — video muqovasi.
+  `youtube-nocookie` pleyeri. Rasm bosilsa — `<dialog>` da ×2.5 kattalashtirish (bosilgan joyga); ochilganda tarixga yozuv
+  qo'shiladi (`LIGHTBOX_HISTORY_KEY`) — telefonning «Orqaga» tugmasi (ichki brauzerda ham) oynani yopadi, sahifadan chiqmaydi.
+  Slaydlarda fokus chizig'i ichkarida (`focus.ts`) — scroll-konteyner uni kesmaydi. Desktopda chapdagi kichik rasmlar ustuni
+  joyi faqat 2+ slaydda. Birinchi rasm `<picture>` (API `sources`: AVIF/WebP 400–1600w) bilan darhol, `fetchpriority="high"`;
+  rasm bo'lmasa — video muqovasi.
+- **Tezlik (LCP):** birinchi rasm `<head>` da `preload` (`fetchpriority="high"`, AVIF `imagesrcset`, `imagesizes` =
+  `GALLERY_MAIN_SIZES` — galereya bilan bitta qiymat, aks holda brauzer ikki xil variantni yuklaydi) va media domeniga
+  `preconnect`. Keyingi slaydlar va kichik rasmlar asosiy rasm yuklangandan keyin, tavsif rasmlari gidratsiyadan keyin
+  (`DeferredMedia`) so'raladi: `loading="lazy"` ekrandan 1250–2500 px oraliqdagi rasmlarni ham darhol yuklab, asosiy rasm
+  bilan tarmoqni bo'lishardi. JS siz — o'sha rasmlar `<noscript>` ichida (brauzer o'zi chizadi).
 - **Savat:** miqdor 1 dan «qoldiq − savatdagi» gacha (`addableQuantity`); bosilganda `addToCart` (narx — hozirgi, chegirmali),
-  pastda 4 soniyalik bildirishnoma va Meta `AddToCart`. Savatga tushmasa (50 xil mahsulot bor yoki `localStorage` yozilmadi) —
-  xato bildirishnomasi, hodisa yuborilmaydi. Ochilganda Meta `ViewContent` va `POST /track/product-view`
+  pastda 4 soniyalik bildirishnoma va Meta `AddToCart`. Savatga tushmasa — xato bildirishnomasi («Yopish» bosilguncha turadi),
+  hodisa yuborilmaydi: 50 xil mahsulot bo'lsa «Savat to'la» + savatga havola, `localStorage` yozilmasa — Telegram yoki
+  telefon orqali buyurtma berish taklifi. Xarid tugmalari ekranda turganda FE-02 suzuvchi tugmasi yashiriladi
+  (`FloatingContactGuard`, `--floating-offset` bilan pastga): 390×844 da u «+» ni yopardi. Ochilganda Meta `ViewContent` va `POST /track/product-view`
   (`lib/analytics/track.ts`, sessiya ID `sessionStorage` da) — bir marta.
-- **Aksiya:** narx, chizilgan eski narx, galereyada foiz, aksiya nomi va taymer (`PromoTimer`); muddat tugaganda
-  `RefreshOnExpiry` (+1 s va +35 s) — sahifa qayta yuklanmasdan yangilanadi.
+- **Aksiya:** narx, chizilgan eski narx, galereyada foiz va taymer `ProductTimer` (maket: «Kuzgi aksiya tugashiga [2 kun]
+  [14:32:08]», har soniyada; ekran o'quvchi nomi — daqiqagacha, bosh sahifa `PromoTimer` bilan bir xil tugash vaqti);
+  muddat tugaganda `RefreshOnExpiry` (+1 s va +35 s) — sahifa qayta yuklanmasdan yangilanadi.
 - **Tavsif va to'lov matni:** `components/product/RichText.tsx` muharrir hujjatini (docs/editor.md) o'z komponentlari bilan
   chizadi — xom HTML yo'q. Jadval o'z ichida gorizontal suriladi, sarlavhalar bir daraja pastga (H2 → `h3`), havolalar
   qayta tekshiriladi (`safeHref`), noma'lum tugun ichidagi matn yo'qolmaydi. **FE-12:** yangi blok `BLOCKS` ga qo'shiladi

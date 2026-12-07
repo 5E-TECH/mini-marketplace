@@ -5,6 +5,7 @@ import { preconnect } from 'react-dom';
 import { PlayIcon } from '@/components/icons';
 import { cn } from '@/lib/cn';
 import type { ProductVideo } from '@/lib/product';
+import { insetFocusRing } from './focus';
 
 interface VideoEmbedProps {
   video: ProductVideo;
@@ -77,7 +78,7 @@ export function VideoEmbed({ video, title, playLabel, priority, className }: Vid
         setPlaying(true);
       }}
       aria-label={`${playLabel}: ${title}`}
-      className={cn(box, 'group block text-white no-underline hover:text-white')}
+      className={cn(box, 'group block text-white no-underline hover:text-white', insetFocusRing)}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img

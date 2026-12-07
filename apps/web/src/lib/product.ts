@@ -12,6 +12,13 @@ import { siteUrl } from '@/lib/site-url';
  */
 export const MAX_ORDER_QUANTITY = 99;
 
+/**
+ * Galereyadagi asosiy rasm qanchalik keng chiziladi: mobil — ekran eni, 600–899 px — 480 px, desktop — ustunning
+ * ~45% i (1280 px dan keyin 560 px). Brauzer `srcset` dan shunga mos nusxani oladi; sahifa `<head>` dagi LCP
+ * preload'i ham aynan shu qiymat bilan (aks holda rasm ikki marta yuklanadi).
+ */
+export const GALLERY_MAIN_SIZES = '(min-width: 1280px) 560px, (min-width: 900px) 45vw, (min-width: 600px) 480px, 100vw';
+
 export function productPath(locale: Locale, slug: string): string {
   return localePath(locale, `/product/${slug}`);
 }

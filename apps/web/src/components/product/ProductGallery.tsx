@@ -1,21 +1,42 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ImageIcon, PlayIcon } from '@/components/icons';
 import { useT } from '@/i18n/provider';
 import type { ProductPhoto } from '@/lib/api/types';
 import { cn } from '@/lib/cn';
-import type { ProductVideo } from '@/lib/product';
+import { GALLERY_MAIN_SIZES, type ProductVideo } from '@/lib/product';
+import { insetFocusRing } from './focus';
 import { GalleryLightbox } from './GalleryLightbox';
 import { ProductPicture } from './ProductPicture';
 import { VideoEmbed } from './VideoEmbed';
 
-/**
- * Asosiy rasm qanchalik keng chiziladi: mobil — ekran eni, 600–899 px — 480 px, desktop — ustunning ~45% i
- * (1280 px dan keyin 560 px). Brauzer `srcset` dan shunga mos nusxani oladi.
- */
-const MAIN_SIZES = '(min-width: 1280px) 560px, (min-width: 900px) 45vw, (min-width: 600px) 480px, 100vw';
 const THUMB_SIZES = '96px';
+
+/**
+ * Keyingi slaydlar va kichik rasmlar asosiy rasm (LCP) yuklangach chiziladi: aks holda brauzer ularni (lazy bo'lsa
+ * ham — galereya qatori lazy-load chegarasi ichida) asosiy rasm bilan bir vaqtda yuklab, tarmoqni bo'lishadi.
+ * Asosiy rasm allaqachon yuklangan bo'lsa (kesh) — darhol.
+ */
+function useAfterMainImage(track: RefObject<HTMLDivElement | null>, enabled: boolean): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!enabled) return;
+    const main = track.current?.querySelector('img');
+    const done = () => setReady(true);
+    if (!main || main.complete) {
+      done();
+      return;
+    }
+    main.addEventListener('load', done, { once: true });
+    main.addEventListener('error', done, { once: true });
+    return () => {
+      main.removeEventListener('load', done);
+      main.removeEventListener('error', done);
+    };
+  }, [track, enabled]);
+  return ready;
+}
 
 interface ProductGalleryProps {
   images: ProductPhoto[];
@@ -47,6 +68,7 @@ export function ProductGallery({ images, video, name, badge }: ProductGalleryPro
   const [zoomAt, setZoomAt] = useState<number | null>(null);
   const total = images.length + (video ? 1 : 0);
   const multiple = total > 1;
+  const restReady = useAfterMainImage(trackRef, multiple);
 
   // Surilganda faol slayd (kadrga bir marta)
   useEffect(() => {
@@ -106,7 +128,11 @@ export function ProductGallery({ images, video, name, badge }: ProductGalleryPro
     <section
       aria-label={t('product.gallery')}
       aria-roledescription="carousel"
-      className="sm:max-md:mx-auto sm:max-md:w-full sm:max-md:max-w-[480px] md:relative md:pl-[94px]"
+      className={cn(
+        'sm:max-md:mx-auto sm:max-md:w-full sm:max-md:max-w-[480px] md:relative',
+        // Desktopda chapdagi kichik rasmlar ustuni uchun joy — faqat ular bo'lsa (1 ta rasm yoki faqat video — yo'q)
+        multiple && 'md:pl-[94px]',
+      )}
     >
       <div className="relative">
         <div
@@ -125,15 +151,27 @@ export function ProductGallery({ images, video, name, badge }: ProductGalleryPro
                 type="button"
                 aria-label={total > 1 ? `${t('product.zoom')}: ${slideLabel(index)}` : t('product.zoom')}
                 onClick={() => setZoomAt(index)}
-                className="block size-full cursor-zoom-in"
+                className={cn('relative block size-full cursor-zoom-in', insetFocusRing)}
               >
-                <ProductPicture
-                  image={image}
-                  alt={image.alt || name}
-                  sizes={MAIN_SIZES}
-                  priority={index === 0}
-                  className="size-full object-cover"
-                />
+                {index === 0 || restReady ? (
+                  <ProductPicture
+                    image={image}
+                    alt={image.alt || name}
+                    sizes={GALLERY_MAIN_SIZES}
+                    priority={index === 0}
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  // JS siz ham galereya suriladi (scroll-snap) — rasmlar `<noscript>` dan
+                  <noscript>
+                    <ProductPicture
+                      image={image}
+                      alt={image.alt || name}
+                      sizes={GALLERY_MAIN_SIZES}
+                      className="size-full object-cover"
+                    />
+                  </noscript>
+                )}
               </button>
             </div>
           ))}
@@ -190,7 +228,13 @@ export function ProductGallery({ images, video, name, badge }: ProductGalleryPro
               active={active === index}
               onClick={() => goTo(index)}
             >
-              <ProductPicture image={image} alt="" sizes={THUMB_SIZES} className="size-full object-cover" />
+              {restReady ? (
+                <ProductPicture image={image} alt="" sizes={THUMB_SIZES} className="size-full object-cover" />
+              ) : (
+                <noscript>
+                  <ProductPicture image={image} alt="" sizes={THUMB_SIZES} className="size-full object-cover" />
+                </noscript>
+              )}
             </Thumb>
           ))}
           {video && (

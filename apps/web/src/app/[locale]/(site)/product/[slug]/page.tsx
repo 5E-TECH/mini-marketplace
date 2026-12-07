@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { Suspense } from 'react';
+import { preconnect, preload } from 'react-dom';
 import { RefreshOnExpiry } from '@/components/home/RefreshOnExpiry';
 import { Breadcrumbs } from '@/components/product/Breadcrumbs';
+import { FloatingContactGuard } from '@/components/product/FloatingContactGuard';
 import { ProductActions } from '@/components/product/ProductActions';
 import { ProductGallery } from '@/components/product/ProductGallery';
 import { ProductInfo } from '@/components/product/ProductInfo';
@@ -14,9 +16,10 @@ import { Badge } from '@/components/ui/Badge';
 import { getT, isLocale } from '@/i18n';
 import { getProduct } from '@/lib/api/product';
 import { getSiteConfig } from '@/lib/api/site';
+import type { ProductPhoto } from '@/lib/api/types';
 import { cn } from '@/lib/cn';
 import { formatDiscount } from '@/lib/format';
-import { currentPrice, parseVideo, productPath, toQueryString } from '@/lib/product';
+import { currentPrice, GALLERY_MAIN_SIZES, parseVideo, productPath, toQueryString } from '@/lib/product';
 import { isSaleActive, nextExpiry } from '@/lib/sale';
 import { localeAlternates } from '@/lib/site-url';
 
@@ -84,6 +87,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
   const textContext = { locale, fallbackAlt: product.name, playLabel: t('product.playVideo') };
   const description = hasContent(product.description) ? product.description : null;
   const delivery = hasContent(product.deliveryTerms.content) ? product.deliveryTerms.content : null;
+  preloadMainImage(product.images[0]);
 
   const badge = outOfStock ? (
     <Badge variant="out" className="h-7 text-[13px] md:h-[30px] md:px-3 md:text-sm">
@@ -118,7 +122,10 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
 
         <div className={'px-4 pt-1.5 md:px-0 md:pt-0 md:[grid-area:info]'}>
           <ProductInfo product={product} locale={locale} onSale={onSale} now={now}>
-            <ProductActions product={product} unitPrice={price} shop={config.shop} locale={locale} />
+            {/* Tugmalar ekranda — suzuvchi Telegram tugmasi ularni yopmasin (yashiriladi) */}
+            <FloatingContactGuard>
+              <ProductActions product={product} unitPrice={price} shop={config.shop} locale={locale} />
+            </FloatingContactGuard>
           </ProductInfo>
         </div>
 
@@ -181,4 +188,31 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
       <RefreshOnExpiry at={nextExpiry([product.saleEndsAt, product.promotion?.endsAt], now)} renderedAt={now} />
     </main>
   );
+}
+
+/**
+ * Birinchi rasm — sahifaning LCP: `<head>` da preload (HTML tahlili `<picture>` gacha yetishini kutmaydi) va media
+ * serveriga oldindan ulanish. Preload AVIF varianti uchun, galereyadagi `srcset`/`sizes` bilan aynan bir xil — brauzer
+ * bitta nusxani yuklaydi; AVIF ni bilmaydigan brauzer `type` ni ko'rib preload'ni o'tkazib yuboradi (`<picture>` WebP
+ * ni oladi).
+ */
+function preloadMainImage(image: ProductPhoto | undefined) {
+  if (!image) return;
+  try {
+    preconnect(new URL(image.url).origin);
+  } catch {
+    // Nisbiy yoki buzuq manzil — ulanish shart emas
+  }
+  const source = image.sources.find((item) => item.type === 'image/avif') ?? image.sources[0];
+  if (source) {
+    preload(image.url, {
+      as: 'image',
+      fetchPriority: 'high',
+      imageSrcSet: source.srcset,
+      imageSizes: GALLERY_MAIN_SIZES,
+      type: source.type,
+    });
+  } else {
+    preload(image.url, { as: 'image', fetchPriority: 'high' });
+  }
 }

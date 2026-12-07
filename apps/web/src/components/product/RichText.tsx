@@ -7,6 +7,7 @@ import type { EditorDoc, EditorMark, EditorNode } from '@/lib/api/types';
 import { cn } from '@/lib/cn';
 import { parseColor } from '@/lib/color';
 import { parseVideo } from '@/lib/product';
+import { DeferredMedia } from './DeferredMedia';
 import { VideoEmbed } from './VideoEmbed';
 
 /**
@@ -155,18 +156,20 @@ function renderImage(node: EditorNode, ctx: RichTextContext, key: number, classN
   if (!src || !/^https?:\/\//i.test(src)) return null;
   const alt = str(node.attrs?.alt) ?? ctx.fallbackAlt;
   return (
-    // Muharrir rasmida o'lcham variantlari yo'q (faqat asl fayl) — next/image optimizatori MinIO'dan olmaydi
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      key={key}
-      src={src}
-      alt={alt}
-      width={num(node.attrs?.width)}
-      height={num(node.attrs?.height)}
-      loading="lazy"
-      decoding="async"
-      className={className}
-    />
+    // Muharrir rasmida o'lcham variantlari yo'q (faqat asl fayl) — next/image optimizatori MinIO'dan olmaydi.
+    // Sahifa chizilgandan keyin yuklanadi — asosiy rasm (LCP) bilan tarmoqni bo'lishmaydi
+    <DeferredMedia key={key}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={alt}
+        width={num(node.attrs?.width)}
+        height={num(node.attrs?.height)}
+        loading="lazy"
+        decoding="async"
+        className={className}
+      />
+    </DeferredMedia>
   );
 }
 

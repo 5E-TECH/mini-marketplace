@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
-import { BagIcon, MinusIcon, PlusIcon } from '@/components/icons';
+import { BagIcon, CloseIcon, MinusIcon, PlusIcon } from '@/components/icons';
 import { Button } from '@/components/ui/Button';
 import { Toast } from '@/components/ui/Notice';
 import { localePath } from '@/i18n/config';
 import { useLocale, useT } from '@/i18n/provider';
 import type { Availability } from '@/lib/api/types';
-import { addToCart, getCart, useCart } from '@/lib/cart/store';
+import { addToCart, CART_MAX_ITEMS, getCart, useCart } from '@/lib/cart/store';
 import { cn } from '@/lib/cn';
 import { trackMetaEvent } from '@/lib/meta/track';
 import { addableQuantity, clampQuantity } from '@/lib/product';
@@ -33,8 +33,9 @@ const stepButton =
  * Miqdor va «Savatga qo'shish». Miqdor qoldiqdan (savatda turgani hisobga olinadi) oshmaydi: qoldiq 1 bo'lsa
  * «+» faol emas. Bosilganda: savatga qo'shiladi (sarlavhadagi son darhol o'zgaradi), pastda «Savatga qo'shildi»
  * bildirishnomasi chiqadi (4 soniya) va Meta `AddToCart` (Pixel + server, bitta eventId) yuboriladi.
- * Savatga tushmasa (savatda 50 xil mahsulot bor yoki brauzer xotirasiga yozib bo'lmadi) — xato bildirishnomasi,
- * hodisa yuborilmaydi.
+ * Savatga tushmasa — xato bildirishnomasi (SiteStates: tugma bosilguncha turadi), hodisa yuborilmaydi:
+ * savatda 50 xil mahsulot bo'lsa — «Savat to'la» va savatga havola; brauzer xotirasiga yozib bo'lmasa (maxfiy
+ * rejim, sayt ma'lumotlari bloklangan) — Telegram yoki telefon orqali buyurtma berish taklifi.
  */
 export function AddToCart({ productId, name, unitPrice, availability, label }: AddToCartProps) {
   const t = useT();
@@ -45,26 +46,32 @@ export function AddToCart({ productId, name, unitPrice, availability, label }: A
   const limit = addableQuantity(availability, inCart);
   const [chosen, setChosen] = useState(1);
   const quantity = clampQuantity(chosen, limit);
-  /** `key` — har bosishda yangi bildirishnoma (0 — yopiq), `ok` — savatga tushdimi */
-  const [toast, setToast] = useState({ key: 0, ok: true });
+  /** `key` — har bosishda yangi bildirishnoma (0 — yopiq); `kind` — qo'shildi, savat to'la yoki yozib bo'lmadi */
+  const [toast, setToast] = useState<{ key: number; kind: 'added' | 'full' | 'failed' }>({ key: 0, kind: 'added' });
   const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const closeToast = () => setToast((prev) => ({ ...prev, key: 0 }));
 
   const add = () => {
     if (quantity > limit) return;
     // `addToCart` savat to'la bo'lsa yoki yozib bo'lmasa jim qaytadi — natija savatning o'zidan o'qiladi
     const countInCart = () => getCart().find((item) => item.productId === productId)?.quantity ?? 0;
     const before = countInCart();
+    const full = before === 0 && getCart().length >= CART_MAX_ITEMS;
     addToCart(productId, quantity, unitPrice);
     const added = countInCart() - before;
+    window.clearTimeout(timer.current);
     if (added > 0) {
       trackMetaEvent('AddToCart', { contentIds: [productId], value: unitPrice * added, numItems: added });
       setChosen(1);
+      setToast((prev) => ({ key: prev.key + 1, kind: 'added' }));
+      // Muvaffaqiyat xabari 4 soniyada o'zi yopiladi, xato xabari — tugma bosilguncha
+      timer.current = window.setTimeout(closeToast, TOAST_MS);
+    } else {
+      setToast((prev) => ({ key: prev.key + 1, kind: full ? 'full' : 'failed' }));
     }
-    setToast((prev) => ({ key: prev.key + 1, ok: added > 0 }));
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setToast((prev) => ({ ...prev, key: 0 })), TOAST_MS);
   };
 
   const cartLink = (
@@ -139,10 +146,28 @@ export function AddToCart({ productId, name, unitPrice, availability, label }: A
         )}
       >
         {toast.key > 0 &&
-          (toast.ok ? (
+          (toast.kind === 'added' ? (
             <Toast key={toast.key} title={t('toast.addedToCart')} description={name} action={cartLink} />
           ) : (
-            <Toast key={toast.key} kind="error" icon="alert" title={t('product.notAdded')} action={cartLink} />
+            <Toast
+              key={toast.key}
+              kind="error"
+              icon="alert"
+              title={toast.kind === 'full' ? t('product.cartFull') : t('product.notAdded')}
+              action={
+                <>
+                  {toast.kind === 'full' && cartLink}
+                  <button
+                    type="button"
+                    aria-label={t('common.close')}
+                    onClick={closeToast}
+                    className="hit-area -mr-1 flex size-9 shrink-0 items-center justify-center rounded-[10px] text-sale-ink hover:bg-sale-line"
+                  >
+                    <CloseIcon size={18} />
+                  </button>
+                </>
+              }
+            />
           ))}
       </div>
     </>

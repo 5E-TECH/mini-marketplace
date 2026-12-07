@@ -5,10 +5,18 @@ import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ZoomInIcon, ZoomOutIcon }
 import { useT } from '@/i18n/provider';
 import type { ProductPhoto } from '@/lib/api/types';
 import { cn } from '@/lib/cn';
+import { insetFocusRing } from './focus';
 import { ProductPicture } from './ProductPicture';
 
 /** Kattalashtirish darajasi: ekranga sig'gan o'lchamdan necha barobar */
 export const ZOOM_SCALE = 2.5;
+
+/** Tarix yozuvidagi belgi: telefonning «Orqaga» tugmasi oynani yopadi, sahifadan chiqmaydi (FE-04 FilterSheet kabi) */
+export const LIGHTBOX_HISTORY_KEY = 'nafisLightbox';
+
+const historyState = () => window.history.state as Record<string, unknown> | null;
+/** Har ochilishning o'z belgisi (bir soniyada qayta ochilsa ham farq qiladi) */
+let entrySeq = 0;
 
 interface GalleryLightboxProps {
   images: ProductPhoto[];
@@ -43,6 +51,19 @@ export function GalleryLightbox({ images, name, initialIndex, onClose }: Gallery
   // Boshqa rasmga o'tilsa kattalashtirish amal qilmaydi
   const zoom = zoomState?.index === active ? zoomState : null;
   const total = images.length;
+  const entryToken = useRef<string | null>(null);
+
+  /** Hozir shu oynaning tarix yozuvidamizmi */
+  const onEntry = useCallback(
+    () => entryToken.current !== null && historyState()?.[LIGHTBOX_HISTORY_KEY] === entryToken.current,
+    [],
+  );
+
+  /** ×, Esc: tarixdagi oyna yozuvi olib tashlanadi (`popstate` oynani yopadi) */
+  const requestClose = useCallback(() => {
+    if (onEntry()) window.history.back();
+    else dialogRef.current?.close();
+  }, [onEntry]);
 
   // Ochilish: modal, boshlang'ich rasmga darhol o'tadi; sahifa orqada surilmaydi
   useLayoutEffect(() => {
@@ -50,6 +71,11 @@ export function GalleryLightbox({ images, name, initialIndex, onClose }: Gallery
     const track = trackRef.current;
     if (!dialog || !track) return;
     if (!dialog.open) dialog.showModal();
+    // Ichki brauzerda (Instagram, Telegram) «Orqaga» sahifani yoki brauzerni yopmasin — avval oyna yopiladi
+    if (!onEntry()) {
+      entryToken.current = `${Date.now()}:${++entrySeq}`;
+      window.history.pushState({ ...historyState(), [LIGHTBOX_HISTORY_KEY]: entryToken.current }, '');
+    }
     track.scrollLeft = initialIndex * track.clientWidth;
     const root = document.documentElement;
     const previous = root.style.overflow;
@@ -57,16 +83,30 @@ export function GalleryLightbox({ images, name, initialIndex, onClose }: Gallery
     return () => {
       root.style.overflow = previous;
     };
-  }, [initialIndex]);
+  }, [initialIndex, onEntry]);
 
-  // Esc yoki yopish tugmasi — `close` hodisasi; galereya oxirgi ko'rilgan rasmga o'tadi
+  // «Orqaga» (telefon tugmasi, iOS surish imo-ishorasi yoki brauzer) — oyna yopiladi, sahifa o'z joyida qoladi
+  useEffect(() => {
+    const onPopState = () => {
+      if (!onEntry()) dialogRef.current?.close();
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [onEntry]);
+
+  // Oyna yopildi (`close` hodisasi) — galereya oxirgi ko'rilgan rasmga o'tadi. Tarix orqali yopilmagan bo'lsa
+  // (brauzer oynani o'zi yopdi) — ortiqcha yozuv olib tashlanadi
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    const handle = () => onClose(active);
+    const handle = () => {
+      if (onEntry()) window.history.back();
+      entryToken.current = null;
+      onClose(active);
+    };
     dialog.addEventListener('close', handle);
     return () => dialog.removeEventListener('close', handle);
-  }, [onClose, active]);
+  }, [onClose, active, onEntry]);
 
   // Surilganda faol rasm
   useEffect(() => {
@@ -117,6 +157,10 @@ export function GalleryLightbox({ images, name, initialIndex, onClose }: Gallery
     <dialog
       ref={dialogRef}
       aria-label={name}
+      onCancel={(event) => {
+        event.preventDefault();
+        requestClose();
+      }}
       onKeyDown={(event) => {
         if (event.key === 'ArrowLeft') prev();
         else if (event.key === 'ArrowRight') next();
@@ -140,12 +184,7 @@ export function GalleryLightbox({ images, name, initialIndex, onClose }: Gallery
           >
             {zoom ? <ZoomOutIcon size={22} /> : <ZoomInIcon size={22} />}
           </button>
-          <button
-            type="button"
-            aria-label={t('common.close')}
-            onClick={() => dialogRef.current?.close()}
-            className={iconButton}
-          >
+          <button type="button" aria-label={t('common.close')} onClick={requestClose} className={iconButton}>
             <CloseIcon size={20} />
           </button>
         </div>
@@ -156,7 +195,7 @@ export function GalleryLightbox({ images, name, initialIndex, onClose }: Gallery
             className={cn(
               'flex h-full snap-x snap-mandatory overscroll-x-contain scrollbar-none',
               // Kattalashganda barmoq rasm ichida suriladi, galereya qimirlamaydi
-              zoom ? 'overflow-x-hidden' : 'overflow-x-auto',
+              zoom ? 'relative overflow-x-hidden' : 'relative overflow-x-auto',
             )}
           >
             {images.map((image, index) => (
@@ -254,7 +293,7 @@ function LightboxSlide({
       aria-label={label}
       className={cn(
         'flex h-full w-full shrink-0 snap-center snap-always',
-        zoomed ? 'overflow-auto overscroll-contain' : 'overflow-hidden',
+        zoomed ? 'relative overflow-auto overscroll-contain' : 'overflow-hidden',
       )}
     >
       <button
@@ -262,7 +301,11 @@ function LightboxSlide({
         aria-label={zoomLabel}
         onClick={onClick}
         style={zoomed ? { width: size.width, height: size.height } : undefined}
-        className={cn('m-auto block shrink-0', zoomed ? 'cursor-zoom-out' : 'size-full cursor-zoom-in')}
+        className={cn(
+          'relative m-auto block shrink-0',
+          insetFocusRing,
+          zoomed ? 'cursor-zoom-out' : 'size-full cursor-zoom-in',
+        )}
       >
         <ProductPicture
           image={image}

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { cloneElement, createElement, Fragment, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 import ProductPage, { generateMetadata } from '@/app/[locale]/(site)/product/[slug]/page';
@@ -7,6 +7,7 @@ import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
 import type { EditorDoc, EditorNode, ProductCardData, ProductDetail, ProductPhoto, SiteConfig } from '@/lib/api/types';
+import { GALLERY_MAIN_SIZES } from '@/lib/product';
 import { addToCart, CART_MAX_ITEMS, clearCart, getCart } from '@/lib/cart/store';
 import { hasContent, RichText } from './RichText';
 
@@ -266,6 +267,21 @@ describe('Mahsulot sahifasi: SSR va SEO', () => {
     expect(requests('/catalog/products/paxta-futbolka')[0]?.url.searchParams.get('lang')).toBe('uz');
   });
 
+  it('JS siz: keyingi slaydlar va tavsif rasmlari <noscript> ichida (JS bilan LCP dan keyin yuklanadi)', async () => {
+    api.products['paxta-futbolka'] = detail({
+      description: doc({ type: 'image', attrs: { src: 'http://media.test/m.jpg', alt: 'Mato' } }),
+    });
+    const html = renderToString(await pageTree());
+    const noscripts = [...html.matchAll(/<noscript>([\s\S]*?)<\/noscript>/g)].map((match) => match[1] ?? '');
+    // Birinchi rasm oddiy (LCP), 2- va 3-slayd, kichik rasmlar hamda tavsif rasmi — faqat <noscript> da
+    const slides = noscripts.filter((block) => block.includes(`sizes="${GALLERY_MAIN_SIZES}"`));
+    expect(slides.map((block) => /p(\d)\/w800\.avif/.exec(block)?.[1])).toEqual(['2', '3']);
+    expect(html).toContain('p1/w800.avif');
+    expect(noscripts.filter((block) => block.includes('sizes="96px"'))).toHaveLength(3);
+    expect(noscripts.some((block) => block.includes('src="http://media.test/m.jpg"'))).toBe(true);
+    expect(html.replace(/<noscript>[\s\S]*?<\/noscript>/g, '')).not.toContain('http://media.test/m.jpg');
+  });
+
   it('SEO: sarlavha, tavsif, kanonik/hreflang va og:image', async () => {
     api.products['paxta-futbolka'] = detail({
       seo: {
@@ -403,11 +419,34 @@ describe('Mahsulot sahifasi: galereya', () => {
     expect(player).toHaveFocus();
   });
 
+  it('LCP: birinchi rasm <head> da preload (AVIF, galereyadagi srcset/sizes bilan), kichik rasmlar — undan keyin', async () => {
+    const complete = vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false);
+    await renderProduct();
+    const link = document.head.querySelector<HTMLLinkElement>(
+      'link[rel="preload"][as="image"][imagesrcset*="p1/w400.avif"]',
+    );
+    expect(link).not.toBeNull();
+    expect(link).toHaveAttribute('fetchpriority', 'high');
+    expect(link).toHaveAttribute('type', 'image/avif');
+    expect(link).toHaveAttribute('imagesizes', GALLERY_MAIN_SIZES);
+    expect(gallery().querySelector('source[type="image/avif"]')).toHaveAttribute('sizes', GALLERY_MAIN_SIZES);
+    expect(document.head.querySelector('link[rel="preconnect"][href="http://media.test"]')).not.toBeNull();
+
+    // Asosiy rasm yuklanguncha kichik rasmlar bo'sh (tarmoqni bo'lishmaydi)
+    const thumb = screen.getByRole('button', { name: 'Rasm 2' });
+    expect(thumb.querySelector('img')).toBeNull();
+    complete.mockRestore();
+    fireEvent.load(gallery().querySelector('[aria-roledescription="slide"] img')!);
+    expect(thumb.querySelector('img')).not.toBeNull();
+  });
+
   it('C: bitta rasm — hisoblagich ham, kichik rasmlar ham yo‘q', async () => {
     await renderProduct(detail({ images: [photo(1)] }));
     expect(counter()).toEqual([]);
     expect(within(gallery()).queryByRole('button', { name: /^Rasm \d+$/ })).not.toBeInTheDocument();
     expect(within(gallery()).getByRole('button', { name: 'Rasmni kattalashtirish' })).toBeInTheDocument();
+    // Desktopda kichik rasmlar ustuni uchun chap joy ham yo'q — rasm non ushoqlari bilan bir chiziqda
+    expect(gallery()).not.toHaveClass('md:pl-[94px]');
   });
 
   it('rasm yo‘q — joy tutuvchi, galereya buzilmaydi', async () => {
@@ -435,6 +474,41 @@ describe('Mahsulot sahifasi: galereya', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('S: «Orqaga» kattalashtirish oynasini yopadi, sahifadan chiqmaydi (tarix yozuvi)', async () => {
+    await renderProduct();
+    const before = window.history.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Rasmni kattalashtirish: 2 / 3' }));
+    expect(window.history.length).toBe(before + 1);
+    const entry = window.history.state?.nafisLightbox;
+    expect(entry).toEqual(expect.any(String));
+    // Telefonning «Orqaga» tugmasi
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(window.history.state?.nafisLightbox).not.toBe(entry);
+    expect(screen.getByRole('button', { name: 'Rasmni kattalashtirish: 2 / 3' })).toHaveFocus();
+
+    // × — tarixdagi yozuv ham olib tashlanadi (history.back)
+    fireEvent.click(screen.getByRole('button', { name: 'Rasmni kattalashtirish: 2 / 3' }));
+    const second = window.history.state?.nafisLightbox;
+    expect(second).toEqual(expect.any(String));
+    expect(second).not.toBe(entry);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Yopish' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(window.history.state?.nafisLightbox).not.toBe(second);
+  });
+
+  it('galereya slaydlarida fokus chizig‘i ichkarida (scroll-konteyner kesmaydi)', async () => {
+    await renderProduct(detail({ videoUrl: 'https://youtu.be/dQw4w9WgXcQ' }));
+    expect(screen.getByRole('button', { name: 'Rasmni kattalashtirish: 1 / 4' })).toHaveClass(
+      'relative',
+      'focus-visible:outline-offset-[-3px]',
+    );
+    expect(screen.getByRole('link', { name: `Videoni koʻrish: ${NAME}` })).toHaveClass(
+      'relative',
+      'focus-visible:outline-offset-[-3px]',
+    );
+  });
+
   it('kattalashtirish oynasida boshqa rasmga o‘tib yopilsa — galereya va fokus o‘sha rasmda', async () => {
     await renderProduct();
     fireEvent.click(screen.getByRole('button', { name: 'Rasmni kattalashtirish: 1 / 3' }));
@@ -456,7 +530,8 @@ describe('Mahsulot sahifasi: galereya', () => {
 });
 
 describe('Mahsulot sahifasi: narx va mavjudlik', () => {
-  it('TC3: chegirma — eski narx chizilgan, foiz, aksiya nomi va taymer', async () => {
+  it('TC3: chegirma — eski narx chizilgan, foiz, aksiya nomi va taymer (maket: kun va soniyali chiplar)', async () => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     await renderProduct(
       detail({
         salePrice: 151_000,
@@ -468,8 +543,23 @@ describe('Mahsulot sahifasi: narx va mavjudlik', () => {
     expect(priceText()).toContain('151 000 soʻm');
     expect(plain(main().querySelector('s')?.textContent)).toBe('Eski narx: 189 000 soʻm');
     expect(within(gallery()).getByText('−20%')).toBeInTheDocument();
-    expect(screen.getByText('Kuzgi aksiya')).toBeInTheDocument();
-    expect(plain(screen.getByRole('timer').textContent)).toBe('Tugashiga 2 kun 00:00 qoldi');
+    expect(screen.getByText('Kuzgi aksiya tugashiga')).toBeInTheDocument();
+    const timer = screen.getByRole('timer');
+    expect(timer).toHaveAccessibleName('Aksiya tugashiga 2 kun qoldi');
+    expect(plain(timer.textContent)).toBe('2 kun00:00:00');
+    // Har soniyada yangilanadi
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    expect(plain(timer.textContent)).toBe('1 kun23:59:59');
+    // Ekran o'quvchi nomi daqiqagacha yuqoriga yaxlitlanadi (bosh sahifa taymeri bilan bir xil) — har soniya o'zgarmaydi
+    expect(timer).toHaveAccessibleName('Aksiya tugashiga 2 kun qoldi');
+  });
+
+  it('aksiyasiz chegirma, bir kundan kam — «Aksiya tugashiga» va faqat vaqt chipi', async () => {
+    await renderProduct(detail({ salePrice: 151_000, discountPercent: 20, saleEndsAt: iso(90 * MINUTE + 8_000) }));
+    expect(screen.getByText('Aksiya tugashiga')).toBeInTheDocument();
+    expect(plain(screen.getByRole('timer').textContent)).toBe('01:30:08');
   });
 
   it('TC3: aksiya tugaganda sahifa o‘zi yangilanadi', async () => {
@@ -608,19 +698,38 @@ describe('Mahsulot sahifasi: savat va hodisalar', () => {
     );
   });
 
-  it('savat to‘la (50 xil mahsulot) — xato bildirishnomasi, AddToCart yuborilmaydi', async () => {
+  it('savat to‘la (50 xil mahsulot) — xato bildirishnomasi tugma bosilguncha turadi, AddToCart yuborilmaydi', async () => {
     for (let id = 1; id <= CART_MAX_ITEMS; id++) addToCart(100 + id);
     await renderProduct();
     fireEvent.click(screen.getByRole('button', { name: 'Koʻpaytirish' }));
+    vi.useFakeTimers({ now: NOW, toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     fireEvent.click(addButton());
     expect(getCart().some((item) => item.productId === 7)).toBe(false);
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('Savatga qoʻshib boʻlmadi');
+    expect(alert).toHaveTextContent('Savat toʻla — avval savatdagi mahsulotlardan birini oʻchiring');
     expect(within(alert).getByRole('link', { name: 'Savatga oʻtish' })).toHaveAttribute('href', '/uz/cart');
     expect(screen.queryByText('Savatga qoʻshildi')).not.toBeInTheDocument();
     expect(tracked('/track/meta').map((event) => event.event)).not.toContain('AddToCart');
     // Tanlangan miqdor saqlanadi — joy bo'shatib, qayta urinish mumkin
     expect(within(screen.getByRole('group', { name: 'Miqdor' })).getByText('2')).toBeInTheDocument();
+    // SiteStates: xato xabari o'zi yopilmaydi — «Yopish» bosilguncha
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Yopish' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('brauzer xotirasiga yozib bo‘lmasa — «savat to‘la» emas, Telegram yoki telefon taklif qilinadi', async () => {
+    await renderProduct();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Quota', 'QuotaExceededError');
+    });
+    fireEvent.click(addButton());
+    expect(getCart()).toEqual([]);
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Savatga qoʻshib boʻlmadi — Telegram yoki telefon orqali buyurtma bering');
+    expect(within(alert).queryByRole('link')).not.toBeInTheDocument();
+    expect(tracked('/track/meta').map((event) => event.event)).not.toContain('AddToCart');
   });
 
   it('chegirmali narx savatga va AddToCart ga yoziladi', async () => {
@@ -628,6 +737,31 @@ describe('Mahsulot sahifasi: savat va hodisalar', () => {
     fireEvent.click(addButton());
     expect(getCart()).toEqual([{ productId: 7, quantity: 1, price: 151_000 }]);
     expect(tracked('/track/meta')).toContainEqual(expect.objectContaining({ event: 'AddToCart', value: 151_000 }));
+  });
+
+  it('S: suzuvchi Telegram tugmasi xarid tugmalari ekranda turganda yashiriladi («+» ni yopmaydi)', async () => {
+    let notify: (entries: Partial<IntersectionObserverEntry>[]) => void = () => {};
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: typeof notify) {
+          notify = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const view = await renderProduct();
+    const offset = () => document.documentElement.style.getPropertyValue('--floating-offset');
+    // Serverdan kelgan boshlang'ich holat — gidratsiyagacha ham yashirin
+    expect(document.querySelector('style')?.textContent).toContain('--floating-offset:calc(-120px');
+    act(() => notify([{ isIntersecting: true }]));
+    expect(offset()).toBe('calc(-120px - env(safe-area-inset-bottom))');
+    // Tavsifni o'qiyotganda (tugmalar ekrandan chiqdi) — suzuvchi tugma qaytadi
+    act(() => notify([{ isIntersecting: false }]));
+    expect(offset()).toBe('0px');
+    view.unmount();
+    expect(offset()).toBe('');
   });
 
   it('ViewContent va ko‘rish statistikasi — bir marta, sessiya ID bilan', async () => {

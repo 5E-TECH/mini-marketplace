@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { PromoTimer } from '@/components/home/PromoTimer';
 import { AvailabilityStatus } from '@/components/ui/AvailabilityStatus';
 import { getT } from '@/i18n';
 import type { Locale } from '@/i18n/config';
@@ -7,6 +6,7 @@ import type { ProductDetail } from '@/lib/api/types';
 import { cn } from '@/lib/cn';
 import { formatPrice } from '@/lib/format';
 import { stockCount } from '@/lib/product';
+import { ProductTimer } from './ProductTimer';
 
 interface ProductInfoProps {
   product: ProductDetail;
@@ -66,17 +66,7 @@ export function ProductInfo({ product, locale, onSale, now, children }: ProductI
         )}
       </p>
 
-      {/* Taymer matni to'q qizil (sale-ink): och qizil fonda oddiy `text-sale` kontrasti 4.5:1 ga yetmaydi */}
-      {onSale && timerEnd && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-field bg-sale-soft px-3.5 py-3 md:px-4 [&_[role=timer]]:mt-0 [&_[role=timer]]:text-sm [&_[role=timer]]:font-bold [&_[role=timer]]:text-sale-ink md:[&_[role=timer]]:text-[15px]">
-          {product.promotion && (
-            <span className="min-w-0 text-sm font-semibold break-words text-sale-ink md:text-[15px]">
-              {product.promotion.name}
-            </span>
-          )}
-          <PromoTimer endsAt={timerEnd} serverNow={now} />
-        </div>
-      )}
+      {onSale && timerEnd && <ProductTimer endsAt={timerEnd} serverNow={now} name={product.promotion?.name} />}
 
       {status('mt-3 md:hidden')}
 
