@@ -76,13 +76,13 @@ tartibni o'zgartirsa yoki blokni yashirsa — saytda ham shunday), oxirida doim 
 `/site/home` ishlamasa — standart tartib (`BANNERS, PROMOTIONS, CATEGORIES, NEW_PRODUCTS, HIT_PRODUCTS`), bannerlarsiz.
 Blok sarlavhasi admin bergan nom, bo'sh bo'lsa — lug'atdagi nom.
 
-| Blok           | Ma'lumot                                                                                           | «Barchasi»              |
-| -------------- | -------------------------------------------------------------------------------------------------- | ----------------------- |
-| `BANNERS`      | `/site/home` → `banners` (muddati o'tganini API chiqarmaydi); bo'sh bo'lsa blok va joyi yo'q       | —                       |
-| `PROMOTIONS`   | `/catalog/promotions` (`showOnHome`, `endsAt > hozir`), eng tez tugaydigan 3 tasining mahsulotlari | `/promotions`           |
-| `CATEGORIES`   | `/catalog/categories` → yuqori daraja, `showOnHome`                                                | `/catalog`              |
-| `NEW_PRODUCTS` | `/catalog/products?isNew=true&sort=new&pageSize=8`                                                 | `/catalog?sort=new`     |
-| `HIT_PRODUCTS` | `/catalog/products?isHit=true&sort=popular&pageSize=8`                                             | `/catalog?sort=popular` |
+| Blok           | Ma'lumot                                                                                           | «Barchasi»                  |
+| -------------- | -------------------------------------------------------------------------------------------------- | --------------------------- |
+| `BANNERS`      | `/site/home` → `banners` (muddati o'tganini API chiqarmaydi); bo'sh bo'lsa blok va joyi yo'q       | —                           |
+| `PROMOTIONS`   | `/catalog/promotions` (`showOnHome`, `endsAt > hozir`), eng tez tugaydigan 3 tasining mahsulotlari | `/promotions`               |
+| `CATEGORIES`   | `/catalog/categories` → yuqori daraja, `showOnHome`                                                | `/catalog`                  |
+| `NEW_PRODUCTS` | `/catalog/products?isNew=true&sort=new&pageSize=8`                                                 | `/catalog?isNew=1&sort=new` |
+| `HIT_PRODUCTS` | `/catalog/products?isHit=true&sort=popular&pageSize=8`                                             | `/catalog?isHit=1`          |
 
 - **Katalog bilan kelishuv (FE-04):** `/catalog?sort=` qiymatlari API dagi bilan bir xil (`popular | cheap | expensive |
 new | discount`) — katalog sahifasi ularni API ga o'zgartirmasdan uzatadi. API sxemasi qat'iy: sahifa
@@ -104,3 +104,64 @@ new | discount`) — katalog sahifasi ularni API ga o'zgartirmasdan uzatadi. API
   darhol, `fetchpriority="high"` bilan yuklanadi (mobilda kartochka rasmi banner rasmidan katta — LCP o'sha), qolganlari
   lazy. Banner `sizes` — `object-cover` bilan chiziladigan en (1440×560 rasm mobil kartochkada ~474 px, desktopda
   ~1080 px), kartochka eni emas.
+
+## Katalog (FE-04)
+
+`app/[locale]/(site)/catalog/page.tsx` (butun katalog) va `catalog/[slug]/page.tsx` (kategoriya) →
+`components/catalog/CatalogView.tsx`. Filtrlar URL'da (`lib/catalog/params.ts`): havolani ochgan odam xuddi shu
+natijani ko'radi, «Orqaga» oldingi filtrlarga qaytaradi.
+
+| URL kaliti                    | API (`/catalog/products`)    | Izoh                                                       |
+| ----------------------------- | ---------------------------- | ---------------------------------------------------------- |
+| yo'l: `/catalog/<slug>`       | `category`                   | eski slug — 308 yangisiga (so'rov satri bilan), yo'q — 404 |
+| `priceFrom`, `priceTo`        | o'sha nomlar                 | «dan» > «gacha» — joyi almashtiriladi (API 400 bermaydi)   |
+| `inStock`, `onSale`           | `true`                       | URL'da `1` yoziladi                                        |
+| `isNew`, `isHit`, `promotion` | o'sha nomlar                 | panelda yo'q, chip bilan olib tashlanadi                   |
+| `sort`                        | `popular` (standart) … `new` | `discount` — aksiyalar havolasi uchun ro'yxatga qo'shiladi |
+| `page`                        | — (`page`/`pageSize` o'zi)   | «Yana yuklash» bosilgan sahifalar soni (≤ 20), 12 tadan    |
+
+- **API ga faqat sxema kalitlari** (`pickCatalogQuery`): utm va boshqa parametrlar tashlanadi, qiymatlar tekshiriladi.
+- **Tugaganlar oxirida:** API saralashi mavjudlikni hisobga olmaydi, shuning uchun ro'yxat ikki qismdan yig'iladi
+  (`lib/catalog/load.ts`): avval `inStock=true` (o'sha saralashda), mavjudlar tugagan joydan — tugaganlar (umumiy
+  ro'yxatdan, o'sha tartibda). Sahifalar orasida takror va bo'shliq yo'q; «Faqat mavjudlar» tanlansa — bitta so'rov.
+- **«Yana yuklash»:** keyingi 12 tasi brauzerdan olinadi (API CORS: dev'da faqat `localhost:3000` va `:5173`), son
+  «28 tadan 24 tasi», URL `?page=2` (`history.replaceState`). Xato bo'lsa — xabar va «Qayta urinish», yuklanganlar qoladi.
+- **«Orqaga» (mahsulotdan):** bosish paytidagi scroll `history.state` ga yoziladi; server `page` × 12 ni chizadi, keshdagi
+  ro'yxat qisqa bo'lsa — yetishmagan sahifalar olinadi, keyin scroll tiklanadi.
+- **Mobil filtr oynasi** (`FilterSheet`, `<dialog>`): tanlov darhol qo'llanmaydi — tugmada son yangilanadi
+  (`pageSize=1`), «Koʻrsatish» URL'ni almashtiradi. Ochilganda tarixga yozuv qo'shiladi: telefonning «Orqaga» tugmasi
+  oynani yopadi, sahifadan chiqmaydi. Desktop paneli (`FilterAside`) har o'zgarishni darhol qo'llaydi.
+- **«Turi»:** butun katalogda — asosiy kategoriyalar, ota kategoriyada — bolalari (son joriy filtrlar bo'yicha, API
+  `facets`), bola kategoriyada — qardoshlari. API bitta `category` oladi — tanlov bitta (har tur o'z sahifasi).
+- `loading.tsx` yo'q: kategoriya `Suspense` dan oldin tekshiriladi, aks holda oqim boshlanib 404/308 o'rniga 200 ketardi.
+
+## Statik sahifalar va 404 (FE-11)
+
+`app/[locale]/(site)/page/[slug]/page.tsx` → `components/static-page/`. Biz haqimizda, Yetkazib berish va to'lov, Aloqa,
+oferta, maxfiylik va admin qo'shgan boshqa sahifalar — bitta shablon: non ushoqlari, sarlavha, «Oxirgi yangilanish»,
+admin matni (`components/rich-text/RichText`), desktopda yon menyu (footer sahifalari, joriy — `aria-current`) va
+«Savolingiz qoldimi?» kartasi.
+
+- **Ma'lumot:** `/site/pages/:slug?lang=` (`getSitePage`). Qoralama yoki yo'q sahifa — API 404 → `notFound()`;
+  noto'g'ri slug (katta harf, belgi) API ga bormaydi. Boshqa xato (API ishlamaydi) — `error.tsx`, 404 emas.
+- **Ruscha matn yo'q:** API o'zbekchasini `fallback: true` bilan beradi — sahifada eslatma, matn `lang="uz"` bilan.
+- **Yetkazib berish narxlari:** jadval matnga yozilmaydi — `delivery` (sozlamalar) dan: 3 hudud, olib ketish manzili
+  bo'lsa «Do'kondan olib ketish — bepul», `freeFrom` bo'lsa ostida eslatma. `null` — «Menejer bilan kelishiladi».
+  `freeFrom: 0` — buyurtmadagidek (API `deliveryFeeFor`) hamma hudud «Bepul», eslatmasiz.
+  Tor ekranda jadval o'z ichida suriladi (klaviatura bilan ham — `tabIndex=0`, `role="region"`).
+- **Aloqa:** kontakt kartalari (`lib/contacts.ts`; telefon va Telegram — `ContactLink`, Meta `Contact`) va xarita.
+  Sozlamalarda koordinata yo'q — Yandex vidjeti manzil matnini o'zi topadi (`ol=geo`). Vidjet ~450×400 dan kichik
+  oynada natijani tanlamaydi (nuqta chiqmaydi), shuning uchun iframe kamida 480×420 da chiziladi va `scale` bilan
+  joyiga sig'diriladi. Xarita bosilmaguncha sahifa surilishini ushlamaydi (ustida shaffof tugma; «×» yoki sichqoncha
+  chiqsa — qaytadi). Manzil, «Xaritada ochish» (Yandex) va «Google xaritada» — xarita ostida, iframe yuklanmasa ham
+  ko'rinadi.
+- **Admin matni:** `RichText` — server komponent, JavaScript'siz (`details` — brauzerniki). Faqat docs/editor.md
+  dagi tugunlar; havolalar yana tekshiriladi (`safeHref`), sayt ichidagi `/yo'l` ga til qo'shiladi. Jadval — o'z
+  ichida suriladi, YouTube — `youtube-nocookie`, rasm va video — lazy. 20 betlik oferta ~25 KB gzip, TTFB ~0,1 s.
+- **404:** uch joy, bitta mazmun (`components/pages/NotFoundView`): sabab, qidiruv (`/search?q=`), «Katalogni ko'rish»,
+  «Bosh sahifaga» va «Hozir aksiyada» (4 ta, chegirmasi amaldagi va sotuvdagi; API ishlamasa — blok yo'q).
+  - noma'lum manzil — `global-not-found.tsx` (oddiy sarlavha bilan, serverda to'liq chiziladi);
+  - `(site)` ichida `notFound()` (yashirilgan mahsulot, qoralama sahifa) — `(site)/not-found.tsx`, sayt sarlavhasi
+    va footeri bilan. Status 404, lekin Next 16 bunday sahifani `__next_error__` qobig'i bilan beradi va mazmunni
+    brauzer chizadi (React SSR xato chegarasini bilmaydi);
+  - til `x-nafis-locale` sarlavhasidan, bo'lmasa cookie'dan (`lib/request-locale.ts`).
