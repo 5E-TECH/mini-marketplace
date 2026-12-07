@@ -165,3 +165,26 @@ admin matni (`components/rich-text/RichText`), desktopda yon menyu (footer sahif
     va footeri bilan. Status 404, lekin Next 16 bunday sahifani `__next_error__` qobig'i bilan beradi va mazmunni
     brauzer chizadi (React SSR xato chegarasini bilmaydi);
   - til `x-nafis-locale` sarlavhasidan, bo'lmasa cookie'dan (`lib/request-locale.ts`).
+
+## Aksiyalar (FE-06)
+
+`app/[locale]/(site)/promotions/page.tsx` → `components/promotions/PromotionsView.tsx`. Bosh sahifa, footer, banner va
+404 havolalari: `/uz/promotions`, `/uz/promotions?promotion=<id>`. Ma'lumot — `/catalog/promotions` (`no-store`):
+admin aksiyani o'chirsa yoki to'xtatsa, keyingi ochilishda yo'q (TC3).
+
+- **Aksiya kartalari** (`PromotionCards`): «Faol · 1–30-noyabr», nomi, chegirma, tavsif, mahsulotlar soni, taymer
+  (`PromoTimer` — bosh sahifa va mahsulot sahifasidagi bilan bir xil) yoki taymer o'chirilgan bo'lsa «30-noyabr, 23:59
+  gacha». Sanalar Toshkent vaqtida (`lib/promotions/format.ts`, UTC+5). Birinchisi (API tartibi — eng tez tugaydigani)
+  to'q. Mobilda bir nechta karta — suriladigan qator, desktopda — ikki ustun.
+- **Mahsulotlar:** katalog komponentlari (`ProductGrid`, «Yana yuklash», `SortSelect`) — so'rov `onSale=true` (chegirma
+  narxini faqat aksiya qo'yadi), chip tanlansa `promotion=<id>`. API har mahsulotni bitta — eng katta chegirmali —
+  aksiyaga yozadi: ikki aksiyadagi mahsulot bir marta, katta chegirma bilan. Son (sarlavha, «Hammasi», ro'yxat) —
+  faol aksiyalar yig'indisi (TC1).
+- **Saralash:** `discount` (standart, URL'ga yozilmaydi — `promotionsHref`), `cheap`, `expensive`, `new`. «Ommabop» va
+  katalogning boshqa filtrlari (narx, mavjudlik) bu sahifada yo'q — URL'da bo'lsa tashlanadi.
+- **Muddat:** API tugagan aksiyani ~30 soniya «faol» qaytaradi — muddati o'tgani ko'rsatilmaydi. Sahifa ochiq turganda
+  aksiya tugasa yoki rejalashtirilgani boshlansa — `RefreshOnExpiry` (+1 s, +35 s) sahifani serverdan yangilaydi:
+  tugagani yo'qoladi, narxlar oddiyga qaytadi. Vaqt API ro'yxatidan olinadi (filtrlangan emas): +35 s dagi yangilanish
+  birinchisidan keyin ham qoladi. Havoladagi aksiya tugagan yoki hali boshlanmagan bo'lsa — xabar va hamma aksiyalar.
+- **«Tez orada»** (`UpcomingPromotions`): rejalashtirilganlar boshlanish sanasi bilan («10-dekabrdan boshlanadi»),
+  pastida do'kon Telegram kanali (sozlamalarda bo'lsa). Faol aksiya yo'q — bo'sh holat va katalogga havola.

@@ -58,6 +58,13 @@
 
   --color-divider-soft: #f1efea; /* menyu ro'yxatidagi ajratgich */
 
+  /* Aksiya kartalari (FE-06, MobilePromo / DesktopPromo) */
+  --color-promo-on-dark: #cfe3d6; /* to'q kartadagi izoh, muddat */
+  --color-promo-on-dark-text: #d9e8df; /* to'q kartadagi tavsif */
+  --color-promo-live: #7fd3a0; /* «Faol» nuqtasi to'q kartada */
+  --color-promo-soft: #f3ebe3; /* ikkinchi darajali aksiya kartasi foni */
+  --color-promo-upcoming: #7b818c; /* «Tez orada» foizi */
+
   /* Shriftlar: Manrope — sarlavha va narx, Inter — matn */
   --font-sans: var(--font-inter), Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: var(--font-manrope), Manrope, var(--font-inter), system-ui, sans-serif;

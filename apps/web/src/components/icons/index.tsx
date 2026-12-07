@@ -156,6 +156,14 @@ export const ClockIcon = (props: IconProps) => (
   </Svg>
 );
 
+/** «Tez orada» aksiyasi (boshlanish sanasi) */
+export const CalendarIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinecap="round" {...props}>
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M3 10h18M8 3v4M16 3v4" />
+  </Svg>
+);
+
 /** Manzil belgisi (Aloqa: «Xaritada ochish») */
 export const MapPinIcon = (props: IconProps) => (
   <Svg strokeWidth={1.8} strokeLinejoin="round" {...props}>

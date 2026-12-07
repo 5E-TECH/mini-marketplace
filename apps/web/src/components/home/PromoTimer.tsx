@@ -3,6 +3,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { ClockIcon } from '@/components/icons';
 import { useLocale, useT } from '@/i18n/provider';
+import { cn } from '@/lib/cn';
 import { countdownLabel, formatCountdown } from '@/lib/format';
 
 const MINUTE_MS = 60_000;
@@ -15,6 +16,8 @@ interface PromoTimerProps {
   endsAt: string;
   /** Server render qilgan payt (epoch ms) — gidratsiyada server bilan bir xil matn chiqadi */
   serverNow: number;
+  /** Joyiga qarab ko'rinish (aksiyalar sahifasi: to'q kartada oq matn) */
+  className?: string;
 }
 
 /**
@@ -25,7 +28,7 @@ interface PromoTimerProps {
  * Ekran o'quvchi so'z bilan eshitadi («Aksiya tugashiga 2 kun 14 soat 32 daqiqa qoldi»); `role="timer"` har
  * daqiqada o'qib bermaydi.
  */
-export function PromoTimer({ endsAt, serverNow }: PromoTimerProps) {
+export function PromoTimer({ endsAt, serverNow, className }: PromoTimerProps) {
   const t = useT();
   const locale = useLocale();
   const end = Date.parse(endsAt);
@@ -72,7 +75,10 @@ export function PromoTimer({ endsAt, serverNow }: PromoTimerProps) {
     <p
       role="timer"
       aria-label={countdownLabel(remaining, locale, t)}
-      className="mt-1 flex items-center gap-1.5 text-[13px] leading-4 font-medium text-sale md:mt-1.5 md:gap-2 md:text-sm md:leading-5 md:font-semibold"
+      className={cn(
+        'mt-1 flex items-center gap-1.5 text-[13px] leading-4 font-medium text-sale md:mt-1.5 md:gap-2 md:text-sm md:leading-5 md:font-semibold',
+        className,
+      )}
     >
       <ClockIcon size={14} className="shrink-0 md:size-4" />
       {formatCountdown(remaining, locale, t)}
