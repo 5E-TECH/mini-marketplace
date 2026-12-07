@@ -1,3 +1,4 @@
+import type { ReactEventHandler } from 'react';
 import type { SiteImage } from '@/lib/api/types';
 
 interface ProductPictureProps {
@@ -10,6 +11,8 @@ interface ProductPictureProps {
   /** Kattalashtirilgan ko'rinish: asl fayl ham eng katta nomzod sifatida qo'shiladi */
   withOriginal?: boolean;
   className?: string;
+  onLoad?: ReactEventHandler<HTMLImageElement>;
+  onError?: ReactEventHandler<HTMLImageElement>;
 }
 
 /**
@@ -17,7 +20,16 @@ interface ProductPictureProps {
  * next/image ishlatilmaydi — API o'zi siqilgan variantlarni beradi (lokal MinIO'da Next optimizatori o'chiq,
  * u holda telefon 1–3 MB lik asl rasmni yuklardi). O'lchami ma'lum bo'lsa `width/height` — sakrash yo'q.
  */
-export function ProductPicture({ image, alt, sizes, priority, withOriginal, className }: ProductPictureProps) {
+export function ProductPicture({
+  image,
+  alt,
+  sizes,
+  priority,
+  withOriginal,
+  className,
+  onLoad,
+  onError,
+}: ProductPictureProps) {
   const original = withOriginal && image.width ? `, ${image.url} ${image.width}w` : '';
   return (
     <picture>
@@ -35,6 +47,8 @@ export function ProductPicture({ image, alt, sizes, priority, withOriginal, clas
         decoding={priority ? 'sync' : 'async'}
         draggable={false}
         className={className}
+        onLoad={onLoad}
+        onError={onError}
       />
     </picture>
   );
