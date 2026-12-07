@@ -15,6 +15,12 @@ export const LOCALE_LABELS: Record<Locale, string> = {
   ru: 'Русский',
 };
 
+/** Qisqa nomlar (desktop sarlavhadagi «UZ · RU»). */
+export const LOCALE_SHORT: Record<Locale, string> = {
+  uz: 'UZ',
+  ru: 'RU',
+};
+
 export function isLocale(value: unknown): value is Locale {
   return typeof value === 'string' && (LOCALES as readonly string[]).includes(value);
 }

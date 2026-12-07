@@ -41,6 +41,15 @@
   --color-out-ink: #4e535e; /* «Tugagan» matni */
   --color-toast-sub: #c9cdd4; /* bildirishnomadagi ikkinchi qator */
 
+  /* To'q fon (footer) */
+  --color-on-dark-accent: #f08a65; /* logotip nuqtasi */
+  --color-on-dark-muted: #b4b9c2; /* izoh, manzil */
+  --color-on-dark-subtle: #9298a3; /* ustun sarlavhasi, © */
+  --color-on-dark-line: #2e323a; /* ajratgich */
+  --color-on-dark-border: #3a3f48; /* ikonka tugma chegarasi */
+
+  --color-divider-soft: #f1efea; /* menyu ro'yxatidagi ajratgich */
+
   /* Shriftlar: Manrope — sarlavha va narx, Inter — matn */
   --font-sans: var(--font-inter), Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: var(--font-manrope), Manrope, var(--font-inter), system-ui, sans-serif;
@@ -67,6 +76,8 @@
   --radius-panel: 20px;
 
   --shadow-toast: 0 6px 16px rgb(22 24 29 / 0.2);
+  --shadow-float: 0 6px 16px rgb(22 24 29 / 0.25); /* suzuvchi aloqa tugmasi */
+  --shadow-segment: 0 1px 3px rgb(22 24 29 / 0.15); /* til tanlagichdagi faol band */
 
   /* Mobil birinchi: 390 px maket, 1440 px desktop */
   --breakpoint-sm: 600px;
@@ -81,6 +92,17 @@
     }
     50% {
       opacity: 0.55;
+    }
+  }
+
+  /* Mobil menyu chapdan chiqadi */
+  --animate-drawer-in: drawer-in 200ms ease-out;
+  @keyframes drawer-in {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(0);
     }
   }
 }

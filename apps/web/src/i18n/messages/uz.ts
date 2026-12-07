@@ -28,6 +28,36 @@ export const uz = {
     current: 'Chegirmali narx:',
     old: 'Eski narx:',
   },
+  header: {
+    categories: 'Kategoriyalar',
+    allCategories: 'Barcha kategoriyalar',
+    searchPlaceholder: 'Mahsulot yoki artikul qidirish',
+    /** Savat tugmasining ekran o'quvchi uchun nomi; shakl soniga qarab tanlanadi (ruschada 3 xil) */
+    cartCount: {
+      one: 'Savat, {count} ta mahsulot',
+      few: 'Savat, {count} ta mahsulot',
+      many: 'Savat, {count} ta mahsulot',
+      other: 'Savat, {count} ta mahsulot',
+    },
+  },
+  menu: {
+    open: 'Menyu',
+    close: 'Menyuni yopish',
+    title: 'Menyu',
+    nav: 'Asosiy menyu',
+    categories: 'Kategoriyalar',
+    all: 'Hammasini koʻrish',
+    forBuyers: 'Xaridorlarga',
+    callUs: 'Savollar boʻlsa, qoʻngʻiroq qiling',
+  },
+  footer: {
+    tagline: 'Kundalik kiyim va aksessuarlar — toʻgʻridan-toʻgʻri sotuvchidan.',
+    contacts: 'Aloqa',
+  },
+  contact: {
+    call: 'Qoʻngʻiroq',
+    writeTelegram: 'Telegramda yozish',
+  },
   badge: {
     new: 'Yangi',
     hit: 'Xit',
@@ -59,7 +89,6 @@ export const uz = {
     soon: 'Sayt tayyorlanmoqda',
     soonText: 'Tez orada bu yerda aksiyalar, yangi mahsulotlar va kategoriyalar chiqadi.',
     uiKit: 'Komponentlar sahifasi',
-    contacts: 'Aloqa',
   },
   form: {
     name: 'Ismingiz',
