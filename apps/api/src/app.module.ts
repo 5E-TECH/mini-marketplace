@@ -17,6 +17,7 @@ import { ProductsModule } from './products/products.module.js';
 import { PromotionsModule } from './promotions/promotions.module.js';
 import { QueueModule } from './queue/queue.module.js';
 import { RedisModule } from './redis/redis.module.js';
+import { SearchModule } from './search/search.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { SystemModule } from './system/system.module.js';
@@ -36,6 +37,7 @@ import { SystemModule } from './system/system.module.js';
     MediaModule,
     CategoriesModule,
     ProductsModule,
+    SearchModule,
     PromotionsModule,
     OrdersModule,
     AnalyticsModule,

@@ -97,15 +97,16 @@ Cheklovlar: `total = subtotal + delivery_fee`, `line_total = unit_price × quant
 | `editor_templates` | Muharrir shablonlari; `is_shared` — umumiy blok: mahsulot matnida `sharedBlock` tuguni, shablon o'zgarsa qo'yilgan hamma mahsulot bir tranzaksiyada yangilanadi; qaysi mahsulotda turgani — `product_template_usages` (o'chirishdan oldin soni ko'rsatiladi) |
 | `product_template_usages` | Umumiy blok qaysi mahsulotlarda ishlatilgani |
 
-### Statistika va reklama havolalari (BE-14)
+### Statistika, reklama havolalari va qidiruv (BE-14, BE-15)
 
 | Jadval | Nima saqlanadi |
 | --- | --- |
 | `product_view_stats` | Mahsulot ko'rishlari: mahsulot + Toshkent kuni → son. Bitta sessiyada bir mahsulot bir kunda bir marta, botlarsiz. Hodisa jadvali yo'q — yig'indi. Umumiy hisob — `products.view_count` («Ommabop» saralash) |
 | `visit_stats` | Reklama bilan kirishlar (UTM'li sessiya): kun + `utm_source/medium/campaign` + tushgan sahifa (`order:12`, `product:12`, `category:5`, `promotion:3`, `home`) → son. Bo'sh qiymat — `''`. Reklama havolalaridagi «bosishlar» |
 | `ad_links` | Admin yaratgan reklama havolasi: qayerga (buyurtma/mahsulot sahifasi, kategoriya, aksiya, bosh sahifa), til, UTM. Bir xil havola ikki marta yozilmaydi (unikal kalit). Natijalar `target_key` + UTM bo'yicha — mahsulot o'chsa ham qoladi |
+| `search_query_stats` | Saytdagi qidiruvlar: kun + til + qidiruv kaliti → son, ko'rsatish matni, oxirgi natijalar soni. «Mashhur so'rovlar» shundan (BE-15) |
 
-Qoidalar va hisob-kitob — [analytics.md](analytics.md).
+Qoidalar va hisob-kitob — [analytics.md](analytics.md), qidiruv — [search.md](search.md).
 
 ### Tizim
 
@@ -118,7 +119,7 @@ Qoidalar va hisob-kitob — [analytics.md](analytics.md).
 
 Rollar qat'iy ikkita (TZ 6-bo'lim), shuning uchun alohida jadval emas — `admin_role` enumi: `ADMIN` (Administrator) va `MANAGER` (Menejer). Har bir endpointdagi ruxsat — BE-03.
 
-Login bloki va parol tiklash kodlari bazada emas, Redis'da (o'z muddati bilan o'chadi). Keyingi kartalar o'z jadvallarini qo'shadi: mashhur qidiruvlar (BE-15).
+Login bloki, parol tiklash kodlari va statistika takror tekshiruvi (sessiya + kun) bazada emas, Redis'da (o'z muddati bilan o'chadi).
 
 ## Indekslar
 
@@ -127,7 +128,7 @@ Login bloki va parol tiklash kodlari bazada emas, Redis'da (o'z muddati bilan o'
 | `products (status, category_id, effective_price)` | Katalog: kategoriya + narx oralig'i, arzon/qimmat saralash |
 | `products (status, published_at DESC)` | «Yangi» saralash, bosh sahifa, Meta feed |
 | `products (status, order_count DESC, view_count DESC)` | «Ommabop» saralash |
-| `products USING gin (search_text gin_trgm_ops)` | Nom va artikul bo'yicha qisman qidiruv |
+| `products USING gin (search_text gin_trgm_ops)` | Nom va artikul bo'yicha qisman qidiruv; xato yozilgan so'z (`word_similarity`). `search_text = search_key(artikul, nomlar, brend)` — kirill → lotin, apostroflarsiz (BE-15) |
 | `products (sku)`, `products (slug)` unikal | Artikul va havola bo'yicha topish |
 | `promotions (status, starts_at)`, `(status, ends_at)` | Aksiyalarni vaqtida yoqish va o'chirish |
 | `orders (status, created_at DESC)`, `(created_at)`, `(utm_source, created_at)` | Admin ro'yxati, dashboard, eksport |
@@ -160,7 +161,7 @@ npm run db:seed -- --reset # hamma jadvallarni tozalab, qaytadan to'ldiradi
 
 Docker ichida: `docker compose exec api node dist/prisma/seed/main.js`.
 
-Nima yoziladi: 18 kategoriya (5 ota + 13 bola), 50 mahsulot (46 nashr, 2 qoralama, 2 yashirin; 2 tasida ruscha nom yo'q), 5 aksiya (faol, 2 rejalashtirilgan, tugagan, o'chirilgan), 20 buyurtma (har xil holat, manba va UTM), 2 admin (`admin` — Administrator, `menejer` — Menejer), 9 sozlama, 5 statik sahifa, bosh sahifa bloklari, 2 muharrir shabloni, 30 kunlik mahsulot ko'rishlari, 3 reklama havolasi (UTM'li buyurtmalardan) va ular bilan 14 kunlik kirishlar. Ma'lumot har safar bir xil (urug'li tasodif), sanalar bugungi kunga nisbatan.
+Nima yoziladi: 18 kategoriya (5 ota + 13 bola), 50 mahsulot (46 nashr, 2 qoralama, 2 yashirin; 2 tasida ruscha nom yo'q), 5 aksiya (faol, 2 rejalashtirilgan, tugagan, o'chirilgan), 20 buyurtma (har xil holat, manba va UTM), 2 admin (`admin` — Administrator, `menejer` — Menejer), 9 sozlama, 5 statik sahifa, bosh sahifa bloklari, 2 muharrir shabloni, 30 kunlik mahsulot ko'rishlari, 3 reklama havolasi (UTM'li buyurtmalardan) va ular bilan 14 kunlik kirishlar, 30 kunlik mashhur qidiruvlar (uz va ru). Ma'lumot har safar bir xil (urug'li tasodif), sanalar bugungi kunga nisbatan.
 
 Admin parollari `SEED_ADMIN_PASSWORD` va `SEED_MANAGER_PASSWORD` dan olinadi; berilmasa tasodifiy parol yaratilib, bir marta ekranga chiqadi. Productionda seed ishlamaydi (staging uchun `--force`).
 

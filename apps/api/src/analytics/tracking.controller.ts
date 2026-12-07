@@ -4,7 +4,7 @@ import type { Request } from 'express';
 import { RateLimit } from '../auth/rate-limit.js';
 import { ErrorCode } from '../common/errors.js';
 import { errorExample } from '../common/swagger.js';
-import { type ProductViewBody, productViewSchema, type VisitBody, visitSchema } from './tracking.schemas.js';
+import { type ProductViewBody, productViewSchema, type SearchTrackBody, searchTrackSchema, type VisitBody, visitSchema } from './tracking.schemas.js';
 import { TrackingService } from './tracking.service.js';
 
 const userAgent = (req: Request) => req.get('user-agent')?.slice(0, 500) ?? null;
@@ -48,5 +48,21 @@ export class TrackingController {
   @ApiTooManyRequestsResponse({ description: 'Bitta IP dan daqiqasiga 300 tadan ko‘p' })
   visit(@Body({ schema: visitSchema }) body: VisitBody, @Req() req: Request) {
     return this.tracking.visit(body, userAgent(req));
+  }
+
+  @Post('search')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RateLimit({ scope: 'track', limit: 300, windowSeconds: 60 })
+  @ApiOperation({
+    summary: 'Qidiruv bajarildi (mashhur so‘rovlar)',
+    description:
+      "Natijalar sahifasi brauzerda ochilganda (yozish paytida emas). Bitta sessiyada bir kunda bir xil so'rov bir marta, botlar sanalmaydi; " +
+      "2 harfdan qisqa — `too_short`. Natijalar soni serverda hisoblanadi (`results`): natija bermagan so'rov mashhurlar ro'yxatiga chiqmaydi.",
+  })
+  @ApiAcceptedResponse({ example: { counted: true, results: 6 } })
+  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, '/track/search', [{ field: 'query', message: 'query — qidirilgan matn' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan") })
+  @ApiTooManyRequestsResponse({ description: 'Bitta IP dan daqiqasiga 300 tadan ko‘p' })
+  search(@Body({ schema: searchTrackSchema }) body: SearchTrackBody, @Req() req: Request) {
+    return this.tracking.searched(body, userAgent(req));
   }
 }

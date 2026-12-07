@@ -2,7 +2,7 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import type { Response } from 'express';
 import { AuditService } from '../audit/audit.service.js';
 import { AppException, ErrorCode, type FieldError } from '../common/errors.js';
-import { escapeLike, normalizeSearch } from '../common/search.js';
+import { escapeLike, searchTokens } from '../common/search.js';
 import { slugify } from '../common/slug.js';
 import { inBatches, streamXlsx } from '../common/xlsx.js';
 import { EditorService } from '../editor/editor.service.js';
@@ -534,8 +534,12 @@ export class ProductsService {
   private async whereOf(filter: Omit<AdminProductFilter, 'sort' | 'status'>): Promise<Prisma.ProductWhereInput> {
     const where: Prisma.ProductWhereInput = {};
     if (filter.q) {
-      const q = normalizeSearch(filter.q);
-      where.OR = [{ searchText: { contains: escapeLike(q) } }, { sku: q.toUpperCase() }];
+      // Sayt qidiruvi bilan bir xil kalit: lotin/kirill, apostroflar; har bir so'z topilishi kerak (tartibi muhim emas)
+      const tokens = searchTokens(filter.q);
+      where.OR = [
+        ...(tokens.length ? [{ AND: tokens.map((token) => ({ searchText: { contains: escapeLike(token) } })) }] : []),
+        { sku: filter.q.trim().toUpperCase() },
+      ];
     }
     if (filter.categoryId) where.categoryId = { in: await this.categoryWithChildren(filter.categoryId) };
     if (filter.stock === 'in') where.stock = { gt: 0 };

@@ -26,3 +26,11 @@ export const visitSchema = z.strictObject({
   utm: z.strictObject({ source: utmValue, medium: utmValue, campaign: utmValue, content: utmValue, term: utmValue }).partial().optional(),
 });
 export type VisitBody = z.infer<typeof visitSchema>;
+
+export const searchTrackSchema = z.strictObject({
+  sessionId,
+  /** Mijoz qidirgan matn (natijalar sahifasi ochilganda) */
+  query: z.string({ error: 'query — qidirilgan matn' }).max(2000, "Ko'pi bilan 2000 belgi"),
+  lang: z.enum(['uz', 'ru'], { error: 'Til: uz yoki ru' }).default('uz'),
+});
+export type SearchTrackBody = z.infer<typeof searchTrackSchema>;

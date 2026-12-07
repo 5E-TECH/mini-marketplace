@@ -15,7 +15,7 @@ import type { CatalogQuery } from './product.schemas.js';
  * Ochiq katalog (sayt uchun). Faqat nashr etilgan mahsulotlar.
  * Javoblar ruxsat etilgan maydonlar ro'yxatidan quriladi — tannarx va ichki maydonlar hech qachon chiqmaydi.
  */
-const cardSelect = {
+export const cardSelect = {
   id: true,
   slug: true,
   nameUz: true,
@@ -31,7 +31,7 @@ const cardSelect = {
   images: { where: { position: 0 }, take: 1, select: { altUz: true, altRu: true, media: { select: { storageKey: true, width: true, height: true, variants: true } } } },
 } satisfies Prisma.ProductSelect;
 
-type CardProduct = Prisma.ProductGetPayload<{ select: typeof cardSelect }>;
+export type CardProduct = Prisma.ProductGetPayload<{ select: typeof cardSelect }>;
 
 const detailSelect = {
   ...cardSelect,
@@ -283,8 +283,8 @@ export class CatalogService {
     };
   }
 
-  /** Filtrdagi kategoriya: eski havola ham qabul qilinadi; yashirilgan — 404 */
-  private async categoryBySlug(slug: string) {
+  /** Filtrdagi kategoriya: eski havola ham qabul qilinadi; yashirilgan — 404 (qidiruv ham ishlatadi) */
+  async categoryBySlug(slug: string) {
     const select = {
       id: true,
       isVisible: true,
