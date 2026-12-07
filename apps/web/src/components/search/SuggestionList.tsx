@@ -210,7 +210,8 @@ export function SuggestionList({ listId, data, options, activeId, locale, t, onP
     <div
       style={style}
       onMouseDown={(event) => event.preventDefault()}
-      className="absolute top-[calc(100%+8px)] z-20 flex flex-col overflow-y-auto overscroll-contain rounded-[16px] border border-line bg-white py-2 text-ink shadow-[0_18px_48px_rgb(22_24_29/0.18)]"
+      // `text-left`: 404 dagi markazlangan blok ichida ham sarlavhadagidek
+      className="absolute top-[calc(100%+8px)] z-20 flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border border-line bg-white py-2 text-left text-ink shadow-[0_18px_48px_rgb(22_24_29/0.18)]"
     >
       {options.length > 0 ? (
         <div id={listId} role="listbox" aria-label={t('search.suggestions')}>
@@ -230,7 +231,7 @@ export function SuggestionList({ listId, data, options, activeId, locale, t, onP
           )}
         </div>
       ) : (
-        <p className="px-4 py-2 text-[15px] text-ink-2">{t('search.noSuggestions', { query })}</p>
+        <p className="px-4 py-2 text-[15px] break-words text-ink-2">{t('search.noSuggestions', { query })}</p>
       )}
       <p className="px-4 pt-1 pb-1 text-xs leading-[18px] text-muted">{t('search.skuHint')}</p>
     </div>

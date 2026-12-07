@@ -39,8 +39,8 @@ export function SearchTabs({ tabs, className }: { tabs: SearchTab[]; className?:
 
   return (
     <nav aria-label={t('search.tabs')} className={className}>
-      {/* py-1: 44 px bosish maydoni qirqilmaydi; oxiridagi ::after — so'nggi chipdan keyin 16 px (mobil) */}
-      <ul className="relative -my-1 flex snap-x scroll-pl-4 gap-2 overflow-x-auto py-1 pl-4 scrollbar-none after:w-2 after:shrink-0 after:content-[''] md:flex-wrap md:overflow-visible md:pl-0 md:after:hidden">
+      {/* py-1.5: 44 px bosish maydoni qirqilmaydi; oxiridagi ::after — so'nggi chipdan keyin 16 px (mobil) */}
+      <ul className="relative -my-1.5 flex snap-x scroll-pl-4 gap-2 overflow-x-auto py-1.5 pl-4 scrollbar-none after:w-2 after:shrink-0 after:content-[''] md:flex-wrap md:overflow-visible md:pl-0 md:after:hidden">
         {tabs.map((tab) => (
           <li key={tab.key} className="flex">
             <Link
@@ -48,7 +48,8 @@ export function SearchTabs({ tabs, className }: { tabs: SearchTab[]; className?:
               aria-current={tab.current ? 'page' : undefined}
               onClick={(event) => onClick(event, tab.href)}
               className={cn(
-                'hit-area flex h-[34px] shrink-0 snap-start items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold whitespace-nowrap no-underline md:h-[38px] md:text-sm',
+                // 34 px chip (1 px chegara), bosish maydoni 44 px: ::after padding qutisidan yuqori-pastga 6 px
+                "relative flex h-[34px] shrink-0 snap-start after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-[''] items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold whitespace-nowrap no-underline md:h-[38px] md:text-sm",
                 tab.current
                   ? 'border-ink bg-ink text-white hover:text-white'
                   : cn(

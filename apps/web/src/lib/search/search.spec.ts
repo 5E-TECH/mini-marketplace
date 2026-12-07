@@ -1,7 +1,13 @@
+import { analyticsSessionId } from '@/lib/analytics/track';
 import type { ProductCardData } from '@/lib/api/types';
 import { loadSearchRange, type SearchResults } from './api';
-import { highlightRanges, searchKey, searchTokens, suggestQuery } from './key';
+import { highlightRanges, isShortQuery, searchKey, searchTokens, suggestQuery } from './key';
 import { cleanQuery, parseSearchParams, searchApiQuery, searchHref } from './params';
+import { trackSearch } from './track';
+
+/** Juftsiz surrogat (emoji yarmi) — serverda «�» bo'lib chiqadi va gidratatsiyani buzadi */
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const EMOJI = '\u{1F600}';
 
 /** Ajratilgan qismlar matn ko'rinishida */
 const marked = (text: string, query: string) => highlightRanges(text, query).map(([from, to]) => text.slice(from, to));
@@ -31,6 +37,28 @@ describe('searchKey — API (apps/api/src/common/search.ts) bilan bir xil qoida'
   it("takliflar so'rovi API dagidek: bosh-oxiri kesiladi, 200 belgigacha", () => {
     expect(suggestQuery('  fut  ')).toBe('fut');
     expect(suggestQuery(` ${'a'.repeat(250)}`)).toHaveLength(200);
+  });
+
+  it("takliflar so'rovini API o'zgartirmaydi (javob tashlanib ketmaydi): emoji yarmi va oxirgi bo'sh joy qolmaydi", () => {
+    const api = (q: string) => q.trim().slice(0, 200);
+    for (const value of [
+      `${'a'.repeat(199)}${EMOJI}`,
+      `${'a'.repeat(198)}${EMOJI}`,
+      `${'x'.repeat(199)} y`,
+      `${'x'.repeat(198)} ${EMOJI}`,
+    ]) {
+      const q = suggestQuery(value);
+      expect(q).not.toMatch(LONE_SURROGATE);
+      expect(api(q)).toBe(q);
+    }
+    expect(suggestQuery(`${'a'.repeat(199)}${EMOJI}`)).toBe('a'.repeat(199));
+    expect(suggestQuery(`${'a'.repeat(198)}${EMOJI}`)).toBe(`${'a'.repeat(198)}${EMOJI}`);
+    expect(suggestQuery(`${'x'.repeat(198)} ${EMOJI}`)).toBe('x'.repeat(198));
+  });
+
+  it("1 harf (API mahsulot qidirmaydi) — kalitdagi harflar bo'yicha, API dagidek", () => {
+    for (const query of ['q', ' f ', 'Ф', "o'", 'ʻ', '%']) expect(isShortQuery(query)).toBe(true);
+    for (const query of ['fu', 'a b', 'ш', 'NF']) expect(isShortQuery(query)).toBe(false);
   });
 });
 
@@ -79,6 +107,14 @@ describe("qidiruv URL'i (TC7)", () => {
     // Boshqaruv belgilari (`?q=a%00b`) — HTML'da yo'qolib gidratatsiyani buzardi
     expect(cleanQuery('a\u0000b\u0007 \u009fc')).toBe('a b c');
     expect(cleanQuery('a'.repeat(300))).toHaveLength(200);
+  });
+
+  it('200 belgi chegarasida emoji yarmidan kesilmaydi (gidratatsiya xatosi #418)', () => {
+    expect(cleanQuery(`${'a'.repeat(199)}${EMOJI}`)).toBe('a'.repeat(199));
+    expect(cleanQuery(`${'a'.repeat(198)}${EMOJI}tail`)).toBe(`${'a'.repeat(198)}${EMOJI}`);
+    const { state } = parseSearchParams(new URLSearchParams(`q=${'a'.repeat(199)}%F0%9F%98%80`));
+    expect(state.q).not.toMatch(LONE_SURROGATE);
+    expect(state.q).toHaveLength(199);
   });
 
   it("URL → tanlov → URL: o'sha havola", () => {
@@ -185,5 +221,34 @@ describe("loadSearchRange — «Yana yuklash» va URL'dagi `page`", () => {
     total = 49;
     expect(ids((await loadSearchRange(fetchPage, 24, 36)).items)).toEqual(range(25, 25));
     expect(fetchPage.mock.calls).toEqual([[1, 60]]);
+  });
+});
+
+describe('trackSearch — statistikadagi sessiya', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("`sessionId` — mahsulot ko'rishlari bilan bitta (`analyticsSessionId`), maxfiy rejimda (sessionStorage yo'q) ham", () => {
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'http://api.test');
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const denied = () => {
+      throw new DOMException('denied', 'SecurityError');
+    };
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(denied);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(denied);
+
+    const session = analyticsSessionId();
+    trackSearch('futbolka', 'uz');
+    trackSearch('koylak', 'ru');
+    const bodies = fetchMock.mock.calls.map((call) => {
+      const [url, init] = call as unknown as [string, RequestInit];
+      expect(url).toBe('http://api.test/track/search');
+      return JSON.parse(String(init.body)) as { sessionId: string };
+    });
+    expect(bodies.map((body) => body.sessionId)).toEqual([session, session]);
   });
 });

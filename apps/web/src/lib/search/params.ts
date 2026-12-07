@@ -1,6 +1,6 @@
 import { localePath, type Locale } from '@/i18n/config';
 import { CATALOG_MAX_PAGES, CATALOG_PAGE_SIZE, type SearchParamsInput } from '@/lib/catalog/params';
-import { SUGGEST_QUERY_MAX } from './key';
+import { clipQuery } from './key';
 
 /**
  * Qidiruv natijalari sahifasi URL'i (TC7: havolani yangilasa yoki ulashsa — o'sha so'rov va tanlov):
@@ -45,14 +45,11 @@ function read(input: SearchParamsInput, key: string): string | undefined {
 
 /**
  * So'rov matni: bo'sh joylar qisqartiriladi, boshqaruv belgilari (`%00` va h.k. — HTML'da yo'qolib, gidratatsiyani
- * buzadi) bo'sh joy bo'ladi, juda uzuni kesiladi (API baribir 200 belgidan keyinini qaramaydi)
+ * buzadi) bo'sh joy bo'ladi, juda uzuni kesiladi (API baribir 200 belgidan keyinini qaramaydi; maydon ham 200 gacha
+ * qabul qiladi). Emoji o'rtasidan kesilmaydi.
  */
 export function cleanQuery(value: string | null | undefined): string {
-  return (value ?? '')
-    .replace(/[\s\p{Cc}]+/gu, ' ')
-    .trim()
-    .slice(0, SUGGEST_QUERY_MAX)
-    .trim();
+  return clipQuery((value ?? '').replace(/[\s\p{Cc}]+/gu, ' ').trim()).trim();
 }
 
 /** URL → tanlov. Noto'g'ri qiymat jim tashlanadi (sahifa ochiladi, API 400 bermaydi) */

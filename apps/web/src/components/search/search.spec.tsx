@@ -8,15 +8,18 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { hydrateRoot, type Root } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import SearchPage from '@/app/[locale]/(site)/search/page';
 import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
 import type { MenuCategory, ProductCardData, PromotionsList, SiteConfig } from '@/lib/api/types';
 import type { SearchResults, SearchSuggestions, SuggestProduct } from '@/lib/search/api';
-import { searchKey, searchTokens } from '@/lib/search/key';
+import { isShortQuery, searchKey, searchTokens } from '@/lib/search/key';
 import { SearchBox } from './SearchBox';
 import { SearchPageBar } from './SearchPageBar';
+import { SearchSkeleton } from './SearchSkeleton';
 import { SUGGEST_DEBOUNCE_MS } from './useSuggestions';
 
 vi.mock('next/image', () => ({
@@ -157,7 +160,8 @@ function suggestApi(params: URLSearchParams): SearchSuggestions | number {
   for (const key of params.keys()) if (key !== 'q' && key !== 'lang') return 400;
   const query = (params.get('q') ?? '').trim().slice(0, 200);
   if (!query) return 400;
-  const products = found(query);
+  // 1 harf — mahsulotlarsiz, faqat so'rov va kategoriya (API: product-search.service `short`)
+  const products = isShortQuery(query) ? [] : found(query);
   return {
     query,
     queries: SUGGEST_QUERIES.filter((text) => matches(text, query)),
@@ -307,6 +311,8 @@ const input = () => screen.getByRole<HTMLInputElement>('combobox');
 const type = (value: string) => fireEvent.change(input(), { target: { value } });
 const key = (name: string) => fireEvent.keyDown(input(), { key: name });
 const listbox = () => screen.queryByRole('listbox');
+/** Sahifani xiralashtiruvchi fon (`body` da) */
+const backdrop = () => document.querySelector<HTMLElement>('[data-search-backdrop]');
 /** Haqiqiy makrovazifa: `Response.json()` va React yangilanishi tugasin */
 const flush = () =>
   act(async () => {
@@ -507,16 +513,76 @@ describe('qidiruv maydoni — takliflar', () => {
     expect(screen.getByText('«velo» boʻyicha hech narsa topilmadi', { selector: 'p' })).toBeInTheDocument();
     expect(screen.queryByText(/futbolka/i)).not.toBeInTheDocument();
 
-    // «fut» → «futb»: yangisi kelguncha eski ro'yxat turadi (davomi); «f» — darhol yashiriladi (boshqa so'rov)
+    // «fut» → «futb» (davomi) va Backspace bilan «fu» (boshi): yangisi kelguncha eski ro'yxat turadi;
+    // «ve» — boshqa so'rov, darhol yashiriladi
     suggestGates.clear();
     type('fut');
     await wait(SUGGEST_DEBOUNCE_MS);
     expect(listbox()).toBeInTheDocument();
     type('futb');
     expect(listbox()).toBeInTheDocument();
-    type('f');
+    type('fu');
+    expect(listbox()).toBeInTheDocument();
+    type('ve');
     expect(listbox()).not.toBeInTheDocument();
     expect(screen.queryByText(/futbolka/i)).not.toBeInTheDocument();
+  });
+
+  it("C: Backspace — ro'yxat va xira fon o'chib-yonmaydi, yangi javob kelguncha eskisi turadi", async () => {
+    renderBox();
+    input().focus();
+    type('futbolka');
+    await wait(SUGGEST_DEBOUNCE_MS);
+    const before = listbox();
+    expect(before).toBeInTheDocument();
+    expect(backdrop()).toBeInTheDocument();
+    for (const value of ['futbolk', 'futbol', 'futbo']) {
+      type(value);
+      expect(listbox()).toBe(before);
+      expect(backdrop()).toBeInTheDocument();
+      await wait(50);
+      expect(listbox()).toBe(before);
+    }
+    await wait(SUGGEST_DEBOUNCE_MS);
+    expect(suggestRequests()).toEqual(['futbolka', 'futbo']);
+    expect(listbox()).toBe(before);
+    expect(backdrop()).toBeInTheDocument();
+  });
+
+  it("1 harf (API mahsulot qidirmaydi): mos so'rov/kategoriya bo'lmasa oyna ochilmaydi, «topilmadi» aytilmaydi", async () => {
+    renderBox();
+    input().focus();
+    type('x');
+    await wait(SUGGEST_DEBOUNCE_MS);
+    expect(suggestRequests()).toEqual(['x']);
+    expect(listbox()).not.toBeInTheDocument();
+    expect(screen.queryByText(/hech narsa topilmadi/)).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(backdrop()).not.toBeInTheDocument();
+    expect(input()).toHaveAttribute('aria-expanded', 'false');
+
+    // 1 harfda ham so'rovlar va kategoriyalar bo'lsa — ko'rinadi (mahsulotsiz)
+    type('k');
+    await wait(SUGGEST_DEBOUNCE_MS);
+    expect(within(listbox()!).getByRole('option', { name: 'koʻylak' })).toBeInTheDocument();
+    expect(within(listbox()!).queryByRole('group', { name: 'Mahsulotlar' })).not.toBeInTheDocument();
+
+    // 2 harfdan — haqiqatan qidirildi: «topilmadi» ko'rinadi va aytiladi
+    type('xy');
+    await wait(SUGGEST_DEBOUNCE_MS);
+    expect(screen.getByText('«xy» boʻyicha hech narsa topilmadi', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('«xy» boʻyicha hech narsa topilmadi');
+  });
+
+  it("uzun bo'shliqsiz so'rov — «topilmadi» qatori o'raladi, oyna yonga surilmaydi; 404 da ham chapdan", async () => {
+    renderBox();
+    input().focus();
+    type('z'.repeat(93));
+    await wait(SUGGEST_DEBOUNCE_MS);
+    const message = screen.getByText(/boʻyicha hech narsa topilmadi/, { selector: 'p' });
+    expect(message).toHaveClass('break-words');
+    const panel = message.parentElement!;
+    expect(panel).toHaveClass('overflow-x-hidden', 'text-left');
   });
 
   it("tanlov ro'yxatga bog'liq: yangi takliflar kelsa tanlangan qator tushadi", async () => {
@@ -548,6 +614,30 @@ describe('qidiruv maydoni — takliflar', () => {
     expect(document.activeElement).toBe(input());
     expect(listbox()).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Qidiruvni tozalash' })).not.toBeInTheDocument();
+  });
+
+  it('S: × tugmasi 32 px, bosish maydoni 44 px (har tomonga 6 px)', () => {
+    renderBox();
+    type('fut');
+    const clear = screen.getByRole('button', { name: 'Qidiruvni tozalash' });
+    expect(clear).toHaveClass('size-8', 'relative', 'after:absolute', 'after:-inset-1.5');
+    expect(clear).not.toHaveClass('hit-area');
+  });
+
+  it('xira fon `body` da (sarlavhadan pastda): sarlavhadagi havolalar ustini yopmaydi, bosilsa oyna yopiladi', async () => {
+    const { container } = renderBox();
+    input().focus();
+    type('fut');
+    await wait(SUGGEST_DEBOUNCE_MS);
+    const dim = backdrop()!;
+    expect(dim.parentElement).toBe(document.body);
+    expect(container.contains(dim)).toBe(false);
+    // Sarlavha z-30, suzuvchi aloqa tugmasi z-20; ro'yxat (z-25) fon ustida
+    expect(dim).toHaveClass('fixed', 'inset-0', 'z-[21]');
+    expect(listbox()!.closest('.z-\\[25\\]')).not.toBeNull();
+    fireEvent.blur(input(), { relatedTarget: null });
+    expect(backdrop()).not.toBeInTheDocument();
+    expect(listbox()).not.toBeInTheDocument();
   });
 
   it('C: `<script>` — oddiy matn, bajarilmaydi', async () => {
@@ -616,6 +706,47 @@ describe('qidiruv maydoni — URL va «Orqaga»', () => {
     nav.search = '?q=futbolka';
     renderBox();
     expect(input()).toHaveValue('');
+  });
+
+  it("URL'dagi uzun so'rov (100+ belgi) maydonga sig'adi — tahrirdan keyin ham forma yuboriladi", () => {
+    const long = 'futbolka oq '.repeat(12).trim();
+    nav.pathname = '/uz/search';
+    nav.search = `?q=${encodeURIComponent(long)}`;
+    renderBox();
+    expect(input()).toHaveValue(long);
+    expect(input().maxLength).toBe(200);
+    expect(long.length).toBeLessThanOrEqual(input().maxLength);
+    // URL'dagi eng uzun so'rov (200) ham
+    cleanup();
+    nav.search = `?q=${'a'.repeat(500)}`;
+    renderBox();
+    expect(input().value.length).toBeLessThanOrEqual(input().maxLength);
+    type(`${input().value.slice(0, -3)}x`);
+    fireEvent.submit(input().form!);
+    expect(nav.push).toHaveBeenCalledWith(`/uz/search?q=${'a'.repeat(197)}x`);
+  });
+
+  it("bo'sh qidiruv sahifasi: serverdagi HTML gidratatsiya qilinganda ham fokus maydonda (autofocus yo'qolmaydi)", async () => {
+    nav.pathname = '/uz/search';
+    nav.search = '';
+    const ui = (
+      <I18nProvider locale="uz" messages={getMessages('uz')}>
+        <SearchPageBar query="" label="Mahsulot yoki artikul qidirish" />
+      </I18nProvider>
+    );
+    const host = document.createElement('div');
+    host.innerHTML = renderToString(ui);
+    document.body.append(host);
+    // Brauzerning `autofocus`i Suspense nusxasi almashganda yo'qoladi — fokus `body` da qolgan holat
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    let root: Root | undefined;
+    await act(async () => {
+      root = hydrateRoot(host, ui);
+    });
+    expect(document.activeElement).toBe(host.querySelector('input[name="q"]'));
+    act(() => root!.unmount());
+    host.remove();
   });
 
   it("S: «Orqaga»/«Oldinga» — maydon URL'ga ergashadi (fokusda bo'lsa ham)", () => {
@@ -693,6 +824,53 @@ describe('natijalar sahifasi', () => {
     // Oxirida «Kerakli narsani topmadingizmi?» — Telegram
     expect(screen.getByRole('heading', { name: 'Kerakli narsani topmadingizmi?' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Telegram/ })).toHaveAttribute('href', 'https://t.me/nafis_uz');
+  });
+
+  it('tablar va chiplar — bosish maydoni 44 px (README: ≥ 44 px)', async () => {
+    await renderSearch('/uz/search?q=futbolka');
+    const tabs = within(screen.getByRole('navigation', { name: 'Natijalarni ajratish' })).getAllByRole('link');
+    for (const tab of tabs) {
+      // 34 px, 1 px chegara: padding qutisi 32 + 2×6 = 44
+      expect(tab).toHaveClass('h-[34px]', 'border', 'relative', 'after:absolute', 'after:-inset-y-1.5');
+    }
+    // Qator (overflow-x-auto) bosish maydonini qirqmasin: ichki chet 6 px ≥ 6 − 1 px
+    expect(tabs[0]!.closest('ul')).toHaveClass('py-1.5', '-my-1.5', 'relative');
+
+    cleanup();
+    await renderSearch('/uz/search?q=velosiped');
+    const chips = screen.getByRole('heading', { name: 'Ommabop kategoriyalar' }).nextElementSibling!;
+    for (const chip of within(chips as HTMLElement).getAllByRole('link')) {
+      // 36 px chegarali chip + `hit-area`: chegara `--hit-border` da — 44 px
+      expect(chip).toHaveClass('h-9', 'border', 'hit-area', '[--hit-border:1px]');
+    }
+  });
+
+  it("natijalar soni telefonda ham ekran o'quvchida: tab/saralashdan keyin yangi son aytiladi", async () => {
+    await renderSearch('/uz/search?q=futbolka');
+    const count = screen.getAllByRole('status').find((node) => plain(node.textContent) === '5 ta mahsulot')!;
+    expect(count).toHaveClass('sr-only', 'md:not-sr-only');
+    expect(count).not.toHaveClass('hidden');
+  });
+
+  it("skeleton haqiqiy sahifa qatorlari bilan bir xil balandlikda (natija kelganda ro'yxat sakramaydi)", async () => {
+    const skeleton = render(<SearchSkeleton />).container.firstElementChild!;
+    const [title, tabs, grid] = [...skeleton.children] as HTMLElement[];
+    // Mobil: 2 qatorli sarlavha (54 px) va saralash (44 px); desktop: md:mt-1.5 va 42 px
+    expect(title).toHaveClass('md:mt-1.5');
+    expect(title!.querySelector('.h-\\[54px\\]')).not.toBeNull();
+    expect(title!.querySelector('.h-11')).not.toBeNull();
+    expect(title!.querySelector('.md\\:block')).toHaveClass('h-[42px]');
+    expect(tabs).toHaveClass('mt-3', 'md:mt-6', 'md:h-10');
+    expect(grid).toHaveClass('mt-4', 'md:mt-6');
+    cleanup();
+
+    // Haqiqiy sahifa: o'sha oraliqlar
+    await renderSearch('/uz/search?q=futbolka');
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.parentElement).toHaveClass('md:mt-1.5', 'items-start');
+    expect(heading).toHaveClass('pt-2.5', 'leading-[22px]', 'md:leading-[42px]');
+    const tabsRow = screen.getByRole('navigation', { name: 'Natijalarni ajratish' }).parentElement!;
+    expect(tabsRow).toHaveClass('mt-3', 'md:mt-6');
   });
 
   it("tab va saralash URL'ni o'zgartiradi", async () => {

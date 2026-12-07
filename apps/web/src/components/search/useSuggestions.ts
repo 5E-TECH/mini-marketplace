@@ -13,8 +13,9 @@ export const SUGGEST_DEBOUNCE_MS = 150;
  * qilinadi. Javobdagi `query` hozirgi matnga teng bo'lmasa — eski javob, tashlanadi (C: tez yozib o'chirsa eski
  * takliflar miltillamaydi). Bo'sh yoki faqat bo'sh joy — so'rov ketmaydi.
  *
- * Qaytaradi: hozirgi matnga tegishli takliflar yoki null. Yangisi kelguncha oldingisi faqat matn uning davomi
- * bo'lsa ko'rinadi («fut» → «futb»: ro'yxat sakramaydi); boshqa matnniki («fut» → «velo») — yashiriladi.
+ * Qaytaradi: hozirgi matnga tegishli takliflar yoki null. Yangisi kelguncha oldingisi matn uning davomi yoki boshi
+ * bo'lsa ko'rinadi: «fut» → «futb» ham, Backspace bilan «futbolka» → «futbolk» ham — ro'yxat va xira fon o'chib-yonmaydi.
+ * Boshqa matnniki («fut» → «velo») — yashiriladi.
  */
 export function useSuggestions(locale: Locale, value: string, enabled: boolean): SearchSuggestions | null {
   const [data, setData] = useState<SearchSuggestions | null>(null);
@@ -42,5 +43,5 @@ export function useSuggestions(locale: Locale, value: string, enabled: boolean):
 
   if (!q || !data) return null;
   if (data.query === q) return data;
-  return q.startsWith(data.query) ? data : null;
+  return q.startsWith(data.query) || data.query.startsWith(q) ? data : null;
 }

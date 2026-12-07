@@ -51,9 +51,25 @@ const LATIN = /[a-z0-9]/;
 /** API so'rovi va javobidagi `query` — shu ko'rinishda (takliflarda eski javobni ajratish uchun) */
 export const SUGGEST_QUERY_MAX = 200;
 
-/** Takliflar so'rovidagi matn: API `q.trim().slice(0, 200)` qiladi — javobdagi `query` shu bilan solishtiriladi */
+/**
+ * Matnni 200 belgigacha qisqartiradi, emoji kabi juft belgini (surrogat juftlik) o'rtasidan bo'lmaydi: yarim belgi
+ * serverda «�» bo'lib chiqadi va gidratatsiyani buzadi, API ga esa boshqa matn bo'lib boradi.
+ */
+export function clipQuery(value: string): string {
+  return value.slice(0, SUGGEST_QUERY_MAX).replace(/[\uD800-\uDBFF]$/, '');
+}
+
+/**
+ * Takliflar so'rovidagi matn: API `q.trim().slice(0, 200)` qiladi — javobdagi `query` shu bilan solishtiriladi.
+ * Natija API o'zgartirmaydigan ko'rinishda (oxirida bo'sh joy yoki yarim belgi qolmaydi) — javob tashlanib ketmaydi.
+ */
 export function suggestQuery(value: string): string {
-  return value.trim().slice(0, SUGGEST_QUERY_MAX);
+  return clipQuery(value.trim()).trim();
+}
+
+/** API qoidasi: kalitda 2 harfdan kam (1 harf) — mahsulotlar qidirilmaydi, takliflarda faqat so'rov va kategoriya */
+export function isShortQuery(query: string): boolean {
+  return searchTokens(query).join('').length < 2;
 }
 
 /**

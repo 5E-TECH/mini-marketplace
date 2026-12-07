@@ -47,7 +47,8 @@ function ChipLinks({ title, items }: { title: string; items: ChipItem[] }) {
             <Link
               href={item.href}
               className={cn(
-                'hit-area flex h-9 min-w-0 items-center rounded-full border px-3.5 text-sm no-underline',
+                // 36 px chip: 1 px chegarasi `--hit-border` da — bosish maydoni 44 px
+                'hit-area flex h-9 min-w-0 items-center rounded-full border [--hit-border:1px] px-3.5 text-sm no-underline',
                 item.sale
                   ? 'border-sale-soft bg-sale-soft font-semibold text-sale-ink hover:text-sale-ink'
                   : 'border-field text-ink hover:border-ink hover:text-ink',
@@ -234,7 +235,8 @@ export async function SearchResultsView({
           </span>
           <span className="hidden md:inline">{withSlot(t('search.resultsTitle', { query: SLOT }), state.q)}</span>
         </h1>
-        <span role="status" className="hidden shrink-0 text-body text-muted md:inline">
+        {/* Telefonda ko'rinmaydi, lekin ekran o'quvchida qoladi: tab/saralashdan keyingi yangi son aytiladi */}
+        <span role="status" className="sr-only shrink-0 text-body text-muted md:not-sr-only md:inline">
           {productCountLabel(total, locale, t)}
         </span>
         <SearchSort state={state} variant="compact" className="md:hidden" />

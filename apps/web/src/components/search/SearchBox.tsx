@@ -15,11 +15,13 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { CloseIcon, SearchIcon } from '@/components/icons';
 import { useLocale, useT } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
 import { pluralForm } from '@/lib/format';
 import type { SearchSuggestions } from '@/lib/search/api';
+import { isShortQuery, SUGGEST_QUERY_MAX } from '@/lib/search/key';
 import { cleanQuery, searchHref, searchPath } from '@/lib/search/params';
 import { SuggestionList, suggestOptions, type SuggestOption } from './SuggestionList';
 import { useSuggestions } from './useSuggestions';
@@ -173,7 +175,9 @@ function SearchField({
   const data = useSuggestions(locale, value, open);
   const typed = cleanQuery(value);
   const options = data ? suggestOptions(data, locale, listId, typed) : [];
-  const visible = open && data !== null;
+  // 1 harfda API mahsulot qidirmaydi: so'rov va kategoriya bo'lmasa — oyna ochilmaydi («hech narsa topilmadi» yolg'on
+  // bo'lardi, Enter bosilsa natijalar bor)
+  const visible = open && data !== null && (options.length > 0 || !isShortQuery(data.query));
   // Tanlov shu ro'yxatniki bo'lsa: «fut» ro'yxatida tanlangan qator «futb» javobi kelganda boshqa narsaga o'tib qolmaydi
   const active = visible && cursor.list === data ? cursor.index : -1;
   const activeOption = options[active] ?? null;
@@ -189,6 +193,12 @@ function SearchField({
     setOpen(false);
     setCursor(NO_CURSOR);
   }, [urlQuery]);
+
+  // Bo'sh qidiruv sahifasi: serverdagi HTML'ning vaqtinchalik nusxasi almashganda brauzerning `autofocus`i yo'qoladi
+  // (gidratatsiyada React fokus bermaydi) — fokus hali hech qayerda bo'lmasa, maydonga qaytariladi
+  useEffect(() => {
+    if (autoFocus && document.activeElement === document.body) inputRef.current?.focus();
+  }, [autoFocus]);
 
   // Klaviatura bilan tanlangan variant ko'rinib tursin (uzun ro'yxat surilgan bo'lsa). Faqat tanlov o'zgarganda —
   // sahifa surilganda qayta tortilmaydi
@@ -295,7 +305,7 @@ function SearchField({
       className={cn('flex min-w-0 items-center gap-2', className)}
     >
       {before}
-      {/* Ochiq oyna suzuvchi aloqa tugmasidan (z-20) yuqorida, sarlavhadan (z-30) pastda */}
+      {/* Ochiq oyna xira fon (z-21) va suzuvchi aloqa tugmasidan (z-20) yuqorida, sarlavhadan (z-30) pastda */}
       <div ref={anchorRef} className={cn('relative min-w-0 flex-1', visible && 'z-[25]')}>
         <label
           className={cn(
@@ -316,7 +326,8 @@ function SearchField({
             onFocus={() => typed && setOpen(true)}
             onClick={() => typed && setOpen(true)}
             required
-            maxLength={100}
+            // URL'dan kelgan so'rov ham (`cleanQuery` — 200 gacha) sig'adi: aks holda tahrirdan keyin forma yuborilmaydi
+            maxLength={SUGGEST_QUERY_MAX}
             enterKeyHint="search"
             autoComplete="off"
             autoCorrect="off"
@@ -339,7 +350,8 @@ function SearchField({
               onClick={clear}
               onBlur={onBlur}
               aria-label={t('search.clear')}
-              className="hit-area flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface text-muted hover:bg-line-soft hover:text-ink"
+              // 32 px tugma, bosish maydoni 44 px (har tomonga 6 px)
+              className="relative flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface text-muted after:absolute after:-inset-1.5 after:content-[''] hover:bg-line-soft hover:text-ink"
             >
               <CloseIcon size={14} strokeWidth={2.4} />
             </button>
@@ -366,10 +378,13 @@ function SearchField({
       <span role="status" className="sr-only">
         {announcement}
       </span>
-      {visible && (
-        // Sahifa xiralashadi (DesktopSearch); bosilsa maydon fokusni yo'qotadi — oyna yopiladi
-        <div aria-hidden="true" className="fixed inset-0 z-10 bg-ink/20" />
-      )}
+      {visible &&
+        // Sahifa xiralashadi, sarlavha esa yo'q (DesktopSearch): fon `body` da, sarlavhadan (z-30) pastda — sarlavhadagi
+        // havolalar birinchi bosishdayoq ishlaydi. Fon bosilsa maydon fokusni yo'qotadi — oyna yopiladi
+        createPortal(
+          <div aria-hidden="true" data-search-backdrop="" className="fixed inset-0 z-[21] bg-ink/20" />,
+          document.body,
+        )}
     </form>
   );
 }

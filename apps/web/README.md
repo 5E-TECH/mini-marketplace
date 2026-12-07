@@ -254,13 +254,16 @@ va 404 da.
 
 - **Takliflar** (`/catalog/search/suggest`): yozish to'xtagach 150 ms da bitta so'rov, oldingisi bekor qilinadi.
   Javobdagi `query` joriy matnga teng bo'lmasa tashlanadi — eski takliflar miltillamaydi; yangisi kelguncha eski ro'yxat
-  faqat matn uning davomi bo'lsa turadi. Mos qism qalin (`lib/search/key.ts` — API `searchKey` qoidasi: kirill/lotin,
+  matn uning davomi yoki boshi (Backspace) bo'lsa turadi — oyna va xira fon o'chib-yonmaydi. 1 harfda API mahsulot
+  qidirmaydi: mos so'rov/kategoriya bo'lmasa oyna ochilmaydi («topilmadi» deyilmaydi). Mos qism qalin (`lib/search/key.ts` — API `searchKey` qoidasi: kirill/lotin,
   apostrof, tire farq qilmaydi). ARIA combobox: ↑ ↓ variantlar, Enter — tanlangani yoki qidiruv, Esc — yopadi (ikkinchi
   Esc — tozalaydi), × — tozalaydi.
 - **Telefonda** takliflar oynasi ekran enida (chetlarida 16 px), balandligi `visualViewport` bo'yicha — klaviatura
-  ochiq bo'lsa ham oxirigacha suriladi. Ochiq oyna suzuvchi aloqa tugmasidan yuqorida, sarlavhadan pastda.
+  ochiq bo'lsa ham oxirigacha suriladi. Ochiq oyna suzuvchi aloqa tugmasidan yuqorida, sarlavhadan pastda. Xira fon
+  `body` da (z-21) — sarlavha xiralashmaydi, undagi havolalar birinchi bosishda ishlaydi.
+- **So'rov uzunligi:** maydon ham, URL'dagi `q` ham 200 belgigacha (`SUGGEST_QUERY_MAX`), emoji o'rtasidan kesilmaydi.
 - **Natijalar:** birinchi `page` × 12 serverda, yangi so'rovda skeleton (`Suspense key={q}`), tab va saralash
   almashganda eski ro'yxat xiralashadi. Hech narsa topilmasa — maslahatlar, ommabop kategoriyalar, mashhur so'rovlar va
   Telegram kartasi. `/search` (`q` siz) — «Nima qidiryapsiz?». Qidiruv sahifasi `noindex, follow`.
 - **Statistika:** natijalar sahifasi brauzerda ochilganda `POST /track/search` (har so'rov uchun bir marta, SSR'da
-  emas); `sessionId` — `sessionStorage` `nafis:session:v1`.
+  emas); `sessionId` — umumiy `analyticsSessionId()` (`lib/analytics/track.ts`), mahsulot ko'rishlari bilan bitta.
