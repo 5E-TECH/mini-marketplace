@@ -1,7 +1,7 @@
 import { cache } from 'react';
 import type { Locale } from '@/i18n/config';
 import { apiFetch } from './client';
-import type { SiteConfig, SiteHome } from './types';
+import type { SiteConfig, SiteHome, SitePage } from './types';
 
 /**
  * Header/footer sozlamalari: bitta so'rov ichida bir marta olinadi (React `cache`).
@@ -19,3 +19,19 @@ export const getSiteConfig = cache((locale: Locale) =>
  * `no-store` — sabab yuqorida: banner yoki aksiya muddati o'tgach eski javob qaytmasin.
  */
 export const getSiteHome = cache((locale: Locale) => apiFetch<SiteHome>('/site/home', { locale, cache: 'no-store' }));
+
+/** Sahifa manzili (API dagi SLUG_PATTERN): kichik lotin harflari, raqam va «-» */
+const PAGE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const PAGE_SLUG_MAX = 200;
+
+export function isPageSlug(slug: string): boolean {
+  return slug.length <= PAGE_SLUG_MAX && PAGE_SLUG.test(slug);
+}
+
+/**
+ * Statik sahifa (FE-11): faqat nashr etilgani, qoralama yoki yo'q — `ApiError` 404.
+ * `generateMetadata` va sahifa bitta so'rov bilan ishlaydi (React `cache`), `no-store` — sabab yuqorida.
+ */
+export const getSitePage = cache((locale: Locale, slug: string) =>
+  apiFetch<SitePage>(`/site/pages/${encodeURIComponent(slug)}`, { locale, cache: 'no-store' }),
+);

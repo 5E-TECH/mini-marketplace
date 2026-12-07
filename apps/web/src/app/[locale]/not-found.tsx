@@ -1,9 +1,12 @@
-'use client';
-
 import { NotFoundView } from '@/components/pages/NotFoundView';
-import { useLocale, useT } from '@/i18n/provider';
+import { getT } from '@/i18n';
+import { requestLocale } from '@/lib/request-locale';
 
-/** Sahifa `notFound()` chaqirsa (o'chirilgan mahsulot va h.k.). Mos yo'l yo'q manzil — `app/global-not-found.tsx`. */
-export default function NotFound() {
-  return <NotFoundView locale={useLocale()} t={useT()} />;
+/**
+ * Sayt guruhidan tashqaridagi sahifa `notFound()` chaqirsa. `(site)` ichidagilari — `(site)/not-found.tsx`,
+ * mos yo'l yo'q manzil — `app/global-not-found.tsx`.
+ */
+export default async function NotFound() {
+  const locale = await requestLocale();
+  return <NotFoundView locale={locale} t={getT(locale)} />;
 }
