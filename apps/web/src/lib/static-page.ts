@@ -32,15 +32,20 @@ export interface DeliveryRow {
 }
 
 /**
- * «Yetkazib berish va to'lov» jadvali — faqat sozlamalardagi qiymatlar (TC4). Olib ketish manzili bo'lsa —
- * «Do'kondan olib ketish: bepul» qatori (buyurtmada olib ketish har doim bepul, API order-pricing).
+ * «Yetkazib berish va to'lov» jadvali — faqat sozlamalardagi qiymatlar (TC4), buyurtmadagi hisob bilan bir xil
+ * (API `deliveryFeeFor`, orders/order-pricing.ts):
+ * - olib ketish har doim bepul — manzili bo'lsa «Do'kondan olib ketish: bepul» qatori;
+ * - `freeFrom` hudud narxidan oldin tekshiriladi: `freeFrom: 0` — kuryer har qanday buyurtmada, har qanday hududda
+ *   bepul (narxi kelishiladigan hududda ham), jadval ham «Bepul» deydi.
  * Hech qanday ma'lumot yo'q bo'lsa — bo'sh ro'yxat (jadval chiqmaydi).
  */
 export function deliveryRows(delivery: DeliveryPrices): DeliveryRow[] {
+  const alwaysFree = delivery.freeFrom === 0;
+  const zone = (price: number | null) => (alwaysFree ? 0 : price);
   const zones: DeliveryRow[] = [
-    { key: 'tashkentCity', price: delivery.tashkentCity },
-    { key: 'tashkentRegion', price: delivery.tashkentRegion },
-    { key: 'otherRegions', price: delivery.otherRegions },
+    { key: 'tashkentCity', price: zone(delivery.tashkentCity) },
+    { key: 'tashkentRegion', price: zone(delivery.tashkentRegion) },
+    { key: 'otherRegions', price: zone(delivery.otherRegions) },
   ];
   const pickup: DeliveryRow[] = delivery.pickupAddress
     ? [{ key: 'pickup', price: 0, note: delivery.pickupAddress }]

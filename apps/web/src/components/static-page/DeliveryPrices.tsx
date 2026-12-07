@@ -40,7 +40,7 @@ export function DeliveryPrices({ locale, t, delivery }: Props) {
         tabIndex={0}
         role="region"
         aria-labelledby="delivery-prices"
-        className="overflow-x-auto overscroll-x-contain rounded-field border border-line md:max-w-[760px]"
+        className="relative overflow-x-auto overscroll-x-contain rounded-field border border-line md:max-w-[760px]"
       >
         <table className="w-full min-w-[300px] border-collapse text-sm leading-5 md:text-[15px] md:leading-[22px]">
           <thead>

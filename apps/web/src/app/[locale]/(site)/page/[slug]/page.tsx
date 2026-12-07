@@ -30,13 +30,17 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   // Sahifa 404 beradi: sarlavha ham shunga mos (robots noindex — Next o'zi qo'yadi)
   const t = getT(locale);
   if (!page) return { title: t('notFound.title') };
+  const title = page.seo.title || page.title;
+  // Admin SEO tavsifini bo'sh qoldirsa — saytning umumiy tavsifi (`undefined` layout'dagisini ham o'chirardi)
+  const description = page.seo.description || t('meta.description');
   return {
-    title: page.seo.title || page.title,
-    description: page.seo.description ?? undefined,
+    title,
+    description,
     alternates: localeAlternates(locale, `/page/${page.slug}`),
     // Next `openGraph` ni butunlay almashtiradi (layout'dagisi bilan birlashtirmaydi) — umumiy maydonlar qayta
     openGraph: {
-      title: page.seo.title || page.title,
+      title,
+      description,
       url: `/${locale}/page/${page.slug}`,
       siteName: t('meta.siteName'),
       locale: locale === 'ru' ? 'ru_RU' : 'uz_UZ',

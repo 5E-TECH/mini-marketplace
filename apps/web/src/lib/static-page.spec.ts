@@ -51,6 +51,22 @@ describe('deliveryRows — TC4: jadval faqat sozlamalardan', () => {
     ]);
   });
 
+  // API `deliveryFeeFor` (apps/api/src/orders/order-pricing.ts) bilan bir xil: subtotal >= freeFrom → 0
+  it('freeFrom 0 — checkout har qanday buyurtmani bepul yetkazadi: hamma hudud 0 (narxi yo‘q hudud ham)', () => {
+    expect(deliveryRows({ ...delivery, freeFrom: 0 })).toEqual([
+      { key: 'tashkentCity', price: 0 },
+      { key: 'tashkentRegion', price: 0 },
+      { key: 'otherRegions', price: 0 },
+      { key: 'pickup', price: 0, note: 'Toshkent, Chilonzor tumani' },
+    ]);
+  });
+
+  it('freeFrom yo‘q yoki 0 dan katta — hudud narxlari o‘zgarmaydi (chegara ostida eslatma bilan)', () => {
+    const prices = (freeFrom: number | null) => deliveryRows({ ...delivery, freeFrom }).map((row) => row.price);
+    expect(prices(null)).toEqual([30_000, 45_000, null, 0]);
+    expect(prices(1)).toEqual([30_000, 45_000, null, 0]);
+  });
+
   it('sozlama umuman to‘ldirilmagan — bo‘sh (jadval chiqmaydi)', () => {
     expect(
       deliveryRows({

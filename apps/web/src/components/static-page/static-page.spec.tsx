@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import StaticPage, { generateMetadata } from '@/app/[locale]/(site)/page/[slug]/page';
-import { getMessages } from '@/i18n';
+import { getMessages, getT } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
 import type { EditorDoc, SiteConfig, SitePage } from '@/lib/api/types';
@@ -232,11 +232,19 @@ describe('Statik sahifa — bitta shablon', () => {
     // Layout'dagi umumiy OG maydonlari yo'qolmaydi (Next openGraph ni almashtiradi)
     expect(meta.openGraph).toMatchObject({
       title: 'Nafis haqida',
+      description: 'Tavsif',
       siteName: 'Nafis',
       locale: 'uz_UZ',
       type: 'website',
     });
     expect((await generateMetadata(params('ru', 'yoq'))).title).toBe('Страница не найдена');
+  });
+
+  it('metadata: admin SEO tavsifini bo‘sh qoldirsa — saytning umumiy tavsifi (layout’dagisi o‘chib ketmaydi)', async () => {
+    const meta = await generateMetadata(params('ru', 'aloqa'));
+    expect(meta.description).toBe(getT('ru')('meta.description'));
+    expect(meta.description).toBeTruthy();
+    expect(meta.openGraph).toMatchObject({ description: getT('ru')('meta.description') });
   });
 });
 
@@ -282,6 +290,20 @@ describe('Yetkazib berish va to‘lov — narxlar jadvali', () => {
     expect(screen.getByRole('row', { name: named('Другие регионы Бесплатно') })).toBeInTheDocument();
     expect(screen.queryByText(/курьер доставит бесплатно/)).toBeNull();
     expect(screen.queryByText('Самовывоз из магазина')).toBeNull();
+  });
+
+  it('«bepul yetkazish chegarasi» 0 — checkout kabi hamma hudud bepul, eslatma yo‘q', async () => {
+    api.pages.set(
+      'yetkazib-berish-va-tolov',
+      pageOf('yetkazib-berish-va-tolov', 'Yetkazib berish va toʻlov', { delivery: { ...delivery, freeFrom: 0 } }),
+    );
+    await renderPage('yetkazib-berish-va-tolov');
+    const prices = within(screen.getByRole('table'))
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => plain(within(row).getByRole('cell').textContent));
+    expect(prices).toEqual(['Bepul', 'Bepul', 'Bepul', 'Bepul']);
+    expect(screen.queryByText(/kuryer bepul yetkazadi/)).toBeNull();
   });
 });
 

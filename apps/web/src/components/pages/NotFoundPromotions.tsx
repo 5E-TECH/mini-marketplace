@@ -48,7 +48,7 @@ export async function NotFoundPromotions({ locale }: { locale: Locale }) {
         desktopLabel={t('home.allPromotions')}
         className="px-4 md:px-0"
       />
-      <ul className="flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1 scrollbar-none md:grid md:snap-none md:grid-cols-3 md:gap-x-5 md:gap-y-7 md:overflow-visible md:px-0 lg:grid-cols-4">
+      <ul className="relative flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1 scrollbar-none md:grid md:snap-none md:grid-cols-3 md:gap-x-5 md:gap-y-7 md:overflow-visible md:px-0 lg:grid-cols-4">
         {products.map((product, index) => (
           // Desktopda bitta qator: md — 3 ta, lg — 4 ta
           <li

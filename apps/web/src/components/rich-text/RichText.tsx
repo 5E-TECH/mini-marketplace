@@ -337,7 +337,7 @@ function Table({ node, ctx }: { node: EditorNode; ctx: Ctx }) {
       tabIndex={0}
       role="region"
       aria-label={ctx.t('staticPage.table')}
-      className="overflow-x-auto overscroll-x-contain rounded-field border border-line"
+      className="relative overflow-x-auto overscroll-x-contain rounded-field border border-line"
     >
       <table className="w-full border-collapse text-sm leading-5">
         <tbody>

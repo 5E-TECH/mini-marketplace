@@ -117,6 +117,7 @@ admin matni (`components/rich-text/RichText`), desktopda yon menyu (footer sahif
 - **Ruscha matn yo'q:** API o'zbekchasini `fallback: true` bilan beradi — sahifada eslatma, matn `lang="uz"` bilan.
 - **Yetkazib berish narxlari:** jadval matnga yozilmaydi — `delivery` (sozlamalar) dan: 3 hudud, olib ketish manzili
   bo'lsa «Do'kondan olib ketish — bepul», `freeFrom` bo'lsa ostida eslatma. `null` — «Menejer bilan kelishiladi».
+  `freeFrom: 0` — buyurtmadagidek (API `deliveryFeeFor`) hamma hudud «Bepul», eslatmasiz.
   Tor ekranda jadval o'z ichida suriladi (klaviatura bilan ham — `tabIndex=0`, `role="region"`).
 - **Aloqa:** kontakt kartalari (`lib/contacts.ts`; telefon va Telegram — `ContactLink`, Meta `Contact`) va xarita.
   Sozlamalarda koordinata yo'q — Yandex vidjeti manzil matnini o'zi topadi (`ol=geo`). Vidjet ~450×400 dan kichik
