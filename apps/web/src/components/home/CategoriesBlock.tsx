@@ -31,7 +31,7 @@ export async function CategoriesBlock({ locale, title }: { locale: Locale; title
         className="mb-3 px-4 md:px-0"
       />
       {/* Oxiridagi ::after — so'nggi kartochkadan keyin 16 px (barcha brauzerlarda; padding-right surilishda yo'qolardi) */}
-      <ul className="-my-1 flex gap-3 overflow-x-auto py-1 pl-4 scrollbar-none after:w-1 after:shrink-0 after:content-[''] md:my-0 md:grid md:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] md:gap-4 md:overflow-visible md:p-0 md:after:content-none">
+      <ul className="relative -my-1 flex gap-3 overflow-x-auto py-1 pl-4 scrollbar-none after:w-1 after:shrink-0 after:content-[''] md:my-0 md:grid md:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] md:gap-4 md:overflow-visible md:p-0 md:after:content-none">
         {items.map((category) => (
           // Kenglik 72 px dan, uzun so'z («Aksessuarlar») bo'linmasdan sig'guncha kengayadi (ko'pi bilan 96 px)
           <li key={category.slug} className="max-w-24 min-w-[72px] shrink-0 md:max-w-none md:min-w-0">
