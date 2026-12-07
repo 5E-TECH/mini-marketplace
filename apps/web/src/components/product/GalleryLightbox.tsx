@@ -48,8 +48,11 @@ export function GalleryLightbox({ images, name, initialIndex, onClose }: Gallery
   const trackRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(initialIndex);
   const [zoomState, setZoom] = useState<Zoom | null>(null);
+  // Yuklanmagan (xato bergan) rasmlar — ularni kattalashtirib bo'lmaydi. Tugmalar `aria-disabled`, `disabled` emas:
+  // ochilganda fokus «+» da turadi, `disabled` bo'lsa fokus oynadan yo'qolardi
+  const [failed, setFailed] = useState<ReadonlySet<number>>(() => new Set());
   // Boshqa rasmga o'tilsa kattalashtirish amal qilmaydi
-  const zoom = zoomState?.index === active ? zoomState : null;
+  const zoom = zoomState?.index === active && !failed.has(active) ? zoomState : null;
   const total = images.length;
   const entryToken = useRef<string | null>(null);
 
@@ -142,6 +145,7 @@ export function GalleryLightbox({ images, name, initialIndex, onClose }: Gallery
   const next = () => goTo(Math.min(total - 1, active + 1));
 
   const toggleZoom = (index: number, x = 0.5, y = 0.5) => {
+    if (failed.has(index)) return;
     setZoom((current) => (current?.index === index ? null : { index, x, y }));
   };
 
@@ -180,7 +184,8 @@ export function GalleryLightbox({ images, name, initialIndex, onClose }: Gallery
             aria-label={zoom ? t('product.zoomOut') : t('product.zoomIn')}
             aria-pressed={zoom !== null}
             onClick={() => toggleZoom(active)}
-            className={iconButton}
+            aria-disabled={failed.has(active) || undefined}
+            className={cn(iconButton, 'aria-disabled:cursor-default aria-disabled:opacity-40')}
           >
             {zoom ? <ZoomOutIcon size={22} /> : <ZoomInIcon size={22} />}
           </button>
@@ -206,7 +211,9 @@ export function GalleryLightbox({ images, name, initialIndex, onClose }: Gallery
                 label={`${index + 1} / ${total}`}
                 zoom={zoom?.index === index ? zoom : null}
                 zoomLabel={zoom?.index === index ? t('product.zoomOut') : t('product.zoomIn')}
+                failed={failed.has(index)}
                 onClick={(event) => onImageClick(event, index)}
+                onError={() => setFailed((current) => new Set(current).add(index))}
               />
             ))}
           </div>
@@ -250,28 +257,37 @@ function LightboxSlide({
   label,
   zoom,
   zoomLabel,
+  failed,
   onClick,
+  onError,
 }: {
   image: ProductPhoto;
   alt: string;
   label: string;
   zoom: Zoom | null;
   zoomLabel: string;
+  failed: boolean;
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
+  onError: () => void;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  // API rasm o'lchamini bermasa (Media.width/height — null bo'lishi mumkin) — yuklangan rasmning o'zidan.
+  // Faqat birinchi yuklanish: keyin kattaroq variant kelsa, o'lcham qayta hisoblanmaydi (surilgan joy saqlanadi)
+  const [loaded, setLoaded] = useState<{ width: number; height: number } | null>(null);
+  // Faqat nisbat kerak: ikkala o'lcham bir manbadan (API yoki rasm), aralashtirilmaydi
+  const natural = image.width && image.height ? { width: image.width, height: image.height } : loaded;
+  const naturalWidth = natural?.width ?? 0;
+  const naturalHeight = natural?.height ?? 0;
 
-  // Kattalashganda: rasm ekranga sig'gan o'lchamidan 2.5 barobar, bosilgan nuqta markazga suriladi
+  // Kattalashganda: rasm ekranga sig'gan o'lchamidan 2.5 barobar, bosilgan nuqta markazga suriladi.
+  // O'lcham hali noma'lum (rasm yuklanmoqda) — kutadi: yuklangach (`onLoad`) effekt qayta ishlaydi
   useLayoutEffect(() => {
     const box = boxRef.current;
     if (!zoom || !box) {
       setSize(null);
       return;
     }
-    const img = box.querySelector('img');
-    const naturalWidth = image.width ?? img?.naturalWidth ?? 0;
-    const naturalHeight = image.height ?? img?.naturalHeight ?? 0;
     if (!naturalWidth || !naturalHeight) return;
     const fit = Math.min(box.clientWidth / naturalWidth, box.clientHeight / naturalHeight);
     const width = Math.round(naturalWidth * fit * ZOOM_SCALE);
@@ -282,7 +298,7 @@ function LightboxSlide({
       box.scrollLeft = zoom.x * width - box.clientWidth / 2;
       box.scrollTop = zoom.y * height - box.clientHeight / 2;
     });
-  }, [zoom, image.width, image.height]);
+  }, [zoom, naturalWidth, naturalHeight]);
 
   const zoomed = zoom !== null && size !== null;
   return (
@@ -300,11 +316,12 @@ function LightboxSlide({
         type="button"
         aria-label={zoomLabel}
         onClick={onClick}
+        aria-disabled={failed || undefined}
         style={zoomed ? { width: size.width, height: size.height } : undefined}
         className={cn(
           'relative m-auto block shrink-0',
           insetFocusRing,
-          zoomed ? 'cursor-zoom-out' : 'size-full cursor-zoom-in',
+          zoomed ? 'cursor-zoom-out' : 'size-full cursor-zoom-in aria-disabled:cursor-default',
         )}
       >
         <ProductPicture
@@ -313,6 +330,11 @@ function LightboxSlide({
           sizes={zoomed ? `${size.width}px` : '100vw'}
           withOriginal
           className={cn('size-full', zoomed ? 'object-cover' : 'object-contain')}
+          onLoad={(event) => {
+            const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
+            if (width && height) setLoaded((current) => current ?? { width, height });
+          }}
+          onError={onError}
         />
       </button>
     </div>
