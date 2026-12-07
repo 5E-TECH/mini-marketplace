@@ -48,6 +48,13 @@
   --color-on-dark-line: #2e323a; /* ajratgich */
   --color-on-dark-border: #3a3f48; /* ikonka tugma chegarasi */
 
+  /* Xarita o'rnidagi fon (Aloqa, DesktopContact): xarita yuklanguncha yoki yuklanmasa */
+  --color-map: #e9ece5;
+  --color-map-park: #d5e4d0;
+  --color-map-block: #e1e3db;
+  --color-map-water: #cfe0ea;
+  --color-map-road: #f8f8f5;
+
   --color-divider-soft: #f1efea; /* menyu ro'yxatidagi ajratgich */
 
   /* Shriftlar: Manrope — sarlavha va narx, Inter — matn */
