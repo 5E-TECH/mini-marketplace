@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import sharp, { type Sharp } from 'sharp';
+import sharp, { type Sharp, type SharpOptions } from 'sharp';
 import type { RasterMime } from './file-kind.js';
 import { MAX_IMAGE_PIXELS, OG_SIZE, ORIGINAL_MAX_SIDE, VARIANT_WIDTHS } from './media.constants.js';
 
@@ -21,7 +21,7 @@ export class BrokenImageError extends Error {}
 
 const EXT: Record<RasterMime, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
 
-const open = (input: string | Buffer, options: sharp.SharpOptions = {}) => sharp(input, { limitInputPixels: MAX_IMAGE_PIXELS, ...options });
+const open = (input: string | Buffer, options: SharpOptions = {}) => sharp(input, { limitInputPixels: MAX_IMAGE_PIXELS, ...options });
 
 /**
  * sharp bilan rasm ishlovi. Metadata (EXIF, GPS, kamera) hech qachon chiqishga yozilmaydi —
@@ -57,7 +57,8 @@ export class ImagePipeline {
     for (const size of widths) {
       const base = () => open(original).resize({ width: size, withoutEnlargement: true });
       result.push({ ...(await this.render(base().webp({ quality: 80, effort: 4 }), 'image/webp', 'webp')), format: 'webp', purpose: 'responsive' });
-      result.push({ ...(await this.render(base().avif({ quality: 50, effort: 4 }), 'image/avif', 'avif')), format: 'avif', purpose: 'responsive' });
+      // tune 'ssim' — sharp 0.35 dan oldingi natija: standart ('auto' = 'iq') bir xil sifat raqamida fayl ~2,4 barobar katta va sekinroq
+      result.push({ ...(await this.render(base().avif({ quality: 50, effort: 4, tune: 'ssim' }), 'image/avif', 'avif')), format: 'avif', purpose: 'responsive' });
     }
     return result;
   }
