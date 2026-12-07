@@ -475,6 +475,62 @@ describe('Mahsulot sahifasi: galereya', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('API o‘lchamsiz rasm: yuklanmasdan bosilsa — yuklangach kattalashadi (bosish yo‘qolmaydi)', async () => {
+    const noSize = (n: number): ProductPhoto => ({ ...photo(n), width: null, height: null });
+    await renderProduct(detail({ images: [noSize(1), noSize(2)] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rasmni kattalashtirish: 1 / 2' }));
+    const dialog = screen.getByRole('dialog');
+    const slide = within(dialog).getByRole('group', { name: '1 / 2' });
+    Object.defineProperty(slide, 'clientWidth', { configurable: true, value: 390 });
+    Object.defineProperty(slide, 'clientHeight', { configurable: true, value: 700 });
+    const button = within(slide).getByRole('button', { name: 'Kattalashtirish' });
+    const img = slide.querySelector('img')!;
+
+    // Rasm hali yuklanmagan (naturalWidth = 0) — o'lchamini bilmaymiz, kattalashish kutadi
+    fireEvent.click(button);
+    expect(within(dialog).getByRole('button', { name: 'Kichiklashtirish', pressed: true })).toBeInTheDocument();
+    expect(button).not.toHaveClass('cursor-zoom-out');
+
+    // Yuklandi (800×1000): 390×700 ga sig'gani 390×488 → ×2.5
+    Object.defineProperty(img, 'naturalWidth', { configurable: true, value: 800 });
+    Object.defineProperty(img, 'naturalHeight', { configurable: true, value: 1000 });
+    fireEvent.load(img);
+    expect(button).toHaveClass('cursor-zoom-out');
+    expect(button).toHaveStyle({ width: '975px', height: '1219px' });
+
+    // Kattaroq variant yuklansa ham o'lcham qayta hisoblanmaydi (surib turgan joy saqlanadi)
+    Object.defineProperty(img, 'naturalWidth', { configurable: true, value: 1600 });
+    Object.defineProperty(img, 'naturalHeight', { configurable: true, value: 2000 });
+    fireEvent.load(img);
+    expect(button).toHaveStyle({ width: '975px', height: '1219px' });
+
+    // Yana bosilsa — asl holi
+    fireEvent.click(button);
+    expect(button).not.toHaveClass('cursor-zoom-out');
+    expect(within(dialog).getByRole('button', { name: 'Kattalashtirish', pressed: false })).toBeInTheDocument();
+  });
+
+  it('yuklanmagan (xato bergan) rasm kattalashtirilmaydi — tugmalar faol emas, fokus joyida', async () => {
+    await renderProduct(detail({ images: [{ ...photo(1), width: null, height: null }, photo(2)] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rasmni kattalashtirish: 1 / 2' }));
+    const dialog = screen.getByRole('dialog');
+    const slide = within(dialog).getByRole('group', { name: '1 / 2' });
+    const zoom = within(dialog).getByRole('button', { name: 'Kattalashtirish', pressed: false });
+    zoom.focus();
+    fireEvent.error(slide.querySelector('img')!);
+    expect(zoom).toHaveAttribute('aria-disabled', 'true');
+    expect(zoom).toHaveFocus();
+    const image = within(slide).getByRole('button', { name: 'Kattalashtirish' });
+    expect(image).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(zoom);
+    fireEvent.click(image);
+    expect(within(dialog).queryByRole('button', { name: 'Kichiklashtirish' })).not.toBeInTheDocument();
+    expect(image).not.toHaveClass('cursor-zoom-out');
+    // Boshqa rasm — o'z holicha
+    const other = within(within(dialog).getByRole('group', { name: '2 / 2' })).getByRole('button');
+    expect(other).not.toHaveAttribute('aria-disabled');
+  });
+
   it('S: «Orqaga» kattalashtirish oynasini yopadi, sahifadan chiqmaydi (tarix yozuvi)', async () => {
     await renderProduct();
     const before = window.history.length;

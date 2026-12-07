@@ -249,7 +249,7 @@ export default async function UiKitPage({ params }: { params: Params }) {
               action={
                 <button
                   type="button"
-                  className="hit-area h-9 rounded-[10px] border border-sale bg-white px-3 text-[13px] font-semibold text-sale"
+                  className="hit-area h-9 rounded-[10px] border border-sale bg-white px-3 [--hit-border:1px] text-[13px] font-semibold text-sale"
                 >
                   {t('common.retry')}
                 </button>

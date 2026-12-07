@@ -1,23 +1,9 @@
 'use client';
 
-import { useCallback, useSyncExternalStore } from 'react';
 import { ClockIcon } from '@/components/icons';
+import { countdownDays, countdownParts, SECOND_MS, useSecondsLeft } from '@/components/ui/countdown';
 import { useLocale, useT } from '@/i18n/provider';
-import type { MessageKey } from '@/i18n/translator';
-import { countdownLabel, pluralForm, type PluralForm } from '@/lib/format';
-
-const SECOND_MS = 1000;
-
-/** Qolgan soniyalar (yuqoriga yaxlitlangan): «00:00:00» faqat haqiqatan tugaganda */
-const secondsLeft = (endsAt: number, now: number) => Math.max(0, Math.ceil((endsAt - now) / SECOND_MS));
-
-const DAY_KEYS = {
-  one: 'home.timer.day.one',
-  few: 'home.timer.day.few',
-  many: 'home.timer.day.many',
-} as const satisfies Record<PluralForm, MessageKey>;
-
-const pad2 = (value: number) => String(value).padStart(2, '0');
+import { countdownLabel } from '@/lib/format';
 
 interface ProductTimerProps {
   /** Aksiya (chegirma) tugash vaqti (ISO, UTC) */
@@ -39,49 +25,11 @@ export function ProductTimer({ endsAt, serverNow, name }: ProductTimerProps) {
   const locale = useLocale();
   const end = Date.parse(endsAt);
 
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      let timer: number | undefined;
-      const schedule = () => {
-        window.clearTimeout(timer);
-        const remaining = end - Date.now();
-        if (!(remaining > 0)) return;
-        // Keyingi soniya chegarasigacha (setInterval kabi siljimaydi)
-        timer = window.setTimeout(
-          () => {
-            onChange();
-            schedule();
-          },
-          remaining % SECOND_MS || SECOND_MS,
-        );
-      };
-      // Fon oynasida taymerlar sekinlashadi — qaytganda darhol yangilanadi
-      const onVisible = () => {
-        if (document.visibilityState !== 'visible') return;
-        onChange();
-        schedule();
-      };
-      schedule();
-      document.addEventListener('visibilitychange', onVisible);
-      return () => {
-        window.clearTimeout(timer);
-        document.removeEventListener('visibilitychange', onVisible);
-      };
-    },
-    [end],
-  );
-
-  const seconds = useSyncExternalStore(
-    subscribe,
-    () => secondsLeft(end, Date.now()),
-    () => secondsLeft(end, serverNow),
-  );
+  // Hisob aksiyalar sahifasidagi taymer bilan umumiy (`countdown.ts`): bir paytda bir xil raqamlar
+  const seconds = useSecondsLeft(end, serverNow);
   if (!seconds) return null;
 
-  const days = Math.floor(seconds / 86_400);
-  const time = [Math.floor((seconds % 86_400) / 3600), Math.floor((seconds % 3600) / 60), seconds % 60]
-    .map(pad2)
-    .join(':');
+  const { days, clock: time } = countdownParts(seconds);
   const chip = 'rounded-lg bg-sale px-2 py-1 whitespace-nowrap md:px-2.5 md:py-[5px]';
 
   return (
@@ -98,7 +46,7 @@ export function ProductTimer({ endsAt, serverNow, name }: ProductTimerProps) {
       >
         {days > 0 && (
           <span aria-hidden="true" className={chip}>
-            {t(DAY_KEYS[pluralForm(locale, days)], { count: days })}
+            {countdownDays(days, locale, t)}
           </span>
         )}
         <span aria-hidden="true" className={chip}>
