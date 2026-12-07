@@ -60,7 +60,7 @@ export async function ProductsBlock({
         className="px-4 md:px-0"
       />
       {/* Oxiridagi ::after — so'nggi kartochkadan keyin 16 px (barcha brauzerlarda; padding-right surilishda yo'qolardi) */}
-      <ul className="-my-1 flex snap-x snap-mandatory scroll-pl-4 gap-3 overflow-x-auto py-1 pl-4 scrollbar-none after:w-1 after:shrink-0 after:content-[''] md:my-0 md:grid md:grid-cols-3 md:gap-x-5 md:gap-y-7 md:overflow-visible md:p-0 md:after:content-none lg:grid-cols-4">
+      <ul className="relative -my-1 flex snap-x snap-mandatory scroll-pl-4 gap-3 overflow-x-auto py-1 pl-4 scrollbar-none after:w-1 after:shrink-0 after:content-[''] md:my-0 md:grid md:grid-cols-3 md:gap-x-5 md:gap-y-7 md:overflow-visible md:p-0 md:after:content-none lg:grid-cols-4">
         {list.items.map((product, index) => (
           <li
             key={product.id}
