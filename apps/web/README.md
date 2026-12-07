@@ -101,3 +101,33 @@ new | discount`) — katalog sahifasi ularni API ga o'zgartirmasdan uzatadi. API
   darhol, `fetchpriority="high"` bilan yuklanadi (mobilda kartochka rasmi banner rasmidan katta — LCP o'sha), qolganlari
   lazy. Banner `sizes` — `object-cover` bilan chiziladigan en (1440×560 rasm mobil kartochkada ~474 px, desktopda
   ~1080 px), kartochka eni emas.
+
+## Katalog (FE-04)
+
+`app/[locale]/(site)/catalog/page.tsx` (butun katalog) va `catalog/[slug]/page.tsx` (kategoriya) →
+`components/catalog/CatalogView.tsx`. Filtrlar URL'da (`lib/catalog/params.ts`): havolani ochgan odam xuddi shu
+natijani ko'radi, «Orqaga» oldingi filtrlarga qaytaradi.
+
+| URL kaliti                    | API (`/catalog/products`)    | Izoh                                                       |
+| ----------------------------- | ---------------------------- | ---------------------------------------------------------- |
+| yo'l: `/catalog/<slug>`       | `category`                   | eski slug — 308 yangisiga (so'rov satri bilan), yo'q — 404 |
+| `priceFrom`, `priceTo`        | o'sha nomlar                 | «dan» > «gacha» — joyi almashtiriladi (API 400 bermaydi)   |
+| `inStock`, `onSale`           | `true`                       | URL'da `1` yoziladi                                        |
+| `isNew`, `isHit`, `promotion` | o'sha nomlar                 | panelda yo'q, chip bilan olib tashlanadi                   |
+| `sort`                        | `popular` (standart) … `new` | `discount` — aksiyalar havolasi uchun ro'yxatga qo'shiladi |
+| `page`                        | — (`page`/`pageSize` o'zi)   | «Yana yuklash» bosilgan sahifalar soni (≤ 20), 12 tadan    |
+
+- **API ga faqat sxema kalitlari** (`pickCatalogQuery`): utm va boshqa parametrlar tashlanadi, qiymatlar tekshiriladi.
+- **Tugaganlar oxirida:** API saralashi mavjudlikni hisobga olmaydi, shuning uchun ro'yxat ikki qismdan yig'iladi
+  (`lib/catalog/load.ts`): avval `inStock=true` (o'sha saralashda), mavjudlar tugagan joydan — tugaganlar (umumiy
+  ro'yxatdan, o'sha tartibda). Sahifalar orasida takror va bo'shliq yo'q; «Faqat mavjudlar» tanlansa — bitta so'rov.
+- **«Yana yuklash»:** keyingi 12 tasi brauzerdan olinadi (API CORS: dev'da faqat `localhost:3000` va `:5173`), son
+  «28 tadan 24 tasi», URL `?page=2` (`history.replaceState`). Xato bo'lsa — xabar va «Qayta urinish», yuklanganlar qoladi.
+- **«Orqaga» (mahsulotdan):** bosish paytidagi scroll `history.state` ga yoziladi; server `page` × 12 ni chizadi, keshdagi
+  ro'yxat qisqa bo'lsa — yetishmagan sahifalar olinadi, keyin scroll tiklanadi.
+- **Mobil filtr oynasi** (`FilterSheet`, `<dialog>`): tanlov darhol qo'llanmaydi — tugmada son yangilanadi
+  (`pageSize=1`), «Koʻrsatish» URL'ni almashtiradi. Ochilganda tarixga yozuv qo'shiladi: telefonning «Orqaga» tugmasi
+  oynani yopadi, sahifadan chiqmaydi. Desktop paneli (`FilterAside`) har o'zgarishni darhol qo'llaydi.
+- **«Turi»:** butun katalogda — asosiy kategoriyalar, ota kategoriyada — bolalari (son joriy filtrlar bo'yicha, API
+  `facets`), bola kategoriyada — qardoshlari. API bitta `category` oladi — tanlov bitta (har tur o'z sahifasi).
+- `loading.tsx` yo'q: kategoriya `Suspense` dan oldin tekshiriladi, aks holda oqim boshlanib 404/308 o'rniga 200 ketardi.

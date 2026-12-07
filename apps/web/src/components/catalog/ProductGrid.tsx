@@ -1,0 +1,272 @@
+'use client';
+
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type MouseEvent } from 'react';
+import { RefreshOnExpiry } from '@/components/home/RefreshOnExpiry';
+import { Button } from '@/components/ui/Button';
+import { Toast } from '@/components/ui/Notice';
+import { ProductCard } from '@/components/ui/ProductCard';
+import { useLocale, useT } from '@/i18n/provider';
+import type { CatalogQuery, ProductCardData } from '@/lib/api/types';
+import { cn } from '@/lib/cn';
+import { browserFetchList } from '@/lib/catalog/browser';
+import { appendUnique, loadCatalogSlice } from '@/lib/catalog/load';
+import { CATALOG_PAGE_SIZE, catalogHref, parseCatalogParams, type CatalogFilters } from '@/lib/catalog/params';
+import { formatNumber } from '@/lib/format';
+import { nextExpiry } from '@/lib/sale';
+import { useCatalog } from './CatalogContext';
+
+/** Mahsulotga o'tishdan oldingi scroll joyi — shu tarix yozuvida saqlanadi (TC6: «Orqaga» — o'sha joyga) */
+export const SCROLL_HISTORY_KEY = 'nafisCatalogScroll';
+
+/** Mobil — 2 ustun, 600+ — 3, desktop — o'ng ustun eniga qarab (≥ 230 px kartochka) */
+const SIZES = '(min-width: 1200px) 300px, (min-width: 900px) 30vw, (min-width: 600px) 33vw, 50vw';
+/** Mobil ekranda birinchi ko'rinadigan 2 ta rasm darhol yuklanadi (LCP) */
+const EAGER_CARDS = 2;
+
+export interface ProductGridProps {
+  /** API so'rovi (`page`/`pageSize`siz) — «Yana yuklash» shu bilan keyingi sahifani oladi */
+  query: CatalogQuery;
+  /** Sahifa yo'li va filtrlar — URL'dagi `page` ni yangilash uchun */
+  path: string;
+  filters: CatalogFilters;
+  initialItems: ProductCardData[];
+  total: number;
+  /** Server shuncha sahifani chizdi (URL'dagi `page`) */
+  initialPages: number;
+  /** Server chizgan vaqt (epoch ms) — chegirma muddati tugaganda yangilash uchun */
+  renderedAt: number;
+}
+
+type LoadState = { status: 'idle' | 'loading' } | { status: 'error'; offline: boolean };
+/** `cancelled` — javob kelguncha foydalanuvchi boshqa joyga o'tdi yoki filtrni o'zgartirdi */
+type FetchResult = 'done' | 'error' | 'cancelled';
+
+const currentUrl = () => `${window.location.pathname}${window.location.search}`;
+/** Oddiy bosish (Ctrl/Cmd/Shift/o'rta tugma — yangi oyna yoki tab, sahifa joyida qoladi) */
+const isPlainClick = (event: {
+  button: number;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
+function readSavedScroll(): number | null {
+  const value = (window.history.state as Record<string, unknown> | null)?.[SCROLL_HISTORY_KEY];
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Mahsulotlar to'ri va «Yana yuklash». Birinchi sahifalar serverda chiziladi; «Yana yuklash» keyingi
+ * 12 tasini brauzerdan oladi, takrorlar (id bo'yicha) qo'shilmaydi, son «28 tadan 24 tasi» ko'rinishida.
+ * Yuklangan sahifalar soni URL'ga yoziladi (`?page=2`): havolani ulashsa yoki sahifani yangilasa — o'sha
+ * ro'yxat. Internet uzilsa — xabar va «Qayta urinish», yuklangan kartochkalar joyida qoladi.
+ *
+ * Mahsulotga kirib «Orqaga» qaytilganda (TC6) ro'yxat va scroll joyi tiklanadi: bosish paytidagi scroll
+ * tarix yozuviga yoziladi; Next keshidagi ro'yxat URL'dagidan qisqa bo'lsa — yetishmagan sahifalar olinadi.
+ */
+export function ProductGrid({
+  query,
+  path,
+  filters,
+  initialItems,
+  total: initialTotal,
+  initialPages,
+  renderedAt,
+}: ProductGridProps) {
+  const t = useT();
+  const locale = useLocale();
+  const { navigationCount } = useCatalog();
+  const [items, setItems] = useState(initialItems);
+  const [total, setTotal] = useState(initialTotal);
+  const [pages, setPages] = useState(initialPages);
+  const [load, setLoad] = useState<LoadState>({ status: 'idle' });
+  /** API yangi kartochka bermadi (ro'yxat oxiri) — «Yana yuklash» yashiriladi */
+  const [exhausted, setExhausted] = useState(false);
+  const busy = useRef(false);
+  /** Sahifadagi havola bosilgan sari oshadi: javob kelguncha boshqa sahifaga o'tilgan bo'lishi mumkin */
+  const linkClicks = useRef(0);
+  const inFlight = useRef<AbortController | null>(null);
+
+  /**
+   * `fromPage` dan keyingi `count` sahifa (holat faqat javobdan keyin o'zgaradi). Javob kelguncha foydalanuvchi
+   * havolani bosgan, filtrni o'zgartirgan yoki «Orqaga» qilgan bo'lsa — javob tashlanadi: URL'ga eski
+   * `?page=` yozilmaydi va boshlangan navigatsiya to'xtatilmaydi.
+   */
+  const fetchPages = useCallback(
+    async (fromPage: number, count: number): Promise<FetchResult> => {
+      if (busy.current) return 'cancelled';
+      busy.current = true;
+      const controller = new AbortController();
+      inFlight.current = controller;
+      const started = { url: currentUrl(), navigations: navigationCount(), clicks: linkClicks.current };
+      const stale = () =>
+        controller.signal.aborted ||
+        navigationCount() !== started.navigations ||
+        linkClicks.current !== started.clicks ||
+        currentUrl() !== started.url;
+      try {
+        const slice = await loadCatalogSlice(
+          browserFetchList(locale, controller.signal),
+          query,
+          fromPage * CATALOG_PAGE_SIZE,
+          count * CATALOG_PAGE_SIZE,
+        );
+        if (stale()) {
+          setLoad({ status: 'idle' });
+          return 'cancelled';
+        }
+        const loaded = fromPage + count;
+        setItems((current) => appendUnique(current, slice.items));
+        setTotal(slice.total);
+        setPages(loaded);
+        if (slice.items.length === 0) setExhausted(true);
+        setLoad({ status: 'idle' });
+        // `null` — Next tarix holatini o'zi to'ldiradi va yangi URL'ni biladi (router.refresh shu sahifani oladi)
+        window.history.replaceState(null, '', catalogHref(path, filters, loaded));
+        return 'done';
+      } catch {
+        if (stale()) {
+          setLoad({ status: 'idle' });
+          return 'cancelled';
+        }
+        setLoad({ status: 'error', offline: typeof navigator !== 'undefined' && navigator.onLine === false });
+        return 'error';
+      } finally {
+        busy.current = false;
+        if (inFlight.current === controller) inFlight.current = null;
+      }
+    },
+    [locale, query, path, filters, navigationCount],
+  );
+
+  // Sahifadan chiqilsa — so'rov to'xtatiladi; istalgan havola bosilsa — kech kelgan javob tashlanadi
+  useEffect(() => {
+    const onClick = (event: globalThis.MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.('a[href]');
+      if (link && isPlainClick(event) && !link.getAttribute('target')) linkClicks.current += 1;
+    };
+    document.addEventListener('click', onClick, true);
+    return () => {
+      document.removeEventListener('click', onClick, true);
+      inFlight.current?.abort();
+    };
+  }, []);
+
+  const loadMore = () => {
+    if (busy.current) return;
+    setLoad({ status: 'loading' });
+    void fetchPages(pages, 1);
+  };
+
+  // «Orqaga» qaytilganda: yetishmagan sahifalar va scroll joyi. Faqat birinchi chizilganda — ro'yxat (filtr,
+  // server yangilanishi) o'zgarsa komponent kalit bilan qayta yaratiladi
+  const onMount = useEffectEvent(() => {
+    const saved = readSavedScroll();
+    if (saved !== null) {
+      const state = { ...(window.history.state as Record<string, unknown>) };
+      delete state[SCROLL_HISTORY_KEY];
+      window.history.replaceState(state, '');
+    }
+    const restore = () => {
+      if (saved !== null) window.scrollTo(0, saved);
+    };
+    const wanted = parseCatalogParams(new URLSearchParams(window.location.search)).page;
+    const reachable = Math.ceil(initialTotal / CATALOG_PAGE_SIZE);
+    const missing = Math.min(wanted, reachable) - initialPages;
+    // Yangi kartochkalar chizilishini kutib (keyingi kadr) — keyin scroll (boshqa joyga o'tilgan bo'lsa — yo'q)
+    if (missing > 0)
+      void fetchPages(initialPages, missing).then((result) => {
+        if (result !== 'cancelled') window.requestAnimationFrame(restore);
+      });
+    else restore();
+  });
+  useEffect(() => {
+    // Birinchi chizilgandan keyingi kadrda: scroll joyi ro'yxat chizilgach tiklanadi
+    const frame = window.requestAnimationFrame(onMount);
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
+  /** Mahsulotga o'tishdan oldin scroll joyi shu tarix yozuviga yoziladi */
+  const rememberScroll = (event: MouseEvent<HTMLUListElement>) => {
+    if (!isPlainClick(event) || !(event.target as HTMLElement).closest('a[href]')) return;
+    window.history.replaceState(
+      { ...(window.history.state as Record<string, unknown> | null), [SCROLL_HISTORY_KEY]: window.scrollY },
+      '',
+    );
+  };
+
+  const shown = items.length;
+  const hasMore = !exhausted && pages * CATALOG_PAGE_SIZE < total && shown < total;
+  const progress = total > 0 ? Math.min(100, (shown / total) * 100) : 0;
+  const loading = load.status === 'loading';
+
+  return (
+    <div className="flex flex-col">
+      <ul
+        onClickCapture={rememberScroll}
+        className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 md:grid-cols-[repeat(auto-fill,minmax(230px,1fr))] md:gap-x-5 md:gap-y-7"
+      >
+        {items.map((product, index) => (
+          <li key={product.id} className="min-w-0">
+            <ProductCard
+              product={product}
+              locale={locale}
+              sizes={SIZES}
+              priority={index < EAGER_CARDS && index < initialItems.length}
+            />
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-7 flex flex-col items-center gap-2.5 md:mt-8">
+        <p aria-live="polite" className="text-caption text-muted md:text-sm">
+          {t('catalog.shown', { total: formatNumber(total), shown: formatNumber(shown) })}
+        </p>
+        <div aria-hidden="true" className="h-1 w-full overflow-hidden rounded-sm bg-line-soft md:w-60">
+          <div className="h-1 bg-brand transition-[width] duration-300" style={{ width: `${progress}%` }} />
+        </div>
+        {load.status === 'error' && (
+          <Toast
+            kind="error"
+            icon={load.offline ? 'offline' : 'alert'}
+            title={load.offline ? t('error.offline') : t('catalog.loadError')}
+            className="mt-1.5 w-full md:max-w-[420px]"
+            action={
+              <button
+                type="button"
+                onClick={loadMore}
+                className="hit-area h-9 shrink-0 rounded-[10px] border border-sale bg-white px-3 text-caption font-semibold text-sale hover:bg-sale-soft"
+              >
+                {t('common.retry')}
+              </button>
+            }
+          />
+        )}
+        {hasMore && load.status !== 'error' && (
+          <Button
+            variant="secondary"
+            size="lg"
+            // `disabled` emas: tugma fokusni yo'qotmaydi (klaviatura), takroriy bosish `busy` bilan to'xtatiladi
+            onClick={loadMore}
+            aria-busy={loading || undefined}
+            className={cn(
+              'mt-1.5 h-12 w-full rounded-btn-sm border border-ink bg-white text-[15px] hover:bg-surface md:w-auto md:px-8',
+              loading && 'cursor-wait text-muted',
+            )}
+          >
+            {loading ? t('catalog.loading') : t('catalog.loadMore')}
+          </Button>
+        )}
+      </div>
+
+      <RefreshOnExpiry
+        at={nextExpiry(
+          items.map((product) => product.saleEndsAt),
+          renderedAt,
+        )}
+        renderedAt={renderedAt}
+      />
+    </div>
+  );
+}

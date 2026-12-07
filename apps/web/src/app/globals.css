@@ -23,6 +23,7 @@
   --color-disabled: #6b707c; /* faol emas tugma matni */
   --color-placeholder: #ede7df; /* rasm o'rnidagi fon */
   --color-placeholder-ink: #8a8f99; /* rasm o'rnidagi belgi, tugagan nuqtasi */
+  --color-switch-off: #cfccc4; /* o'chiq tumbler yo'li (katalog filtri) */
 
   /* Chegirma va xato */
   --color-sale: #c73e15; /* aksiya narxi, belgilar, xato chegarasi */
@@ -173,5 +174,15 @@
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+/* Katalog filtri oynasi (mobil) pastdan chiqadi: `motion-safe:animate-[sheet-in_220ms_ease-out]` */
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
   }
 }

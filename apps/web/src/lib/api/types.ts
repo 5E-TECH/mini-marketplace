@@ -195,3 +195,15 @@ export interface SiteHome {
   blocks: HomeBlock[];
   banners: HomeBanner[];
 }
+
+/** GET /catalog/categories/:slug — katalogdagi kategoriya sahifasi (FE-04). Eski slug → API 301 (yangi `slug`). */
+export interface CategoryPage {
+  slug: string;
+  name: string;
+  parent: { slug: string; name: string } | null;
+  /** Ota › o'zi (Bosh sahifa yo'q) */
+  breadcrumbs: { slug: string; name: string }[];
+  /** Nashr etilgan mahsulotlar (ota — bolalari bilan) */
+  count: number;
+  children: { slug: string; name: string; count: number }[];
+}
