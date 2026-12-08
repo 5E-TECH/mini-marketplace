@@ -5,8 +5,9 @@ import { requestLocale } from '@/lib/request-locale';
 
 /**
  * Sarlavha (buyurtma sahifasi va uning rahmat sahifasi: yo'q slug) — «Bu sahifa topilmadi — Nafis», umumiy do'kon
- * sarlavhasi emas. Next 404 da sahifaning `generateMetadata` natijasini tashlab, shu fayldagisini oladi.
- * Kanonik bo'sh — ildiz layout'dagi (bosh sahifa) meros qolmaydi.
+ * sarlavhasi emas. Kanonik va hreflang bo'sh — ildiz layout'dagi (bosh sahifa) meros qolmaydi.
+ * Sahifaning o'zi `notFound()` chaqirsa, bu faqat SSR HTML head'iga tushadi; gidratsiyadan keyingi head (RSC payload)
+ * uchun sahifaning `generateMetadata` i ham `notFound()` chaqirishi kerak (`order/[slug]/page.tsx` dagidek).
  */
 export async function generateMetadata(): Promise<Metadata> {
   const t = getT(await requestLocale());

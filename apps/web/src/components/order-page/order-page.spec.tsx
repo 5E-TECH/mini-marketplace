@@ -238,6 +238,8 @@ const form = () => screen.getByRole('region', { name: 'Buyurtma formasi' });
 const nameInput = () => within(form()).getByLabelText('Ismingiz') as HTMLInputElement;
 const phoneInput = () => within(form()).getByLabelText('Telefon raqam') as HTMLInputElement;
 const submitButton = () => within(form()).getByRole('button', { name: 'Buyurtma berish' });
+/** Asosiy «Buyurtma berish» (yuborilayotganda yozuvi «Yuborilmoqda…») */
+const mainButton = () => form().querySelector<HTMLButtonElement>('button[type="submit"]');
 const totalText = () => plain(within(form()).getByText('Jami').parentElement?.textContent);
 
 function fill(name = 'FE08 Test', phone = '900000801') {
@@ -487,7 +489,10 @@ describe('Buyurtma sahifasi: SSR, SEO va manzil', () => {
       locale: 'ru_RU',
       images: [{ url: 'http://media.test/p1/original.jpg' }],
     });
-    expect(await generateMetadata({ params: Promise.resolve({ locale: 'uz', slug: 'yoq' }) })).toEqual({});
+    // yo'q slug — metadata ham 404 (sarlavhasi — `[locale]/not-found` dan, quyidagi test)
+    await expect(generateMetadata({ params: Promise.resolve({ locale: 'uz', slug: 'yoq' }) })).rejects.toThrow(
+      'NEXT_NOT_FOUND',
+    );
   });
 
   it('TC9: eski slug + utm — yangi manzilga 308, utm va fbclid saqlanadi', async () => {
@@ -504,7 +509,13 @@ describe('Buyurtma sahifasi: SSR, SEO va manzil', () => {
     await expect(OrderPage(pageProps(SLUG))).rejects.not.toThrow('NEXT_NOT_FOUND');
   });
 
-  it('404 sarlavhasi (sahifa `notFound()` — Next `[locale]/not-found` metadata‘sini oladi): «Bu sahifa topilmadi», noindex, kanoniksiz', async () => {
+  it('404 sarlavhasi: metadata ham `notFound()` (gidratsiyadan keyin ham) — `[locale]/not-found`: «Bu sahifa topilmadi», noindex, kanoniksiz; API xatosi — 404 emas', async () => {
+    // yo'q slug: `{}` emas — Next RSC payload'ga ham not-found metadata'sini qo'yishi uchun
+    await expect(generateMetadata(pageProps('yoq'))).rejects.toThrow('NEXT_NOT_FOUND');
+    await expect(generateMetadata(pageProps('yoq', 'ru'))).rejects.toThrow('NEXT_NOT_FOUND');
+    api.pages[SLUG] = 500;
+    expect(await generateMetadata(pageProps(SLUG))).toEqual({});
+
     incoming.headers = new Headers({ 'x-nafis-locale': 'uz' });
     const meta = await notFoundMetadata();
     // ildiz shabloni « — Nafis» ni qo'shadi; umumiy do'kon sarlavhasi emas
@@ -1100,6 +1111,68 @@ describe('Buyurtma formasi', () => {
     await submit();
     expect(screen.getByText(/server javob bermadi/)).toBeInTheDocument();
     expect(document.activeElement).toBe(submitButton());
+  });
+
+  it('«Qayta urinish» → yana xato: fokus `<body>` ga tushmaydi — yuborilayotganda asosiy tugmada, keyin yangi «Qayta urinish»da', async () => {
+    await renderOrder();
+    fill('FE08 Test', '900000816');
+    let fail: () => void = () => {};
+    api.order = () =>
+      new Promise<Response>((_resolve, reject) => {
+        fail = () => reject(new TypeError('Failed to fetch'));
+      });
+    // Maydonda Enter → xato → fokus «Qayta urinish»da
+    act(() => nameInput().focus());
+    await submit();
+    await act(async () => fail());
+    const first = within(form()).getByRole('button', { name: 'Qayta urinish' });
+    expect(document.activeElement).toBe(first);
+    // Qayta urinish: xabar (tugma bilan) yo'qoladi, fokus asosiy tugmada — «Yuborilmoqda…»
+    await act(async () => {
+      fireEvent.click(first);
+    });
+    expect(first.isConnected).toBe(false);
+    expect(document.activeElement).toBe(mainButton());
+    expect(mainButton()).toHaveTextContent('Yuborilmoqda…');
+    expect(mainButton()).toHaveAttribute('aria-disabled', 'true');
+    // Ikkinchi xato — fokus yangi «Qayta urinish»da (klaviatura va ekran o'quvchi joyini yo'qotmaydi)
+    await act(async () => fail());
+    const second = within(form()).getByRole('button', { name: 'Qayta urinish' });
+    expect(second).not.toBe(first);
+    expect(document.activeElement).toBe(second);
+    expect(orderPosts()).toHaveLength(2);
+  });
+
+  it('so‘rov ketayotganda mijoz yozishda davom etsa — xato kelganda fokus maydondan tortib olinmaydi', async () => {
+    await renderOrder();
+    fill('FE08 Test', '900000817');
+    let fail: () => void = () => {};
+    api.order = () =>
+      new Promise<Response>((_resolve, reject) => {
+        fail = () => reject(new TypeError('Failed to fetch'));
+      });
+    // 1) Boshqa maydonga o'tib yozmoqda: fokus va belgilar o'sha maydonda qoladi
+    act(() => nameInput().focus());
+    await submit();
+    act(() => phoneInput().focus());
+    fireEvent.change(phoneInput(), { target: { value: '900000818' } });
+    await act(async () => fail());
+    expect(screen.getByText(/server javob bermadi/)).toBeInTheDocument();
+    expect(document.activeElement).toBe(phoneInput());
+    // 2) O'sha maydonda davom etmoqda (Enter/«Yuborish» yozish o'rtasida bosilgan): fokus maydonda qoladi
+    act(() => nameInput().focus());
+    await submit();
+    fireEvent.change(nameInput(), { target: { value: 'FE08 Test Abdullayevich' } });
+    await act(async () => fail());
+    expect(screen.getByText(/server javob bermadi/)).toBeInTheDocument();
+    expect(document.activeElement).toBe(nameInput());
+    expect(nameInput().value).toBe('FE08 Test Abdullayevich');
+    // Nazorat: hech narsa o'zgarmasa — fokus «Qayta urinish»ga (xabar klaviatura ostida qolmaydi)
+    act(() => nameInput().focus());
+    await submit();
+    await act(async () => fail());
+    expect(document.activeElement).toBe(within(form()).getByRole('button', { name: 'Qayta urinish' }));
+    expect(orderPosts()).toHaveLength(3);
   });
 
   it('S: telefon — raqamli klaviatura, ism — avtoto‘ldirish', async () => {

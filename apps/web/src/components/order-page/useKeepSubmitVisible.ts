@@ -45,6 +45,11 @@ export function useKeepSubmitVisible(
      * Har kenglik (portret/landshaft) uchun to'liq — klaviaturasiz — balandlik. Klaviatura ochiq holda burilsa: yangi
      * kenglikda layout viewport (`innerHeight`) klaviatura bilan kichraymaydi; eski kenglikka qaytganda — eslab
      * qolingani. Aks holda klaviatura bir marta yopilmaguncha ixcham tugma chiqmasdi.
+     * Cheklovlar (ma'lum, qabul qilingan):
+     * - xotira kamaymaydi: split-screen/ko'p oynada oyna avval ko'rilgan kenglikda pasaytirilsa, ixcham tugma
+     *   klaviaturasiz ham chiqishi mumkin (maydon fokusda, asl tugma ko'rinmayotganda; ishlaydi, faqat ortiqcha);
+     * - landshaftda klaviatura `innerHeight` ni ham qisqartiradigan brauzerlarda (resizes-content WebView) o'sha
+     *   kenglik birinchi marta klaviatura bilan ko'rilsa — ixcham tugma chiqmaydi (PR'gacha ham shunday edi).
      */
     const fullHeights = new Map<number, number>();
     /** O'lchaydi (har `resize` da ham) va klaviatura ochiqmi */

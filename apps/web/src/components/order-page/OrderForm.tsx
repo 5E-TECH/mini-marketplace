@@ -151,6 +151,11 @@ export function OrderForm({
   const [agreedPrice, setAgreedPrice] = useState(unitPrice);
 
   const inFlight = useRef(false);
+  /**
+   * Yuborish qayerdan boshlangan: fokusdagi element va (maydon bo'lsa) uning qiymati. Xato kelganda fokus xabarga
+   * faqat mijoz o'sha joyda, hech narsani o'zgartirmay turgan bo'lsa ko'chiriladi.
+   */
+  const sentFrom = useRef<{ element: Element | null; value: string | null; fromAlert: boolean } | null>(null);
   /** Buyurtma urinishi (InitiateCheckout belgisi va Idempotency-Key) — qoralama bilan `sessionStorage` da */
   const attempt = useRef<OrderAttempt | null>(null);
   const started = useRef(false);
@@ -194,13 +199,22 @@ export function OrderForm({
    * Yuborish xatosi maydon fokusda turganda (telefonda klaviatura ochiq: ixcham «Buyurtma berish» yoki Enter) —
    * xabar klaviatura va ixcham tugma ostida qolmasin: fokus xabardagi birinchi tugmaga («Qayta urinish»), u bo'lmasa
    * xabarning o'ziga. Klaviatura yopiladi, brauzer xabarni ko'rsatadi.
+   * Faqat yuborilgan maydon hali fokusda va qiymati o'zgarmagan bo'lsa: so'rov ketayotganda mijoz boshqa maydonga
+   * o'tib (yoki o'sha maydonda davom etib) yozayotgan bo'lsa fokus tortib olinmaydi — belgilar tugmaga ketib, yarim
+   * ma'lumot bilan qayta yuborilmasin. Xabarni `role="alert"` baribir o'qitadi.
+   * «Qayta urinish» dan yuborilgan bo'lsa (fokus shu paytda asosiy tugmada) — yangi «Qayta urinish» ga.
    */
   useEffect(() => {
     if (status.kind !== 'error') return;
+    const from = sentFrom.current;
+    sentFrom.current = null;
     const active = document.activeElement;
     const form = formRef.current;
-    if (!form || !(active instanceof HTMLElement) || !form.contains(active)) return;
-    if (!active.matches('input, textarea')) return;
+    if (!from || !form || !(active instanceof HTMLElement) || active !== from.element || !form.contains(active)) return;
+    if (!from.fromAlert) {
+      if (!(active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement)) return;
+      if (active.value !== from.value) return;
+    }
     const box = alertRef.current;
     (box?.querySelector<HTMLElement>('button, a[href]') ?? box)?.focus();
   }, [status]);
@@ -326,7 +340,7 @@ export function OrderForm({
     }
   };
 
-  const send = async (options: { confirmDuplicate?: boolean; price?: number } = {}) => {
+  const send = async (options: { confirmDuplicate?: boolean; price?: number; fromAlert?: boolean } = {}) => {
     if (inFlight.current || status.kind === 'done') return;
     const invalid = validateOrderForm(values);
     const first = firstInvalidField(invalid);
@@ -361,6 +375,12 @@ export function OrderForm({
     saveAttempt(productId, current);
 
     inFlight.current = true;
+    const active = document.activeElement;
+    sentFrom.current = {
+      element: active,
+      value: active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ? active.value : null,
+      fromAlert: options.fromAlert ?? false,
+    };
     setErrors({});
     setStatus({ kind: 'submitting' });
     try {
@@ -521,7 +541,12 @@ export function OrderForm({
                 {status.retry && (
                   <button
                     type="button"
-                    onClick={() => void send()}
+                    onClick={() => {
+                      // Tugma xabar bilan birga yo'qoladi — fokus `<body>` ga tushmasin (ekran o'quvchi joyini
+                      // yo'qotmaydi): yuborilayotganda asosiy tugmada («Yuborilmoqda…»), yana xato — yangi shu tugmada
+                      submitRef.current?.focus({ preventScroll: true });
+                      void send({ fromAlert: true });
+                    }}
                     className="flex min-h-11 items-center rounded-[10px] border border-sale bg-white px-3 text-[13px] font-semibold text-sale hover:bg-sale-soft"
                   >
                     {t('orderPage.errors.retry')}

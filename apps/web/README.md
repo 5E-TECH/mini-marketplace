@@ -350,7 +350,7 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   bilan IP bo'yicha cheklaydi — IP uzatilmasa reklama tushganda hamma mijoz bitta IP bo'lib 429 oladi. Sayt oldidagi
   proksi `X-Forwarded-For` ni qo'yishi kerak (oxirgi qiymat olinadi).
 - **Manzil:** eski slug → 308 yangisiga, utm va fbclid saqlanadi. Hech qachon bo'lmagan slug — 404 («Bu sahifa
-  topilmadi — Nafis», `noindex`); tugagan yoki sotuvdan olingan mahsulot 404 emas: «Tugagan», «Telegramda so'rash»,
+  topilmadi — Nafis», `noindex`, kanoniksiz; `generateMetadata` ham `notFound()` — gidratsiyadan keyin ham); tugagan yoki sotuvdan olingan mahsulot 404 emas: «Tugagan», «Telegramda so'rash»,
   qo'ng'iroq va boshqa mahsulotlar (`OrderSoldOut`).
   Kanonik — mahsulot sahifasi, `og:url` — buyurtma sahifasi; og:title — «nom — narx», og:description boshida narx
   (chegirmada — eski narx bilan). Sotuvdan olingani va rahmat sahifasi — `noindex`, kanoniksiz (bosh sahifaniki meros
@@ -383,8 +383,13 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   tugmasi ham ko'rinsin (`useKeepSubmitVisible`, `visualViewport`): sig'sa sahifa suriladi, sig'masa (iPhone SE da
   ~340 px) ko'rinadigan qism pastida ixcham «Buyurtma berish» chiqadi — asl tugmani bosadi, fokus maydonda qoladi,
   maydon va xato matni undan yuqorida. Faqat klaviatura ochiq paytda (har kenglik uchun to'liq balandlik eslab
-  qolinadi — klaviatura ochiq holda burilsa ham); u ko'ringanda pastki panel yashirinadi. Yuborish xatosi maydon
-  fokusda turganda bo'lsa — fokus xabardagi «Qayta urinish» ga (klaviatura yopiladi, xabar ko'rinadi). Desktopda forma o'ng ustunda yopishib turadi (`StickyAside`): ustun
+  qolinadi — klaviatura ochiq holda burilsa ham); u ko'ringanda pastki panel yashirinadi. Cheklovlar: split-screen/ko'p
+  oynada (oyna avval ko'rilgan kenglikda pasaytirilsa) ixcham tugma klaviaturasiz ham chiqishi mumkin; landshaftda
+  klaviatura `innerHeight` ni ham qisqartiradigan brauzerlarda (resizes-content WebView) u chiqmaydi.
+  Yuborish xatosi maydon fokusda turganda bo'lsa — fokus xabardagi «Qayta urinish» ga (klaviatura yopiladi, xabar
+  ko'rinadi), faqat yuborilgan maydon hali fokusda va qiymati o'zgarmagan bo'lsa: so'rov ketayotganda yozilayotgan
+  maydondan fokus tortib olinmaydi. «Qayta urinish» bosilsa fokus asosiy tugmaga («Yuborilmoqda…»), yana xato bo'lsa —
+  yangi «Qayta urinish» ga (`<body>` ga tushmaydi). Desktopda forma o'ng ustunda yopishib turadi (`StickyAside`): ustun
   ekrandan baland bo'lsa `top` manfiy — tugma doim ko'rinadi.
 - **Rahmat sahifasi:** `/uz/order/<slug>/success?t=<publicToken>` — `GET /orders/thank-you/:token` so'rovda bir marta
   (API birinchi ochilishni belgilaydi). Pixel `Purchase` faqat `purchase.alreadySent === false` bo'lsa, server Conversions
