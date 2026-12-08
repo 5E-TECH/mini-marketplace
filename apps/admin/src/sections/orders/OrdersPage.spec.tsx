@@ -548,6 +548,29 @@ describe('holatlar — chekka holatlar', () => {
   });
 });
 
+describe('saqlash natijasi noma’lum', () => {
+  it('504: o‘zgarish aslida saqlangan bo‘lsa — «Oʻzgarish saqlangan», «boshqa menejer» to‘qnashuvi emas', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup([makeOrder(1048)]);
+    const inner = globalThis.fetch;
+    // Proksi kutib charchadi: API o'zgarishni saqladi, lekin brauzer 504 oldi
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const response = await inner(input, init);
+      return init.method === 'PATCH'
+        ? new Response('<html>504 Gateway Time-out</html>', { status: 504, headers: { 'Content-Type': 'text/html' } })
+        : response;
+    });
+    renderApp('/orders/1048');
+    const aside = await loadedPanel(1048);
+    await choose(user, await within(aside).findByRole('combobox', { name: 'Holatni oʻzgartirish' }), 'Tasdiqlandi');
+    await user.click(within(aside).getByRole('button', { name: 'Saqlash' }));
+    expect(await within(aside).findByText('Oʻzgarish saqlangan')).toBeInTheDocument();
+    await waitFor(() => expect(headStatus(aside)).toHaveClass('adm-od-status--CONFIRMED'));
+    expect(fake.orders[0]!.version).toBe(2);
+    expect(aside).not.toHaveTextContent('boshqa menejer');
+  });
+});
+
 describe('ikki menejer (C1)', () => {
   it('orada boshqa menejer o‘zgartirgan → ikkinchisiga xabar, yangi holat ko‘rsatiladi', async () => {
     const user = userEvent.setup();
@@ -567,6 +590,56 @@ describe('ikki menejer (C1)', () => {
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Yuborildi 1' })).toBeInTheDocument());
   });
 
+  it('boshqa menejer izohni o‘zgartirsa — tahrirlanmagan izoh yangisiga ergashadi, holat saqlashda ustidan yozilmaydi', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const user = userEvent.setup();
+    const { fake } = setup([makeOrder(1048, { adminNote: 'Ertaga 10:00' }), makeOrder(1047)]);
+    const { location } = renderApp('/orders/1048');
+    const aside = await loadedPanel(1048);
+    const note = within(aside).getByRole('textbox', { name: /Ichki izoh/ });
+    expect(note).toHaveValue('Ertaga 10:00');
+    changeByOther(fake.orders[0]!, { adminNote: 'Mijoz 18:00 dan keyin' });
+    await act(async () => {
+      vi.advanceTimersByTime(LIST_POLL_MS);
+    });
+    await waitFor(() => expect(note).toHaveValue('Mijoz 18:00 dan keyin'));
+    // Saqlanmagan o'zgarish yo'q — boshqa buyurtmaga ogohlantirishsiz o'tiladi
+    await user.click(screen.getByRole('link', { name: 'Buyurtma #1047: tafsilot' }));
+    await waitFor(() => expect(location()).toBe('/orders/1047'));
+    expect(screen.queryByText('Saqlanmagan oʻzgarishlar bor')).toBeNull();
+    await user.click(screen.getByRole('link', { name: 'Buyurtma #1048: tafsilot' }));
+    const again = await loadedPanel(1048);
+    await choose(user, within(again).getByRole('combobox', { name: 'Holatni oʻzgartirish' }), 'Tasdiqlandi');
+    await user.click(within(again).getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(headStatus(again)).toHaveClass('adm-od-status--CONFIRMED'));
+    expect(lastPatch(fake)).toBe('PATCH /admin/orders/1048 {"version":2,"status":"CONFIRMED"}');
+    expect(fake.orders[0]!.adminNote).toBe('Mijoz 18:00 dan keyin');
+  });
+
+  it('tahrirlangan izoh qayta yuklashda qoladi; boshqa menejer izohi ko‘rsatiladi va tanlash mumkin', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const user = userEvent.setup();
+    const { fake } = setup([makeOrder(1048, { adminNote: 'Ertaga 10:00' })]);
+    renderApp('/orders/1048');
+    const aside = await loadedPanel(1048);
+    const note = within(aside).getByRole('textbox', { name: /Ichki izoh/ });
+    await user.type(note, ', qoʻngʻiroq qilish');
+    changeByOther(fake.orders[0]!, { adminNote: 'Mijoz 18:00 dan keyin' });
+    await act(async () => {
+      vi.advanceTimersByTime(LIST_POLL_MS);
+    });
+    // Saqlanmagan izoh bor — panel o'zi yangilanmaydi, menejer «Yangilash» ni bosadi
+    await user.click(await within(aside).findByRole('button', { name: 'Yangilash' }));
+    expect(
+      await within(aside).findByText(/Ichki izohni ham oʻzgartirgan: «Mijoz 18:00 dan keyin»/),
+    ).toBeInTheDocument();
+    expect(note).toHaveValue('Ertaga 10:00, qoʻngʻiroq qilish');
+    await user.click(within(aside).getByRole('button', { name: 'Yangi izohni olish' }));
+    expect(note).toHaveValue('Mijoz 18:00 dan keyin');
+    expect(within(aside).queryByText(/Ichki izohni ham/)).toBeNull();
+    expect(within(aside).getByRole('button', { name: 'Saqlash' })).toBeDisabled();
+  });
+
   it('ro‘yxat avtomatik yangilanganda versiya o‘zgargani ko‘rinadi — tafsilot o‘zi yangilanadi', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const { fake } = setup(makeOrders(2));
@@ -579,6 +652,47 @@ describe('ikki menejer (C1)', () => {
     });
     await waitFor(() => expect(headStatus(aside)).toHaveClass('adm-od-status--CONFIRMED'));
     expect(aside).toHaveTextContent('Bu buyurtmani boshqa menejer oʻzgartirdi');
+  });
+});
+
+describe('sessiya', () => {
+  it('sessiya tugasa ro‘yxat so‘ralmaydi — «Sessiya tugadi» qayta-qayta ochilmaydi; qayta kirilgach yangilanadi', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const user = userEvent.setup();
+    const { api } = setup(makeOrders(2));
+    const requests: string[] = [];
+    const inner = globalThis.fetch;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push(String(input));
+      return inner(input, init);
+    });
+    const listRequests = () =>
+      requests.filter((url) => url.includes('/admin/orders?') && !/[?&]pageSize=1(&|$)/.test(url)).length;
+    renderApp('/orders');
+    await waitRows(2);
+
+    api.me = null;
+    api.expired = true;
+    await act(async () => {
+      vi.advanceTimersByTime(LIST_POLL_MS);
+    });
+    const dialog = await openDialog('Sessiya tugadi');
+    // Menejer oynani yopib, saqlanmagan matnni nusxalayapti — keyingi 90 s da so'rov ham, oyna ham yo'q
+    await user.click(within(dialog).getByText('Yopish', { selector: 'button > span' }));
+    await waitFor(() => expect(screen.queryAllByRole('button', { name: 'Yopish' })).toHaveLength(0));
+    const before = listRequests();
+    await act(async () => {
+      vi.advanceTimersByTime(LIST_POLL_MS * 3);
+    });
+    expect(listRequests()).toBe(before);
+    expect(screen.queryAllByRole('button', { name: 'Yopish' })).toHaveLength(0);
+
+    // Boshqa oynada qayta kirdi — ro'yxat bir marta darhol yangilanadi
+    api.me = ADMIN;
+    const otherTab = new BroadcastChannel('nafis-admin-auth');
+    otherTab.postMessage({ type: 'login', from: 'boshqa-oyna' });
+    otherTab.close();
+    await waitFor(() => expect(listRequests()).toBe(before + 1));
   });
 });
 
@@ -624,6 +738,23 @@ describe('Excel (TC7)', () => {
     expect(clicked).toEqual([
       { download: expect.stringMatching(/^buyurtmalar-\d{4}-\d{2}-\d{2}\.xlsx$/), href: 'blob:eksport' },
     ]);
+  });
+
+  it('ro‘yxat yangilanmasdan buyurtma kelgan bo‘lsa — xabarda eksport paytidagi son, ro‘yxat ham yangilanadi', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup(makeOrders(3));
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:eksport'), revokeObjectURL: vi.fn() }),
+    );
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    renderApp('/orders');
+    await waitRows(3);
+    fake.orders.push(makeOrder(1004));
+    await user.click(screen.getByRole('button', { name: /Excelʼga eksport/ }));
+    expect(await screen.findByText(/^Excel fayl tayyor: 4 ta buyurtma/)).toBeInTheDocument();
+    expect(fake.exports[0]!.rows).toBe(4);
+    await waitRows(4);
   });
 });
 
@@ -723,5 +854,60 @@ describe('telefon 390 px', () => {
     await waitFor(() =>
       expect(within(sheet).getByRole('button', { name: '1 ta buyurtmani koʻrsatish' })).toBeInTheDocument(),
     );
+  });
+  it('birinchi yuklanishda antd’ning umumiy «Maʼlumot yoʻq» rasmi chiqmaydi', async () => {
+    const { fake } = setup(makeOrders(2));
+    const inner = globalThis.fetch;
+    // Ro'yxat so'rovi javobsiz qoladi (menyu soni — javob beradi)
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+      /\/admin\/orders\?/.test(String(input)) && !/[?&]pageSize=1(&|$)/.test(String(input))
+        ? new Promise<Response>(() => undefined)
+        : inner(input, init),
+    );
+    renderApp('/orders');
+    await waitFor(() => expect(document.querySelector('.adm-od-list[aria-busy="true"]')).not.toBeNull());
+    await waitFor(() => expect(fake.calls.some((call) => call.includes('pageSize=1'))).toBe(true));
+    expect(document.querySelector('.ant-empty')).toBeNull();
+  });
+
+  it('tizimning «orqaga» ishorasidan keyin fokus aynan ochilgan kartaga qaytadi', async () => {
+    const user = userEvent.setup();
+    setup(makeOrders(3, (id) => ({ customerName: `Mijoz ${id}` })));
+    const { router, location } = renderApp('/orders?status=NEW');
+    await waitCards(3);
+    await user.click(screen.getByRole('link', { name: /^Buyurtma #1003, / }));
+    await loadedPanel(1003, 'region');
+    await user.click(screen.getByRole('button', { name: 'Orqaga, buyurtmalar roʻyxatiga' }));
+    await waitFor(() => expect(location()).toBe('/orders?status=NEW'));
+    await user.click(screen.getByRole('link', { name: /^Buyurtma #1001, / }));
+    await loadedPanel(1001, 'region');
+    // Android orqaga ishorasi / brauzer «Orqaga» — ilovaning tugmasi emas
+    await act(() => router.navigate(-1));
+    await waitFor(() => expect(location()).toBe('/orders?status=NEW'));
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-order-link', '1001'));
+  });
+
+  it('qidiruv maydoni tafsilotdan qaytganda ham ochiq; qidiruv faol bo‘lsa tugma maydonni yopmaydi', async () => {
+    const user = userEvent.setup();
+    setup(makeOrders(3, (id) => ({ customerName: `Mijoz ${id}` })));
+    renderApp('/orders');
+    await waitCards(3);
+    const toggle = () => screen.getByRole('button', { name: 'Buyurtma qidirish' });
+    await user.click(toggle());
+    expect(screen.getByRole('searchbox', { name: 'Raqam, ism yoki telefon' })).toHaveFocus();
+    await user.click(screen.getByRole('link', { name: /^Buyurtma #1002, / }));
+    await loadedPanel(1002, 'region');
+    await user.click(screen.getByRole('button', { name: 'Orqaga, buyurtmalar roʻyxatiga' }));
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-order-link', '1002'));
+    expect(screen.getByRole('searchbox', { name: 'Raqam, ism yoki telefon' })).toBeInTheDocument();
+
+    await user.type(screen.getByRole('searchbox', { name: 'Raqam, ism yoki telefon' }), 'Mijoz 1003{Enter}');
+    await waitCards(1);
+    await user.click(screen.getByRole('link', { name: /^Buyurtma #1003, / }));
+    await user.click(await screen.findByRole('button', { name: 'Orqaga, buyurtmalar roʻyxatiga' }));
+    await waitCards(1);
+    await user.click(toggle());
+    expect(screen.getByRole('searchbox', { name: 'Raqam, ism yoki telefon' })).toHaveFocus();
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true');
   });
 });

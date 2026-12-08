@@ -37,6 +37,14 @@ import { orderPath } from './list-query';
 import { StatusPill } from './parts';
 import { useOrderDetails } from './useOrderDetails';
 
+/** Tafsilot qoralamasi — panel 900 px chegarasida (planshet burilganda) qayta chizilsa ham yo'qolmasin */
+export interface PanelDraft {
+  id: number;
+  noteDraft: string;
+  noteBase: string;
+  statusChoice: OrderStatus;
+}
+
 interface OrderPanelProps {
   id: number;
   mobile: boolean;
@@ -48,6 +56,8 @@ interface OrderPanelProps {
   onClose(): void;
   /** Holat yoki izoh saqlandi (ro'yxat qatori va sonlar yangilansin) */
   onChanged(order: OrderDetails): void;
+  /** Sahifa darajasidagi qoralama (telefon ↔ kompyuter ko'rinishi almashganda tiklanadi) */
+  drafts?: { take(id: number): PanelDraft | null; keep(draft: PanelDraft): void };
 }
 
 /** Buyurtma tafsiloti: kompyuterda o'ngdagi panel (maket: AdminOrders), telefonda alohida ekran (maket: AdminMobile). */
@@ -158,6 +168,7 @@ function utmLine(order: OrderDetails): string {
 }
 
 const noteOf = (order: OrderDetails) => order.adminNote ?? '';
+const UNKNOWN_RESULT = 'Saqlangan-saqlanmagani nomaʼlum — buyurtma qayta yuklandi, holatini tekshiring.';
 
 interface OrderViewProps extends OrderPanelProps {
   order: OrderDetails;
@@ -166,12 +177,25 @@ interface OrderViewProps extends OrderPanelProps {
 }
 
 function OrderView(props: OrderViewProps) {
-  const { order, details, mobile, listVersion, search, today, onClose, onChanged, focusNextRef } = props;
+  const { order, details, mobile, listVersion, search, today, onClose, onChanged, focusNextRef, drafts } = props;
   const { message } = App.useApp();
   const newOrders = useNewOrders();
   const location = useLocation();
-  const [statusChoice, setStatusDraft] = useState<OrderStatus>(order.status);
-  const [noteDraft, setNoteDraft] = useState(noteOf(order));
+  // Ko'rinish almashib panel qayta chizildi — shu buyurtmaning saqlanmagan qoralamasi qaytadi
+  const [carried] = useState(() => drafts?.take(order.id) ?? null);
+  const [statusChoice, setStatusDraft] = useState<OrderStatus>(carried?.statusChoice ?? order.status);
+  const serverNote = noteOf(order);
+  const [noteDraft, setNoteDraft] = useState(carried?.noteDraft ?? serverNote);
+  /**
+   * Qoralama qaysi server izohidan boshlangan. Boshqa menejer izohni o'zgartirsa (qayta yuklash, to'qnashuv) —
+   * tahrirlanmagan qoralama yangisiga ergashadi; tahrirlangani qoladi va to'qnashuv ko'rsatiladi (C1). Aks holda
+   * keyingi saqlash eski matnni yuborib, boshqa menejer izohini jimgina o'chirardi.
+   */
+  const [noteBase, setNoteBase] = useState(carried?.noteBase ?? serverNote);
+  if (serverNote !== noteBase && (noteDraft.trim() === noteBase || noteDraft.trim() === serverNote)) {
+    setNoteBase(serverNote);
+    setNoteDraft(serverNote);
+  }
   const [noteError, setNoteError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -188,10 +212,19 @@ function OrderView(props: OrderViewProps) {
   const canCancel = allowed.includes('CANCELLED');
   // Tanlangan holatga endi o'tib bo'lmasa (orada boshqa menejer o'zgartirdi) — joriy holat
   const statusDraft = statusChoice === order.status || allowed.includes(statusChoice) ? statusChoice : order.status;
-  const noteDirty = noteDraft.trim() !== noteOf(order);
+  const noteDirty = noteDraft.trim() !== noteBase;
+  /** Menejer izohni tahrirlab turganda boshqa menejer ham uni o'zgartirdi */
+  const noteConflict = serverNote !== noteBase;
+  const takeServerNote = () => {
+    setNoteBase(serverNote);
+    setNoteDraft(serverNote);
+  };
   const statusDirty = statusDraft !== order.status;
   const dirty = noteDirty || statusDirty;
   useUnsavedChangesGuard(dirty);
+  useEffect(() => {
+    drafts?.keep({ id: order.id, noteDraft, noteBase, statusChoice });
+  }, [drafts, order.id, noteDraft, noteBase, statusChoice]);
   useDocumentTitle(mobile ? `Buyurtma #${order.number}` : undefined);
 
   // Telefonda tafsilot alohida ekran — ekran o'quvchi sarlavhadan boshlaydi. Kompyuterda — faqat panel ichidagi
@@ -243,6 +276,7 @@ function OrderView(props: OrderViewProps) {
     details.set(updated);
     setKnownVersion(updated.version);
     setStatusDraft(updated.status);
+    setNoteBase(noteOf(updated));
     setNoteDraft((current) => (current === draftAtSend ? noteOf(updated) : current));
     onChanged(updated);
     if (statusSent) void newOrders.refresh();
@@ -317,6 +351,13 @@ function OrderView(props: OrderViewProps) {
         if (other.length) setNotice({ kind: 'error', title: other.map((field) => field.message).join('. ') });
         return error.fields;
       }
+      // 5xx (502/504 — proksi kutib charchadi): so'rov serverga yetib, bajarilgan bo'lishi mumkin — tekshiriladi.
+      // Aks holda qayta urinish o'zimizning saqlangan o'zgarishimizga «boshqa menejer» to'qnashuvini olardi
+      if (error.status >= 500) {
+        setNotice({ kind: 'error', title: error.message, text: UNKNOWN_RESULT });
+        void recheck(sent, draftAtSend);
+        return null;
+      }
       setNotice({ kind: 'error', title: error.message });
       if (error.status === 404) details.reload();
       return null;
@@ -324,10 +365,7 @@ function OrderView(props: OrderViewProps) {
     setNotice({
       kind: 'error',
       title: errorMessage(error),
-      text:
-        error instanceof NetworkError
-          ? 'Saqlangan-saqlanmagani nomaʼlum — buyurtma qayta yuklandi, holatini tekshiring.'
-          : undefined,
+      text: error instanceof NetworkError ? UNKNOWN_RESULT : undefined,
     });
     void recheck(sent, draftAtSend);
     return null;
@@ -397,11 +435,13 @@ function OrderView(props: OrderViewProps) {
 
   const tapGuard = useTapGuard(true);
 
+  /** Xabar yopildi — menejer yangi ma'lumotni ko'rdi; tahrirlagan izohi endi yangi izoh ustiga yoziladi */
   const dismissConflict = () => {
     setNotice(null);
     setKnownVersion(order.version);
+    setNoteBase(serverNote);
   };
-  const conflict = notice?.kind === 'conflict' || changedByOther || (stale && dirty);
+  const conflict = notice?.kind === 'conflict' || changedByOther || (stale && dirty) || noteConflict;
   const conflictStatus = changedByOther ? order.status : notice?.kind === 'conflict' ? notice.status : undefined;
 
   const conflictView = conflict ? (
@@ -411,9 +451,25 @@ function OrderView(props: OrderViewProps) {
       className="adm-od-notice"
       title="Bu buyurtmani boshqa menejer oʻzgartirdi"
       description={
-        stale && dirty
-          ? 'Sizning oʻzgarishingiz hali saqlanmagan. Yangi maʼlumotni koʻrib, keyin qayta saqlang.'
-          : `Yangi maʼlumot koʻrsatildi${conflictStatus ? ` — holati «${STATUS_LABEL[conflictStatus]}»` : ''}. Tekshirib, kerak boʻlsa qayta saqlang.`
+        stale && dirty ? (
+          'Sizning oʻzgarishingiz hali saqlanmagan. Yangi maʼlumotni koʻrib, keyin qayta saqlang.'
+        ) : (
+          <>
+            {details.error ? 'Yangi maʼlumotni yuklab boʻlmadi' : 'Yangi maʼlumot koʻrsatildi'}
+            {conflictStatus ? ` — holati «${STATUS_LABEL[conflictStatus]}»` : ''}.{' '}
+            {noteConflict ? (
+              <>
+                Ichki izohni ham oʻzgartirgan: «{serverNote || 'boʻsh'}». Sizning matningiz hali saqlanmagan —
+                saqlasangiz, uning oʻrniga yoziladi.
+                <span className="adm-od-notice__actions">
+                  <Button onClick={takeServerNote}>Yangi izohni olish</Button>
+                </span>
+              </>
+            ) : (
+              'Tekshirib, kerak boʻlsa qayta saqlang.'
+            )}
+          </>
+        )
       }
       action={
         stale && dirty ? (
@@ -446,9 +502,21 @@ function OrderView(props: OrderViewProps) {
         onClose={() => setNotice(null)}
       />
     ) : null;
+  // Buyurtma ko'rinib turibdi, lekin qayta yuklash (to'qnashuvdan keyin, «Yangilash») o'tmadi — ekrandagisi eski
+  const reloadErrorView = details.error ? (
+    <Alert
+      type="error"
+      showIcon
+      className="adm-od-notice"
+      title="Buyurtmani yangilab boʻlmadi — ekrandagi maʼlumot eskirgan boʻlishi mumkin"
+      description={errorMessage(details.error)}
+      action={<Button onClick={details.reload}>Qayta urinish</Button>}
+    />
+  ) : null;
   const noticeView =
-    conflictView || messageView ? (
+    conflictView || messageView || reloadErrorView ? (
       <div ref={noticeRef} tabIndex={-1} className="adm-od-notices">
+        {reloadErrorView}
         {messageView}
         {conflictView}
       </div>
@@ -582,8 +650,10 @@ function OrderView(props: OrderViewProps) {
 
   const cancelled =
     order.status === 'CANCELLED' && order.cancelReason ? (
+      // Doimiy ma'lumot, xabar emas: `role="alert"` har ochilganda ekran o'quvchini bo'lmasin
       <Alert
         type="info"
+        role="note"
         className="adm-od-notice"
         title="Bekor qilish sababi"
         description={<span className="adm-od-text">{order.cancelReason}</span>}
@@ -616,8 +686,8 @@ function OrderView(props: OrderViewProps) {
       ) : null}
       {mobile && noteDirty ? (
         <div className="adm-od-note__actions">
-          <Button onClick={() => setNoteDraft(noteOf(order))} disabled={saving}>
-            Bekor qilish
+          <Button onClick={takeServerNote} disabled={saving}>
+            Izohni qaytarish
           </Button>
           <Button type="primary" loading={saving} onClick={saveNote}>
             Izohni saqlash

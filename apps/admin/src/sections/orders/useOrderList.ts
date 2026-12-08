@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isAbortError } from '@/api/client';
 import { fetchOrders, type OrderList, type OrderListItem } from '@/api/orders';
+import { useSession } from '@/auth/session';
 import { useNewOrders } from '@/layout/new-orders';
 import { toApiFilter, type ListState } from './list-query';
 
@@ -84,8 +85,21 @@ export function useOrderList(state: ListState): OrderListResult {
     setTick((previous) => ({ n: previous.n + 1, silent }));
   }, []);
 
-  // Avtomatik yangilanish: oyna ko'rinib turganda har 30 s va oyna qaytganda
+  // Avtomatik yangilanish: oyna ko'rinib turganda har 30 s va oyna qaytganda. Sessiya yo'qolsa to'xtaydi (menyu soni
+  // kabi): aks holda har 401 «Sessiya tugadi» oynasini qayta ochib, saqlanmagan matnni nusxalashga xalaqit beradi.
+  // Qayta kirilgach — bir marta darhol yangilanadi.
+  const { state: session } = useSession();
+  const active = session.status === 'authenticated' && !session.lost;
+  const paused = useRef(false);
   useEffect(() => {
+    if (!active) {
+      paused.current = true;
+      return;
+    }
+    if (paused.current) {
+      paused.current = false;
+      reload(true);
+    }
     const onTick = () => {
       if (document.visibilityState === 'visible') reload(true);
     };
@@ -102,7 +116,7 @@ export function useOrderList(state: ListState): OrderListResult {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onVisible);
     };
-  }, [reload]);
+  }, [active, reload]);
 
   // Menyudagi «Yangi» soni o'zgardi (yangi buyurtma keldi yoki boshqa menejer tasdiqladi) — ro'yxat ham
   const { count } = useNewOrders();

@@ -6,6 +6,7 @@ import { fetchDashboard } from '@/api/dashboard';
 import {
   DIRECT_UTM,
   exportOrders,
+  fetchOrders,
   ORDER_SOURCES,
   type OrderFilter,
   type OrderSource,
@@ -33,15 +34,15 @@ interface SearchBoxProps {
   value: string;
   onSearch(value: string): void;
   mobile: boolean;
-  /** Qidiruv tugmasi bosilib maydon ochildi — darhol yozish mumkin bo'lsin */
-  focusOnMount?: boolean;
+  /** Telefondagi qidiruv tugmasi bosildi (har bosishda +1) — maydonga fokus, darhol yozish mumkin bo'lsin */
+  focusSignal?: number;
 }
 
 /**
  * Raqam, ism yoki telefon (oxirgi raqamlari ham — «4567») bo'yicha qidiruv: yozish to'xtagach 350 ms da,
  * Enter bilan darhol. Natija kelguncha eski ro'yxat joyida qoladi.
  */
-export function SearchBox({ value, onSearch, mobile, focusOnMount }: SearchBoxProps) {
+export function SearchBox({ value, onSearch, mobile, focusSignal = 0 }: SearchBoxProps) {
   const [text, setText] = useState(value);
   const sent = useRef(value);
   const input = useRef<InputRef>(null);
@@ -60,10 +61,9 @@ export function SearchBox({ value, onSearch, mobile, focusOnMount }: SearchBoxPr
     onSearch(trimmed);
   };
 
-  const focusLater = useEffectEvent(() => {
-    if (focusOnMount) input.current?.focus();
-  });
-  useEffect(() => focusLater(), []);
+  useEffect(() => {
+    if (focusSignal) input.current?.focus();
+  }, [focusSignal]);
 
   const submitLater = useEffectEvent((next: string) => submit(next));
   useEffect(() => {
@@ -418,6 +418,8 @@ interface ExportButtonProps {
   filter: OrderFilter;
   /** Ro'yxatdagi son va summa (shu filtr bilan) — fayldagi bilan bir xil (TC7) */
   summary: { total: number; totalSum: number } | undefined;
+  /** Eksport paytidagi son/summa ro'yxatdagidan farq qildi (oxirgi yangilanishdan beri buyurtma keldi) — ro'yxat yangilansin */
+  onStale?(): void;
   compact?: boolean;
 }
 
@@ -425,7 +427,7 @@ interface ExportButtonProps {
  * «Excelʼga eksport» — ekrandagi filtr bilan (sahifasiz: hamma mos buyurtmalar). Fayldagi qatorlar soni va «Jami»
  * ustuni yig'indisi ro'yxat tepasidagi son va summa bilan bir xil — API ikkalasini bitta filtr bilan hisoblaydi.
  */
-export function ExportButton({ filter, summary, compact }: ExportButtonProps) {
+export function ExportButton({ filter, summary, onStale, compact }: ExportButtonProps) {
   const { message } = App.useApp();
   const [busy, setBusy] = useState(false);
   const onClick = async () => {
@@ -434,9 +436,14 @@ export function ExportButton({ filter, summary, compact }: ExportButtonProps) {
     try {
       const file = await exportOrders(filter);
       saveFile(file, exportFileName());
+      // Ro'yxat 30 s gacha eski bo'lishi mumkin — son va summa eksportdan keyin darhol, xuddi shu filtr bilan so'raladi
+      // (fayl sarlavhasidagi `X-Total-Count` brauzerga ochilmagan). Farq qilsa — ro'yxat ham yangilanadi
+      const fresh = await fetchOrders({ ...filter, page: 1, pageSize: 1 }).catch(() => null);
+      const numbers = fresh ?? summary;
+      if (fresh && summary && (fresh.total !== summary.total || fresh.totalSum !== summary.totalSum)) onStale?.();
       void message.success(
-        summary
-          ? `Excel fayl tayyor: ${ordersCount(summary.total)}, jami ${formatMoney(summary.totalSum)}`
+        numbers
+          ? `Excel fayl tayyor: ${ordersCount(numbers.total)}, jami ${formatMoney(numbers.totalSum)}`
           : 'Excel fayl tayyor',
       );
     } catch (error) {

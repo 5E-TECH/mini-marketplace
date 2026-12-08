@@ -20,7 +20,7 @@ import {
   toSearchParams,
   type ListState,
 } from './list-query';
-import { OrderPanel } from './OrderPanel';
+import { OrderPanel, type PanelDraft } from './OrderPanel';
 import { OrdersList } from './OrdersList';
 import { useOrderList, type ListData } from './useOrderList';
 import { useToday } from './useToday';
@@ -93,6 +93,7 @@ function arrivedIds(previous: ListData, next: ListData): number[] {
     .map((item) => item.id);
 }
 
+const PENDING_EMPTY = <span aria-hidden="true" />;
 const NO_ARRIVALS = { ids: new Set<number>(), text: '' };
 
 /**
@@ -104,6 +105,8 @@ const NO_ARRIVALS = { ids: new Set<number>(), text: '' };
 export default function OrdersPage() {
   const [params, setParams] = useSearchParams();
   const state = useMemo(() => parseListState(params), [params]);
+  // Telefon: qidiruv maydoni ochiqligi — tafsilotdan qaytganda ham saqlanadi (sarlavha qayta chiziladi, ro'yxat surilmasin)
+  const [mobileSearch, setMobileSearch] = useState(() => Boolean(state.q));
   const { id: idParam } = useParams();
   const orderId = parseOrderId(idParam);
   const mobile = useIsMobile();
@@ -166,13 +169,25 @@ export default function OrdersPage() {
   }, [arrived]);
 
   // --- tafsilot ochish / yopish ------------------------------------------------------
-  /** Oxirgi ochilgan buyurtma: yopilganda fokus uning qatoriga (kartasiga) qaytadi */
-  const lastOpened = useRef<number | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  /** Ochiq buyurtmaning qoralamasi — 900 px chegarasidan o'tilganda (planshet burildi) panel qayta chiziladi */
+  const draftRef = useRef<PanelDraft | null>(null);
+  useEffect(() => {
+    // Boshqa buyurtmaga o'tildi yoki panel yopildi — eski qoralama tiklanmaydi
+    if (draftRef.current && draftRef.current.id !== orderId) draftRef.current = null;
+  }, [orderId]);
+  const drafts = useMemo(
+    () => ({
+      take: (id: number) => (draftRef.current?.id === id ? draftRef.current : null),
+      keep: (draft: PanelDraft) => {
+        draftRef.current = draft;
+      },
+    }),
+    [],
+  );
 
   const open = (id: number) => {
     if (id === orderId) return;
-    lastOpened.current = id;
     // Kompyuterda: panel almashsa tarix to'lmasin; sahifa joyida qoladi
     navigate(orderPath(id, search), {
       replace: !mobile && orderId !== null,
@@ -182,20 +197,19 @@ export default function OrdersPage() {
   };
 
   const close = () => {
-    if (orderId) lastOpened.current = orderId;
     // Telefonda ro'yxatdan ochilgan bo'lsa — tarixda orqaga: ro'yxat o'sha joyida (ScrollRestoration)
     if (mobile && fromList) navigate(-1);
     else navigate(listPath(search), { replace: mobile, preventScrollReset: !mobile });
   };
 
-  // Panel yopildi — fokus ochgan qatorga (kartaga), u ro'yxatda bo'lmasa — ro'yxatga
+  // Panel yopildi («×», «Orqaga» yoki tizimning orqaga ishorasi) — fokus aynan ochiq bo'lgan buyurtmaning qatoriga
+  // (kartasiga), u ro'yxatda bo'lmasa — ro'yxatga
   const previousOrder = useRef(orderId);
   useLayoutEffect(() => {
     const was = previousOrder.current;
     previousOrder.current = orderId;
     if (was === null || orderId !== null) return;
-    const id = lastOpened.current ?? was;
-    const target = document.querySelector<HTMLElement>(`[data-order-link="${id}"]`) ?? document.getElementById(listId);
+    const target = document.querySelector<HTMLElement>(`[data-order-link="${was}"]`) ?? document.getElementById(listId);
     target?.focus({ preventScroll: true });
   }, [orderId, listId]);
 
@@ -303,8 +317,9 @@ export default function OrdersPage() {
             const top = document.getElementById(listId);
             if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView?.({ block: 'start' });
           }}
-          // Birinchi yuklanish (yoki yangi filtr) tugamaguncha «Hech narsa topilmadi» chiqmasin
-          empty={list.loading && !fresh ? null : empty}
+          // Birinchi yuklanish (yoki yangi filtr) tugamaguncha «Hech narsa topilmadi» chiqmasin. `null` emas: telefon
+          // kartalari `null` da antd'ning umumiy «Maʼlumot yoʻq» rasmini chiqaradi
+          empty={list.loading && !fresh ? PENDING_EMPTY : empty}
         />
       </div>
     );
@@ -344,6 +359,7 @@ export default function OrdersPage() {
             today={today}
             onClose={close}
             onChanged={onChanged}
+            drafts={drafts}
           />
         ) : null}
         {/* Tafsilot ochiq — ro'yxat yashirin, lekin joyida (orqaga qaytganda o'sha joy) */}
@@ -353,6 +369,8 @@ export default function OrdersPage() {
               state={state}
               today={today}
               filtersSummary={summary}
+              searchOpen={mobileSearch}
+              onSearchOpen={setMobileSearch}
               onUpdate={update}
               onReset={resetFilters}
             />
@@ -374,7 +392,7 @@ export default function OrdersPage() {
         actions={
           <>
             <SearchBox value={state.q} onSearch={(q) => update({ q }, { replace: true })} mobile={false} />
-            <ExportButton filter={toApiFilter(state)} summary={summary} />
+            <ExportButton filter={toApiFilter(state)} summary={summary} onStale={() => reload(true)} />
           </>
         }
       />
@@ -404,6 +422,7 @@ export default function OrdersPage() {
               today={today}
               onClose={close}
               onChanged={onChanged}
+              drafts={drafts}
             />
           ) : (
             <aside className="adm-od-panel adm-od-panel--placeholder" aria-label="Buyurtma tafsilotlari">
@@ -423,13 +442,17 @@ interface MobileListHeaderProps {
   state: ListState;
   today: string;
   filtersSummary: { total: number; totalSum: number } | undefined;
+  searchOpen: boolean;
+  onSearchOpen(open: boolean): void;
   onUpdate(patch: Partial<ListState>, options?: UpdateOptions): void;
   onReset(): void;
 }
 
 /** Telefon: sarlavha, qidiruv tugmasi (bosilsa maydon ochiladi), filtr varag'i (maket: AdminMobile) */
-function MobileListHeader({ state, today, filtersSummary, onUpdate, onReset }: MobileListHeaderProps) {
-  const [searchOpen, setSearchOpen] = useState(Boolean(state.q));
+function MobileListHeader(props: MobileListHeaderProps) {
+  const { state, today, filtersSummary, searchOpen, onSearchOpen, onUpdate, onReset } = props;
+  /** Tugma bosilganda maydonga fokus (tafsilotdan qaytib qayta chizilganda — yo'q: fokus kartaga qaytadi) */
+  const [focusSignal, setFocusSignal] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const extra = extraFilterCount(state);
   const showSearch = searchOpen || Boolean(state.q);
@@ -443,7 +466,15 @@ function MobileListHeader({ state, today, filtersSummary, onUpdate, onReset }: M
               className="adm-od-icon-btn"
               aria-label="Buyurtma qidirish"
               aria-expanded={showSearch}
-              onClick={() => setSearchOpen((value) => !value)}
+              onClick={() => {
+                // Qidiruv faol bo'lsa maydon yopilmaydi (filtr ko'rinmay qolmasin) — fokus unga
+                if (showSearch && !state.q) {
+                  onSearchOpen(false);
+                  return;
+                }
+                onSearchOpen(true);
+                setFocusSignal((value) => value + 1);
+              }}
               icon={<SearchIcon size={18} />}
             />
             <Button
@@ -463,7 +494,7 @@ function MobileListHeader({ state, today, filtersSummary, onUpdate, onReset }: M
           value={state.q}
           onSearch={(q) => onUpdate({ q }, { replace: true })}
           mobile
-          focusOnMount={searchOpen && !state.q}
+          focusSignal={focusSignal}
         />
       ) : null}
       {filtersSummary && (extra || state.q) ? (

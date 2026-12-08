@@ -487,6 +487,12 @@
   scroll-margin-block: 72px 16px;
 }
 
+/* To'qnashuv xabaridagi «Yangi izohni olish» — matn ostida (o'ngdagi joy faqat yopish uchun) */
+.adm-od-notice__actions {
+  display: flex;
+  margin-top: 8px;
+}
+
 .adm-od-notices:focus {
   outline: none;
 }
@@ -1286,6 +1292,16 @@
 
   .adm-od-number {
     min-height: 44px;
+  }
+
+  /* Sensorli planshet (kompyuter ko'rinishi): mavzudagi 44 px balandlik — 40–42 px qattiq qiymatlar ustidan */
+  .adm-od-tab,
+  .adm-od .adm-page-actions .adm-od-search,
+  .adm-od .adm-page-actions > .ant-btn,
+  .adm-od-filters .adm-od-filter,
+  .adm-od-statusform .ant-select,
+  .adm-od-statusform .ant-btn {
+    height: 44px;
   }
 
   /* Segment tugmasi ko'rinishda 40 px, bosiladigan joyi 44 px (konteynerning 4 px chetidan) */
