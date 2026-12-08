@@ -4,12 +4,28 @@ import { ApiError } from '@/lib/api/client';
 export const PROBE_MISS_TTL_MS = 60_000;
 /** Eng ko'p eslab qolinadigan manzil: bot minglab yo'q manzilni aylansa ham xotira o'smaydi */
 const MAX_MISSES = 2_000;
+/**
+ * Kalitning eng uzun bo'yi: chaqiruvchilar faqat to'g'ri slug'ni (200 belgigacha) tekshiradi, bu — ehtiyot chorasi.
+ * Uzunroq kalit eslab qolinmaydi, xotira 2 000 × 256 belgidan oshmaydi.
+ */
+const MAX_KEY_LENGTH = 256;
 
 /** kalit → qachongacha «yo'q» (ms) */
 const misses = new Map<string, number>();
 
 function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 404 || error.status === 400);
+}
+
+function rememberMiss(key: string) {
+  if (key.length > MAX_KEY_LENGTH) return;
+  // Muddati bir xil — Map tartibida birinchisi eng eskisi
+  misses.delete(key);
+  if (misses.size >= MAX_MISSES) {
+    const oldest = misses.keys().next().value;
+    if (oldest !== undefined) misses.delete(oldest);
+  }
+  misses.set(key, Date.now() + PROBE_MISS_TTL_MS);
 }
 
 /**
@@ -33,13 +49,7 @@ export async function unlessMissing<T>(key: string, load: () => Promise<T>): Pro
     return await load();
   } catch (error) {
     if (!isNotFound(error)) throw error;
-    // Muddati bir xil — Map tartibida birinchisi eng eskisi
-    misses.delete(key);
-    if (misses.size >= MAX_MISSES) {
-      const oldest = misses.keys().next().value;
-      if (oldest !== undefined) misses.delete(oldest);
-    }
-    misses.set(key, Date.now() + PROBE_MISS_TTL_MS);
+    rememberMiss(key);
     return null;
   }
 }

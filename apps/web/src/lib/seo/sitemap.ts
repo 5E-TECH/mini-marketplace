@@ -26,8 +26,11 @@ export interface SitemapEntry {
 }
 
 /**
- * Bitta sahifaning sitemap yozuvlari: sahifa bor har til uchun bittadan (faqat kanonik manzillar). Ikkala tilda
- * bo'lsa — har yozuvda hreflang to'plami (sahifadagi `<link rel="alternate">` bilan bir xil).
+ * Bitta sahifaning sitemap yozuvlari: berilgan har til uchun bittadan (faqat kanonik manzillar). Ikkala tilda
+ * bo'lsa — har yozuvda hreflang to'plami. Statik sahifada va nomi ikki tilda farqli mahsulotda u sahifadagi
+ * `<link rel="alternate">` bilan bir xil. Nomi bir xil mahsulot sitemap'da faqat `uz` bilan beriladi (ro'yxatda
+ * tavsif yo'q), sahifa esa tavsifi ruscha bo'lsa ikkala tilda — `/ru/…` sitemap'da yo'q, lekin `/uz/…` hreflang'i
+ * orqali topiladi (`productSitemapEntries`).
  *
  * @param path til prefiksisiz yo'l
  */

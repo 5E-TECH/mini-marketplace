@@ -15,7 +15,9 @@ import robots from '@/app/robots';
 import { GET as sitemapIndex } from '@/app/sitemap.xml/route';
 import { GET as sitemapFile } from '@/app/sitemap/[file]/route';
 import type { Locale } from '@/i18n/config';
-import { clearProbeMisses, PROBE_MISS_TTL_MS } from '@/lib/seo/probe-misses';
+import { ApiError } from '@/lib/api/client';
+import { clearProbeMisses, PROBE_MISS_TTL_MS, unlessMissing } from '@/lib/seo/probe-misses';
+import { isProductSlug } from '@/lib/seo/product';
 import { clearSitemapCache } from '@/lib/seo/sitemap-data';
 import type { CategoryPage, MenuCategory, ProductCardData, ProductDetail, SitePage } from '@/lib/api/types';
 
@@ -558,6 +560,53 @@ describe('yo‘q sahifada til tekshiruvi arzon', () => {
     };
     expect(await visit()).toEqual([1, 1]);
     expect(await visit()).toEqual([1, 0]);
+  });
+
+  it('API qabul qilmaydigan slug (katta harf, kirill, 200 dan uzun) — tekshiruv so‘rovi yo‘q, faqat asosiy', async () => {
+    expect(isProductSlug('kuzgi-kurtka-qora')).toBe(true);
+    expect(isProductSlug('a'.repeat(200))).toBe(true);
+    const bad = ['Kuzgi-Kurtka-Qora', 'куртка', 'a'.repeat(201), 'a%2Fb', `x-${'%41'.repeat(5000)}`];
+    for (const slug of bad) {
+      expect(isProductSlug(slug), slug.slice(0, 20)).toBe(false);
+      fetchMock.mockClear();
+      await productMetadata(params({ locale: 'uz', slug }));
+      await orderMetadata(params({ locale: 'uz', slug })).catch(() => undefined);
+      const paths = fetchMock.mock.calls.map(([input]) => new URL(String(input)).pathname);
+      // Mahsulot sahifasining o'z so'rovi (`no-store`) va buyurtma sahifasi — boshqa mahsulot so'rovi yo'q
+      expect(
+        paths.filter((path) => path.startsWith('/catalog/products/')),
+        slug.slice(0, 20),
+      ).toHaveLength(1);
+    }
+  });
+
+  it('xotira: faqat 404/400, kalit 256 belgidan uzun bo‘lsa eslab qolinmaydi', async () => {
+    const load = vi.fn(async () => {
+      throw new ApiError({ statusCode: 404, code: 'NOT_FOUND', message: 'x' });
+    });
+    for (const key of ['uz:/catalog/products/yoq', `uz:/catalog/products/${'a'.repeat(300)}`]) {
+      load.mockClear();
+      expect(await unlessMissing(key, load)).toBeNull();
+      expect(await unlessMissing(key, load)).toBeNull();
+      expect(load, key.slice(0, 30)).toHaveBeenCalledTimes(key.length > 256 ? 2 : 1);
+    }
+  });
+
+  it('ruscha statik sahifa endi nashr qilindi (1 daqiqa ichida) — head body bilan bir javobdan', async () => {
+    // Qoralama: /ru va /uz — 404
+    await staticPageMetadata(params({ locale: 'ru', slug: 'yangi-sahifa' }));
+    await staticPageMetadata(params({ locale: 'uz', slug: 'yangi-sahifa' }));
+    // Nashr qilindi, ruscha matnsiz (fallback)
+    api.pages['yangi-sahifa'] = {
+      uz: { ...sitePage('yangi-sahifa', 'Yangi sahifa'), locale: 'uz' },
+      ru: sitePage('yangi-sahifa', 'Yangi sahifa', true),
+    };
+    const meta = await staticPageMetadata(params({ locale: 'ru', slug: 'yangi-sahifa' }));
+    // Body o'zbekcha matn (fallback) — head ham: kanonik /uz, hreflang ru yo'q (C3)
+    expect(meta.alternates).toEqual({
+      canonical: '/uz/page/yangi-sahifa',
+      languages: { uz: '/uz/page/yangi-sahifa', 'x-default': '/uz/page/yangi-sahifa' },
+    });
   });
 
   it('bor sahifa va API xatosi eslab qolinmaydi — tekshiruv har safar (Next keshi ishlaydi)', async () => {

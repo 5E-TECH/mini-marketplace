@@ -10,6 +10,18 @@ import { unlessMissing } from './probe-misses';
 
 /** Matnlar keshda turadigan vaqt, s: tarjima kamdan-kam o'zgaradi */
 const TEXT_PROBE_REVALIDATE = 300;
+/** API dagi `SLUG_PATTERN` — mahsulot slug'i shu bilan yaratiladi, 200 belgigacha */
+const PRODUCT_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const PRODUCT_SLUG_MAX = 200;
+
+/**
+ * Tekshiruvga arziydigan slug. Boshqasi (katta harf, kirill, `%`, juda uzun) bazada yo'q: mahsulot topilmaydi yoki
+ * API kichik harfga o'tkazib topsa, sahifa kichik harfli manzilga 308 beradi — tillar kerak emas. Bot o'ylab topgan
+ * manzil API ga ortiqcha so'rov ham, xotiraga uzun kalit ham bo'lmaydi.
+ */
+export function isProductSlug(slug: string): boolean {
+  return slug.length <= PRODUCT_SLUG_MAX && PRODUCT_SLUG.test(slug);
+}
 
 /**
  * Mahsulot matnlari shu tilda (nom, qisqa tavsif, tavsif — tarjima bormi, hreflang uchun). Next ma'lumot keshi
@@ -40,9 +52,10 @@ async function probeTexts(locale: Locale, slug: string): Promise<ProductTexts | 
  * Bitta so'rov ichida metadata va sahifa bitta natijani oladi (React `cache`, argumentlar — oddiy qiymatlar).
  * Ikkala til matni bir keshdan, birga olinadi va birga yangilanadi: sahifaning yangi matni keshdagi eski matn bilan
  * solishtirilsa, admin matnni o'zgartirgach 5 daqiqagacha tarjimasiz mahsulot «tarjimali» bo'lib qolardi.
- * Matn olinmasa (API xatosi, yo'q slug) — ikkala til (avvalgi holat), noto'g'ri kanonik berilmaydi.
+ * Matn olinmasa (API xatosi, yo'q yoki noto'g'ri slug) — ikkala til (avvalgi holat), noto'g'ri kanonik berilmaydi.
  */
 const languagesFor = cache(async (locale: Locale, slug: string): Promise<Locale[]> => {
+  if (!isProductSlug(slug)) return intersectLanguages([...LOCALES], await siteLanguages(locale));
   const [site, uz, ru] = await Promise.all([siteLanguages(locale), probeTexts('uz', slug), probeTexts('ru', slug)]);
   return intersectLanguages(uz && ru ? productLanguages({ uz, ru }) : [...LOCALES], site);
 });
@@ -50,7 +63,8 @@ const languagesFor = cache(async (locale: Locale, slug: string): Promise<Locale[
 /**
  * Mahsulot sahifasi qaysi tillarda bor: ruscha matn kiritilmagan bo'lsa (nom, qisqa tavsif va tavsif o'zbekchasi
  * bilan bir xil) — faqat `uz` (`/ru/…` → kanonik `/uz/…`), admin rus tilini o'chirgan bo'lsa ham faqat `uz`.
- * Sitemap ham shu qoida bilan (`productLanguages`).
+ * Sitemap bu qoidani emas, faqat nomni solishtiradi (ro'yxatda tavsif yo'q): nomi bir xil, tavsifi ruscha mahsulot
+ * sahifada ikkala tilda, sitemap'da faqat `/uz/…` bilan (`productSitemapEntries`).
  *
  * Faqat so'ralgan slug kerak — sahifa uni mahsulot so'rovi bilan bir vaqtda boshlaydi (API javobini kutmaydi).
  * Eski slug: API yangisiga yo'naltiradi, matnlar o'sha mahsulotniki (sahifa baribir yangi manzilga 308 beradi).

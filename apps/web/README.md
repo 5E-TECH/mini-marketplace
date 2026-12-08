@@ -472,7 +472,8 @@ languages, robots, canonicalPath, og })` orqali: sarlavha, tavsif, kanonik, href
   joyda faqat `uz`. Til tekshiruvi faqat slug'ga bog'liq — sahifaning asosiy so'rovi bilan bir vaqtda boshlanadi
   (topilgan matn Next keshida 5 daqiqa). Yo'q manzil (404/400: yo'q mahsulot yoki sahifa, sotuvdan olingan mahsulotning
   buyurtma sahifasi) 1 daqiqa eslab qolinadi (`lib/seo/probe-misses.ts`) — Next keshi 404 ni saqlamaydi, busiz bunday
-  manzilga har bot tashrifi API ga 1 o'rniga 3 so'rov bo'lardi.
+  manzilga har bot tashrifi API ga 1 o'rniga 3 so'rov bo'lardi. API qabul qilmaydigan slug (katta harf, kirill, 200
+  belgidan uzun) umuman tekshirilmaydi. Ruscha statik sahifa tillarni o'z javobidan oladi (eslab qolinmaydi).
 - **Kanonik qoidalari:** filtr/saralash/sahifa raqamli katalog → asosiy kategoriya; qidiruv → `noindex, follow`;
   buyurtma sahifasi (`/order/<slug>`) → kanonik mahsulot sahifasiga, `og:url` — buyurtma sahifasining o'zi.
 - **schema.org Product (`productJsonLd`, `components/seo/JsonLd.tsx`):** mahsulot va buyurtma sahifasida — nom, rasm, sku,

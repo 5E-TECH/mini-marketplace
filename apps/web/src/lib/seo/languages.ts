@@ -49,7 +49,10 @@ export interface ProductTexts {
 
 const plain = (text: string | null | undefined) => (text ?? '').trim();
 
-/** Ikki tildagi nom bir xilmi (bo'shliqlarsiz) — sitemap shu bilan kimni batafsil tekshirishni tanlaydi */
+/**
+ * Ikki tildagi nom bir xilmi (bo'shliqlarsiz). Sitemap faqat shu bilan ishlaydi (ro'yxatda tavsif yo'q): nomi bir xil
+ * mahsulot sitemap'da faqat `uz` — sahifa (`productLanguages`) uni tavsifi ruscha bo'lsa ikkala tilda beradi.
+ */
 export function sameProductName(uz: string, ru: string): boolean {
   return plain(uz) === plain(ru);
 }
@@ -61,7 +64,10 @@ export function sameProductName(uz: string, ru: string): boolean {
  * (faqat `uz`). Brend yoki model nomi ikki tilda bir xil, lekin tavsifi ruscha mahsulot — ikkala tilda.
  * Ruscha matn bilinmasa (`null`) — ikkala til (noto'g'ri kanonik berilmaydi).
  *
- * Bir xil qoida sahifada ham, sitemap'da ham ishlatiladi — sitemap'dagi har havola o'zining kanonik manzili bo'ladi.
+ * Sahifada (mahsulot va buyurtma sahifasining kanonik, hreflang, schema.org manzili). Sitemap mahsulot boshiga to'liq
+ * so'rov yubormaslik uchun faqat nomni solishtiradi (`sameProductName`): nomi bir xil, tavsifi ruscha mahsulotning
+ * `/ru/…` sahifasi sitemap'da yo'q, lekin u o'z kanonigi bilan va `/uz/…` dagi hreflang orqali topiladi. Sitemap'dagi
+ * har havola baribir o'z kanonik manzili (faqat `uz` deb topilgani — `/uz/…`).
  */
 export function productLanguages(texts: { uz: ProductTexts; ru: ProductTexts | null | undefined }): Locale[] {
   const { uz, ru } = texts;
