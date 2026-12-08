@@ -349,8 +349,9 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   `X-Forwarded-For` bilan uzatiladi (`lib/api/client-ip.ts`, savatning rahmat sahifasi ham shundan): API buyurtma sahifasini daqiqasiga 120, rahmat sahifasini 60 ta
   bilan IP bo'yicha cheklaydi — IP uzatilmasa reklama tushganda hamma mijoz bitta IP bo'lib 429 oladi. Sayt oldidagi
   proksi `X-Forwarded-For` ni qo'yishi kerak (oxirgi qiymat olinadi).
-- **Manzil:** eski slug → 308 yangisiga, utm va fbclid saqlanadi. Hech qachon bo'lmagan slug — 404; tugagan yoki sotuvdan
-  olingan mahsulot 404 emas: «Tugagan», «Telegramda so'rash», qo'ng'iroq va boshqa mahsulotlar (`OrderSoldOut`).
+- **Manzil:** eski slug → 308 yangisiga, utm va fbclid saqlanadi. Hech qachon bo'lmagan slug — 404 («Bu sahifa
+  topilmadi — Nafis», `noindex`, kanoniksiz; `generateMetadata` ham `notFound()` — gidratsiyadan keyin ham); tugagan yoki sotuvdan olingan mahsulot 404 emas: «Tugagan», «Telegramda so'rash»,
+  qo'ng'iroq va boshqa mahsulotlar (`OrderSoldOut`).
   Kanonik — mahsulot sahifasi, `og:url` — buyurtma sahifasi; og:title — «nom — narx», og:description boshida narx
   (chegirmada — eski narx bilan). Sotuvdan olingani va rahmat sahifasi — `noindex`, kanoniksiz (bosh sahifaniki meros
   qolmaydi).
@@ -362,7 +363,7 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   tugab, yangi narxga rozi bo'lib qayta yuborilsa ham API kalit bo'yicha o'sha buyurtmani qaytaradi. Gidratsiyagacha
   tugma yubormaydi (brauzerning GET yuborishi utm/fbclid ni o'chirardi), lekin shu paytda yozilgan yoki avtomatik
   to'ldirilgan ism, telefon va manzil gidratsiya commit'ida DOM dan olinadi (React 19 ularni qayta o'ynatmaydi —
-  aks holda bo'sh holat ustidan yozilardi). Ism maydonida «Keyingi» — telefonga o'tadi. Javoblar: 400 — maydon ostida; 409 `DUPLICATE_ORDER` — «Yana bittasini berasizmi?» → `confirmDuplicate`;
+  aks holda bo'sh holat ustidan yozilardi). Ism maydonida «Keyingi» — telefonga o'tadi. Javoblar: 400 — maydon ostida; 409 `DUPLICATE_ORDER` — «Yana bitta buyurtma berasizmi?» → `confirmDuplicate`;
   409 `PRICE_CHANGED` — yangi narx va jami, tasdiqlansa yangi narx bilan; 409 `CART_PROBLEMS` — miqdor qoldiqqa
   tushiriladi yoki «tugadi»; 429 — necha soniyadan keyin; tarmoq — «Qayta urinish», ma'lumot qoladi. Aksiya sahifa
   ochiqligida tugasa (`RefreshOnExpiry`) narx yangilanadi va yuborishda tasdiq so'raladi. Formadagi narx (jami va
@@ -381,8 +382,35 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   bilan fokuslangan element panel ostida qolmaydi (WCAG 2.4.11). Klaviatura ochilganda faol maydon ham, yuborish
   tugmasi ham ko'rinsin (`useKeepSubmitVisible`, `visualViewport`): sig'sa sahifa suriladi, sig'masa (iPhone SE da
   ~340 px) ko'rinadigan qism pastida ixcham «Buyurtma berish» chiqadi — asl tugmani bosadi, fokus maydonda qoladi,
-  maydon va xato matni undan yuqorida. Faqat klaviatura ochiq paytda; u ko'ringanda pastki panel yashirinadi. Desktopda forma o'ng ustunda yopishib turadi (`StickyAside`): ustun
+  maydon va xato matni undan yuqorida. Faqat klaviatura ochiq paytda (har kenglik uchun to'liq balandlik eslab
+  qolinadi — klaviatura ochiq holda burilsa ham); u ko'ringanda pastki panel yashirinadi.
+  Xato yoki savol kelganda fokus faqat yuborilgan joy hali fokusda va qiymati o'zgarmagan bo'lsa ko'chiriladi — so'rov
+  ketayotganda yozilayotgan maydondan fokus tortib olinmaydi (belgilar tugmaga ketib, yarim ma'lumot bilan qayta
+  yuborilmasin). Istisno — 400 maydon xatosi: fokus birinchi xato maydonga o'tadi (xato o'sha yerda ko'rsatiladi):
+  - yuborish xatosi — fokus xabardagi «Qayta urinish» ga (klaviatura yopiladi, xabar ko'rinadi); asl tugma bosilgan
+    bo'lsa fokus tugmada qoladi;
+  - savol: takroriy buyurtma («Ha, yana buyurtma berish» / «Yoʻq») yoki yangi narx («Yangi narx bilan…» /
+    «Bekor qilish») — fokus savolning o'ziga (`alertdialog`). APG/ARIA fokusni dialog ichidagi elementga berishni
+    tavsiya qiladi; konteynerga ataylab beriladi — tasdiqlash tugmasidagi fokusni tasodifiy Enter yoki bo'shliq
+    tasdiqlab yuborardi. Ekran o'quvchi nom va tavsifni (sarlavha va matn) o'qiydi;
+  - «Qayta urinish», «Ha, yana buyurtma berish» yoki «Yangi narx bilan…» bosilsa fokus asosiy tugmaga
+    («Yuborilmoqda…»), yana xato bo'lsa — yangi «Qayta urinish» ga; «Yoʻq» / «Bekor qilish» dan keyin — asosiy tugmaga
+    («Buyurtma berish»). `<body>` ga tushmaydi.
+
+  Cheklovlar:
+  - split-screen/ko'p oynada (oyna avval ko'rilgan kenglikda pasaytirilsa) ixcham tugma klaviaturasiz ham chiqishi mumkin;
+  - klaviatura `innerHeight` ni ham qisqartiradigan brauzerlarda (resizes-content WebView) kenglik birinchi marta
+    klaviatura ochiq holda ko'rilsa (masalan, klaviatura bilan burilganda) — o'sha kenglikda klaviatura bir marta
+    yopilguncha ixcham tugma chiqmaydi;
+  - xato yoki savol kelganda fokus yuborilgan maydonda bo'lmasa yoki qiymati o'zgargan bo'lsa (Enter yoki ixcham tugma
+    bilan yuborilgan, boshqa maydonga o'tilgan yoki o'sha maydonda yozish davom etgan), kichik telefonda xabar yoki
+    savol klaviatura va ixcham panel ostida qoladi. Buni ixcham tugma ko'rsatadi: xatodan keyin «Qayta urinish»,
+    savol ochiq bo'lsa «Savolni koʻrish» (qayta yubormaydi, fokus savolga — klaviatura yopiladi). Klaviatura yopilgach
+    xabar ko'rinadi.
+
+  Desktopda forma o'ng ustunda yopishib turadi (`StickyAside`): ustun
   ekrandan baland bo'lsa `top` manfiy — tugma doim ko'rinadi.
+
 - **Rahmat sahifasi:** `/uz/order/<slug>/success?t=<publicToken>` — `GET /orders/thank-you/:token` so'rovda bir marta
   (API birinchi ochilishni belgilaydi). Pixel `Purchase` faqat `purchase.alreadySent === false` bo'lsa, server Conversions
   API bilan bir xil `eventID` da; `trackPurchase` belgisi Orqaga/Oldinga takrorini to'xtatadi; Pixel kech yuklansa

@@ -20,9 +20,13 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
-  // API xatosi — sahifaning o'zi xato sahifasini ko'rsatadi
-  const data = await getOrderPage(locale, slug).catch(() => null);
-  if (!data) return {};
+  // API xatosi — sahifaning o'zi xato sahifasini ko'rsatadi (404 emas)
+  const data = await getOrderPage(locale, slug).catch(() => undefined);
+  if (data === undefined) return {};
+  // Bunday mahsulot yo'q — metadata'ning o'zi ham 404: Next `[locale]/not-found` metadata'sini («Bu sahifa
+  // topilmadi — Nafis», kanoniksiz) RSC payload'ga ham qo'yadi. `{}` qaytarilsa gidratsiyadan keyin head bosh
+  // sahifaniki bo'lib qolardi (sarlavha, kanonik, hreflang) — faqat SSR HTML to'g'ri bo'lardi.
+  if (data === null) notFound();
   const t = getT(locale);
   const siteName = t('meta.siteName');
   const ogLocale = locale === 'ru' ? 'ru_RU' : 'uz_UZ';

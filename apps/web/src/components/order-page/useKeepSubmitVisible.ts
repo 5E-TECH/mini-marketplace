@@ -41,20 +41,27 @@ export function useKeepSubmitVisible(
     if (!form || !viewport || !window.matchMedia?.('(pointer: coarse)').matches) return;
     let timer: number | undefined;
     let frame = 0;
-    // To'liq (klaviaturasiz) balandlik; burilishda (kenglik o'zgarsa) qaytadan
-    let fullWidth = viewport.width * viewport.scale;
-    let fullHeight = Math.max(window.innerHeight, viewport.height * viewport.scale);
-    /** O'lchaydi (har `resize` da ham — burilishni o'tkazib yubormaslik uchun) va klaviatura ochiqmi */
+    /*
+     * Har kenglik (portret/landshaft) uchun to'liq — klaviaturasiz — balandlik. Klaviatura ochiq holda burilsa: yangi
+     * kenglikda layout viewport (`innerHeight`) klaviatura bilan kichraymaydi; eski kenglikka qaytganda — eslab
+     * qolingani. Aks holda klaviatura bir marta yopilmaguncha ixcham tugma chiqmasdi.
+     * Cheklovlar (ma'lum, qabul qilingan):
+     * - xotira kamaymaydi: split-screen/ko'p oynada oyna avval ko'rilgan kenglikda pasaytirilsa, ixcham tugma
+     *   klaviaturasiz ham chiqishi mumkin (maydon fokusda, asl tugma ko'rinmayotganda; ishlaydi, faqat ortiqcha);
+     * - klaviatura `innerHeight` ni ham qisqartiradigan brauzerlarda (resizes-content WebView): kenglik birinchi marta
+     *   klaviatura ochiq holda ko'rilsa (masalan, klaviatura bilan burilganda) — o'sha kenglikda klaviatura bir marta
+     *   yopilguncha ixcham tugma chiqmaydi. Avval klaviaturasiz ko'rilgan kenglikda (landshaftda ham) chiqadi.
+     */
+    const fullHeights = new Map<number, number>();
+    /** O'lchaydi (har `resize` da ham) va klaviatura ochiqmi */
     const keyboardOpen = () => {
-      const width = viewport.width * viewport.scale;
+      const width = Math.round(viewport.width * viewport.scale);
       const height = viewport.height * viewport.scale;
-      if (Math.abs(width - fullWidth) > 1) {
-        fullWidth = width;
-        fullHeight = height;
-      }
-      fullHeight = Math.max(fullHeight, height);
-      return fullHeight - height > KEYBOARD_MIN;
+      const full = Math.max(fullHeights.get(width) ?? 0, window.innerHeight, height);
+      fullHeights.set(width, full);
+      return full - height > KEYBOARD_MIN;
     };
+    keyboardOpen();
 
     /** Formadagi faol maydon (tugma yoki tasdiq oynasi emas) */
     const focusedField = () => {

@@ -471,6 +471,8 @@ export const uz = {
       total: 'Jami',
       submit: 'Buyurtma berish',
       submitting: 'Yuborilmoqda…',
+      /** Ixcham tugma: savol (takroriy buyurtma, yangi narx) klaviatura ostida ochiq turibdi — bosilsa savolga o'tadi */
+      showQuestion: 'Savolni koʻrish',
       /** {offer} va {privacy} — havolalar (matni pastdagi ikki kalitda) */
       consent: 'Tugmani bosib, {offer} va {privacy}ga rozilik bildirasiz',
       consentOffer: 'ommaviy oferta',
