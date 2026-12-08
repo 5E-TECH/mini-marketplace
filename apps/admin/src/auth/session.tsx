@@ -47,10 +47,33 @@ function markLost(loss: SessionLoss) {
     prev.status === 'authenticated' && !prev.lost ? { ...prev, lost: loss } : prev;
 }
 
+/**
+ * Sessiya tekshiruvlari bir-birini kutmaydi (server sekin bo'lsa 30 s gacha osilib turadi), shuning uchun
+ * natijalar tartib bilan qo'llanadi: kechroq boshlangan tekshiruv natijasi qo'llangan bo'lsa, eskisi tashlanadi.
+ * Kirish, chiqish va «Qayta urinish» shu paytgacha boshlangan hamma tekshiruvni eskirtiradi.
+ */
+function createCheckOrder() {
+  let started = 0;
+  let applied = 0;
+  return {
+    begin: () => ++started,
+    /** `true` — natijani qo'llash mumkin */
+    accept(id: number): boolean {
+      if (id <= applied) return false;
+      applied = id;
+      return true;
+    },
+    invalidate() {
+      applied = ++started;
+    },
+  };
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<SessionState>({ status: 'loading' });
   const stateRef = useRef(state);
   const lastCheckRef = useRef(0);
+  const [order] = useState(createCheckOrder);
 
   useEffect(() => {
     stateRef.current = state;
@@ -67,31 +90,58 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const revalidate = useCallback(async ({ force = false }: { force?: boolean } = {}) => {
-    const current = stateRef.current;
-    if (current.status !== 'authenticated' && current.status !== 'anonymous') return;
-    if (!force && Date.now() - lastCheckRef.current < REVALIDATE_MIN_INTERVAL_MS) return;
-    lastCheckRef.current = Date.now();
-    try {
-      const { admin } = await authApi.me({ ignoreUnauthorized: true });
-      setState((prev) =>
-        prev.status === 'authenticated' && !prev.lost && sameAdmin(prev.admin, admin)
-          ? prev
-          : { status: 'authenticated', admin, lost: null },
-      );
-    } catch (error) {
-      // Tarmoq xatosi sessiya holatini o'zgartirmaydi — aloqa haqidagi xabar alohida chiqadi
-      if (isUnauthorized(error)) setState(markLost('expired'));
-    }
-  }, []);
+  /** Ochilishdagi tekshiruv (va server ishlamayotgandagi qayta urinishlar) */
+  const check = useCallback(
+    (signal?: AbortSignal) => {
+      const id = order.begin();
+      void resolve(signal).then((next) => {
+        if (signal?.aborted || !order.accept(id)) return;
+        // Sessiya holati ma'lum bo'lsa (boshqa tekshiruv qobiqni ochib bo'lgan), tarmoq xatosi uni yopmaydi —
+        // aloqa uzilgani haqida qobiq tepasida xabar chiqadi
+        setState((prev) =>
+          next.status === 'unavailable' && (prev.status === 'authenticated' || prev.status === 'anonymous')
+            ? prev
+            : next,
+        );
+      });
+    },
+    [order, resolve],
+  );
 
-  const login = useCallback(async (input: LoginInput) => {
-    const { admin } = await authApi.login(input);
-    lastCheckRef.current = Date.now();
-    setState({ status: 'authenticated', admin, lost: null });
-    postAuthMessage({ type: 'login' });
-    return admin;
-  }, []);
+  const revalidate = useCallback(
+    async ({ force = false }: { force?: boolean } = {}) => {
+      const current = stateRef.current;
+      if (current.status !== 'authenticated' && current.status !== 'anonymous') return;
+      if (!force && Date.now() - lastCheckRef.current < REVALIDATE_MIN_INTERVAL_MS) return;
+      lastCheckRef.current = Date.now();
+      const id = order.begin();
+      try {
+        const { admin } = await authApi.me({ ignoreUnauthorized: true });
+        if (!order.accept(id)) return;
+        setState((prev) =>
+          prev.status === 'authenticated' && !prev.lost && sameAdmin(prev.admin, admin)
+            ? prev
+            : { status: 'authenticated', admin, lost: null },
+        );
+      } catch (error) {
+        // Tarmoq xatosi sessiya holatini o'zgartirmaydi — aloqa haqidagi xabar alohida chiqadi
+        if (isUnauthorized(error) && order.accept(id)) setState(markLost('expired'));
+      }
+    },
+    [order],
+  );
+
+  const login = useCallback(
+    async (input: LoginInput) => {
+      const { admin } = await authApi.login(input);
+      lastCheckRef.current = Date.now();
+      order.invalidate();
+      setState({ status: 'authenticated', admin, lost: null });
+      postAuthMessage({ type: 'login' });
+      return admin;
+    },
+    [order],
+  );
 
   const logout = useCallback(async () => {
     try {
@@ -100,23 +150,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // 401 — sessiya allaqachon yopilgan, chiqish baribir bajarildi
       if (!isUnauthorized(error)) throw error;
     }
+    // Chiqishdan oldin boshlangan tekshiruv (oyna fokusi) javobi sessiyani «qaytarib» qo'ymasin
+    order.invalidate();
     postAuthMessage({ type: 'logout' });
     setState({ status: 'anonymous', reason: 'logout' });
-  }, []);
+  }, [order]);
 
   const retry = useCallback(() => {
+    order.invalidate();
     setState({ status: 'loading' });
-    void resolve().then(setState);
-  }, [resolve]);
+    check();
+  }, [order, check]);
 
   // Ilova ochilganda: kirganmi?
   useEffect(() => {
     const controller = new AbortController();
-    void resolve(controller.signal).then((next) => {
-      if (!controller.signal.aborted) setState(next);
-    });
+    check(controller.signal);
     return () => controller.abort();
-  }, [resolve]);
+  }, [check]);
 
   // Istalgan so'rov 401 qaytarsa — sessiya tugagan
   useEffect(() => apiEvents.unauthorized.subscribe(() => setState(markLost('expired'))), []);
@@ -126,14 +177,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     () =>
       subscribeAuthMessages((message) => {
         if (message.type === 'logout') {
-          setState(markLost('signed-out'));
+          order.invalidate();
+          const { status } = stateRef.current;
+          // Ochilish tekshiruvi hali tugamagan bo'lsa — u eskirdi, yangisini boshlaymiz (aks holda spinner qolib ketadi)
+          if (status === 'loading' || status === 'unavailable') check();
+          else setState(markLost('signed-out'));
         } else if (stateRef.current.status === 'unavailable') {
-          void resolve().then(setState);
+          check();
         } else {
           void revalidate({ force: true });
         }
       }),
-    [resolve, revalidate],
+    [order, check, revalidate],
   );
 
   // Oyna fokusga qaytganda sessiyani tekshirish (BroadcastChannel bo'lmasa ham, boshqa qurilmadan chiqilsa ham)
@@ -153,14 +208,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const unavailable = state.status === 'unavailable';
   useEffect(() => {
     if (!unavailable) return;
-    const again = () => void resolve().then(setState);
+    const again = () => check();
     const timer = window.setInterval(again, UNAVAILABLE_RETRY_MS);
     window.addEventListener('online', again);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('online', again);
     };
-  }, [unavailable, resolve]);
+  }, [unavailable, check]);
 
   const value = useMemo<SessionContextValue>(
     () => ({ state, login, logout, retry, revalidate }),

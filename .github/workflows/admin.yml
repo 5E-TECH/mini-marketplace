@@ -41,3 +41,19 @@ jobs:
       - name: Docker image yig'iladi
         working-directory: .
         run: docker compose build admin
+
+      # nginx: /healthz, ichki manzil → index.html (SPA), yo'q bo'lak → 404 (index.html emas, uzoq keshsiz),
+      # haqiqiy bo'lak — uzoq kesh, index.html — har safar tekshiriladi
+      - name: Image ishlaydi
+        working-directory: .
+        run: |
+          base=http://127.0.0.1:8080
+          docker run -d --name admin-smoke -p 127.0.0.1:8080:80 nafis-admin
+          for i in $(seq 1 20); do curl -fsS $base/healthz && break; sleep 1; done
+          curl -fsS $base/orders/123 | grep -q '<div id="root">'
+          test "$(curl -s -o /dev/null -w '%{http_code}' $base/assets/yoq.js)" = 404
+          curl -sI $base/assets/yoq.js | grep -qi '^cache-control: no-cache'
+          curl -sI $base/ | grep -qi '^cache-control: no-cache'
+          asset=$(curl -s $base/ | grep -o '/assets/[^"]*\.js' | head -1)
+          curl -fsI $base$asset | grep -qi '^cache-control: public, max-age=31536000, immutable'
+          docker rm -f admin-smoke

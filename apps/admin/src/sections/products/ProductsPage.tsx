@@ -10,7 +10,7 @@ export default function ProductsPage() {
         'Qoʻshish va tahrirlash: uz/ru, narx, tannarx, artikul, qoldiq, SEO',
         'Rasmlarni sudrab yuklash va tartiblash',
         'Qoralama, nashr, yashirish, nusxa olish va ommaviy amallar',
-        "Excel'ga eksport",
+        'Excelʼga eksport',
       ]}
     />
   );

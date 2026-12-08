@@ -26,6 +26,9 @@
   --adm-tabbar-h: 64px;
   --adm-safe-top: env(safe-area-inset-top, 0px);
   --adm-safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* telefon yotiq holatda — «chuqurcha» (notch) yon tomonda */
+  --adm-safe-left: env(safe-area-inset-left, 0px);
+  --adm-safe-right: env(safe-area-inset-right, 0px);
 }
 
 *,
@@ -158,7 +161,8 @@ body {
   min-width: 0;
   width: 100%;
   max-width: 1440px;
-  padding: 24px 32px 48px;
+  /* katta telefon yotiq holatda (≥ 900 px) ham desktop qobig'i — «chuqurcha» o'ng tomonda */
+  padding: 24px calc(32px + var(--adm-safe-right)) calc(48px + var(--adm-safe-bottom)) 32px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -173,12 +177,13 @@ body {
 .adm-sidebar {
   position: sticky;
   top: 0;
-  flex: 0 0 var(--adm-sidebar-w);
-  width: var(--adm-sidebar-w);
+  /* «chuqurcha» chap tomonda bo'lsa menyu kengayadi, matn ostida qolmaydi */
+  flex: 0 0 calc(var(--adm-sidebar-w) + var(--adm-safe-left));
+  width: calc(var(--adm-sidebar-w) + var(--adm-safe-left));
   height: 100vh;
   height: 100dvh;
   overflow-y: auto;
-  padding: 20px 14px;
+  padding: calc(20px + var(--adm-safe-top)) 14px calc(20px + var(--adm-safe-bottom)) calc(14px + var(--adm-safe-left));
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -343,7 +348,7 @@ body {
   top: 0;
   z-index: 100;
   height: calc(var(--adm-header-h) + var(--adm-safe-top));
-  padding: var(--adm-safe-top) 8px 0 16px;
+  padding: var(--adm-safe-top) calc(8px + var(--adm-safe-right)) 0 calc(16px + var(--adm-safe-left));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -395,7 +400,8 @@ body {
 
 .adm-shell--mobile .adm-main {
   /* pastki menyu kontent ustiga tushmasin */
-  padding: 16px 16px calc(var(--adm-tabbar-h) + var(--adm-safe-bottom) + 24px);
+  padding: 16px calc(16px + var(--adm-safe-right)) calc(var(--adm-tabbar-h) + var(--adm-safe-bottom) + 24px)
+    calc(16px + var(--adm-safe-left));
   gap: 14px;
 }
 
@@ -406,7 +412,7 @@ body {
   bottom: 0;
   z-index: 100;
   height: calc(var(--adm-tabbar-h) + var(--adm-safe-bottom));
-  padding: 0 6px var(--adm-safe-bottom);
+  padding: 0 calc(6px + var(--adm-safe-right)) var(--adm-safe-bottom) calc(6px + var(--adm-safe-left));
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   background: var(--adm-surface);
@@ -533,6 +539,19 @@ body {
 
 .adm-placeholder__list li + li {
   margin-top: 4px;
+}
+
+.adm-placeholder__more {
+  margin: 8px 0 0;
+  color: var(--adm-muted);
+}
+
+.adm-placeholder__more a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--adm-primary);
+  font-weight: 600;
 }
 
 .adm-result-title {
@@ -794,6 +813,12 @@ body {
 }
 
 @media (max-width: 899px) {
+  /* Tab bilan yoki forma xatosiga o'tilganda element sarlavha yoki pastki menyu ostida qolmasin */
+  html {
+    scroll-padding-top: calc(var(--adm-header-h) + var(--adm-safe-top) + 8px);
+    scroll-padding-bottom: calc(var(--adm-tabbar-h) + var(--adm-safe-bottom) + 8px);
+  }
+
   .adm-page-title {
     font-size: 24px;
     line-height: 30px;
@@ -804,9 +829,24 @@ body {
   }
 }
 
+/* Sensorli ekran (planshet yotiq holatda ham yon menyu) — bosiladigan joylar 44 px */
+@media (pointer: coarse) {
+  .adm-nav__link {
+    height: 44px;
+  }
+
+  .adm-user__logout {
+    flex-basis: 44px;
+    width: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  /* harakatlanmaydigan to'liq chiziq — yuklanish baribir ko'rinadi */
   .adm-progress__bar {
-    animation-duration: 3s;
+    width: 100%;
+    animation: none;
+    opacity: 0.7;
   }
 
   .adm-nav__link {

@@ -23,6 +23,25 @@ describe('safeNextPath', () => {
     expect(safeNextPath('/\\evil.uz')).toBe('/');
     expect(safeNextPath('/login?next=/x')).toBe('/');
   });
+
+  it('brauzer tashlab yuboradigan belgilar bilan aylanib o‘tib bo‘lmaydi (?next=/%09/evil.uz)', () => {
+    expect(safeNextPath('/\t/evil.uz')).toBe('/');
+    expect(safeNextPath('/\n/evil.uz')).toBe('/');
+    expect(safeNextPath('/\r\n/evil.uz')).toBe('/');
+    expect(safeNextPath('/\t\\evil.uz')).toBe('/');
+  });
+
+  it('nuqtali segmentlar `//evil.uz` ga aylanmaydi', () => {
+    expect(safeNextPath('/.//evil.uz')).toBe('/');
+    expect(safeNextPath('/..//evil.uz')).toBe('/');
+    expect(safeNextPath('/%2e//evil.uz')).toBe('/');
+    expect(safeNextPath('/orders/../settings')).toBe('/settings');
+  });
+
+  it('yo‘l, so‘rov va # saqlanadi', () => {
+    expect(safeNextPath('/orders/12?tab=ru#izoh')).toBe('/orders/12?tab=ru#izoh');
+    expect(safeNextPath('/settings/log')).toBe('/settings/log');
+  });
 });
 
 describe('parseLoss', () => {

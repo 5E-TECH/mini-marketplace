@@ -104,6 +104,11 @@ function setReachable(value: boolean) {
   apiEvents.reachability.emit(value);
 }
 
+/** Oxirgi so'rov serverga yetdimi (qobiq qayta chizilganda boshlang'ich holat uchun) */
+export function isReachable(): boolean {
+  return reachable;
+}
+
 /** Testlar uchun: modul holatini tozalash */
 export function resetApiStateForTests() {
   reachable = true;

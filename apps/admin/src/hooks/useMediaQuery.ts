@@ -15,4 +15,8 @@ export function useMediaQuery(query: string): boolean {
   );
 }
 
+/** Sensorli ekran (planshet ham) — bosiladigan joylar ≥ 44 px */
+export const TOUCH_QUERY = '(pointer: coarse)';
+export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
 export const useIsMobile = () => useMediaQuery(MOBILE_QUERY);

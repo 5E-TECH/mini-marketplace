@@ -84,3 +84,36 @@ export function installFakeApi(initial: Partial<Omit<FakeApiState, 'calls'>> = {
   vi.stubGlobal('fetch', fetchMock);
   return state;
 }
+
+/**
+ * Keyingi mos so'rovni ushlab turadi (server osilib qolgan holat). Qolgan so'rovlar odatdagidek ketadi.
+ * `release()` — soxta API hozir nima qaytarsa, shu bilan; `respond()` — berilgan javob; `fail()` — tarmoq xatosi.
+ */
+export function holdNextRequest(match: (url: URL) => boolean) {
+  const realFetch = globalThis.fetch;
+  let held: {
+    input: RequestInfo | URL;
+    init?: RequestInit;
+    resolve(r: Response): void;
+    reject(e: unknown): void;
+  } | null = null;
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    if (held === null && match(new URL(String(input)))) {
+      return new Promise<Response>((resolve, reject) => {
+        held = { input, init, resolve, reject };
+      });
+    }
+    return realFetch(input, init);
+  });
+  return {
+    isHeld: () => held !== null,
+    release: () => (held ? realFetch(held.input, held.init).then(held.resolve, held.reject) : Promise.resolve()),
+    respond: (response: Response) => held?.resolve(response),
+    fail: (error: unknown = new TypeError('Failed to fetch')) => held?.reject(error),
+  };
+}
+
+/** `/admin/auth/me` ning muvaffaqiyatli javobi (eski, osilib qolgan so'rov uchun) */
+export function meResponse(admin: Admin): Response {
+  return json(200, { admin, session: null });
+}

@@ -1,6 +1,6 @@
 import { Alert, Button } from 'antd';
-import { useEffect, useState } from 'react';
-import { apiEvents } from '@/api/client';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { apiEvents, isReachable } from '@/api/client';
 import { useSession } from '@/auth/session';
 
 /**
@@ -10,10 +10,10 @@ import { useSession } from '@/auth/session';
 export function ConnectionBanner() {
   const { revalidate } = useSession();
   const [online, setOnline] = useState(() => navigator.onLine);
-  const [reachable, setReachable] = useState(true);
+  // Klientdagi holatdan: qobiq qayta chizilsa ham (masalan kirish sahifasidan «Orqaga») server o'chiqligi bilinadi
+  const reachable = useSyncExternalStore(apiEvents.reachability.subscribe, isReachable);
   const [checking, setChecking] = useState(false);
 
-  useEffect(() => apiEvents.reachability.subscribe(setReachable), []);
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
     window.addEventListener('online', update);

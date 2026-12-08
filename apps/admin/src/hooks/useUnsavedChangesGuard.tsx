@@ -1,7 +1,6 @@
-import { App } from 'antd';
-import { useCallback, useEffect, useId } from 'react';
-import { useBlocker, type BlockerFunction } from 'react-router';
-import { LEAVE_TEXT, setDirty } from './leave-guard';
+import { useEffect, useId } from 'react';
+import type { BlockerFunction } from 'react-router';
+import { pathChanged, setDirty } from './leave-guard';
 
 export interface UnsavedChangesGuardOptions {
   /**
@@ -11,29 +10,27 @@ export interface UnsavedChangesGuardOptions {
   shouldBlock?: BlockerFunction;
 }
 
-const pathChanged: BlockerFunction = ({ currentLocation, nextLocation }) =>
-  currentLocation.pathname !== nextLocation.pathname;
-
 /**
  * Saqlanmagan formadan chiqishda ogohlantirish:
- * - ilova ichidagi o'tish (menyu, orqaga tugmasi) — «Saqlanmagan oʻzgarishlar bor» oynasi;
+ * - ilova ichidagi o'tish (menyu, orqaga tugmasi) — «Saqlanmagan oʻzgarishlar bor» oynasi (`UnsavedChangesBlocker`);
  * - sahifani yangilash/yopish — brauzerning o'z ogohlantirishi;
  * - «Chiqish» (logout) — `confirmLeave()` orqali shu oyna.
+ * Bir sahifada bir nechta forma (masalan ro'yxat va ochiladigan panel) bo'lsa ham ishlaydi.
  *
  * @example
  * const [form] = Form.useForm();
- * const dirty = Form.useWatch([], form) !== undefined && form.isFieldsTouched();
- * useUnsavedChangesGuard(dirty);
+ * const values = Form.useWatch([], form);
+ * useUnsavedChangesGuard(values !== undefined && form.isFieldsTouched());
  */
 export function useUnsavedChangesGuard(when: boolean, options: UnsavedChangesGuardOptions = {}) {
   const id = useId();
-  const { modal } = App.useApp();
   const shouldBlock = options.shouldBlock ?? pathChanged;
 
   useEffect(() => {
-    setDirty(id, when);
+    if (!when) return;
+    setDirty(id, true, shouldBlock);
     return () => setDirty(id, false);
-  }, [id, when]);
+  }, [id, when, shouldBlock]);
 
   useEffect(() => {
     if (!when) return;
@@ -45,20 +42,4 @@ export function useUnsavedChangesGuard(when: boolean, options: UnsavedChangesGua
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [when]);
-
-  const blocker = useBlocker(useCallback<BlockerFunction>((args) => when && shouldBlock(args), [when, shouldBlock]));
-
-  useEffect(() => {
-    if (blocker.state !== 'blocked') return;
-    const dialog = modal.confirm({
-      title: LEAVE_TEXT.title,
-      content: LEAVE_TEXT.content,
-      okText: LEAVE_TEXT.leave,
-      cancelText: LEAVE_TEXT.stay,
-      okButtonProps: { danger: true },
-      onOk: () => blocker.proceed(),
-      onCancel: () => blocker.reset(),
-    });
-    return () => dialog.destroy();
-  }, [blocker, modal]);
 }

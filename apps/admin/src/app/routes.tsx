@@ -2,6 +2,7 @@ import { Outlet, ScrollRestoration, type RouteObject } from 'react-router';
 import { RequireAuth } from '@/auth/RequireAuth';
 import { RequireRole } from '@/auth/RequireRole';
 import { FullPageSpinner } from '@/components/FullPageSpinner';
+import { UnsavedChangesBlocker } from '@/hooks/UnsavedChangesBlocker';
 import { AdminLayout } from '@/layout/AdminLayout';
 import { MORE_PATH } from '@/layout/BottomNav';
 import { NavigationProgress } from '@/layout/NavigationProgress';
@@ -16,6 +17,7 @@ function Root() {
     <>
       <ScrollRestoration />
       <NavigationProgress />
+      <UnsavedChangesBlocker />
       <Outlet />
     </>
   );

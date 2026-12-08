@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApiStateForTests } from '@/api/client';
-import { ADMIN, installFakeApi, MANAGER, TEST_PASSWORD } from '@/test/fake-api';
+import { ADMIN, holdNextRequest, installFakeApi, MANAGER, meResponse, TEST_PASSWORD } from '@/test/fake-api';
 import { renderApp } from '@/test/render-app';
 import { setViewportWidth } from '@/test/viewport';
 
@@ -23,6 +23,29 @@ const menuLinks = () => within(sidebar()).getAllByRole('link');
 /** Menyu bandi nomi (yangi buyurtmalar soni va ekran o'quvchi matnisiz) */
 const linkTitle = (link: HTMLElement) =>
   link.querySelector('.adm-nav__label, .adm-tabbar__link > span:not(.adm-count)')?.textContent;
+
+const isMe = (url: URL) => url.pathname === '/admin/auth/me';
+
+/** Boshqa oynadan kirish/chiqish xabari */
+function broadcastFromOtherTab(type: 'login' | 'logout') {
+  const otherTab = new BroadcastChannel('nafis-admin-auth');
+  otherTab.postMessage({ type, from: 'boshqa-oyna' });
+  otherTab.close();
+}
+
+function fireOnline() {
+  act(() => {
+    window.dispatchEvent(new Event('online'));
+  });
+}
+
+/** Osilib turgan so'rovni tugatib, javobi qo'llanguncha kutish */
+async function settle(finish: () => unknown) {
+  await act(async () => {
+    await finish();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
 
 async function login(user: ReturnType<typeof userEvent.setup>, loginName: string, password = TEST_PASSWORD) {
   await user.type(await screen.findByLabelText('Login'), loginName);
@@ -125,7 +148,8 @@ describe('menyu va rollar', () => {
         .getAllByRole('link')
         .filter((item) => item.getAttribute('aria-current'));
       expect(current.map(linkTitle)).toEqual([title]);
-      expect(document.title).toBe(`${title} · Nafis admin`);
+      // Sarlavha effektda qo'yiladi — sahifa chizilgandan keyin
+      await waitFor(() => expect(document.title).toBe(`${title} · Nafis admin`));
     }
   });
 
@@ -143,6 +167,34 @@ describe('menyu va rollar', () => {
     await screen.findByRole('heading', { name: 'Harakatlar jurnali', level: 1 });
     const active = menuLinks().filter((item) => item.classList.contains('active'));
     expect(active.map(linkTitle)).toEqual(['Sozlamalar']);
+  });
+
+  it('desktopda jurnalga «Sozlamalar» sahifasidan o‘tiladi', async () => {
+    const user = userEvent.setup();
+    installFakeApi({ me: ADMIN });
+    renderApp('/settings');
+    await user.click(await screen.findByRole('link', { name: 'Harakatlar jurnali' }));
+    expect(await screen.findByRole('heading', { name: 'Harakatlar jurnali', level: 1 })).toBeInTheDocument();
+  });
+
+  it('sahifa almashganda fokus asosiy qismga o‘tadi; «Asosiy qismga oʻtish» tarixga yozilmaydi', async () => {
+    const user = userEvent.setup();
+    installFakeApi({ me: ADMIN });
+    const { router } = renderApp('/');
+    await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
+    const main = screen.getByRole('main');
+
+    await user.click(within(sidebar()).getByRole('link', { name: 'Aksiyalar' }));
+    await screen.findByRole('heading', { name: 'Aksiyalar', level: 1 });
+    expect(document.activeElement).toBe(main);
+
+    const historyLength = window.history.length;
+    screen.getByRole('link', { name: 'Asosiy qismga oʻtish' }).focus();
+    await user.click(screen.getByRole('link', { name: 'Asosiy qismga oʻtish' }));
+    expect(document.activeElement).toBe(main);
+    expect(window.history.length).toBe(historyLength);
+    expect(window.location.hash).toBe('');
+    expect(router.state.location.pathname).toBe('/promotions');
   });
 });
 
@@ -260,6 +312,56 @@ describe('sessiya (TC6)', () => {
     expect(location()).toBe('/login');
     expect(api.calls).toContain('POST /admin/auth/logout');
   });
+
+  it('chiqishdan oldin yuborilgan tekshiruv javobi sessiyani «qaytarib» qo‘ymaydi', async () => {
+    const user = userEvent.setup();
+    installFakeApi({ me: ADMIN });
+    const { location } = renderApp('/orders');
+    await screen.findByRole('heading', { name: 'Buyurtmalar', level: 1 });
+
+    // Boshqa oynada kirildi → bu oyna sessiyani tekshiradi, server sekin javob beradi
+    const hung = holdNextRequest(isMe);
+    broadcastFromOtherTab('login');
+    await waitFor(() => expect(hung.isHeld()).toBe(true));
+
+    await user.click(screen.getByRole('button', { name: 'Chiqish' }));
+    expect(await screen.findByRole('heading', { name: 'Kirish' })).toBeInTheDocument();
+
+    // Eski so'rov chiqishdan oldingi «kirgan» javobi bilan keladi
+    await settle(() => hung.respond(meResponse(ADMIN)));
+    expect(screen.getByRole('heading', { name: 'Kirish' })).toBeInTheDocument();
+    expect(location()).toBe('/login');
+  });
+
+  it('ochilish tekshiruvi paytida boshqa oynada chiqilsa — spinnerda qolib ketmaydi', async () => {
+    const api = installFakeApi({ me: ADMIN });
+    const hung = holdNextRequest(isMe);
+    renderApp('/orders');
+    await waitFor(() => expect(hung.isHeld()).toBe(true));
+
+    api.me = null;
+    broadcastFromOtherTab('logout');
+    expect(await screen.findByRole('heading', { name: 'Kirish' })).toBeInTheDocument();
+
+    await settle(() => hung.release());
+    expect(screen.getByRole('heading', { name: 'Kirish' })).toBeInTheDocument();
+  });
+
+  it('sessiya yo‘qolganda saqlanmagan forma shu sahifa ichidagi o‘tishda yopilmaydi', async () => {
+    const user = userEvent.setup();
+    const api = installFakeApi({ me: ADMIN });
+    const { router, location } = renderApp('/ui-kit');
+    await user.type(await screen.findByLabelText('Nomi'), 'Sinov');
+
+    api.me = null;
+    broadcastFromOtherTab('logout');
+    expect((await screen.findAllByText('Siz tizimdan chiqdingiz')).length).toBeGreaterThan(0);
+
+    // `?tab=` o'zgarishi ogohlantirish oynasini chiqarmaydi — sahifa ham yopilmasligi kerak
+    await act(() => router.navigate('/ui-kit?tab=ru'));
+    expect(location()).toBe('/ui-kit?tab=ru');
+    expect(screen.getByLabelText('Nomi')).toHaveValue('Sinov');
+  });
 });
 
 describe('chekka holatlar', () => {
@@ -285,6 +387,48 @@ describe('chekka holatlar', () => {
     api.me = ADMIN;
     await user.click(screen.getByRole('button', { name: 'Qayta urinish' }));
     expect(await screen.findByRole('heading', { name: 'Buyurtmalar', level: 1 })).toBeInTheDocument();
+  });
+
+  it('osilib qolgan eski tekshiruv javobi ochilgan qobiqni yopmaydi («Qayta urinish»)', async () => {
+    const user = userEvent.setup();
+    const api = installFakeApi({ me: 'down' });
+    renderApp('/orders');
+    await screen.findByRole('heading', { name: 'Server bilan aloqa yoʻq' });
+
+    // Fondagi qayta urinish (internet qaytdi) — server javob bermay osilib turadi
+    const hung = holdNextRequest(isMe);
+    fireOnline();
+    await waitFor(() => expect(hung.isHeld()).toBe(true));
+
+    api.me = ADMIN;
+    await user.click(screen.getByRole('button', { name: 'Qayta urinish' }));
+    expect(await screen.findByRole('heading', { name: 'Buyurtmalar', level: 1 })).toBeInTheDocument();
+
+    await settle(() => hung.fail());
+    expect(screen.getByRole('heading', { name: 'Buyurtmalar', level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Server bilan aloqa yoʻq' })).not.toBeInTheDocument();
+  });
+
+  it('keyin boshlangan tekshiruv xato bilan tugasa ham ochilgan qobiq yopilmaydi', async () => {
+    const api = installFakeApi({ me: 'down' });
+    renderApp('/orders');
+    await screen.findByRole('heading', { name: 'Server bilan aloqa yoʻq' });
+    api.me = ADMIN;
+
+    // Ikki qayta urinish ketma-ket, ikkalasi ham osilgan
+    const first = holdNextRequest(isMe);
+    fireOnline();
+    await waitFor(() => expect(first.isHeld()).toBe(true));
+    const second = holdNextRequest(isMe);
+    fireOnline();
+    await waitFor(() => expect(second.isHeld()).toBe(true));
+
+    await settle(() => first.release());
+    expect(await screen.findByRole('heading', { name: 'Buyurtmalar', level: 1 })).toBeInTheDocument();
+
+    await settle(() => second.fail());
+    expect(screen.getByRole('heading', { name: 'Buyurtmalar', level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Server bilan aloqa yoʻq' })).not.toBeInTheDocument();
   });
 
   it('ish paytida server uzilsa → qobiq tepasida xabar', async () => {
@@ -318,6 +462,16 @@ describe('telefon (390 px)', () => {
       'href',
       '/orders?status=NEW',
     );
+  });
+
+  it('«Yana» dagi bo‘limga o‘tilganda fokus yo‘qolmaydi (asosiy qismga o‘tadi)', async () => {
+    const user = userEvent.setup();
+    installFakeApi({ me: ADMIN });
+    renderApp('/more');
+    await screen.findByRole('heading', { name: 'Yana', level: 1 });
+    await user.click(screen.getByRole('link', { name: /Bannerlar/ }));
+    await screen.findByRole('heading', { name: 'Bannerlar', level: 1 });
+    expect(document.activeElement).toBe(screen.getByRole('main'));
   });
 
   it('«Yana»: Administrator — qolgan bo‘limlar, jurnal va «Chiqish»', async () => {

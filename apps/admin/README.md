@@ -59,7 +59,8 @@ src/
   pages/                LoginPage (vaqtinchalik, dizayni ADM-02), MorePage («Yana»), ForbiddenPage, NotFoundPage,
                         RouteError, UiKitPage (/ui-kit — komponentlar namunasi)
   components/           PageHeader, ResponsiveTable, CountBadge, SectionPlaceholder, ApiUnavailablePage, icons, Logo
-  hooks/                useUnsavedChangesGuard, useIsMobile, useDocumentTitle
+  hooks/                useUnsavedChangesGuard (+ UnsavedChangesBlocker — router'dagi yagona blocker), useIsMobile,
+                        useDocumentTitle
   styles/global.css     --adm-* tokenlari, qobiq, menyu, telefon
   test/                 testlar uchun: soxta API, renderApp, ekran kengligi
 ```
@@ -112,6 +113,10 @@ useUnsavedChangesGuard(values !== undefined && form.isFieldsTouched());
 
 Menyu, orqaga tugmasi va «Chiqish» — «Saqlanmagan oʻzgarishlar bor» oynasi; sahifani yangilash/yopish — brauzer
 ogohlantirishi. Saqlagandan keyin boshqa sahifaga o'tishdan oldin holatni «toza» qiling (aks holda oyna chiqadi).
+
+React Router bitta blocker'ni qo'llaydi, shuning uchun sahifalarda `useBlocker` ni o'zingiz chaqirmang: hook formani
+umumiy ro'yxatga yozadi, marshrutlar ildizidagi `UnsavedChangesBlocker` esa hammasini tekshiradi (bir sahifada
+bir nechta forma bo'lsa ham). Shu sahifadagi `?tab=` kabi o'zgarishni ham to'xtatish kerak bo'lsa — `shouldBlock`.
 
 ## Jadvallar
 

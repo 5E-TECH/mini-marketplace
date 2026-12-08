@@ -20,8 +20,7 @@ describe('oynalararo xabar', () => {
     otherTab.postMessage({ type: 'logout', from: 'boshqa-oyna' });
     otherTab.postMessage({ type: 'nimadir', from: 'boshqa-oyna' });
     otherTab.close();
-    await tick();
-    expect(received).toEqual([{ type: 'logout' }]);
+    await vi.waitFor(() => expect(received).toEqual([{ type: 'logout' }]));
     unsubscribe();
   });
 

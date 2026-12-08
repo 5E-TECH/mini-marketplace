@@ -15,12 +15,21 @@ export function loginPath(location: Pick<Location, 'pathname' | 'search' | 'hash
 
 /**
  * `next` faqat shu ilova ichidagi yo'l bo'lsa qabul qilinadi (begona saytga yo'naltirish bo'lmasin):
- * `/orders?status=NEW` — ha; `//evil.uz`, `https://...`, `/\evil` — yo'q.
+ * `/orders?status=NEW` — ha; `//evil.uz`, `https://...`, `/\evil`, `/<tab>/evil` — yo'q.
+ * Brauzer qanday o'qisa, shunday tekshiriladi: URL sifatida ochilib, manzil (origin) solishtiriladi.
  */
 export function safeNextPath(value: string | null): string {
-  if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return '/';
-  if (value === LOGIN_PATH || value.startsWith(`${LOGIN_PATH}?`) || value.startsWith(`${LOGIN_PATH}/`)) return '/';
-  return value;
+  if (!value?.startsWith('/')) return '/';
+  let url: URL;
+  try {
+    url = new URL(value, window.location.origin);
+  } catch {
+    return '/';
+  }
+  // `/.//evil.uz` → `//evil.uz`: shu manzilda bo'lsa ham, keyingi o'tishda boshqa saytga olib ketadigan yo'l
+  if (url.origin !== window.location.origin || url.pathname.startsWith('//')) return '/';
+  if (url.pathname === LOGIN_PATH || url.pathname.startsWith(`${LOGIN_PATH}/`)) return '/';
+  return `${url.pathname}${url.search}${url.hash}`;
 }
 
 export function parseLoss(value: string | null): SessionLoss | undefined {

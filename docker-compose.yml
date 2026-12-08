@@ -1,5 +1,5 @@
-# Mahalliy ishlab chiqish uchun: sayt, API, PostgreSQL, Redis va MinIO.
-#   Hammasi (sayt bilan): docker compose up -d --build
+# Mahalliy ishlab chiqish uchun: sayt, admin panel, API, PostgreSQL, Redis va MinIO.
+#   Hammasi (sayt va admin bilan): docker compose up -d --build
 #   Faqat xizmatlar:      docker compose up -d postgres redis minio   (API'ni npm run start:dev bilan)
 # Portlar faqat shu kompyuterga (127.0.0.1) ochiladi. Qiymatlarni .env da o'zgartirish mumkin (.env.example).
 # Server (staging/production) sozlamalari alohida — OPS kartalarida.

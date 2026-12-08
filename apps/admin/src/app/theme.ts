@@ -15,8 +15,15 @@ export const COLORS = {
 
 export const FONT_FAMILY = "'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
-/** Ant Design mavzusi. Telefonda boshqaruv elementlari 44 px (bosish uchun yetarli nishon). */
-export function adminTheme(mobile: boolean): ThemeConfig {
+export interface AdminThemeOptions {
+  /** Telefon yoki sensorli ekran: boshqaruv elementlari 44 px (bosish uchun yetarli nishon) */
+  touch: boolean;
+  /** `prefers-reduced-motion` — Ant Design animatsiyalari o'chadi */
+  reducedMotion: boolean;
+}
+
+/** Ant Design mavzusi (maket ranglari). */
+export function adminTheme({ touch, reducedMotion }: AdminThemeOptions): ThemeConfig {
   return {
     token: {
       colorPrimary: COLORS.primary,
@@ -26,6 +33,8 @@ export function adminTheme(mobile: boolean): ThemeConfig {
       colorText: COLORS.ink,
       colorTextSecondary: COLORS.muted,
       colorTextTertiary: COLORS.subtle,
+      // Izoh matnlari (Result, forma yordami) o'qiladigan bo'lsin: #9298A3 fonda 2.7:1, #5B6070 — 5.8:1
+      colorTextDescription: COLORS.muted,
       colorBorder: COLORS.border,
       colorBorderSecondary: COLORS.borderSoft,
       colorBgLayout: COLORS.background,
@@ -33,8 +42,9 @@ export function adminTheme(mobile: boolean): ThemeConfig {
       fontSize: 14,
       borderRadius: 10,
       borderRadiusLG: 16,
-      controlHeight: mobile ? 44 : 40,
+      controlHeight: touch ? 44 : 40,
       controlHeightLG: 48,
+      motion: !reducedMotion,
     },
     components: {
       Button: { fontWeight: 600 },

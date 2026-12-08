@@ -20,6 +20,8 @@ RUN npm run build
 # Statik fayllar (dist) nginx orqali; noma'lum yo'l → index.html (marshrutlarni brauzer hal qiladi)
 FROM nginx:stable-alpine AS runtime
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Sozlamadagi xato build paytida chiqsin, ishga tushirishda emas
+RUN nginx -t
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
