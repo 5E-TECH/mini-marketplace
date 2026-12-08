@@ -57,6 +57,7 @@ import { cn } from '@/lib/cn';
 import { telegramUrl } from '@/lib/contacts';
 import { formatPrice, pluralForm } from '@/lib/format';
 import { purchaseVisitor, trackInitiateCheckout } from '@/lib/meta/checkout';
+import { useRetryOnReconnect } from '@/lib/network/retry';
 import { toE164, UZ_PHONE_DIGITS } from '@/lib/phone';
 import { CartItemRow, type CartRow } from './CartItemRow';
 import { CartSkeleton, EmptyCart } from './CartStates';
@@ -288,6 +289,8 @@ function CartCheckout({ items, delivery, shop, offerPath, onPlaced, onAnnounce }
   }, [duplicate]);
 
   const quote = useCartQuote({ locale, items, method: draft.method, zone: draft.zone });
+  // Narx olinmadi (internet uzildi) — aloqa qaytganda o'zi qayta so'raladi
+  useRetryOnReconnect(quote.status === 'error', quote.retry);
 
   const rows = useMemo<CartRow[]>(() => {
     const lines = new Map(quote.quote?.items.map((line) => [line.productId, line]));
@@ -666,6 +669,7 @@ function CartCheckout({ items, delivery, shop, offerPath, onPlaced, onAnnounce }
             <button
               ref={submitRef}
               type="submit"
+              data-toast-avoid
               // `disabled` emas: tugma fokusni yo'qotmasin (takror yuborishni `busy` to'xtatadi)
               aria-disabled={submitting || undefined}
               className="mt-1.5 flex min-h-14 w-full items-center justify-center gap-2 rounded-btn bg-brand px-3 text-base font-semibold text-white transition-colors hover:bg-ink aria-disabled:cursor-wait aria-disabled:opacity-80 max-md:mt-0"

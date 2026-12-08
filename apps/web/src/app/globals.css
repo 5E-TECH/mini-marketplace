@@ -197,6 +197,8 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      /* Cheksiz animatsiya (skeleton shimmer) 0.01ms da har kadrda miltillab qolmasin — bir marta, oxirgi holatda */
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
   }
@@ -208,6 +210,18 @@
     transform: translateY(100%);
   }
   to {
+    transform: translateY(0);
+  }
+}
+
+/* Bildirishnoma pastdan chiqadi (FE-13): `motion-safe:animate-[toast-in_200ms_ease-out]` */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
     transform: translateY(0);
   }
 }

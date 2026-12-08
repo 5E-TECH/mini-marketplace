@@ -604,4 +604,12 @@ export const ru: PartialMessages = {
     step3Text: 'Наличными или картой — когда товар у вас в руках.',
     continue: 'Продолжить покупки',
   },
+  feedback: {
+    region: 'Уведомления',
+    backOnline: 'Подключение восстановлено',
+    retrying: 'Загрузка…',
+    checking: 'Проверка…',
+    viewed: 'Вы смотрели',
+    toastDemo: '5 уведомлений подряд',
+  },
 };

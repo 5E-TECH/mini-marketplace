@@ -19,6 +19,7 @@ import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
 import type { CategoryPage, CatalogQuery, ProductCardData } from '@/lib/api/types';
 import { loadCatalogSlice } from '@/lib/catalog/load';
+import { pendingRetries, retryAll } from '@/lib/network/retry';
 import { catalogApiQuery, parseCatalogParams, type CatalogFilters } from '@/lib/catalog/params';
 import { ActiveFilterChips } from './ActiveFilterChips';
 import { CatalogProvider } from './CatalogContext';
@@ -496,6 +497,20 @@ describe('ProductGrid — «Yana yuklash» (TC5)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Qayta urinish' }));
     await waitFor(() => expect(cards()).toHaveLength(24));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('TC3: internet qaytganda (yoki oflayn xabaridagi «Qayta urinish») — «Yana yuklash» o‘zi qayta yuboriladi', async () => {
+    await renderGrid();
+    networkDown = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Yana yuklash' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Yuklab boʻlmadi');
+    expect(pendingRetries()).toBe(1);
+    networkDown = false;
+    act(() => {
+      retryAll();
+    });
+    await waitFor(() => expect(cards()).toHaveLength(24));
+    expect(pendingRetries()).toBe(0);
   });
 
   it("klaviatura: tugma yo'qolsa fokus <body> ga tushmaydi (xato — «Qayta urinish», oxiri — yangi kartochka)", async () => {
