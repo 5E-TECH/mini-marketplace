@@ -1,9 +1,17 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { App as AntApp } from 'antd';
+import { App as AntApp, ConfigProvider } from 'antd';
 import { useState } from 'react';
-import { createMemoryRouter, Link, Outlet, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import {
+  createBrowserRouter,
+  createMemoryRouter,
+  Link,
+  Outlet,
+  RouterProvider,
+  useNavigate,
+  type RouteObject,
+} from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
 import { confirmLeave, hasUnsavedChanges } from './leave-guard';
 import { LeaveConfirmHost } from './LeaveConfirmHost';
 import { UnsavedChangesBlocker } from './UnsavedChangesBlocker';
@@ -34,31 +42,90 @@ function FormPage() {
   );
 }
 
-function setup() {
-  const router = createMemoryRouter(
-    [
-      {
-        element: (
-          <>
-            <UnsavedChangesBlocker />
-            <Outlet />
-          </>
-        ),
-        children: [
-          { path: '/', element: <FormPage /> },
-          { path: '/other', element: <h1>Boshqa</h1> },
-        ],
-      },
-    ],
-    { initialEntries: ['/'] },
+/** Saqlash tugmasi: forma tozalanadi va shu zahoti boshqa sahifaga o'tiladi */
+function SavePage({ release }: { release: boolean }) {
+  const [value, setValue] = useState('');
+  const navigate = useNavigate();
+  const { allowLeave } = useUnsavedChangesGuard(value !== '');
+  return (
+    <>
+      <h1>Saqlash</h1>
+      <label>
+        Nomi
+        <input value={value} onChange={(event) => setValue(event.target.value)} />
+      </label>
+      <button
+        onClick={() => {
+          setValue('');
+          if (release) allowLeave();
+          void navigate('/other');
+        }}
+      >
+        Saqlash
+      </button>
+      <button onClick={() => allowLeave()}>Faqat ruxsat</button>
+      <Link to="/other">Boshqa bo‘lim</Link>
+    </>
   );
+}
+
+/** Saqlab, ro'yxatga «orqaga» qaytish; forma tozalanmaydi (README misoli) */
+function SaveBackPage() {
+  const [value, setValue] = useState('');
+  const navigate = useNavigate();
+  const { allowLeave } = useUnsavedChangesGuard(value !== '');
+  return (
+    <>
+      <h1>Tahrirlash</h1>
+      <label>
+        Nomi
+        <input value={value} onChange={(event) => setValue(event.target.value)} />
+      </label>
+      <button
+        onClick={() => {
+          allowLeave();
+          void navigate(-1);
+        }}
+      >
+        Saqlab qaytish
+      </button>
+    </>
+  );
+}
+
+const routes: RouteObject[] = [
+  {
+    element: (
+      <>
+        <UnsavedChangesBlocker />
+        <Outlet />
+      </>
+    ),
+    children: [
+      { path: '/', element: <FormPage /> },
+      { path: '/save', element: <SavePage release /> },
+      { path: '/save-old', element: <SavePage release={false} /> },
+      { path: '/save-back', element: <SaveBackPage /> },
+      { path: '/other', element: <h1>Boshqa</h1> },
+    ],
+  },
+];
+
+function renderRouter(router: ReturnType<typeof createMemoryRouter>) {
   render(
-    <AntApp>
-      <LeaveConfirmHost />
-      <RouterProvider router={router} />
-    </AntApp>,
+    // jsdom'da animatsiya tugamaydi — oyna yopilishi animatsiyasiz
+    <ConfigProvider theme={{ token: { motion: false } }}>
+      <AntApp>
+        <LeaveConfirmHost />
+        <RouterProvider router={router} />
+      </AntApp>
+    </ConfigProvider>,
   );
   return router;
+}
+
+function setup(initialPath = '/') {
+  return renderRouter(createMemoryRouter(routes, { initialEntries: [initialPath] }));
 }
 
 describe('useUnsavedChangesGuard', () => {
@@ -133,5 +200,92 @@ describe('useUnsavedChangesGuard', () => {
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Qolish' }));
     await expect(answer).resolves.toBe(false);
+  });
+
+  it('oyna «Qolish» tugmasida ochiladi — Enter kiritilgan ma’lumotni o‘chirib yubormaydi', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.type(screen.getByLabelText('Nomi'), 'a');
+    await user.click(screen.getByRole('link', { name: 'Boshqa bo‘lim' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Qolish' })).toHaveFocus());
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: 'Forma' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Nomi')).toHaveValue('a');
+
+    // «Chiqish» (logout) oynasi ham
+    let answer: Promise<boolean> | undefined;
+    act(() => {
+      answer = confirmLeave();
+    });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Qolish' })).toHaveFocus());
+    await user.keyboard('{Enter}');
+    await expect(answer).resolves.toBe(false);
+  });
+
+  describe('saqlab, keyin o‘tish', () => {
+    it('allowLeave() → o‘sha bosishda boshqa sahifaga o‘tadi, oyna chiqmaydi', async () => {
+      const user = userEvent.setup();
+      setup('/save');
+      await user.type(screen.getByLabelText('Nomi'), 'Ko‘ylak');
+      await user.click(screen.getByRole('button', { name: 'Saqlash' }));
+      expect(await screen.findByRole('heading', { name: 'Boshqa' })).toBeInTheDocument();
+      expect(screen.queryByText('Saqlanmagan oʻzgarishlar bor')).not.toBeInTheDocument();
+      expect(hasUnsavedChanges()).toBe(false);
+    });
+
+    it('allowLeave() siz forma tozalansa ham o‘tish to‘xtaydi (tozalanish keyingi chizishda)', async () => {
+      const user = userEvent.setup();
+      const router = setup('/save-old');
+      await user.type(screen.getByLabelText('Nomi'), 'Ko‘ylak');
+      await user.click(screen.getByRole('button', { name: 'Saqlash' }));
+      expect((await screen.findAllByText('Saqlanmagan oʻzgarishlar bor')).length).toBeGreaterThan(0);
+      expect(router.state.location.pathname).toBe('/save-old');
+    });
+
+    it('allowLeave() → «orqaga» (navigate(-1)) ham to‘xtatilmaydi — brauzer routerida popstate kech keladi', async () => {
+      const user = userEvent.setup();
+      // Brauzerda `history.go()` dan keyin popstate bir necha ms o'tib keladi (jsdom'da bundan tezroq)
+      const go = window.history.go.bind(window.history);
+      const slowGo = vi.spyOn(window.history, 'go').mockImplementation((delta) => {
+        window.setTimeout(() => go(delta), 30);
+      });
+      window.history.replaceState(null, '', '/other');
+      const router = renderRouter(createBrowserRouter(routes));
+      try {
+        await act(() => router.navigate('/save-back'));
+        await user.type(screen.getByLabelText('Nomi'), 'Ko‘ylak');
+
+        await user.click(screen.getByRole('button', { name: 'Saqlab qaytish' }));
+        expect(await screen.findByRole('heading', { name: 'Boshqa' })).toBeInTheDocument();
+        expect(router.state.location.pathname).toBe('/other');
+        expect(screen.queryByText('Saqlanmagan oʻzgarishlar bor')).not.toBeInTheDocument();
+        // Forma yopilgach (effekt tozalanishi) ro'yxat bo'shaydi
+        await waitFor(() => expect(hasUnsavedChanges()).toBe(false));
+      } finally {
+        router.dispose();
+        slowGo.mockRestore();
+      }
+    });
+
+    it('allowLeave() dan keyin sahifada qolinsa — himoya qaytadi', async () => {
+      const user = userEvent.setup();
+      const router = setup('/save');
+      await user.type(screen.getByLabelText('Nomi'), 'Ko‘ylak');
+      await user.click(screen.getByRole('button', { name: 'Faqat ruxsat' }));
+      // Ruxsat payti brauzer ham so'ramaydi (`navigate(-1)` ilovadan chiqib ketishi mumkin)
+      const released = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(released);
+      expect(released.defaultPrevented).toBe(false);
+
+      await waitFor(() => expect(hasUnsavedChanges()).toBe(true));
+      const armed = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(armed);
+      expect(armed.defaultPrevented).toBe(true);
+
+      await user.click(screen.getByRole('link', { name: 'Boshqa bo‘lim' }));
+      expect((await screen.findAllByText('Saqlanmagan oʻzgarishlar bor')).length).toBeGreaterThan(0);
+      expect(router.state.location.pathname).toBe('/save');
+    });
   });
 });
