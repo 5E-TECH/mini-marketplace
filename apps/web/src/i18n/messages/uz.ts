@@ -448,4 +448,10 @@ export const uz = {
     helpTextMore: 'Rasm yoki artikul yuborsangiz, tezroq topamiz.',
     startTitle: 'Nima qidiryapsiz?',
   },
+  /** Muharrir bloklari saytda (FE-12, `components/rich-text`) */
+  richText: {
+    videoUnavailable: 'Video mavjud emas',
+    videoUnavailableHint: 'Video oʻchirilgan yoki yopilgan boʻlishi mumkin.',
+    instagramReels: 'Instagram Reels',
+  },
 } as const;
