@@ -911,3 +911,51 @@ describe('telefon 390 px', () => {
     expect(toggle()).toHaveAttribute('aria-expanded', 'true');
   });
 });
+
+describe('planshet burilishi (900 px chegarasi)', () => {
+  /** Test muhitidagi matchMedia `change` hodisasini chiqarmaydi — bu yerda chiqaradigan nusxasi */
+  function rotatableScreen() {
+    type Listener = (event: { matches: boolean; media: string }) => void;
+    const listeners = new Map<Listener, string>();
+    const original = window.matchMedia;
+    const spy = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        Object.assign(Object.create(original(query)) as MediaQueryList, {
+          addEventListener: (_type: string, listener: Listener) => listeners.set(listener, query),
+          removeEventListener: (_type: string, listener: Listener) => listeners.delete(listener),
+        }) as MediaQueryList,
+    );
+    return {
+      rotate(width: number) {
+        act(() => {
+          setViewportWidth(width);
+          [...listeners].forEach(([listener, query]) => listener({ matches: original(query).matches, media: query }));
+        });
+      },
+      restore: () => spy.mockRestore(),
+    };
+  }
+
+  it('kompyuterda tanlangan holat telefonga o‘tmaydi (u yerda ko‘rinmaydi); izoh qoralamasi o‘tadi', async () => {
+    const screenSize = rotatableScreen();
+    try {
+      const user = userEvent.setup();
+      setup(makeOrders(2));
+      const { location } = renderApp('/orders/1002');
+      const aside = await loadedPanel(1002);
+      await choose(user, await within(aside).findByRole('combobox', { name: 'Holatni oʻzgartirish' }), 'Tasdiqlandi');
+      await user.type(within(aside).getByRole('textbox', { name: /Ichki izoh/ }), 'Ertaga 10:00 da');
+
+      screenSize.rotate(390);
+      const detail = await loadedPanel(1002, 'region');
+      expect(within(detail).getByRole('textbox', { name: /Ichki izoh/ })).toHaveValue('Ertaga 10:00 da');
+      // Izoh qaytarilgach ekranda saqlanmagan narsa yo'q — «Orqaga» ogohlantirishsiz ro'yxatga qaytaradi
+      await user.click(within(detail).getByRole('button', { name: 'Izohni qaytarish' }));
+      await user.click(within(detail).getByRole('button', { name: 'Orqaga, buyurtmalar roʻyxatiga' }));
+      await waitFor(() => expect(location()).toMatch(/^\/orders(\?|$)/));
+      expect(screen.queryByText('Saqlanmagan oʻzgarishlar bor')).toBeNull();
+    } finally {
+      screenSize.restore();
+    }
+  });
+});

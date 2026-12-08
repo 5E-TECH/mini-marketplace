@@ -183,7 +183,11 @@ function OrderView(props: OrderViewProps) {
   const location = useLocation();
   // Ko'rinish almashib panel qayta chizildi — shu buyurtmaning saqlanmagan qoralamasi qaytadi
   const [carried] = useState(() => drafts?.take(order.id) ?? null);
-  const [statusChoice, setStatusDraft] = useState<OrderStatus>(carried?.statusChoice ?? order.status);
+  // Telefonda holat tanlash maydoni yo'q (holat pastdagi tugmalar bilan o'zgaradi): kompyuterda tanlangan, lekin
+  // saqlanmagan holat telefonga o'tganda ko'rinmas va bekor qilib bo'lmas «o'zgarish» bo'lib qolmasin. Izoh qoladi.
+  const [statusChoice, setStatusDraft] = useState<OrderStatus>(
+    (mobile ? undefined : carried?.statusChoice) ?? order.status,
+  );
   const serverNote = noteOf(order);
   const [noteDraft, setNoteDraft] = useState(carried?.noteDraft ?? serverNote);
   /**
