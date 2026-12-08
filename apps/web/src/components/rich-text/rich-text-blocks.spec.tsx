@@ -1018,7 +1018,7 @@ describe('Review 2: tekislangan rasm va uzun izoh, o‘lchamsiz rasm, qalin matn
     const [plain, centered] = [...container.querySelectorAll('td figcaption')];
     // Tekislanmagan rasm izohi — oddiy blok: katak (ustun) eni izohning to'liq eniga qarab
     expect(plain).toHaveTextContent(caption);
-    expect(plain).not.toHaveClass('w-0', 'w-min', 'min-w-full');
+    for (const cls of ['w-0', 'w-min', 'min-w-full']) expect(plain).not.toHaveClass(cls);
     // Tekislangan rasm izohi ham `w-0` emas — eng uzun so'zi ustun eniga kiradi
     expect(centered).toHaveClass('w-min');
     expect(centered).not.toHaveClass('w-0');
@@ -1049,7 +1049,7 @@ describe('Review 2: tekislangan rasm va uzun izoh, o‘lchamsiz rasm, qalin matn
     expect(small?.querySelector('img')).not.toHaveClass('w-full');
     // Foizli: figure — ustunning 50%, rasm uni to'ldiradi (`stretch` + `w-full`), keng rasm `max-w-full` bilan qisqaradi
     expect(half).toHaveStyle({ width: '50%' });
-    expect(half).not.toHaveClass('items-start', 'items-center', 'items-end');
+    for (const cls of ['items-start', 'items-center', 'items-end']) expect(half).not.toHaveClass(cls);
     expect(half?.querySelector('img')).toHaveClass('w-full', 'max-w-full');
     expect(small?.querySelector('img')).toHaveClass('max-w-full');
   });
@@ -1060,7 +1060,7 @@ describe('Review 2: tekislangan rasm va uzun izoh, o‘lchamsiz rasm, qalin matn
     expect(small).toHaveClass('items-start');
     const link = within(small as HTMLElement).getByRole('link');
     expect(link).toHaveClass('block', 'max-w-full');
-    expect(link).not.toHaveClass('size-full', 'w-full');
+    for (const cls of ['size-full', 'w-full']) expect(link).not.toHaveClass(cls);
     // O'lchamli rasm — ajratilgan joyni to'ldiradi
     expect(within(sized as HTMLElement).getByRole('link')).toHaveClass('size-full');
   });
