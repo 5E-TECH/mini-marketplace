@@ -62,24 +62,35 @@ const RETRY_FOCUS_MS = 35_000;
 /**
  * «Qayta yuklash» bosilganda tugma yo'qoladi (blok yuklanmoqda) — fokus `body` ga tushib qolmasin: natija
  * kelganda muvaffaqiyat bo'lsa blok sarlavhasiga/kartaga (ekran o'quvchi nomini o'qiydi), yana xato bo'lsa yangi
- * «Qayta yuklash» tugmasiga (xato matni `aria-describedby` bilan o'qiladi). Faqat bosilgan blokda.
+ * «Qayta yuklash» tugmasiga (xato matni `aria-describedby` bilan o'qiladi). Faqat bosilgan blokda va faqat
+ * foydalanuvchi boshqa joyga o'tmagan bo'lsa (fokus hali `body` da yoki o'sha tugmada): Tab bilan ketgan yoki
+ * davrni almashtirgan bo'lsa fokus tortib olinmaydi. Sahifa surilmaydi (`preventScroll`). `scope` (davr)
+ * almashsa — bu qayta urinish eskirgan, unutiladi.
  */
-export function useRetryFocus<R extends HTMLElement>(state: BlockState<unknown>, onRetry: () => void) {
-  const requestedAt = useRef(0);
+export function useRetryFocus<R extends HTMLElement>(state: BlockState<unknown>, onRetry: () => void, scope?: unknown) {
+  const request = useRef<{ at: number; scope: unknown } | null>(null);
   const readyRef = useRef<R>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
   const settled = state.status === 'error' || (state.status === 'ready' && !state.pending);
   const { status } = state;
   useEffect(() => {
-    if (!requestedAt.current || !settled) return;
-    const fresh = Date.now() - requestedAt.current < RETRY_FOCUS_MS;
-    requestedAt.current = 0;
-    if (fresh) (status === 'ready' ? readyRef.current : retryRef.current)?.focus();
-  }, [settled, status]);
+    const current = request.current;
+    if (!current) return;
+    if (current.scope !== scope) {
+      request.current = null;
+      return;
+    }
+    if (!settled) return;
+    request.current = null;
+    if (Date.now() - current.at >= RETRY_FOCUS_MS) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== retryRef.current) return;
+    (status === 'ready' ? readyRef.current : retryRef.current)?.focus({ preventScroll: true });
+  }, [settled, status, scope]);
   const retry = useCallback(() => {
-    requestedAt.current = Date.now();
+    request.current = { at: Date.now(), scope };
     onRetry();
-  }, [onRetry]);
+  }, [onRetry, scope]);
   return { retry, readyRef, retryRef };
 }
 

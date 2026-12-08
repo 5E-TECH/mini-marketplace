@@ -131,7 +131,7 @@ export function TodayKpi({ state, onRetry }: Omit<KpiProps<TodayValue>, 'period'
 export function RevenueKpi({ state, period: requested, mobile, onRetry }: KpiProps<RevenueValue>) {
   const period = shownPeriod(state, requested);
   const label = mobile ? `Tushum · ${PERIOD_SHORT[period]}` : `${PERIOD_ADJECTIVE[period]} tushum`;
-  const focus = useRetryFocus<CardElement>(state, onRetry);
+  const focus = useRetryFocus<CardElement>(state, onRetry, requested);
   if (state.status !== 'ready') return <KpiFallback {...fallback(label, state, focus)} />;
   const { amount, orders, cancelled, period: range } = state.value;
   const amountText = formatNumber(amount);
@@ -167,7 +167,7 @@ export function RevenueKpi({ state, period: requested, mobile, onRetry }: KpiPro
 
 export function ViewsKpi({ state, period: requested, mobile, onRetry }: KpiProps<ViewsValue>) {
   const label = mobile ? `Koʻrishlar · ${PERIOD_SHORT[shownPeriod(state, requested)]}` : 'Mahsulot koʻrishlari';
-  const focus = useRetryFocus<CardElement>(state, onRetry);
+  const focus = useRetryFocus<CardElement>(state, onRetry, requested);
   if (state.status !== 'ready') return <KpiFallback {...fallback(label, state, focus)} />;
   const text = formatNumber(state.value.views);
   return (
@@ -186,7 +186,7 @@ export function ViewsKpi({ state, period: requested, mobile, onRetry }: KpiProps
 /** Telefonda alohida karta (maket: AdminMobileDashboard) */
 export function ConversionKpi({ state, period, onRetry, linkTo }: KpiProps<ViewsValue> & { linkTo?: string }) {
   const label = `Konversiya · ${PERIOD_SHORT[shownPeriod(state, period)]}`;
-  const focus = useRetryFocus<CardElement>(state, onRetry);
+  const focus = useRetryFocus<CardElement>(state, onRetry, period);
   if (state.status !== 'ready') return <KpiFallback {...fallback(label, state, focus)} />;
   const text = formatPercent(state.value.conversion);
   return (

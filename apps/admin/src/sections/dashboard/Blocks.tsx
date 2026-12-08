@@ -18,16 +18,18 @@ interface DashBlockProps<T> {
   aside?: ReactNode | ((value: T) => ReactNode);
   className?: string;
   state: BlockState<T>;
+  /** Davrga bog'liq blok: davr almashsa «Qayta yuklash» natijasi fokusni ko'chirmaydi */
+  period?: DashboardPeriod;
   onRetry(): void;
   skeleton?: ReactNode;
   children(value: T): ReactNode;
 }
 
 /** Dashboard bloki: sarlavha va holat (yuklanmoqda / xato / tayyor). Xato faqat shu blok ichida. */
-function DashBlock<T>({ id, title, aside, className, state, onRetry, skeleton, children }: DashBlockProps<T>) {
+function DashBlock<T>({ id, title, aside, className, state, period, onRetry, skeleton, children }: DashBlockProps<T>) {
   const headingId = `dash-${id}-title`;
   const pending = state.status === 'ready' && state.pending;
-  const focus = useRetryFocus<HTMLHeadingElement>(state, onRetry);
+  const focus = useRetryFocus<HTMLHeadingElement>(state, onRetry, period);
   const asideNode = typeof aside === 'function' ? (state.status === 'ready' ? aside(state.value) : null) : aside;
   return (
     <section
@@ -72,6 +74,7 @@ export function ChartBlock({ state, period, mobile, onRetry }: BlockProps<ChartV
       title={`Buyurtmalar · ${PERIOD_TITLE[shownPeriod(state, period)]}`}
       aside={(value: ChartValue) => (mobile ? `jami ${formatNumber(value.total)} ta` : chartPeakText(value))}
       state={state}
+      period={period}
       onRetry={onRetry}
       skeleton={<Skeleton height={mobile ? 196 : 262} />}
     >
@@ -126,6 +129,7 @@ const sharePercent = (share: number) => `${Math.round(share)}%`;
 
 export function SourcesBlock({
   state,
+  period,
   mobile,
   onRetry,
   detailsUrl,
@@ -143,6 +147,7 @@ export function SourcesBlock({
         ) : null
       }
       state={state}
+      period={period}
       onRetry={onRetry}
     >
       {(value) =>
@@ -208,6 +213,7 @@ export function TopProductsBlock({ state, period, mobile, onRetry }: BlockProps<
       title={mobile ? 'Eng koʻp koʻrilgan' : 'Eng koʻp koʻrilgan mahsulotlar'}
       aside={mobile ? PERIOD_SHORT[shownPeriod(state, period)] : null}
       state={state}
+      period={period}
       onRetry={onRetry}
     >
       {(value) =>

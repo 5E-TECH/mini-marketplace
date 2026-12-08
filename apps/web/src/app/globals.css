@@ -72,6 +72,12 @@
   --color-choice-on: #f3f7f4; /* tanlangan karta foni */
   --color-radio-off: #9aa0aa; /* tanlanmagan doiracha chegarasi */
 
+  /* Ulashish (FE-09, MobileShare / DesktopShare): messenjer belgilari doirasi va QR-kod paneli foni */
+  --color-telegram: #229ed9;
+  --color-whatsapp: #1f9d55;
+  --color-facebook: #1877f2;
+  --color-qr-panel: #fbfaf8;
+
   /* Shriftlar: Manrope — sarlavha va narx, Inter — matn */
   --font-sans: var(--font-inter), Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: var(--font-manrope), Manrope, var(--font-inter), system-ui, sans-serif;
@@ -100,6 +106,8 @@
   --shadow-toast: 0 6px 16px rgb(22 24 29 / 0.2);
   --shadow-float: 0 6px 16px rgb(22 24 29 / 0.25); /* suzuvchi aloqa tugmasi */
   --shadow-segment: 0 1px 3px rgb(22 24 29 / 0.15); /* til tanlagichdagi faol band */
+  --shadow-sheet: 0 -8px 24px rgb(22 24 29 / 0.18); /* pastdan chiqadigan oyna (FE-09) */
+  --shadow-modal: 0 24px 64px rgb(22 24 29 / 0.28); /* markazdagi oyna (FE-09) */
 
   /* Mobil birinchi: 390 px maket, 1440 px desktop */
   --breakpoint-sm: 600px;
