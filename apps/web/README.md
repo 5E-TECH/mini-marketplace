@@ -32,7 +32,7 @@ src/
   app/
     globals.css       dizayn tokenlari: ranglar, shriftlar, radiuslar — faqat shu yerda
     fonts.ts          Manrope (sarlavha, narx) va Inter (matn), lotin + kirill
-    [locale]/         har bir sahifa til ichida; layout <html lang> va hreflang qo'yadi
+    [locale]/         har bir sahifa til ichida; layout <html lang> qo'yadi (kanonik/hreflang — sahifalarda)
       (site)/         sayt sahifalari: layout — e'lon qatori, sarlavha, menyu, footer, suzuvchi aloqa tugmasi
         ui-kit/       komponentlar sahifasi (noindex) — maket bilan solishtirish uchun
       error.tsx       sahifa xatosi (API o'chgan va h.k.)
@@ -542,8 +542,9 @@ languages, robots, canonicalPath, og })` orqali: sarlavha, tavsif, kanonik, href
   joyda faqat `uz`. Til tekshiruvi faqat slug'ga bog'liq — sahifaning asosiy so'rovi bilan bir vaqtda boshlanadi
   (topilgan matn Next keshida 5 daqiqa). Yo'q manzil (404/400: yo'q mahsulot yoki sahifa, sotuvdan olingan mahsulotning
   buyurtma sahifasi) 1 daqiqa eslab qolinadi (`lib/seo/probe-misses.ts`) — Next keshi 404 ni saqlamaydi, busiz bunday
-  manzilga har bot tashrifi API ga 1 o'rniga 3 so'rov bo'lardi. API qabul qilmaydigan slug (katta harf, kirill, 200
-  belgidan uzun) umuman tekshirilmaydi. Ruscha statik sahifa tillarni o'z javobidan oladi (eslab qolinmaydi).
+  manzilga har bot tashrifi API ga 1 o'rniga 3 so'rov bo'lardi. Bazadagi slug formatiga mos kelmaydigan slug (katta
+  harf, kirill, 200 belgidan uzun) uchun til tekshiruvi umuman yuborilmaydi — bunday mahsulot bo'lmaydi: katta harfli
+  manzil sahifada kichik harfliga 308 bilan yo'naltiriladi, qolgani 404. Ruscha statik sahifa tillarni o'z javobidan oladi (eslab qolinmaydi).
 - **Kanonik qoidalari:** filtr/saralash/sahifa raqamli katalog → asosiy kategoriya; qidiruv → `noindex, follow`;
   buyurtma sahifasi (`/order/<slug>`) → kanonik mahsulot sahifasiga, `og:url` — buyurtma sahifasining o'zi.
 - **schema.org Product (`productJsonLd`, `components/seo/JsonLd.tsx`):** mahsulot va buyurtma sahifasida — nom, rasm, sku,

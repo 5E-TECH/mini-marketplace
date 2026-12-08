@@ -562,7 +562,7 @@ describe('yo‘q sahifada til tekshiruvi arzon', () => {
     expect(await visit()).toEqual([1, 0]);
   });
 
-  it('API qabul qilmaydigan slug (katta harf, kirill, 200 dan uzun) — tekshiruv so‘rovi yo‘q, faqat asosiy', async () => {
+  it('bazadagi slug formatiga mos kelmaydigan slug (katta harf, kirill, 200 dan uzun) — tekshiruv so‘rovi yo‘q, faqat asosiy', async () => {
     expect(isProductSlug('kuzgi-kurtka-qora')).toBe(true);
     expect(isProductSlug('a'.repeat(200))).toBe(true);
     const bad = ['Kuzgi-Kurtka-Qora', 'куртка', 'a'.repeat(201), 'a%2Fb', `x-${'%41'.repeat(5000)}`];
