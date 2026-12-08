@@ -7,6 +7,7 @@ import { installFakeProducts, makeProduct, type FakeProduct } from '@/test/fake-
 import { inDays, installFakePromotions, makePromotion, type FakePromotion } from '@/test/fake-promotions';
 import { renderApp } from '@/test/render-app';
 import { setReducedMotion, setViewportWidth } from '@/test/viewport';
+import { newPromotionPath } from './new-promotion-link';
 
 vi.setConfig({ testTimeout: 30_000 });
 configure({ asyncUtilTimeout: 4_000 });
@@ -196,6 +197,16 @@ describe('yangi aksiya', () => {
     ).toBeInTheDocument();
     // «Boshqa aksiyalar» — tahrirlashga havola
     expect(screen.getByRole('link', { name: /Kuzgi aksiya/ })).toHaveAttribute('href', '/promotions/1');
+  });
+
+  it('ADM-04 kelishuvi: newPromotionPath() manzili — shu mahsulotlar, takror va xato qiymatlar tashlanadi', async () => {
+    setup();
+    renderApp(`${newPromotionPath([3, 1])},3,abc,0`);
+    await screen.findByRole('heading', { level: 1, name: 'Yangi aksiya' });
+    expect(screen.getByRole('radio', { name: /^Tanlangan mahsulotlar/ })).toHaveAttribute('aria-checked', 'true');
+    expect(await screen.findByRole('button', { name: 'Olib tashlash: Jun sviter, bej' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Olib tashlash: Paxta futbolka' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Olib tashlash: / })).toHaveLength(2);
   });
 
   it('TC9: «Taymer» va «Bosh sahifa bloki» — saytdagi ko‘rinish va so‘rovda; banner → «Bannerlar»', async () => {
