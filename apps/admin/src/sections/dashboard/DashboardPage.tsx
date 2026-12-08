@@ -59,15 +59,21 @@ export default function DashboardPage() {
     refetchAwaiting();
   }, [refetchDashboard, refetchAwaiting]);
 
-  useAutoRefresh({
-    refreshAll,
-    refetchDashboard,
-    refetchAwaiting,
-    loadedAt: dashboard.loadedAt,
-    dataDay: dashboard.data?.period?.to ?? null,
-    // Ikkala javobda ham «Yangi» buyurtmalar soni bor — menyudagi son bilan bir manba (BE-14, `status=NEW`)
-    dashboardCount: dashboard.data?.awaiting?.count ?? null,
-    awaitingCount: awaiting.data?.count ?? null,
+  useAutoRefresh(refreshAll, dashboard.loadedAt, dashboard.data?.period?.to ?? null);
+  // Ikkala javobda ham «Yangi» buyurtmalar soni bor — menyudagi son bilan bir manba (BE-14, `status=NEW`)
+  useFollowNewOrders({
+    data: dashboard.data,
+    seen: dashboard.data?.awaiting?.count ?? null,
+    failed: dashboard.error != null,
+    requestedAt: dashboard.requestedAt,
+    refetch: refetchDashboard,
+  });
+  useFollowNewOrders({
+    data: awaiting.data,
+    seen: awaiting.data?.count ?? null,
+    failed: awaiting.error != null,
+    requestedAt: awaiting.requestedAt,
+    refetch: refetchAwaiting,
   });
 
   const matchesPeriod = (data: DashboardSummary) => data.period?.key === period;
@@ -199,45 +205,50 @@ export default function DashboardPage() {
   );
 }
 
-interface AutoRefreshOptions {
-  refreshAll(): void;
-  refetchDashboard(): void;
-  refetchAwaiting(): void;
-  loadedAt: { readonly current: number };
-  /** Javobdagi kun (`period.to`, server sanasi) */
-  dataDay: string | null;
-  /** Shu javoblar ko'rgan «Yangi» buyurtmalar soni */
-  dashboardCount: number | null;
-  awaitingCount: number | null;
+interface Follower {
+  /** Ekrandagi javob (yangisi kelganini bilish uchun) */
+  data: unknown;
+  /** Shu javob ko'rgan «Yangi» buyurtmalar soni */
+  seen: number | null;
+  /** Oxirgi so'rov yiqilgan (ekranda eski javob) */
+  failed: boolean;
+  requestedAt: { readonly current: number };
+  refetch(): void;
 }
 
 /**
  * Yangi buyurtma kelganda raqamlar o'zi yangilanadi (TC6): menyudagi «yangi buyurtmalar» soni (har 30 s
- * tekshiriladi) o'zgarsa — shu son ko'rinmagan javob qayta so'raladi. Javob allaqachon shu sonni ko'rgan
- * bo'lsa (oyna qaytganda yoki internet tiklanganda menyu bilan birga so'ralgan) — ikkinchi marta so'ralmaydi;
- * so'rov hali ketayotgan bo'lsa — unga qo'shiladi. Oyna qaytganda (raqamlar 30 s dan eski bo'lsa) va internet
- * qaytganda ham. Toshkent yarim tunida: javobdagi kun bugundan orqada qolsa — kun almashmaguncha qayta
- * so'raladi, ochiq turgan dashboard'da kechagi raqamlar «Bugun» bo'lib qolmasin.
+ * tekshiriladi) o'zgarsa — javob qayta so'raladi, agar u shu sonni ko'rmagan bo'lsa yoki oxirgi so'rovi yiqilgan
+ * bo'lsa (son keyin eski qiymatiga qaytsa ham — eski raqamlar qolib ketmasin). Javob allaqachon shu sonni
+ * ko'rgan bo'lsa (oyna qaytganda yoki internet tiklanganda menyu bilan birga so'ralgan) — ikkinchi marta
+ * so'ralmaydi; so'rov hali ketayotgan bo'lsa — unga qo'shiladi. U son o'zgarishidan oldin yuborilgan bo'lib,
+ * yangi sonni ko'rmagan bo'lsa — kelgach yana bir marta (o'shandan keyingi so'rov yetadi).
  */
-function useAutoRefresh({
-  refreshAll: refresh,
-  refetchDashboard,
-  refetchAwaiting,
-  loadedAt,
-  dataDay,
-  dashboardCount,
-  awaitingCount,
-}: AutoRefreshOptions) {
+function useFollowNewOrders({ data, seen, failed, requestedAt, refetch }: Follower) {
   const { count } = useNewOrders();
-  const previousCount = useRef(count);
+  /** Oxirgi ma'lum son va u qachon o'zgargani (birinchi marta bilinganda — 0) */
+  const change = useRef<{ value: number | null; at: number }>({ value: count, at: 0 });
   useEffect(() => {
-    const previous = previousCount.current;
-    previousCount.current = count;
-    if (previous === null || count === null || previous === count) return;
-    if (dashboardCount !== count) refetchDashboard();
-    if (awaitingCount !== count) refetchAwaiting();
-  }, [count, dashboardCount, awaitingCount, refetchDashboard, refetchAwaiting]);
+    const previous = change.current;
+    if (previous.value === count) return;
+    const known = previous.value !== null && count !== null;
+    change.current = { value: count, at: known ? Date.now() : 0 };
+    if (known && (failed || seen !== count)) refetch();
+  }, [count, failed, seen, refetch]);
 
+  useEffect(() => {
+    const { value, at } = change.current;
+    if (data === null || value === null || !at || seen === value || requestedAt.current >= at) return;
+    refetch();
+  }, [data, seen, requestedAt, refetch]);
+}
+
+/**
+ * Oyna qaytganda (raqamlar 30 s dan eski bo'lsa) va internet qaytganda — hammasi qayta so'raladi. Toshkent yarim
+ * tunida: javobdagi kun bugundan orqada qolsa — kun almashmaguncha qayta so'raladi, ochiq turgan dashboard'da
+ * kechagi raqamlar «Bugun» bo'lib qolmasin.
+ */
+function useAutoRefresh(refresh: () => void, loadedAt: { readonly current: number }, dataDay: string | null) {
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;

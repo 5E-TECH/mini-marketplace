@@ -70,6 +70,8 @@ function useRemote<T, A>(load: (arg: A, signal: AbortSignal) => Promise<T>, arg:
   const flight = useRef<Flight<A> | null>(null);
   const argRef = useRef(arg);
   const loadedAt = useRef(0);
+  /** Ekrandagi javob bergan so'rov qachon yuborilgan (shundan keyingi o'zgarishlarni ko'rmagan) */
+  const requestedAt = useRef(0);
 
   const start = useCallback(
     function run(value: A) {
@@ -87,6 +89,7 @@ function useRemote<T, A>(load: (arg: A, signal: AbortSignal) => Promise<T>, arg:
         (data) => {
           if (current.signal.aborted) return;
           loadedAt.current = Date.now();
+          requestedAt.current = mine.startedAt;
           finish(() => ({ data, error: null, arg: value, retrying: false }), false);
         },
         (error: unknown) => {
@@ -131,6 +134,7 @@ function useRemote<T, A>(load: (arg: A, signal: AbortSignal) => Promise<T>, arg:
     refetch,
     retry,
     loadedAt,
+    requestedAt,
   };
 }
 
