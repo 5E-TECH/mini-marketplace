@@ -2,7 +2,11 @@ import { Button, Result } from 'antd';
 import { useNavigate } from 'react-router';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
-/** Rolga yopiq bo'lim (menyu bilan). API 403 qaytarganda ham shu ko'rsatiladi. */
+/**
+ * Rolga yopiq bo'lim (menyu bilan): `RequireRole` va sahifa yuklanishida API 403 bo'lsa (`RouteError`).
+ * Sahifadagi amal (saqlash, o'chirish) 403 qaytarsa — xatoni sahifa o'zi ko'rsatadi; sessiya qatlami esa
+ * rolni qayta o'qiydi (`apiEvents.forbidden`), rol o'zgargan bo'lsa menyu va ruxsatlar yangilanadi.
+ */
 export function ForbiddenPage() {
   useDocumentTitle('Ruxsat yoʻq');
   const navigate = useNavigate();

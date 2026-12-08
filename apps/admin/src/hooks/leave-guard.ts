@@ -1,3 +1,4 @@
+import type { ModalFuncProps } from 'antd';
 import type { BlockerFunction } from 'react-router';
 
 /**
@@ -12,6 +13,19 @@ export const LEAVE_TEXT = {
   leave: 'Chiqish',
   stay: 'Qolish',
 } as const;
+
+/**
+ * Ikkala tasdiq oynasi uchun umumiy sozlama. Fokus «Qolish» da: Enter (yoki bosilib qolgan tugma)
+ * kiritilgan ma'lumotni o'chirib yubormasin.
+ */
+export const LEAVE_CONFIRM = {
+  title: LEAVE_TEXT.title,
+  content: LEAVE_TEXT.content,
+  okText: LEAVE_TEXT.leave,
+  cancelText: LEAVE_TEXT.stay,
+  okButtonProps: { danger: true },
+  focusable: { autoFocusButton: 'cancel' },
+} satisfies ModalFuncProps;
 
 /** Standart: boshqa sahifaga o'tish to'xtatiladi, shu sahifadagi `?tab=ru` kabi o'zgarish — yo'q */
 export const pathChanged: BlockerFunction = ({ currentLocation, nextLocation }) =>
