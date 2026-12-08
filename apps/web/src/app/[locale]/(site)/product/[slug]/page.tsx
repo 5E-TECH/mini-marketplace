@@ -156,7 +156,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
                     telegram={telegramUrl(config.shop.telegram)}
                   />
                 }
-                share={<ProductShare product={shareProduct(product, locale, price)} />}
+                share={<ProductShare product={shareProduct(product, locale, price, languages)} />}
               />
             </FloatingContactGuard>
           </ProductInfo>

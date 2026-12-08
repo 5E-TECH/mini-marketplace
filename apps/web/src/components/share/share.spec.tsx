@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import decodeQR from 'qr/decode.js';
+import { FeedbackLayer } from '@/components/feedback/FeedbackLayer';
+import { resetToasts } from '@/components/feedback/toast';
 import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
@@ -69,12 +71,13 @@ afterEach(() => {
   Reflect.deleteProperty(document, 'execCommand');
 });
 
-function renderShare(locale: Locale = 'uz', product = PRODUCT) {
+function renderShare(locale: Locale = 'uz', product = PRODUCT, feedback = false) {
   return render(
     <I18nProvider locale={locale} messages={getMessages(locale)}>
       <main>
         <ProductShare product={product} />
       </main>
+      {feedback && <FeedbackLayer />}
     </I18nProvider>,
   );
 }
@@ -239,6 +242,8 @@ describe('Ulashish — desktop (qator va markazdagi oyna)', () => {
 
     const download = sheet().getByRole('link', { name: 'QR-kodni yuklab olish' });
     expect(download).toHaveAttribute('download', 'nafis-paxta-futbolka-qr.svg');
+    // Pastki o'ngdagi bildirishnoma uni yopmaydi (ustiga ko'tariladi)
+    expect(download).toHaveAttribute('data-toast-avoid');
     expect(download.getAttribute('href')).toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
     expect(
       params(
@@ -260,5 +265,53 @@ describe('Ulashish — desktop (qator va markazdagi oyna)', () => {
     fireEvent.click(within(group).getByRole('button', { name: 'QR-код' }));
     expect(await sheet().findByRole('img', { name: 'QR-код ссылки на товар' })).toBeInTheDocument();
     expect(sheet().getByRole('link', { name: 'Скачать QR-код' })).toBeInTheDocument();
+  });
+});
+
+describe('Ulashish — bildirishnoma oyna ichida (FE-13)', () => {
+  afterEach(() => {
+    act(() => resetToasts());
+  });
+
+  it('oflayn xabari nusxalash qatori va ulashish tugmalari ustiga ko‘tariladi (390 px)', async () => {
+    // jsdom: `open` atributli <dialog> — modal (`:modal`), bildirishnomalar unga ko'chadi
+    const matches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
+      return selector === ':modal' ? this instanceof HTMLDialogElement && this.open : matches.call(this, selector);
+    });
+    renderShare('uz', PRODUCT, true);
+    fireEvent.click(screen.getByRole('button', { name: 'Ulashish' }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const copyRow = sheet()
+      .getByRole('button', { name: /Havolani nusxalash/ })
+      .closest('[data-toast-avoid]')!;
+    expect(copyRow).toContainElement(linkInput());
+    const tiles = sheet()
+      .getByRole('link', { name: /Telegram/ })
+      .closest('[data-toast-avoid]')!;
+    expect(tiles).toContainElement(sheet().getByRole('link', { name: /WhatsApp/ }));
+    expect(tiles).not.toBe(copyRow);
+
+    // 390×844: bildirishnoma pastdan 16 px, balandligi 60 (768–828); tugmalar 760–812, nusxalash 690–740
+    const boxes = new Map<Element, [number, number]>([
+      [tiles, [760, 812]],
+      [copyRow, [690, 740]],
+    ]);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const [top, bottom] = boxes.get(this) ?? [828, 828];
+      return { top, bottom, left: 16, right: 374, width: 358, height: bottom - top, x: 16, y: top } as DOMRect;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(60);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(844);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    act(() => {
+      window.dispatchEvent(new Event('offline'));
+    });
+    const toasts = sheet().getByRole('region', { name: 'Bildirishnomalar' });
+    expect(toasts).toHaveTextContent('Internet aloqasi yoʻq');
+    // Tugmalar ustiga, u yerda nusxalash qatoriga tegadi — uning ustiga ham
+    expect(toasts.style.getPropertyValue('--toast-lift')).toBe(`${828 - 690 + 12}px`);
   });
 });

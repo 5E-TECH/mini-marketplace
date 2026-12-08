@@ -8,10 +8,11 @@ import { generateMetadata as catalogMetadata } from '@/app/[locale]/(site)/catal
 import { generateMetadata as siteNotFoundMetadata } from '@/app/[locale]/(site)/not-found';
 import { generateMetadata as staticPageMetadata } from '@/app/[locale]/(site)/page/[slug]/page';
 import { generateMetadata as homeMetadata } from '@/app/[locale]/(site)/page';
-import { generateMetadata as productMetadata } from '@/app/[locale]/(site)/product/[slug]/page';
+import ProductPage, { generateMetadata as productMetadata } from '@/app/[locale]/(site)/product/[slug]/page';
 import { generateMetadata as promotionsMetadata } from '@/app/[locale]/(site)/promotions/page';
 import { generateMetadata as searchMetadata } from '@/app/[locale]/(site)/search/page';
 import robots from '@/app/robots';
+import { ProductShare } from '@/components/share/ProductShare';
 import { GET as sitemapIndex } from '@/app/sitemap.xml/route';
 import { GET as sitemapFile } from '@/app/sitemap/[file]/route';
 import type { Locale } from '@/i18n/config';
@@ -419,6 +420,36 @@ describe('C3: tarjimasiz sahifada noto‘g‘ri hreflang yo‘q', () => {
       'https://nafis.uz/ru/product/kuzgi-kurtka-qora',
       'https://nafis.uz/ru/product/kuzgi-kurtka-qora',
     ]);
+  });
+
+  it('FE-09: «Ulashish» havolasi (QR va nusxa ham) — sahifa kanonigi va og:url (tarjimasizda /ru da ham /uz)', async () => {
+    seedContent();
+    /** Sahifa daraxtidan (chizmasdan) `<ProductShare>` ga berilgan mahsulot havolasi */
+    const findShareUrl = (node: unknown): string | undefined => {
+      if (Array.isArray(node)) {
+        for (const child of node) {
+          const url = findShareUrl(child);
+          if (url) return url;
+        }
+        return undefined;
+      }
+      if (!node || typeof node !== 'object' || !('props' in node)) return undefined;
+      const element = node as { type: unknown; props: Record<string, unknown> };
+      if (element.type === ProductShare) return (element.props.product as { url: string }).url;
+      return findShareUrl(Object.values(element.props));
+    };
+    for (const [locale, slug, expected] of [
+      ['ru', 'qol-kremi', '/uz/product/qol-kremi'],
+      ['uz', 'qol-kremi', '/uz/product/qol-kremi'],
+      ['ru', 'kuzgi-kurtka-qora', '/ru/product/kuzgi-kurtka-qora'],
+    ] as const) {
+      const page = await ProductPage({ ...params({ locale, slug }), searchParams: Promise.resolve({}) });
+      const url = findShareUrl(page);
+      expect(url).toBe(`https://nafis.uz${expected}`);
+      const meta = await productMetadata(params({ locale, slug }));
+      expect(meta.alternates?.canonical).toBe(expected);
+      expect(meta.openGraph).toMatchObject({ url: expected });
+    }
   });
 
   /*

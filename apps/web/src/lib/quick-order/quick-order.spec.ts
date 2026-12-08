@@ -1,4 +1,5 @@
 import type { ProductDetail, ProductPhoto } from '@/lib/api/types';
+import { seoAlternates } from '@/lib/seo/alternates';
 import { shareProduct } from '@/lib/share/product';
 import {
   buildQuickOrderBody,
@@ -167,11 +168,32 @@ describe('Mahsulot ma’lumoti', () => {
 
   it('ulashish: kanonik havola, narx, tavsif, ko‘rinish rasmi', () => {
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://nafis.uz');
-    const share = shareProduct(product, 'ru', 151_000);
+    const share = shareProduct(product, 'ru', 151_000, ['uz', 'ru']);
     expect(share.url).toBe('https://nafis.uz/ru/product/paxta-futbolka');
     expect(share.price.replace(/[  ]/g, ' ')).toMatch(/151 000/);
     expect(share.description).toBe('Yumshoq');
     expect(share.image).toBe('http://m/p/w800.webp');
+    vi.unstubAllEnvs();
+  });
+
+  it('ulashish (FE-14): ruscha matni yo‘q mahsulot /ru/ da — havola, QR va nusxa kanonik /uz/ (sahifa canonical va og:url)', () => {
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://nafis.uz');
+    const path = '/product/paxta-futbolka';
+    for (const [locale, languages, expected] of [
+      ['ru', ['uz'], '/uz/product/paxta-futbolka'],
+      ['uz', ['uz'], '/uz/product/paxta-futbolka'],
+      ['ru', ['uz', 'ru'], '/ru/product/paxta-futbolka'],
+      ['uz', ['uz', 'ru'], '/uz/product/paxta-futbolka'],
+    ] as const) {
+      const share = shareProduct(product, locale, 151_000, languages);
+      expect(share.url).toBe(`https://nafis.uz${expected}`);
+      // Sahifa metadata'sidagi kanonik (og:url ham shu) bilan bir xil manzil
+      expect(share.url).toBe(
+        new URL(seoAlternates(locale, path, languages).canonical as string, 'https://nafis.uz').href,
+      );
+    }
+    // Narx — sahifa tilida
+    expect(shareProduct(product, 'ru', 151_000, ['uz']).price).toMatch(/сум/);
     vi.unstubAllEnvs();
   });
 });

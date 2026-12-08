@@ -155,7 +155,8 @@ export function ShareDialogContent({ titleId, product, copyFailed }: ShareDialog
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-end">
+          {/* `data-toast-avoid`: bildirishnoma nusxalash qatori va ulashish tugmalarini yopmaydi (ustiga ko'tariladi) */}
+          <div data-toast-avoid className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-end">
             <label className="flex min-w-0 flex-col gap-1.5 text-[13px] font-semibold md:flex-[1_1_260px]">
               <span className="sr-only md:not-sr-only">{t('share.linkLabel')}</span>
               <input
@@ -197,7 +198,7 @@ export function ShareDialogContent({ titleId, product, copyFailed }: ShareDialog
             )}
           </div>
 
-          <div className="flex flex-col gap-2">
+          <div data-toast-avoid className="flex flex-col gap-2">
             <span className="hidden text-[13px] font-semibold md:block">{t('share.send')}</span>
             <div className={cn('grid gap-2 md:flex md:flex-wrap', nativeShare ? 'grid-cols-3' : 'grid-cols-2')}>
               <ShareLink href={telegramShareHref(target)} icon={<TelegramIcon size={18} />} tone="bg-telegram">

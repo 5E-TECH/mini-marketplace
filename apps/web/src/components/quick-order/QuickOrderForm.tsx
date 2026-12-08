@@ -475,11 +475,11 @@ export function QuickOrderForm({
         />
       )}
       {status.kind === 'error' && (
-        <div ref={alertRef}>
+        <div ref={alertRef} data-toast-avoid>
           <FormAlert>
             <p>{status.message}</p>
             {(status.retry || (status.contact && telegram)) && (
-              <div className="mt-2.5 flex flex-wrap gap-2">
+              <div data-toast-avoid className="mt-2.5 flex flex-wrap gap-2">
                 {status.retry && (
                   <button
                     type="button"
@@ -507,7 +507,7 @@ export function QuickOrderForm({
         </div>
       )}
       {soldOut && (
-        <div ref={alertRef}>
+        <div ref={alertRef} data-toast-avoid>
           <FormAlert>
             <p className="font-semibold">
               {status.kind === 'soldOut' && status.unavailable
@@ -518,6 +518,7 @@ export function QuickOrderForm({
               <>
                 <p className="mt-0.5">{t('quickOrder.soldOutHint')}</p>
                 <ContactLink
+                  data-toast-avoid
                   href={telegramMessageHref(telegram, t('product.telegramAskMessage', { name: product.name, url }))}
                   className="mt-2 flex min-h-11 w-fit items-center gap-1.5 rounded-[10px] border border-sale bg-white px-3 text-[13px] font-semibold text-sale no-underline hover:bg-sale-soft hover:text-sale"
                 >
@@ -530,7 +531,12 @@ export function QuickOrderForm({
         </div>
       )}
 
-      <div className="flex flex-col gap-2">
+      {/*
+        `data-toast-avoid`: bildirishnoma (oflayn xabari ham) «Buyurtma berish» va oferta qatorini yopmaydi — ustiga
+        ko'tariladi. Savol va xato bloklari ham (matni bilan); ularning tugmalar qatori alohida — blok ekranning yuqori
+        qismiga yetib, to'siq hisoblanmay qolsa ham tugmalar yopilmaydi.
+      */}
+      <div data-toast-avoid className="flex flex-col gap-2">
         {/*
           Yuborilayotganda `disabled` emas, `aria-disabled`: fokus tugmada qoladi, ikkinchi bosish e'tiborsiz (C).
           Mahsulot tugagan bo'lsa — faol emas «Hozircha sotuvda yo'q».
@@ -582,6 +588,7 @@ function Question({ questionRef, title, text, confirmLabel, cancelLabel, onConfi
   return (
     <div
       ref={questionRef}
+      data-toast-avoid
       role="alertdialog"
       aria-labelledby={titleId}
       aria-describedby={textId}
@@ -596,7 +603,7 @@ function Question({ questionRef, title, text, confirmLabel, cancelLabel, onConfi
           {text}
         </p>
       </div>
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div data-toast-avoid className="flex flex-col gap-2 sm:flex-row">
         <button
           type="button"
           onClick={onConfirm}
@@ -659,7 +666,7 @@ function Done({ titleId, headingRef, receipt, quantity, purchase, name, telegram
       <p className="text-[15px] leading-[23px] text-ink-2">
         {t('quickOrder.doneText', { name, count: quantity, total: formatPrice(receipt.total, locale) })}
       </p>
-      <div className="mt-3 grid w-full gap-2.5 md:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
+      <div data-toast-avoid className="mt-3 grid w-full gap-2.5 md:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
         {/* Oyna yozuvi bosh sahifa bilan almashtiriladi: «Orqaga» — mahsulot sahifasiga (oynasiz) */}
         <Link href={localePath(locale)} replace className={buttonClass({ block: true })}>
           {t('thankYou.continue')}

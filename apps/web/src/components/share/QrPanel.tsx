@@ -49,6 +49,7 @@ export default function QrPanel({ url, slug }: QrPanelProps) {
       </div>
       <p className="text-caption leading-[19px] text-muted">{t('share.qrHint')}</p>
       <a
+        data-toast-avoid
         href={qr.href}
         download={qr.file}
         className={buttonClass(

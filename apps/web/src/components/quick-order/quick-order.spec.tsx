@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { StrictMode, useState } from 'react';
+import { FeedbackLayer } from '@/components/feedback/FeedbackLayer';
+import { resetToasts, showToast } from '@/components/feedback/toast';
 import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
@@ -122,7 +124,8 @@ function renderQuick({
   unitPrice = 151_000,
   maxQuantity = 15,
   strict = false,
-}: { locale?: Locale; unitPrice?: number; maxQuantity?: number; strict?: boolean } = {}) {
+  feedback = false,
+}: { locale?: Locale; unitPrice?: number; maxQuantity?: number; strict?: boolean; feedback?: boolean } = {}) {
   const page = (
     <I18nProvider locale={locale} messages={getMessages(locale)}>
       <main>
@@ -133,6 +136,7 @@ function renderQuick({
           telegram="https://t.me/nafis_uz"
         />
       </main>
+      {feedback && <FeedbackLayer />}
     </I18nProvider>
   );
   return render(strict ? <StrictMode>{page}</StrictMode> : page);
@@ -281,7 +285,10 @@ describe('«Bir klikda buyurtma» oynasi', () => {
     await send();
     const alert = await sheet().findByRole('alert');
     expect(alert).toHaveTextContent('Bu mahsulot hozircha sotuvda yoʻq.');
-    expect(within(alert).getByRole('link', { name: /Telegramda soʻrash/ })).toBeInTheDocument();
+    const ask = within(alert).getByRole('link', { name: /Telegramda soʻrash/ });
+    // Bildirishnoma xabarni ham, «Telegramda soʻrash» ni ham yopmaydi
+    expect(alert.closest('[data-toast-avoid]')).not.toBeNull();
+    expect(ask).toHaveAttribute('data-toast-avoid');
     expect(submit()).toHaveAttribute('aria-disabled', 'true');
     expect(submit()).toHaveTextContent('Hozircha sotuvda yoʻq');
     await send();
@@ -718,5 +725,184 @@ describe('Oynani yopish (TC7) va «Orqaga» (S)', () => {
     openSheet();
     expect(nameInput().value).toBe('Dilnoza');
     expect(fbqEvents('InitiateCheckout')).toHaveLength(1);
+  });
+});
+
+describe('Bildirishnomalar oyna ichida (FE-13): tugmalarni yopmaydi', () => {
+  const spies: { mockRestore(): void }[] = [];
+  afterEach(() => {
+    act(() => resetToasts());
+    spies.splice(0).forEach((spy) => spy.mockRestore());
+  });
+
+  /** jsdom: `open` atributli <dialog> — modal (`:modal`), bildirishnomalar unga ko'chadi */
+  function modalDialogs() {
+    const matches = Element.prototype.matches;
+    spies.push(
+      vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
+        return selector === ':modal' ? this instanceof HTMLDialogElement && this.open : matches.call(this, selector);
+      }),
+    );
+  }
+
+  /** 390×844: bildirishnoma pastdan 16 px, balandligi 60 (768–828); `box` — to'siq o'rni (yo'q bo'lsa — chizilmagan) */
+  function layout(box: (element: Element) => [number, number] | undefined) {
+    spies.push(
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const [top, bottom] = box(this) ?? [828, 828];
+        return { top, bottom, left: 16, right: 374, width: 358, height: bottom - top, x: 16, y: top } as DOMRect;
+      }),
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(60),
+      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(844),
+    );
+  }
+
+  const toastRegion = () => sheet().getByRole('region', { name: 'Bildirishnomalar' });
+  const lift = () => toastRegion().style.getPropertyValue('--toast-lift');
+
+  it('oflayn xabari oynada — «Buyurtma berish» va oferta qatori ustiga ko‘tariladi (390 px)', async () => {
+    modalDialogs();
+    renderQuick({ feedback: true });
+    openSheet();
+    // Toaster ochiq oynani `open` atributi kuzatuvchisidan (mikrovazifa) biladi
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const footer = submit().closest('[data-toast-avoid]')!;
+    expect(footer).toContainElement(sheet().getByRole('link', { name: /ommaviy oferta/ }));
+    // Pastki panel: tugma (56) + oferta (36) — 716…812
+    layout((element) => (element === footer ? [716, 812] : undefined));
+    spies.push(vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false));
+    act(() => {
+      window.dispatchEvent(new Event('offline'));
+    });
+    expect(toastRegion()).toHaveTextContent('Internet aloqasi yoʻq');
+    expect(lift()).toBe(`${828 - 716 + 12}px`);
+
+    // Boshqa bildirishnoma ham (ikkalasi bir ustunda) — o'sha joydan
+    act(() => {
+      showToast({ title: 'Savatga qoʻshildi' });
+    });
+    expect(lift()).toBe(`${828 - 716 + 12}px`);
+  });
+
+  it('bildirishnoma ekranda turganda savol paydo bo‘lsa — ko‘tarilish qayta hisoblanadi (yangi tugunlar ham kuzatiladi)', async () => {
+    api.order = () => apiError(409, 'DUPLICATE_ORDER', { details: { secondsAgo: 20 } });
+    modalDialogs();
+    renderQuick({ feedback: true });
+    openSheet();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const footer = submit().closest('[data-toast-avoid]')!;
+    // Panel pastga tekislangan: savol pastki panel ustida o'sadi (500…704), tugma joyida qoladi, hech narsa surilmaydi
+    layout((element) =>
+      element === footer ? [716, 812] : element.matches('[role="alertdialog"]') ? [500, 704] : undefined,
+    );
+    fill();
+    act(() => {
+      showToast({ kind: 'error', title: 'Savat toʻla' });
+    });
+    expect(lift()).toBe(`${828 - 716 + 12}px`);
+    await send();
+    await sheet().findByRole('alertdialog');
+    // Savol (matni va tugmalari) bildirishnoma ostida qolmaydi
+    await waitFor(() => expect(lift()).toBe(`${828 - 500 + 12}px`));
+  });
+
+  it('Esc bildirishnomada — faqat u yopiladi, oyna ochiq (tarix yozuvi joyida); keyingi Esc — oynani yopadi', async () => {
+    modalDialogs();
+    renderQuick({ feedback: true });
+    openSheet();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const phone = phoneInput();
+    act(() => phone.focus());
+    act(() => {
+      showToast({ kind: 'error', title: 'Savat toʻla' });
+    });
+    const close = within(toastRegion()).getByRole('button', { name: 'Yopish' });
+    fireEvent.focusIn(close, { relatedTarget: phone });
+    act(() => close.focus());
+    // Esc ning standart harakati (oynani yopish) bekor qilinadi
+    expect(fireEvent.keyDown(close, { key: 'Escape' })).toBe(false);
+    expect(sheet().queryByRole('region', { name: 'Bildirishnomalar' })).toBeNull();
+    // Standart harakatni e'tiborsiz qoldiradigan brauzer baribir `cancel` yuborsa ham — oyna yopilmaydi
+    const cancel = new Event('cancel', { cancelable: true });
+    act(() => {
+      dialogElement().dispatchEvent(cancel);
+    });
+    expect(cancel.defaultPrevented).toBe(true);
+    await settle();
+    expect(dialogElement()).toHaveAttribute('open');
+    expect(Object.keys(window.history.state ?? {})).toContain('nafisQuickOrder');
+    expect(phone).toHaveFocus();
+
+    // Keyingi Esc (bildirishnomasiz) — oynaniki: yopiladi, tarix yozuvi olib tashlanadi
+    act(() => {
+      dialogElement().dispatchEvent(new Event('cancel', { cancelable: true }));
+    });
+    await waitFor(() => {
+      expect(dialogElement()).not.toHaveAttribute('open');
+      expect(Object.keys(window.history.state ?? {})).not.toContain('nafisQuickOrder');
+    });
+  });
+
+  it('oflayn xabarida Esc («Yopish» yo‘q) — FE-13 bo‘yicha odatdagidek oynani yopadi', async () => {
+    modalDialogs();
+    renderQuick({ feedback: true });
+    openSheet();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    spies.push(vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false));
+    act(() => {
+      window.dispatchEvent(new Event('offline'));
+    });
+    const retry = within(toastRegion()).getByRole('button', { name: 'Qayta urinish' });
+    act(() => retry.focus());
+    expect(fireEvent.keyDown(retry, { key: 'Escape' })).toBe(true);
+    act(() => {
+      dialogElement().dispatchEvent(new Event('cancel', { cancelable: true }));
+    });
+    await waitFor(() => expect(dialogElement()).not.toHaveAttribute('open'));
+  });
+
+  it('savol va xato bloklari (matni bilan) va ularning tugmalari, «Rahmat» ekranidagi tugmalar ham to‘siq', async () => {
+    let calls = 0;
+    api.order = (body, key) => {
+      calls += 1;
+      if (calls === 1) return apiError(409, 'DUPLICATE_ORDER', { details: { secondsAgo: 20 } });
+      if (calls === 2) throw new TypeError('Failed to fetch');
+      return created(body, key);
+    };
+    renderQuick();
+    openSheet();
+    fill();
+    await send();
+    const question = await sheet().findByRole('alertdialog');
+    // Savol matni bilan (bildirishnoma uni ham yopmaydi), tugmalar qatori — alohida ham
+    expect(question).toHaveAttribute('data-toast-avoid');
+    const confirm = within(question).getByRole('button', { name: 'Ha, yana buyurtma berish' });
+    const buttons = confirm.closest('[data-toast-avoid]');
+    expect(buttons).not.toBe(question);
+    expect(buttons).toContainElement(within(question).getByRole('button', { name: 'Yoʻq' }));
+
+    await act(async () => {
+      fireEvent.click(confirm);
+    });
+    const retry = await sheet().findByRole('button', { name: 'Qayta urinish' });
+    const alert = retry.closest('[role="alert"]')!;
+    expect(alert).toHaveTextContent('Buyurtma yuborilmadi');
+    expect(alert.closest('[data-toast-avoid]')).not.toBeNull();
+    expect(retry.closest('[data-toast-avoid]')).not.toBe(alert.closest('[data-toast-avoid]'));
+
+    await act(async () => {
+      fireEvent.click(retry);
+    });
+    await sheet().findByRole('heading', { name: 'Buyurtmangiz qabul qilindi' });
+    const actions = sheet().getByRole('link', { name: 'Xaridni davom ettirish' }).closest('[data-toast-avoid]');
+    expect(actions).toContainElement(sheet().getByRole('link', { name: /Telegram/ }));
   });
 });
