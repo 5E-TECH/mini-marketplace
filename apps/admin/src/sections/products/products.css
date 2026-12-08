@@ -1,0 +1,1013 @@
+/* Mahsulotlar ro'yxati (ADM-04). Maketlar: docs/design/AdminProducts.dc.html, AdminMobileProducts.dc.html */
+
+/* Oynalar (Drawer, Modal) portal orqali sahifadan tashqarida chiziladi — ranglar ularda ham bo'lsin */
+.adm-pl,
+.adm-pl-sheet,
+.adm-pl-failures {
+  --adm-pl-sale: var(--adm-danger);
+  --adm-pl-warn: #7a4b00;
+  --adm-pl-warn-soft: #fbf1dc;
+  --adm-pl-draft: #4e535e;
+  --adm-pl-draft-soft: #eceae4;
+  --adm-pl-thumb-bg: #ede7df;
+}
+
+.adm-pl {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* --- holat tablari --- */
+
+.adm-pl-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--adm-border);
+}
+
+.adm-pl-tab {
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--adm-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.adm-pl-tab:hover {
+  color: var(--adm-ink);
+}
+
+.adm-pl-tab[aria-selected='true'] {
+  border-bottom-color: var(--adm-primary);
+  color: var(--adm-ink);
+  font-weight: 600;
+}
+
+.adm-pl-tab[aria-selected='true'] .adm-pl-count {
+  color: var(--adm-muted);
+  font-weight: 500;
+}
+
+.adm-pl-tab:focus-visible,
+.adm-pl-chip:focus-visible,
+.adm-pl-icon-btn:focus-visible,
+.adm-pl-mcard:focus-visible,
+.adm-pl-qe__segment:focus-visible,
+.adm-pl-qe__stepper button:focus-visible,
+.adm-pl-qe__close:focus-visible {
+  outline: 2px solid var(--adm-primary);
+  outline-offset: 2px;
+}
+
+.adm-pl-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- filtrlar --- */
+
+.adm-pl-filters {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.adm-pl-filters .adm-pl-search {
+  flex: 1 1 260px;
+  min-width: 0;
+  height: 42px;
+}
+
+.adm-pl-search .ant-input-prefix {
+  color: var(--adm-muted);
+  margin-inline-end: 8px;
+}
+
+/* type="search" — brauzerning o'z «×» belgisi kerak emas (Ant Design'niki bor) */
+.adm-pl-search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.adm-pl-filters .adm-pl-select {
+  height: 42px;
+  min-width: 150px;
+}
+
+.adm-pl-filters .adm-pl-select--category {
+  min-width: 200px;
+  max-width: 280px;
+}
+
+.adm-pl-sale {
+  height: 42px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--adm-border-strong);
+  border-radius: 10px;
+  background: var(--adm-surface);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.adm-pl-reset.ant-btn {
+  padding-inline: 8px;
+}
+
+/* --- tanlanganlar paneli --- */
+
+.adm-pl-bulk {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--adm-primary);
+  color: #ffffff;
+  font-size: 14px;
+}
+
+.adm-pl-bulk__count {
+  font-weight: 600;
+}
+
+.adm-pl-bulk__spacer {
+  flex: 1;
+}
+
+.adm-pl-bulk__btn,
+.adm-pl-bulk__clear {
+  height: 32px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 8px;
+  border: 1px solid #4e6e5e;
+  background: transparent;
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.adm-pl-bulk__clear {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+  border-color: transparent;
+}
+
+.adm-pl-bulk__btn--icon {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+.adm-pl-bulk__btn:hover,
+.adm-pl-bulk__clear:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.adm-pl-bulk__btn:focus-visible,
+.adm-pl-bulk__clear:focus-visible {
+  outline: 2px solid var(--adm-accent);
+  outline-offset: 2px;
+}
+
+/* --- jadval --- */
+
+.adm-pl-table .ant-table {
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.adm-pl-table .ant-table-thead > tr > th {
+  background: #fbfaf8;
+  color: var(--adm-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.adm-pl-table .ant-table-tbody > tr > td {
+  border-bottom-color: var(--adm-divider);
+  padding-block: 10px;
+}
+
+.adm-pl-panel:focus {
+  outline: none;
+}
+
+.adm-pl-panel:focus-visible {
+  outline: 2px solid var(--adm-primary);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+.adm-pl-table .ant-pagination {
+  align-items: center;
+}
+
+.adm-pl-table .ant-pagination-total-text {
+  margin-inline-end: auto;
+  color: var(--adm-muted);
+}
+
+/* Sahifa tugmalari (maket: 36×36, joriysi to'q yashil) */
+.adm-pl-table .ant-pagination-item,
+.adm-pl-table .ant-pagination-prev .ant-pagination-item-link,
+.adm-pl-table .ant-pagination-next .ant-pagination-item-link {
+  min-width: 36px;
+  height: 36px;
+  line-height: 34px;
+  border: 1px solid var(--adm-border-strong);
+  border-radius: 8px;
+  background: var(--adm-surface);
+}
+
+.adm-pl-table .ant-pagination-prev,
+.adm-pl-table .ant-pagination-next {
+  min-width: 36px;
+  height: 36px;
+  line-height: 34px;
+}
+
+.adm-pl-table .ant-pagination-item-active {
+  border-color: var(--adm-primary);
+  background: var(--adm-primary);
+}
+
+.adm-pl-table .ant-pagination-item-active a,
+.adm-pl-table .ant-pagination-item-active:hover a {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.adm-pl-nowrap {
+  white-space: nowrap;
+}
+
+.adm-pl-product {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 220px;
+  color: var(--adm-ink);
+  text-decoration: none;
+}
+
+.adm-pl-product:hover .adm-pl-product__name {
+  color: var(--adm-primary);
+  text-decoration: underline;
+}
+
+.adm-pl-product__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.adm-pl-product__name {
+  font-weight: 600;
+}
+
+.adm-pl-product__sku {
+  font-size: 12px;
+  color: var(--adm-muted);
+}
+
+.adm-pl-thumb {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 48px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--adm-pl-thumb-bg);
+}
+
+.adm-pl-thumb--lg {
+  flex-basis: 48px;
+  width: 48px;
+  height: 58px;
+  border-radius: 10px;
+}
+
+.adm-pl-thumb--empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #a39b8f;
+}
+
+.adm-pl-category {
+  color: #2c3038;
+}
+
+.adm-pl-none {
+  color: var(--adm-muted);
+  font-style: italic;
+}
+
+.adm-pl-price {
+  font-weight: 600;
+  color: var(--adm-ink);
+}
+
+.adm-pl-price--sale {
+  color: var(--adm-pl-sale);
+}
+
+.adm-pl-old {
+  font-size: 12px;
+  color: var(--adm-muted);
+}
+
+.adm-pl-stock {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-pl-stock-note {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.adm-pl-stock-note--out {
+  color: var(--adm-pl-sale);
+}
+
+.adm-pl-stock-note--low {
+  color: var(--adm-pl-warn);
+}
+
+.adm-pl-stock-note--mto {
+  color: var(--adm-muted);
+}
+
+.adm-pl-status {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.adm-pl-status--published {
+  background: var(--adm-success-soft);
+  color: var(--adm-success);
+}
+
+.adm-pl-status--draft {
+  background: var(--adm-pl-draft-soft);
+  color: var(--adm-pl-draft);
+}
+
+.adm-pl-status--hidden {
+  background: var(--adm-pl-warn-soft);
+  color: var(--adm-pl-warn);
+}
+
+.adm-pl-views {
+  color: #2c3038;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-pl-icon-btn {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--adm-ink);
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.adm-pl-icon-btn:hover {
+  background: var(--adm-bg);
+  color: var(--adm-ink);
+}
+
+.adm-pl-loading-space {
+  height: 240px;
+}
+
+.adm-pl-empty {
+  padding: 32px 12px;
+}
+
+.adm-pl-empty .ant-empty-description {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 420px;
+  margin-inline: auto;
+  color: var(--adm-muted);
+}
+
+.adm-pl-empty__title {
+  color: var(--adm-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.adm-pl-alert {
+  border-radius: 12px;
+}
+
+.adm-pl-failures ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.adm-pl-failures li {
+  display: flex;
+  flex-direction: column;
+}
+
+.adm-pl-failures li + li {
+  margin-top: 8px;
+}
+
+.adm-pl-failures .adm-muted {
+  margin: 12px 0 0;
+}
+
+.adm-pl-move-select {
+  width: 100%;
+  margin-top: 8px;
+}
+
+/* --- telefon (maket: AdminMobileProducts) --- */
+
+.adm-pl--mobile {
+  gap: 12px;
+}
+
+.adm-pl--mobile .adm-page-header {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.adm-pl--mobile .adm-page-header__text {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.adm-pl--mobile .adm-page-desc {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.adm-pl-add.ant-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+/* Qidiruv va chiplar yuqorida yopishib turadi: klaviatura ochiq bo'lsa ham ro'yxat ostida ko'rinadi (S2) */
+.adm-pl-mtop {
+  position: sticky;
+  top: calc(var(--adm-header-h) + var(--adm-safe-top));
+  z-index: 20;
+  margin: 0 calc(-16px - var(--adm-safe-right)) 0 calc(-16px - var(--adm-safe-left));
+  padding: 8px calc(16px + var(--adm-safe-right)) 10px calc(16px + var(--adm-safe-left));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--adm-bg);
+}
+
+.adm-pl-msearch {
+  display: flex;
+  gap: 8px;
+}
+
+.adm-pl-msearch .adm-pl-search {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  border-radius: 12px;
+}
+
+/* iOS 16 px dan kichik shriftda maydonni kattalashtiradi */
+.adm-pl--mobile .adm-pl-search input,
+.adm-pl-qe input {
+  font-size: 16px;
+}
+
+.adm-pl-filter-btn.ant-btn {
+  position: relative;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+.adm-pl-filter-btn .adm-pl-filter-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--adm-primary);
+  font-size: 11px;
+}
+
+.adm-pl-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin: 0 -16px;
+  padding: 0 16px;
+  scrollbar-width: none;
+}
+
+.adm-pl-chip {
+  flex: 0 0 auto;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  border: 1px solid var(--adm-border-strong);
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.adm-pl-chip .adm-pl-count {
+  opacity: 0.7;
+}
+
+.adm-pl-chip[aria-pressed='true'] {
+  border-color: var(--adm-ink);
+  background: var(--adm-ink);
+  color: #ffffff;
+}
+
+.adm-pl-mlist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: opacity 0.15s;
+}
+
+.adm-pl-mlist--stale {
+  opacity: 0.55;
+}
+
+.adm-pl-mlist--loading {
+  min-height: 200px;
+  align-items: center;
+  justify-content: center;
+}
+
+.adm-pl-mcards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.adm-pl-mcard {
+  width: 100%;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--adm-border);
+  border-radius: 14px;
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.adm-pl-mcard:active {
+  background: var(--adm-bg);
+}
+
+.adm-pl-mcard__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.adm-pl-mcard__name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.adm-pl-mcard__price {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.adm-pl-mcard__price .adm-pl-price {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.adm-pl-mcard__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.adm-pl-mcard__sku {
+  min-width: 0;
+  color: var(--adm-muted);
+}
+
+.adm-pl-mcard .adm-pl-status {
+  height: 22px;
+  font-size: 11px;
+}
+
+.adm-pl-mstock--out {
+  color: var(--adm-pl-sale);
+  font-weight: 700;
+}
+
+.adm-pl-mstock--low {
+  color: var(--adm-pl-warn);
+  font-weight: 600;
+}
+
+.adm-pl-mfooter {
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--adm-muted);
+}
+
+.adm-pl-mfooter__error {
+  color: var(--adm-pl-sale);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-pl-more.ant-btn {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 12px;
+}
+
+/* Klaviatura bilan yurilganda kartochka yopishqoq qidiruv paneli ostida qolmasin (umumiy scroll-padding faqat sarlavhani hisoblaydi) */
+.adm-pl--mobile .adm-pl-mcard {
+  scroll-margin-top: 132px;
+}
+
+/* Klaviatura ochiq (qidiruv maydonida) — pastki menyu ro'yxat ustida turmasin (S2) */
+body:has(.adm-pl--mobile .adm-pl-search input:focus) .adm-tabbar {
+  display: none;
+}
+
+/* --- pastdan chiqadigan oynalar (tez tahrirlash, filtr) --- */
+
+.adm-pl-sheet .ant-drawer-content-wrapper {
+  max-height: calc(100dvh - 24px);
+}
+
+.adm-pl-sheet .ant-drawer-section {
+  border-radius: 20px 20px 0 0;
+}
+
+/* Filtr panelini yopish — 44 px (tez tahrirlashdagi kabi) */
+.adm-pl-filters-sheet .ant-drawer-close {
+  width: 44px;
+  height: 44px;
+  margin: -10px -10px -10px 0;
+}
+
+.adm-pl-sheet .ant-drawer-body {
+  padding: 8px calc(16px + var(--adm-safe-right)) calc(20px + var(--adm-safe-bottom)) calc(16px + var(--adm-safe-left));
+}
+
+.adm-pl-filters-sheet .ant-drawer-body {
+  padding-top: 16px;
+}
+
+.adm-pl-msheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.adm-pl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adm-pl-field__label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-pl-msheet .adm-pl-select {
+  width: 100%;
+}
+
+.adm-pl-msheet .adm-pl-sale {
+  height: 44px;
+}
+
+.adm-pl-msheet__actions {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+}
+
+.adm-pl-msheet__actions .ant-btn {
+  height: 48px;
+  border-radius: 12px;
+}
+
+.adm-pl-qe {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.adm-pl-qe__grip {
+  align-self: center;
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--adm-border-strong);
+}
+
+.adm-pl-qe__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-pl-qe__title {
+  margin: 0;
+  font-family: var(--adm-font-display);
+  font-weight: 800;
+  font-size: 19px;
+}
+
+.adm-pl-qe__close {
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--adm-ink);
+  cursor: pointer;
+}
+
+.adm-pl-qe__product {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.adm-pl-qe__product .adm-pl-thumb {
+  flex-basis: 44px;
+  width: 44px;
+  height: 54px;
+  border-radius: 10px;
+}
+
+.adm-pl-qe__product-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.adm-pl-qe__name {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.adm-pl-qe__meta {
+  font-size: 12px;
+  color: var(--adm-muted);
+}
+
+.adm-pl-qe__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adm-pl-qe__label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-pl-qe__price.ant-input-number {
+  width: 100%;
+  height: 48px;
+  border-radius: 12px;
+}
+
+.adm-pl-qe__price .ant-input-number-input {
+  height: 46px;
+}
+
+.adm-pl-qe__error {
+  font-size: 13px;
+  color: var(--adm-danger);
+}
+
+.adm-pl-qe__promo {
+  padding: 10px 12px;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  border-radius: 12px;
+  background: #fbede7;
+  color: var(--adm-danger-ink);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.adm-pl-qe__promo svg {
+  flex: 0 0 16px;
+  margin-top: 1px;
+}
+
+.adm-pl-qe__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.adm-pl-qe__stock-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.adm-pl-qe__stock-note {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--adm-muted);
+}
+
+.adm-pl-qe__stock-note--out {
+  color: var(--adm-pl-sale);
+}
+
+.adm-pl-qe__stock-note--low {
+  color: var(--adm-pl-warn);
+}
+
+.adm-pl-qe__stepper {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--adm-border-strong);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.adm-pl-qe__stepper button {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--adm-ink);
+  cursor: pointer;
+}
+
+.adm-pl-qe__stepper button:disabled {
+  color: var(--adm-subtle);
+  cursor: not-allowed;
+}
+
+.adm-pl-qe__stock.ant-input-number {
+  width: 72px;
+  height: 48px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.adm-pl-qe__stock .ant-input-number-input {
+  height: 48px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.adm-pl-qe__segments {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--adm-pl-draft-soft);
+}
+
+.adm-pl-qe__segment {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 40px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--adm-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.adm-pl-qe__segment[aria-pressed='true'] {
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  box-shadow: 0 1px 3px rgba(22, 24, 29, 0.15);
+}
+
+.adm-pl-qe__save.ant-btn {
+  height: 50px;
+  border-radius: 14px;
+  font-size: 16px;
+}
+
+.adm-pl-qe__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--adm-muted);
+}
+
+.adm-pl-qe__foot a {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.adm-pl-qe__problems {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-pl-mlist {
+    transition: none;
+  }
+}
