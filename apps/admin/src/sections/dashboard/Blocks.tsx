@@ -5,7 +5,7 @@ import type { BlockState, ChartValue, LatestOrdersValue, SourcesValue, TopProduc
 import { formatMoney, formatNumber, orderTime, shortName } from './format';
 import { orderUrl, PERIOD_SHORT, PERIOD_TITLE, productUrl } from './links';
 import { chartPeakText, OrdersChart } from './OrdersChart';
-import { BlockError, Skeleton } from './parts';
+import { BlockError, Skeleton, useRetryFocus } from './parts';
 
 const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ');
 
@@ -27,6 +27,7 @@ interface DashBlockProps<T> {
 function DashBlock<T>({ id, title, aside, className, state, onRetry, skeleton, children }: DashBlockProps<T>) {
   const headingId = `dash-${id}-title`;
   const pending = state.status === 'ready' && state.pending;
+  const focus = useRetryFocus<HTMLHeadingElement>(state, onRetry);
   const asideNode = typeof aside === 'function' ? (state.status === 'ready' ? aside(state.value) : null) : aside;
   return (
     <section
@@ -35,7 +36,7 @@ function DashBlock<T>({ id, title, aside, className, state, onRetry, skeleton, c
       aria-busy={state.status === 'loading' || pending || undefined}
     >
       <div className="dash-block__head">
-        <h2 id={headingId} className="dash-block__title">
+        <h2 id={headingId} ref={focus.readyRef} className="dash-block__title" tabIndex={-1}>
           {title}
         </h2>
         {asideNode ? <span className="dash-block__aside">{asideNode}</span> : null}
@@ -43,7 +44,7 @@ function DashBlock<T>({ id, title, aside, className, state, onRetry, skeleton, c
       {state.status === 'loading' ? (
         (skeleton ?? <Skeleton lines={4} />)
       ) : state.status === 'error' ? (
-        <BlockError error={state.error} what={title} onRetry={onRetry} />
+        <BlockError error={state.error} what={title} onRetry={focus.retry} retryRef={focus.retryRef} />
       ) : (
         children(state.value)
       )}
@@ -136,7 +137,7 @@ export function SourcesBlock({
       title="Reklama manbalari"
       aside={
         detailsUrl ? (
-          <Link to={detailsUrl} className="dash-block__link" aria-label="Reklama manbalari — batafsil">
+          <Link to={detailsUrl} className="dash-block__link" aria-label="Batafsil: reklama manbalari">
             Batafsil
           </Link>
         ) : null
@@ -267,7 +268,7 @@ export function LatestOrdersBlock({ state, onRetry }: Omit<BlockProps<LatestOrde
       title="Soʻnggi buyurtmalar"
       aside={
         // Nom ko'rinadigan so'zdan boshlanadi — ovoz bilan «Barchasi» deyilsa ham topiladi (WCAG 2.5.3)
-        <Link to="/orders" className="dash-block__link" aria-label="Barchasi buyurtmalar">
+        <Link to="/orders" className="dash-block__link" aria-label="Barchasi: buyurtmalar roʻyxati">
           Barchasi
         </Link>
       }

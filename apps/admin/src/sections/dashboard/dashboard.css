@@ -468,7 +468,6 @@
   font-size: 12px;
   line-height: 16px;
   white-space: nowrap;
-  pointer-events: none;
   transform: translateX(-50%);
 }
 
@@ -975,13 +974,6 @@ strong.dash-src__nums {
     white-space: nowrap;
   }
 
-  .dash-block__link {
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-    margin: -12px 0;
-  }
-
   .dash-chart__plot {
     --dash-gap: 6px;
     --dash-top: 20px;
@@ -1098,6 +1090,29 @@ strong.dash-src__nums {
     font-size: 12px;
     line-height: 17px;
     color: var(--adm-muted);
+  }
+}
+
+/*
+ * Telefon va sensorli ekran (planshetda desktop ko'rinishi ham): bosiladigan joy ≥ 44 px, davr tanlovi 16 px —
+ * iOS kichik shriftli maydonga bosilganda sahifani kattalashtirib yubormasin.
+ */
+@media (max-width: 899px), (pointer: coarse) {
+  .dash-period {
+    font-size: 16px;
+  }
+
+  .dash-block__link,
+  .dash-table__id,
+  .dash-kpi--error .dash-link-button {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .dash-block__link,
+  .dash-table__id {
+    margin: -12px 0;
   }
 }
 

@@ -1,7 +1,17 @@
 import { Button } from 'antd';
-import { Component, useLayoutEffect, useRef, type ErrorInfo, type ReactNode } from 'react';
+import {
+  Component,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type ErrorInfo,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { errorMessage } from '@/api/client';
-import { InvalidBlockError } from './data';
+import { InvalidBlockError, type BlockState } from './data';
 
 export const PlusIcon = ({ size = 16 }: { size?: number }) => (
   <svg
@@ -46,15 +56,44 @@ export function blockErrorText(error: unknown): string {
 /** Qayta yuklash tugmasi nomi: ko'rinadigan matn + qaysi blok (ekran o'quvchida bir nechta tugma farqlanadi) */
 export const retryLabel = (what: string) => `Qayta yuklash: ${what}`;
 
+/** «Qayta yuklash» dan keyin natija shu vaqt ichida kelsa fokus ko'chiriladi (so'rov chegarasi 30 s) */
+const RETRY_FOCUS_MS = 35_000;
+
+/**
+ * «Qayta yuklash» bosilganda tugma yo'qoladi (blok yuklanmoqda) — fokus `body` ga tushib qolmasin: natija
+ * kelganda muvaffaqiyat bo'lsa blok sarlavhasiga/kartaga (ekran o'quvchi nomini o'qiydi), yana xato bo'lsa yangi
+ * «Qayta yuklash» tugmasiga (xato matni `aria-describedby` bilan o'qiladi). Faqat bosilgan blokda.
+ */
+export function useRetryFocus<R extends HTMLElement>(state: BlockState<unknown>, onRetry: () => void) {
+  const requestedAt = useRef(0);
+  const readyRef = useRef<R>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
+  const settled = state.status === 'error' || (state.status === 'ready' && !state.pending);
+  const { status } = state;
+  useEffect(() => {
+    if (!requestedAt.current || !settled) return;
+    const fresh = Date.now() - requestedAt.current < RETRY_FOCUS_MS;
+    requestedAt.current = 0;
+    if (fresh) (status === 'ready' ? readyRef.current : retryRef.current)?.focus();
+  }, [settled, status]);
+  const retry = useCallback(() => {
+    requestedAt.current = Date.now();
+    onRetry();
+  }, [onRetry]);
+  return { retry, readyRef, retryRef };
+}
+
 interface BlockErrorProps {
   error: unknown;
   /** Blok nomi (tugmaning to'liq nomi uchun) */
   what: string;
   onRetry(): void;
+  retryRef?: Ref<HTMLButtonElement>;
 }
 
 /** Bitta blok ichidagi xato — qolgan bloklar ishlayveradi (C: «API xatosi → bitta blok xatosi») */
-export function BlockError({ error, what, onRetry }: BlockErrorProps) {
+export function BlockError({ error, what, onRetry, retryRef }: BlockErrorProps) {
+  const detailId = useId();
   return (
     <div className="dash-error">
       <span className="dash-error__icon">
@@ -62,9 +101,11 @@ export function BlockError({ error, what, onRetry }: BlockErrorProps) {
       </span>
       <div className="dash-error__text">
         <p className="dash-error__title">Maʼlumotni yuklab boʻlmadi</p>
-        <p className="dash-error__detail">{blockErrorText(error)}</p>
+        <p id={detailId} className="dash-error__detail">
+          {blockErrorText(error)}
+        </p>
       </div>
-      <Button size="small" onClick={onRetry} aria-label={retryLabel(what)}>
+      <Button ref={retryRef} onClick={onRetry} aria-label={retryLabel(what)} aria-describedby={detailId}>
         Qayta yuklash
       </Button>
     </div>

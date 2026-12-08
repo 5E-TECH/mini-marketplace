@@ -1,13 +1,16 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router';
 import type { AwaitingOrders, DashboardPeriod } from '@/api/dashboard';
 import { ChevronRightIcon } from '@/components/icons';
 import type { BlockState, RevenueValue, TodayValue, ViewsValue } from './data';
 import { formatMoney, formatNumber, formatPercent, sinceLabel, tashkentDay } from './format';
 import { AWAITING_URL, ordersUrl, PERIOD_ADJECTIVE, PERIOD_SHORT } from './links';
-import { blockErrorText, retryLabel, Skeleton, useFitText } from './parts';
+import { blockErrorText, retryLabel, Skeleton, useFitText, useRetryFocus } from './parts';
 
 const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ');
+
+/** Karta ildizi — havola yoki oddiy blok; ref faqat `focus()` uchun («Qayta yuklash» natijasi) */
+type CardElement = HTMLAnchorElement & HTMLDivElement;
 
 interface KpiCardProps {
   label: string;
@@ -18,9 +21,10 @@ interface KpiCardProps {
   to?: string;
   tone?: 'danger' | 'success';
   pending?: boolean;
+  ref?: Ref<CardElement>;
 }
 
-function KpiCard({ label, value, valueText, hint, to, tone, pending }: KpiCardProps) {
+function KpiCard({ label, value, valueText, hint, to, tone, pending, ref }: KpiCardProps) {
   const valueRef = useFitText<HTMLSpanElement>(valueText);
   const body = (
     <>
@@ -33,26 +37,46 @@ function KpiCard({ label, value, valueText, hint, to, tone, pending }: KpiCardPr
   );
   const className = cx('dash-kpi', to && 'dash-kpi--link', pending && 'dash-pending');
   return to ? (
-    <Link to={to} className={className} aria-busy={pending || undefined}>
+    <Link ref={ref} to={to} className={className} aria-busy={pending || undefined}>
       {body}
     </Link>
   ) : (
-    <div className={className} aria-busy={pending || undefined}>
+    <div ref={ref} className={className} aria-busy={pending || undefined} tabIndex={-1}>
       {body}
     </div>
   );
 }
 
+interface KpiFallbackProps {
+  label: string;
+  state: BlockState<unknown>;
+  onRetry(): void;
+  retryRef: Ref<HTMLButtonElement>;
+}
+
 /** Karta yuklanmoqda yoki xato (xatoda — «—» va qayta urinish, qolgan kartalar ishlaydi) */
-function KpiFallback({ label, state, onRetry }: { label: string; state: BlockState<unknown>; onRetry(): void }) {
+function KpiFallback({ label, state, onRetry, retryRef }: KpiFallbackProps) {
+  const reasonId = useId();
   if (state.status === 'error') {
+    const reason = blockErrorText(state.error);
     return (
-      <div className="dash-kpi dash-kpi--error" title={blockErrorText(state.error)}>
+      <div className="dash-kpi dash-kpi--error" title={reason}>
         <span className="dash-kpi__label">{label}</span>
         <span className="dash-kpi__value dash-kpi__value--empty">—</span>
         <span className="dash-kpi__hint">
-          Yuklab boʻlmadi.{' '}
-          <button type="button" className="dash-link-button" onClick={onRetry} aria-label={retryLabel(label)}>
+          Yuklab boʻlmadi.
+          <span id={reasonId} className="sr-only">
+            {' '}
+            {reason}
+          </span>{' '}
+          <button
+            ref={retryRef}
+            type="button"
+            className="dash-link-button"
+            onClick={onRetry}
+            aria-label={retryLabel(label)}
+            aria-describedby={reasonId}
+          >
             Qayta yuklash
           </button>
         </span>
@@ -66,6 +90,13 @@ function KpiFallback({ label, state, onRetry }: { label: string; state: BlockSta
     </div>
   );
 }
+
+/** Kartaning yuklanish/xato holati uchun props — «Qayta yuklash» fokus bilan */
+const fallback = (
+  label: string,
+  state: BlockState<unknown>,
+  focus: { retry(): void; retryRef: Ref<HTMLButtonElement> },
+): KpiFallbackProps => ({ label, state, onRetry: focus.retry, retryRef: focus.retryRef });
 
 interface KpiProps<T> {
   state: BlockState<T>;
@@ -81,7 +112,8 @@ const shownPeriod = (state: BlockState<{ period: { key: DashboardPeriod } }>, re
 
 export function TodayKpi({ state, onRetry }: Omit<KpiProps<TodayValue>, 'period' | 'mobile'>) {
   const label = 'Bugungi buyurtmalar';
-  if (state.status !== 'ready') return <KpiFallback label={label} state={state} onRetry={onRetry} />;
+  const focus = useRetryFocus<CardElement>(state, onRetry);
+  if (state.status !== 'ready') return <KpiFallback {...fallback(label, state, focus)} />;
   const { orders, yesterday, day } = state.value;
   const text = formatNumber(orders);
   return (
@@ -91,6 +123,7 @@ export function TodayKpi({ state, onRetry }: Omit<KpiProps<TodayValue>, 'period'
       valueText={text}
       hint={`Kecha: ${formatNumber(yesterday)}`}
       to={ordersUrl({ from: day, to: day })}
+      ref={focus.readyRef}
     />
   );
 }
@@ -98,7 +131,8 @@ export function TodayKpi({ state, onRetry }: Omit<KpiProps<TodayValue>, 'period'
 export function RevenueKpi({ state, period: requested, mobile, onRetry }: KpiProps<RevenueValue>) {
   const period = shownPeriod(state, requested);
   const label = mobile ? `Tushum · ${PERIOD_SHORT[period]}` : `${PERIOD_ADJECTIVE[period]} tushum`;
-  if (state.status !== 'ready') return <KpiFallback label={label} state={state} onRetry={onRetry} />;
+  const focus = useRetryFocus<CardElement>(state, onRetry);
+  if (state.status !== 'ready') return <KpiFallback {...fallback(label, state, focus)} />;
   const { amount, orders, cancelled, period: range } = state.value;
   const amountText = formatNumber(amount);
   const ordersText = `${formatNumber(orders)} ta buyurtma`;
@@ -126,13 +160,15 @@ export function RevenueKpi({ state, period: requested, mobile, onRetry }: KpiPro
       }
       to={ordersUrl({ from: range.from, to: range.to })}
       pending={state.pending}
+      ref={focus.readyRef}
     />
   );
 }
 
 export function ViewsKpi({ state, period: requested, mobile, onRetry }: KpiProps<ViewsValue>) {
   const label = mobile ? `Koʻrishlar · ${PERIOD_SHORT[shownPeriod(state, requested)]}` : 'Mahsulot koʻrishlari';
-  if (state.status !== 'ready') return <KpiFallback label={label} state={state} onRetry={onRetry} />;
+  const focus = useRetryFocus<CardElement>(state, onRetry);
+  if (state.status !== 'ready') return <KpiFallback {...fallback(label, state, focus)} />;
   const text = formatNumber(state.value.views);
   return (
     <KpiCard
@@ -142,6 +178,7 @@ export function ViewsKpi({ state, period: requested, mobile, onRetry }: KpiProps
       hint={mobile ? 'mahsulot sahifalari' : `Konversiya ${formatPercent(state.value.conversion)}`}
       to="/products"
       pending={state.pending}
+      ref={focus.readyRef}
     />
   );
 }
@@ -149,7 +186,8 @@ export function ViewsKpi({ state, period: requested, mobile, onRetry }: KpiProps
 /** Telefonda alohida karta (maket: AdminMobileDashboard) */
 export function ConversionKpi({ state, period, onRetry, linkTo }: KpiProps<ViewsValue> & { linkTo?: string }) {
   const label = `Konversiya · ${PERIOD_SHORT[shownPeriod(state, period)]}`;
-  if (state.status !== 'ready') return <KpiFallback label={label} state={state} onRetry={onRetry} />;
+  const focus = useRetryFocus<CardElement>(state, onRetry);
+  if (state.status !== 'ready') return <KpiFallback {...fallback(label, state, focus)} />;
   const text = formatPercent(state.value.conversion);
   return (
     <KpiCard
@@ -160,6 +198,7 @@ export function ConversionKpi({ state, period, onRetry, linkTo }: KpiProps<Views
       hint="koʻrishdan buyurtmaga"
       to={linkTo}
       pending={state.pending}
+      ref={focus.readyRef}
     />
   );
 }
@@ -167,7 +206,8 @@ export function ConversionKpi({ state, period, onRetry, linkTo }: KpiProps<Views
 /** Desktop: «Javob kutayotgan» kartasi — «Yangi» filtrli ro'yxatga olib boradi (TC4) */
 export function AwaitingKpi({ state, onRetry }: Omit<KpiProps<AwaitingOrders>, 'period' | 'mobile'>) {
   const label = 'Javob kutayotgan';
-  if (state.status !== 'ready') return <KpiFallback label={label} state={state} onRetry={onRetry} />;
+  const focus = useRetryFocus<CardElement>(state, onRetry);
+  if (state.status !== 'ready') return <KpiFallback {...fallback(label, state, focus)} />;
   const { count } = state.value;
   const text = formatNumber(count);
   return (
@@ -178,12 +218,15 @@ export function AwaitingKpi({ state, onRetry }: Omit<KpiProps<AwaitingOrders>, '
       tone={count > 0 ? 'danger' : undefined}
       hint={<span className="dash-kpi__more">Yangi buyurtmalarni koʻrish</span>}
       to={AWAITING_URL}
+      ref={focus.readyRef}
     />
   );
 }
 
 /** Telefon: birinchi ekrandagi katta tugma (S: «Kutayotgan buyurtma tugmasi birinchi ekranda») */
 export function AwaitingBanner({ state, onRetry }: Omit<KpiProps<AwaitingOrders>, 'period' | 'mobile'>) {
+  const focus = useRetryFocus<HTMLAnchorElement>(state, onRetry);
+  const reasonId = useId();
   if (state.status === 'loading') {
     return (
       <div className="dash-awaiting dash-awaiting--loading" aria-busy="true">
@@ -197,13 +240,17 @@ export function AwaitingBanner({ state, onRetry }: Omit<KpiProps<AwaitingOrders>
       <div className="dash-awaiting dash-awaiting--error">
         <span className="dash-awaiting__text">
           <span className="dash-awaiting__title">Javob kutayotgan buyurtmalar</span>
-          <span className="dash-awaiting__hint">{blockErrorText(state.error)}</span>
+          <span id={reasonId} className="dash-awaiting__hint">
+            {blockErrorText(state.error)}
+          </span>
         </span>
         <button
+          ref={focus.retryRef}
           type="button"
           className="dash-link-button"
-          onClick={onRetry}
+          onClick={focus.retry}
           aria-label={retryLabel('Javob kutayotgan')}
+          aria-describedby={reasonId}
         >
           Qayta yuklash
         </button>
@@ -214,8 +261,11 @@ export function AwaitingBanner({ state, onRetry }: Omit<KpiProps<AwaitingOrders>
   const { checkedAt } = state.value;
   const since = count > 0 && oldestAt ? sinceLabel(oldestAt, tashkentDay(new Date(checkedAt))) : '';
   return (
-    <Link to={AWAITING_URL} className={cx('dash-awaiting', count === 0 && 'dash-awaiting--clear')}>
-      <span className="dash-awaiting__count">{count > 99 ? '99+' : count}</span>
+    <Link ref={focus.readyRef} to={AWAITING_URL} className={cx('dash-awaiting', count === 0 && 'dash-awaiting--clear')}>
+      {/* Son sarlavhada ham bor — ekran o'quvchi ikki marta o'qimasin */}
+      <span className="dash-awaiting__count" aria-hidden="true">
+        {count > 99 ? '99+' : count}
+      </span>
       <span className="dash-awaiting__text">
         <span className="dash-awaiting__title">
           {count > 0 ? `Javob kutayotgan ${formatNumber(count)} ta buyurtma` : 'Javob kutayotgan buyurtma yoʻq'}

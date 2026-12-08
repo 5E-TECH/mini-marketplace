@@ -34,6 +34,14 @@ import './dashboard.css';
 const STALE_AFTER_MS = 30_000;
 /** Yarim tundan keyin shuncha kutib so'raladi (kompyuter soati serverdan biroz oldinda bo'lsa ham yangi kun) */
 const MIDNIGHT_SLACK_MS = 30_000;
+/** Javobdagi kun hali eski bo'lsa (so'rov xato yoki soat oldinda) — 1, 2, 4… daqiqada yana, ko'pi bilan 30 daqiqada */
+const DAY_RETRY_MS = 60_000;
+const DAY_RETRY_MAX_MS = 30 * 60_000;
+/**
+ * Oyna qaytganda yoki internet ulanganda menyudagi son ham qayta so'raladi — shu vaqt ichida son o'zgarsa,
+ * o'sha hodisa bilan yuborilgan so'rov yetadi (ikkinchi marta yuborilmaydi)
+ */
+const SAME_EVENT_MS = 5_000;
 
 /**
  * Dashboard (ADM-03): bugungi ish va reklama natijasi. Raqamlar — `GET /admin/dashboard` (BE-14),
@@ -56,7 +64,7 @@ export default function DashboardPage() {
     refetchAwaiting();
   }, [refetchDashboard, refetchAwaiting]);
 
-  useAutoRefresh(refreshAll, dashboard.loadedAt);
+  useAutoRefresh(refreshAll, dashboard.loadedAt, dashboard.data?.period?.to ?? null);
 
   const matchesPeriod = (data: DashboardSummary) => data.period?.key === period;
   const today = blockState(dashboard, pickToday);
@@ -189,44 +197,58 @@ export default function DashboardPage() {
 
 /**
  * Yangi buyurtma kelganda raqamlar o'zi yangilanadi (TC6): menyudagi «yangi buyurtmalar» soni (har 30 s
- * tekshiriladi) o'zgarsa, oyna qaytganda (raqamlar 30 s dan eski bo'lsa) va internet qaytganda.
- * Toshkent yarim tunida ham — ochiq turgan dashboard'da kechagi raqamlar «Bugun» bo'lib qolmasin.
+ * tekshiriladi) o'zgarsa, oyna qaytganda (raqamlar 30 s dan eski bo'lsa) va internet qaytganda — bir hodisaga
+ * bitta so'rov. Toshkent yarim tunida ham: javobdagi kun (server sanasi) bugundan orqada qolsa — kun
+ * almashmaguncha qayta so'raladi, ochiq turgan dashboard'da kechagi raqamlar «Bugun» bo'lib qolmasin.
  */
-function useAutoRefresh(refresh: () => void, loadedAt: { readonly current: number }) {
+function useAutoRefresh(refresh: () => void, loadedAt: { readonly current: number }, dataDay: string | null) {
   const { count } = useNewOrders();
   const previousCount = useRef(count);
+  /** Oxirgi marta oyna qaytishi/internet tufayli yangilangan vaqt */
+  const eventRefreshAt = useRef(0);
   useEffect(() => {
     const previous = previousCount.current;
     previousCount.current = count;
-    if (previous !== null && count !== null && previous !== count) refresh();
+    if (previous === null || count === null || previous === count) return;
+    // Son o'sha hodisa bilan qayta so'ralgan — dashboard ham o'sha hodisada so'ralgan
+    if (Date.now() - eventRefreshAt.current < SAME_EVENT_MS) return;
+    refresh();
   }, [count, refresh]);
 
   useEffect(() => {
+    const refreshNow = () => {
+      eventRefreshAt.current = Date.now();
+      refresh();
+    };
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
-      if (Date.now() - loadedAt.current >= STALE_AFTER_MS) refresh();
+      if (Date.now() - loadedAt.current >= STALE_AFTER_MS) refreshNow();
     };
-    const onOnline = () => refresh();
     document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('online', onOnline);
+    window.addEventListener('online', refreshNow);
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('online', onOnline);
+      window.removeEventListener('online', refreshNow);
     };
   }, [refresh, loadedAt]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    const behind = () => dataDay !== null && dataDay < tashkentDay(new Date());
     const arm = () => {
-      timer = setTimeout(
-        () => {
+      const delay = behind()
+        ? Math.min(DAY_RETRY_MS * 2 ** Math.max(0, attempts - 1), DAY_RETRY_MAX_MS)
+        : msUntilTashkentMidnight(Date.now()) + MIDNIGHT_SLACK_MS;
+      timer = setTimeout(() => {
+        if (behind()) {
+          attempts += 1;
           refresh();
-          arm();
-        },
-        msUntilTashkentMidnight(Date.now()) + MIDNIGHT_SLACK_MS,
-      );
+        }
+        arm();
+      }, delay);
     };
     arm();
     return () => clearTimeout(timer);
-  }, [refresh]);
+  }, [dataDay, refresh]);
 }

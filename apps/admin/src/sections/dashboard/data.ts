@@ -42,31 +42,51 @@ interface RemoteState<T, A> {
   retrying: boolean;
 }
 
+/** Xuddi shu so'rov shundan yaqinda yuborilgan bo'lsa va hali ketayotgan bo'lsa — qayta yuborilmaydi */
+const REUSE_IN_FLIGHT_MS = 1_500;
+
+interface Flight<A> {
+  arg: A;
+  startedAt: number;
+  /** Ketayotgan so'rov eskiroq — tugagach yana bir marta so'raladi */
+  again: boolean;
+}
+
 /**
- * So'rov holati: oxirgi muvaffaqiyatli javob, oxirgi xato va yuklanyaptimi. Eski so'rov bekor qilinadi
- * (davr tez almashsa ham ekranda faqat oxirgisi). Orqa fonda yangilash (`refetch`) xato bersa, oldingi raqamlar
- * qoladi; `retry` — foydalanuvchi bosganda, javob kelguncha blok «yuklanmoqda».
+ * So'rov holati: oxirgi muvaffaqiyatli javob, oxirgi xato va yuklanyaptimi. Boshqa davr tanlansa eski so'rov
+ * bekor qilinadi (ekranda faqat oxirgisi). Orqa fonda yangilash (`refetch`) xato bersa, oldingi raqamlar qoladi;
+ * xuddi shu so'rov ketayotgan bo'lsa bekor qilinmaydi (server ishini ikki marta qilmasin): u yangi bo'lsa —
+ * o'sha kutiladi, eskiroq bo'lsa — tugagach yana bir marta. `retry` — foydalanuvchi bosganda, javob kelguncha
+ * blok «yuklanmoqda».
  */
 function useRemote<T, A>(load: (arg: A, signal: AbortSignal) => Promise<T>, arg: A) {
   const [state, setState] = useState<RemoteState<T, A>>({ data: null, error: null, arg: undefined, retrying: false });
   const controller = useRef<AbortController | null>(null);
+  const flight = useRef<Flight<A> | null>(null);
   const argRef = useRef(arg);
   const loadedAt = useRef(0);
 
   const start = useCallback(
-    (value: A) => {
+    function run(value: A) {
       controller.current?.abort();
       const current = new AbortController();
       controller.current = current;
+      const mine: Flight<A> = { arg: value, startedAt: Date.now(), again: false };
+      flight.current = mine;
+      const finish = (update: (previous: RemoteState<T, A>) => RemoteState<T, A>) => {
+        flight.current = null;
+        setState(update);
+        if (mine.again) run(value);
+      };
       load(value, current.signal).then(
         (data) => {
           if (current.signal.aborted) return;
           loadedAt.current = Date.now();
-          setState({ data, error: null, arg: value, retrying: false });
+          finish(() => ({ data, error: null, arg: value, retrying: false }));
         },
         (error: unknown) => {
           if (current.signal.aborted) return;
-          setState((previous) => ({ ...previous, error, arg: value, retrying: false }));
+          finish((previous) => ({ ...previous, error, arg: value, retrying: false }));
         },
       );
     },
@@ -79,11 +99,21 @@ function useRemote<T, A>(load: (arg: A, signal: AbortSignal) => Promise<T>, arg:
     return () => controller.current?.abort();
   }, [arg, start]);
 
-  const refetch = useCallback(() => start(argRef.current), [start]);
+  /** Shu so'rov ketmoqdami (ketayotgan bo'lsa — eskiroq bo'lsa tugagach yana bir marta) */
+  const joinFlight = useCallback(() => {
+    const current = flight.current;
+    if (!current || current.arg !== argRef.current) return false;
+    if (Date.now() - current.startedAt >= REUSE_IN_FLIGHT_MS) current.again = true;
+    return true;
+  }, []);
+
+  const refetch = useCallback(() => {
+    if (!joinFlight()) start(argRef.current);
+  }, [joinFlight, start]);
   const retry = useCallback(() => {
     setState((previous) => ({ ...previous, retrying: true }));
-    start(argRef.current);
-  }, [start]);
+    if (!joinFlight()) start(argRef.current);
+  }, [joinFlight, start]);
 
   return {
     data: state.data,

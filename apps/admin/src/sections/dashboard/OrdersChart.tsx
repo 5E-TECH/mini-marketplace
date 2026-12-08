@@ -1,4 +1,12 @@
-import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+} from 'react';
 import type { DashboardChartItem } from '@/api/dashboard';
 import type { ChartValue } from './data';
 import { dayMonth, formatMoney, formatNumber, fullDayLabel, hourRange, tashkentHour, weekdayName } from './format';
@@ -59,15 +67,15 @@ export function OrdersChart({ value, mobile }: OrdersChartProps) {
   const defaultIndex = currentIndex >= 0 ? currentIndex : count - 1;
 
   const [selected, setSelected] = useState<number | null>(null);
-  /** Sichqoncha yoki Tab bilan kelingan ustun (tooltip) va tooltip'ning chap chetdan joyi, px */
-  const [hovered, setHovered] = useState<{ index: number; left: number } | null>(null);
+  /** Sichqoncha yoki Tab bilan kelingan ustun (tooltip), tooltip'ning chap chetdan joyi (px) va nima ochgani */
+  const [hovered, setHovered] = useState<{ index: number; left: number; by: 'mouse' | 'focus' } | null>(null);
   const [focusIndex, setFocusIndex] = useState(defaultIndex);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   /** Telefonda barmoq tegingan joy; `scrubbing` — barmoq chapga-o'ngga surilmoqda */
   const touch = useRef<{ x: number; y: number; scrubbing: boolean } | null>(null);
   /** Surish tugagach brauzer `click` yuborsa — tanlov bosilgan ustunga qaytib ketmasin */
   const skipClick = useRef(false);
-  const tipId = useId();
+  const tipRef = useRef<HTMLDivElement>(null);
 
   const shownIndex = selected ?? defaultIndex;
   const highlighted = mobile ? shownIndex : (hovered?.index ?? selected ?? defaultIndex);
@@ -85,13 +93,38 @@ export function OrdersChart({ value, mobile }: OrdersChartProps) {
     setFocusIndex(index);
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    if (event.key === 'Escape' && hovered) {
-      // Tooltip qo'shni ustunlarni yopadi — fokusni olmasdan yopish mumkin (WCAG 1.4.13)
+  // Tooltip qo'shni ustunlarni yopadi (WCAG 1.4.13): Escape bilan yopiladi (fokus qayerda bo'lsa ham);
+  // sichqoncha bilan ochilgani ustida turish mumkin — sichqoncha grafik ustunlari va tooltip'dan chiqsa yopiladi
+  const tipOpenBy = hovered?.by ?? null;
+  useEffect(() => {
+    if (!tipOpenBy) return;
+    const onEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
       event.preventDefault();
       setHovered(null);
-      return;
-    }
+    };
+    const onPointerElsewhere = (event: globalThis.MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (tipRef.current?.contains(target) || buttons.current.some((bar) => bar?.contains(target))) return;
+      setHovered(null);
+    };
+    document.addEventListener('keydown', onEscape);
+    if (tipOpenBy === 'mouse') document.addEventListener('mouseover', onPointerElsewhere);
+    return () => {
+      document.removeEventListener('keydown', onEscape);
+      document.removeEventListener('mouseover', onPointerElsewhere);
+    };
+  }, [tipOpenBy]);
+
+  /** Sichqoncha ustundan tooltip ustiga o'tsa — tooltip ochiq qoladi (uni o'qish mumkin, WCAG 1.4.13) */
+  const leaveBar = (event: MouseEvent<HTMLButtonElement>, index: number) => {
+    const next = event.relatedTarget;
+    if (next instanceof Node && tipRef.current?.contains(next)) return;
+    setHovered((current) => (current?.index === index ? null : current));
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const moves: Record<string, number> = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: count - 1 };
     const next = moves[event.key];
     if (next === undefined) return;
@@ -133,11 +166,11 @@ export function OrdersChart({ value, mobile }: OrdersChartProps) {
 
   /** Chetdagi ustunlarda tooltip grafikdan chiqib ketmasin: chapda — chapga, o'ngda — o'ngga tekislanadi */
   const alignOf = (index: number) => (index < count * 0.2 ? 'start' : index >= count * 0.8 ? 'end' : 'center');
-  const showTip = (index: number, element: HTMLElement) => {
+  const showTip = (index: number, element: HTMLElement, by: 'mouse' | 'focus') => {
     if (mobile) return;
     const align = alignOf(index);
     const offset = align === 'start' ? 0 : align === 'end' ? element.offsetWidth : element.offsetWidth / 2;
-    setHovered({ index, left: element.offsetLeft + offset });
+    setHovered({ index, left: element.offsetLeft + offset, by });
   };
 
   const shown = items[shownIndex];
@@ -182,7 +215,6 @@ export function OrdersChart({ value, mobile }: OrdersChartProps) {
                 item.revenue > 0 ? `, ${formatMoney(item.revenue)}` : ''
               }`}
               aria-pressed={mobile ? index === shownIndex : undefined}
-              aria-describedby={tipItem && hovered?.index === index ? tipId : undefined}
               onClick={() => {
                 if (skipClick.current) {
                   skipClick.current = false;
@@ -191,15 +223,15 @@ export function OrdersChart({ value, mobile }: OrdersChartProps) {
                 select(index);
               }}
               onKeyDown={(event) => onKeyDown(event, index)}
-              onMouseEnter={(event) => showTip(index, event.currentTarget)}
-              onMouseLeave={() => setHovered((current) => (current?.index === index ? null : current))}
+              onMouseEnter={(event) => showTip(index, event.currentTarget, 'mouse')}
+              onMouseLeave={(event) => leaveBar(event, index)}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={endTouch}
               onPointerCancel={endTouch}
               onFocus={(event) => {
                 setFocusIndex(index);
-                showTip(index, event.currentTarget);
+                showTip(index, event.currentTarget, 'focus');
               }}
               onBlur={() => setHovered((current) => (current?.index === index ? null : current))}
             >
@@ -215,8 +247,9 @@ export function OrdersChart({ value, mobile }: OrdersChartProps) {
           );
         })}
         {tipItem ? (
+          // Matni ustun nomida ham bor (aria-label) — ekran o'quvchi uchun bog'lanmaydi, faqat ko'rinadigan yordam
           <div
-            id={tipId}
+            ref={tipRef}
             role="tooltip"
             className={`dash-tip dash-tip--${alignOf(hovered?.index ?? 0)}`}
             style={{ '--dash-h': tipRatio, '--dash-left': `${hovered?.left ?? 0}px` } as CSSProperties}
