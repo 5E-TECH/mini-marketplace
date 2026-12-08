@@ -78,12 +78,15 @@ const px = (value: string | undefined) => {
 const TOUCH = '(max-width: 899px), (pointer: coarse)';
 
 describe('bosiladigan joy ≥ 44 px — telefon va sensorli ekran (planshet ham)', () => {
-  const touch = mediaRules(TOUCH);
   const rule = (selector: string) => {
-    const found = touch.get(selector);
+    const found = mediaRules(TOUCH).get(selector);
     if (!found) throw new Error(`${TOUCH} ichida yo'q: ${selector}`);
     return found;
   };
+
+  it('qoidalar telefon va sensorli ekran uchun bitta blokda: (max-width: 899px), (pointer: coarse)', () => {
+    expect(() => mediaRules(TOUCH)).not.toThrow();
+  });
 
   it.each([
     ['.adm-promo-add', 'height'],
