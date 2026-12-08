@@ -57,6 +57,8 @@ src/
   layout/               qobiq: AdminLayout, Sidebar, MobileHeader, BottomNav, SessionLost, ConnectionBanner,
                         new-orders (menyudagi yangi buyurtmalar soni), UserCard, useLogout
   sections/<bo'lim>/    har bir bo'lim o'z papkasida: routes.tsx + sahifalar (ADM-02…13 shu yerda ishlaydi)
+    banners/            bosh sahifa: slayder bannerlari (sudrab tartiblash, desktop/mobil rasm, muddat, rang va
+                        kontrast), yuqori eʼlon satri, bloklar tartibi (ADM-10)
   pages/                MorePage («Yana»), ForbiddenPage, NotFoundPage, RouteError, UiKitPage (/ui-kit — namuna)
     auth/               kirish (/login) va parolni tiklash (/login/reset: login → Telegram kodi → yangi parol)
   components/           PageHeader, ResponsiveTable, CountBadge, SectionPlaceholder, ApiUnavailablePage, icons, Logo,
@@ -64,8 +66,8 @@ src/
   hooks/                useUnsavedChangesGuard (+ UnsavedChangesBlocker — router'dagi yagona blocker), useIsMobile,
                         useDocumentTitle, useScrollToField
   styles/global.css     --adm-* tokenlari, qobiq, menyu, telefon
-  test/                 testlar uchun: soxta API (+ fake-auth-api: blok, parolni tiklash), renderApp, ekran kengligi,
-                        timers (teskari sanoqni surish)
+  test/                 testlar uchun: soxta API (+ fake-auth-api: blok, parolni tiklash; fake-banners: bannerlar va
+                        sayt nimani koʻrsatishi), renderApp, ekran kengligi, timers (teskari sanoqni surish)
 ```
 
 ## Yangi sahifa qo'shish
