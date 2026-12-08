@@ -84,12 +84,17 @@ import './product-form.css';
 
 /** Boshqa joyda (boshqa admin, boshqa tab) saqlanganini tekshirish oralig'i */
 const POLL_MS = 60_000;
+/** `GET /admin/products` dagi `q` chegarasi (API `adminFilterShape`) */
+const SEARCH_MAX = 100;
 const FIELD_KEYS = new Set(Object.keys(emptyValues()));
 /** Maket: forma maydonlari 44 px; xususiyatlar jadvali va reklama havolasi — ixchamroq (40 px, sensorli ekranda 44) */
 const FORM_THEME = { token: { controlHeight: 44 } };
 const COMPACT_THEME = { token: { controlHeight: 40 } };
 
 type FieldName = (string | number)[];
+
+/** Javobsiz qolgan qo'shishdan keyingi «Saqlash»: topilganga saqlash, yangisini qo'shish yoki hech narsa qilmaslik */
+type UnsureCreateChoice = { kind: 'use'; product: ProductFull } | { kind: 'new' } | { kind: 'cancel' };
 
 interface FormErrorItem {
   name: FieldName;
@@ -666,31 +671,76 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
   };
 
   /**
-   * Oldingi qo'shish so'rovi javobsiz qolgan: server uni bajargan bo'lsa — shu mahsulot (admin tasdiqlasa), aks holda
-   * `null` (yangisi qo'shiladi). Tekshirib bo'lmasa — xato (takror qo'shilmasin).
+   * Oldingi qo'shish so'rovi javobsiz qolgan: server uni bajargan bo'lsa — admin tanlaydi: shu mahsulotga saqlash
+   * (`use`) yoki yangisini qo'shish (`new`). Esc yoki yopish — `cancel`: hech narsa yuborilmaydi, tekshiruv keyingi
+   * «Saqlash» da yana bo'ladi. Tekshirib bo'lmasa (internet emas, boshqa xato) — xabar va tanlov.
    */
-  const findUnsureCreate = async (): Promise<ProductFull | null> => {
+  const checkUnsureCreate = async (): Promise<UnsureCreateChoice> => {
     const attempt = unsureCreate.current;
-    if (!attempt) return null;
+    if (!attempt) return { kind: 'new' };
     // Server soati biroz farq qilishi mumkin
     const since = attempt.startedAt - 5 * 60_000;
-    for (const name of attempt.names) {
-      const list = await fetchProducts({ q: name, sort: 'updated', page: 1, pageSize: 10 });
-      for (const item of list.items) {
-        if (item.nameUz.trim() !== name || Date.parse(item.updatedAt) < since) continue;
-        const full = await fetchProductFull(item.id);
-        if (Date.parse(full.createdAt) < since) continue;
-        const use = await modal.confirm({
-          title: 'Mahsulot oldingi urinishda qoʻshilgan',
-          content: `«${full.nameUz}» ${savedAtLabel(full.createdAt)} da qoʻshilgan (server javobi kelmagan edi). Oʻzgarishlar shu mahsulotga saqlansinmi?`,
-          okText: 'Shunga saqlash',
-          cancelText: 'Yangisini qoʻshish',
-        });
-        return use ? full : null;
+    try {
+      for (const name of attempt.names) {
+        // API `q` ni 100 belgigacha qabul qiladi (nom 200 gacha) — aniq nom quyida solishtiriladi
+        const list = await fetchProducts({ q: name.slice(0, SEARCH_MAX), sort: 'updated', page: 1, pageSize: 10 });
+        for (const item of list.items) {
+          if (item.nameUz.trim() !== name || Date.parse(item.updatedAt) < since) continue;
+          const full = await fetchProductFull(item.id);
+          if (Date.parse(full.createdAt) < since) continue;
+          const choice = await askChoice({
+            title: 'Mahsulot oldingi urinishda qoʻshilgan',
+            content: `«${full.nameUz}» ${savedAtLabel(full.createdAt)} da qoʻshilgan (server javobi kelmagan edi). Oʻzgarishlar shu mahsulotga saqlansinmi?`,
+            okText: 'Shunga saqlash',
+            otherText: 'Yangisini qoʻshish',
+          });
+          if (choice === 'ok') return { kind: 'use', product: full };
+          return choice === 'other' ? { kind: 'new' } : { kind: 'cancel' };
+        }
       }
+    } catch (error) {
+      // Internet yoki server yo'q — qo'shish ham o'tmaydi: odatdagi «saqlanmadi» xabari
+      if (isUnavailable(error)) throw error;
+      const add = await modal.confirm({
+        title: 'Oldingi urinishni tekshirib boʻlmadi',
+        content: `${errorMessage(error)}. Mahsulot oldingi urinishda qoʻshilgan boʻlishi mumkin — «Mahsulotlar» roʻyxatida tekshiring. Baribir yangisini qoʻshasizmi?`,
+        okText: 'Baribir qoʻshish',
+        cancelText: 'Bekor qilish',
+        closable: true,
+      });
+      return add ? { kind: 'new' } : { kind: 'cancel' };
     }
-    return null;
+    return { kind: 'new' };
   };
+
+  /**
+   * Ikki tugmali tanlov: tugmalar aniq bosilsa — `ok` / `other`. Esc va «X» (`onCancel`) — `cancel`, `other` emas
+   * (oddiy `modal.confirm` da Esc ikkinchi tugma bilan bir xil `false` qaytaradi).
+   */
+  const askChoice = (options: { title: string; content: string; okText: string; otherText: string }) =>
+    new Promise<'ok' | 'other' | 'cancel'>((resolve) => {
+      const instance = modal.confirm({
+        title: options.title,
+        content: options.content,
+        okText: options.okText,
+        closable: true,
+        onOk: () => resolve('ok'),
+        onCancel: () => resolve('cancel'),
+        footer: (_, { OkBtn }) => (
+          <>
+            <Button
+              onClick={() => {
+                resolve('other');
+                instance.destroy();
+              }}
+            >
+              {options.otherText}
+            </Button>
+            <OkBtn />
+          </>
+        ),
+      });
+    });
 
   const save = async () => {
     if (latest.current.saving || saveBusy.current) return;
@@ -724,12 +774,16 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
     const sent = currentValues();
     const before = latest.current.saved;
     setSaving(true);
-    setProblem(null);
-    setErrors(null);
     try {
+      // Javobsiz qolgan qo'shish avval tekshiriladi (ikki marta qo'shilmasin). Bekor qilinsa — hech narsa o'zgarmaydi,
+      // «saqlangani nomaʼlum» ogohlantirishi ham joyida qoladi
+      const unsure = before ? null : await checkUnsureCreate();
+      if (unsure?.kind === 'cancel') return;
+      setProblem(null);
+      setErrors(null);
       if (!before) {
-        const found = await findUnsureCreate();
-        if (found) {
+        if (unsure?.kind === 'use') {
+          const found = unsure.product;
           const patch = toPatch(fromProduct(found), sent, found.version, { withCost });
           finishCreate(patchHasChanges(patch) ? await updateProduct(found.id, patch) : found, sent);
           return;

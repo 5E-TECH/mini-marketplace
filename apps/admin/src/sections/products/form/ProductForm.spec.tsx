@@ -25,6 +25,18 @@ function setup(
 
 const textbox = (name: string) => screen.getByRole('textbox', { name });
 const waitForm = () => screen.findByRole('textbox', { name: 'Mahsulot nomi' });
+const UNSURE_FOUND = 'Mahsulot oldingi urinishda qoʻshilgan';
+const UNSURE_FAILED = 'Oldingi urinishni tekshirib boʻlmadi';
+/** antd oynasining «X» tugmasi */
+const closeButton = (dialog: HTMLElement) => within(dialog).getByRole('button', { name: /^(Close|Yopish)$/ });
+/** Oyna yopila boshladi (jsdom'da yopilish animatsiyasi tugamaydi — oyna DOM'da qoladi) */
+const expectClosing = (dialog: HTMLElement) =>
+  waitFor(() => expect(dialog.closest('.ant-modal')).toHaveClass('ant-zoom-leave'));
+/** Shu nomli `count`-oyna (oldingilari yopilish animatsiyasida qolgan) */
+const nextDialog = async (name: string, count: number) => {
+  await waitFor(() => expect(screen.getAllByRole('dialog', { name })).toHaveLength(count));
+  return screen.getAllByRole('dialog', { name }).at(-1)!;
+};
 const saveButton = () => screen.getByRole('button', { name: /^(loading )?Saqlash$/ });
 const fileInput = () => document.querySelector<HTMLInputElement>('.adm-pf-images input[type="file"]')!;
 const setValue = (element: HTMLElement, value: string) => fireEvent.change(element, { target: { value } });
@@ -751,13 +763,77 @@ describe('saqlash: chekka holatlar', () => {
     await user.click(saveButton());
     const found = await screen.findByRole('dialog', { name: 'Mahsulot oldingi urinishda qoʻshilgan' });
     expect(found).toHaveTextContent('«Paxta futbolka»');
-    await user.click(within(found).getByRole('button', { name: 'Shunga saqlash' }));
+    // Esc — hech narsa: yangi mahsulot qo'shilmaydi, ogohlantirish joyida, keyingi «Saqlash» yana so'raydi
+    await user.keyboard('{Escape}');
+    await expectClosing(found);
+    await sleep(300);
+    expect(creates(fake)).toHaveLength(1);
+    expect(patches(fake)).toEqual([]);
+    expect(screen.getByText('Server javob bermadi — saqlangani nomaʼlum')).toBeInTheDocument();
+
+    await user.click(saveButton());
+    const again = await nextDialog(UNSURE_FOUND, 2);
+    await user.click(within(again).getByRole('button', { name: 'Shunga saqlash' }));
     await waitFor(() => expect(location()).toBe('/products/101'));
     expect(creates(fake)).toHaveLength(1);
     expect(patches(fake)).toEqual([
       { version: 1, nameUz: 'Paxta futbolka L', shortDescriptionUz: 'Har kuni kiyish uchun' },
     ]);
     expect(fake.products).toHaveLength(1);
+  });
+});
+
+describe('javobsiz qoʻshishdan keyin (C)', () => {
+  /** Yangi mahsulot: birinchi «Saqlash» serverda bajariladi, javobi 504 bilan yo'qoladi */
+  const createLost = async (name: string) => {
+    const user = userEvent.setup();
+    const ctx = setup([]);
+    ctx.fake.lostResponses = 1;
+    const app = renderApp('/products/new');
+    setValue(await waitForm(), name);
+    setValue(textbox('Narx, soʻm'), '239 000');
+    await user.click(saveButton());
+    expect(await screen.findByText('Server javob bermadi — saqlangani nomaʼlum')).toBeInTheDocument();
+    return { user, fake: ctx.fake, location: app.location };
+  };
+
+  it('«Yangisini qoʻshish» aniq bosilsa — ikkinchi mahsulot qoʻshiladi', async () => {
+    const { user, fake, location } = await createLost('Paxta futbolka');
+    await user.click(saveButton());
+    const found = await screen.findByRole('dialog', { name: UNSURE_FOUND });
+    await user.click(within(found).getByRole('button', { name: 'Yangisini qoʻshish' }));
+    await waitFor(() => expect(location()).toBe('/products/102'));
+    expect(creates(fake)).toHaveLength(2);
+  });
+
+  it('nomi 100 belgidan uzun — tekshiruv APIning `q` chegarasiga sigʻadi, topilgan mahsulotga saqlanadi', async () => {
+    const name = `Paxta futbolka ${'oq '.repeat(40)}L`;
+    expect(name.length).toBeGreaterThan(100);
+    const { user, fake, location } = await createLost(name);
+    await user.click(saveButton());
+    const found = await screen.findByRole('dialog', { name: UNSURE_FOUND });
+    await user.click(within(found).getByRole('button', { name: 'Shunga saqlash' }));
+    await waitFor(() => expect(location()).toBe('/products/101'));
+    expect(creates(fake)).toHaveLength(1);
+  });
+
+  it('tekshirib boʻlmasa — saqlash toʻsilmaydi: xabar va tanlov; yopilsa — hech narsa, «Baribir qoʻshish» — qoʻshadi', async () => {
+    const { user, fake, location } = await createLost('Paxta futbolka');
+    fake.failList = 1;
+    await user.click(saveButton());
+    // «X» (Esc bilan bir xil `onCancel`) — hech narsa yuborilmaydi
+    const first = await screen.findByRole('dialog', { name: UNSURE_FAILED });
+    await user.click(closeButton(first));
+    await expectClosing(first);
+    await sleep(300);
+    expect(creates(fake)).toHaveLength(1);
+
+    fake.failList = 1;
+    await user.click(saveButton());
+    const failed = await nextDialog(UNSURE_FAILED, 2);
+    await user.click(within(failed).getByRole('button', { name: 'Baribir qoʻshish' }));
+    await waitFor(() => expect(location()).toBe('/products/102'));
+    expect(creates(fake)).toHaveLength(2);
   });
 });
 

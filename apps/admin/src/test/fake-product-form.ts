@@ -149,6 +149,8 @@ export interface FakeFormState {
   lostResponses: number;
   /** Shuncha `GET /admin/categories` 500 bilan tugaydi */
   failCategories: number;
+  /** Shuncha `GET /admin/products` (ro'yxat) 500 bilan tugaydi */
+  failList: number;
   /** Berilsa — keyingi `POST`/`PATCH` shu maydon xatolari bilan 400 qaytaradi (bir marta) */
   nextFieldErrors: { field: string; message: string }[] | null;
 }
@@ -177,6 +179,7 @@ export function installFakeProductForm(api: FakeApiState, products: ProductFull[
     writeGate: null,
     lostResponses: 0,
     failCategories: 0,
+    failList: 0,
     nextFieldErrors: null,
   };
   const base = globalThis.fetch;
@@ -248,7 +251,17 @@ export function installFakeProductForm(api: FakeApiState, products: ProductFull[
 
     // Ro'yxat (qidiruv) — oxirgi o'zgarganlar birinchi
     if (path === '/admin/products' && method === 'GET') {
-      const q = (url.searchParams.get('q') ?? '').toLowerCase();
+      if (state.failList > 0) {
+        state.failList -= 1;
+        return apiError(500, 'INTERNAL_ERROR', 'Kutilmagan xato');
+      }
+      const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
+      // API: `q: z.string().trim().min(1).max(100)` (`product.schemas.ts`)
+      if (q.length > 100) {
+        return apiError(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri to'ldirilgan", {
+          fields: [{ field: 'q', message: 'Too big: expected string to have <=100 characters' }],
+        });
+      }
       const items = state.products
         .filter((product) => product.nameUz.toLowerCase().includes(q))
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
