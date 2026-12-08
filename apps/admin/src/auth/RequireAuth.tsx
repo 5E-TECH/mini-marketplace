@@ -32,7 +32,16 @@ export function RequireAuth() {
     case 'unavailable':
       return <ApiUnavailablePage error={state.error} onRetry={retry} />;
     case 'anonymous':
-      return <Navigate to={state.reason === 'logout' ? '/login' : loginPath(location)} replace />;
+      return (
+        <Navigate
+          to={
+            state.reason === 'logout'
+              ? '/login'
+              : loginPath(location, state.reason === 'expired' ? 'expired' : undefined)
+          }
+          replace
+        />
+      );
     case 'authenticated':
       if (lost && leaveLostPage) return <Navigate to={loginPath(location, lost)} replace />;
       return <Outlet />;

@@ -22,6 +22,28 @@ export interface AdminThemeOptions {
   reducedMotion: boolean;
 }
 
+/**
+ * Sensorli ekranda matn kiritiladigan maydonlar 16 px: iOS Safari 16 px dan kichik maydonga fokus
+ * tushganda sahifani kattalashtiradi (tepadagi qator va pastki menyu joyidan siljiydi).
+ */
+const TOUCH_INPUT_FONT_SIZE = 16;
+/** Ant Design'ning 14 px matn uchun qator balandligi (`fontHeight`) */
+const TOUCH_SELECT_LINE = 22;
+
+function touchInputs(): ThemeConfig['components'] {
+  const input = { inputFontSize: TOUCH_INPUT_FONT_SIZE };
+  return {
+    Input: input,
+    InputNumber: input,
+    DatePicker: input,
+    // Select maydoni AutoComplete, Cascader va TreeSelect'da ham shu. Uning ichki chekinishi global qator
+    // balandligidan (14 px × 1.5714 ≈ 22 px) hisoblanadi: 16 px matn ham 22 px qatorda bo'lmasa, Select Input va
+    // tugmadan 3 px baland chiqadi
+    Select: { fontSize: TOUCH_INPUT_FONT_SIZE, lineHeight: TOUCH_SELECT_LINE / TOUCH_INPUT_FONT_SIZE },
+    Mentions: { fontSize: TOUCH_INPUT_FONT_SIZE },
+  };
+}
+
 /** Ant Design mavzusi (maket ranglari). */
 export function adminTheme({ touch, reducedMotion }: AdminThemeOptions): ThemeConfig {
   return {
@@ -48,6 +70,7 @@ export function adminTheme({ touch, reducedMotion }: AdminThemeOptions): ThemeCo
     },
     components: {
       Button: { fontWeight: 600 },
+      ...(touch ? touchInputs() : {}),
     },
   };
 }
