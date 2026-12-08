@@ -156,6 +156,14 @@ export function buildUrl(path: string, query?: Query): string {
   return url.toString();
 }
 
+/**
+ * 502/503 ni API'ning o'zi bergan: u ishlayapti, ishlamayotgani tashqi xizmat (masalan `TELEGRAM_UNAVAILABLE` —
+ * «Test xabar» da Telegram javob bermadi). Bunda qobiq tepasida «Server bilan aloqa yoʻq» chiqmasligi kerak.
+ */
+function isUpstreamFailure(body: Partial<ErrorBody>): boolean {
+  return typeof body.code === 'string' && body.code !== '' && body.code !== ErrorCode.ServiceUnavailable;
+}
+
 async function readErrorBody(response: Response): Promise<Partial<ErrorBody>> {
   try {
     const body: unknown = await response.json();
@@ -218,16 +226,17 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     signal?.removeEventListener('abort', forwardAbort);
   }
 
-  setReachable(!GATEWAY_STATUSES.has(response.status));
-
   if (!response.ok) {
-    const error = new ApiError(response.status, await readErrorBody(response));
+    const body = await readErrorBody(response);
+    setReachable(!GATEWAY_STATUSES.has(response.status) || isUpstreamFailure(body));
+    const error = new ApiError(response.status, body);
     if (response.status === 401 && !ignoreUnauthorized) apiEvents.unauthorized.emit(error);
     // CSRF_ORIGIN ham 403, lekin u rolga bog'liq emas
     if (response.status === 403 && error.code === ErrorCode.Forbidden) apiEvents.forbidden.emit(error);
     throw error;
   }
 
+  setReachable(true);
   if (response.status === 204) return undefined as T;
   if (responseType === 'blob') return (await response.blob()) as T;
   if (responseType === 'text') return (await response.text()) as T;
