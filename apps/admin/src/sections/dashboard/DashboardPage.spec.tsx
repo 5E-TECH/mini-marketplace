@@ -212,6 +212,45 @@ describe('dashboard (desktop)', { timeout: 20_000 }, () => {
     expect(within(chart).queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
+  it('TC5 (30 kun): tooltip qo‘shni ustunlarni yopsa ham — uning ustida sichqoncha qaysi ustun ustida bo‘lsa, o‘sha', async () => {
+    setup();
+    renderApp('/?period=30d');
+    const chart = await waitFor(() => block('Buyurtmalar · soʻnggi 30 kun'));
+    const bars = await within(chart).findAllByRole('button');
+    expect(bars).toHaveLength(30);
+    const plot = within(chart).getByRole('group', { name: /^Buyurtmalar grafigi/ });
+    // 900 px kenglik — har ustun 30 px
+    vi.spyOn(plot, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 900,
+      bottom: 200,
+      width: 900,
+      height: 200,
+      toJSON: () => ({}),
+    });
+    const titleOf = (index: number) => bars[index]?.getAttribute('aria-label')?.split(':')[0] ?? '';
+    const tip = () => within(chart).getByRole('tooltip');
+
+    fireEvent.mouseEnter(bars[10]!);
+    expect(tip()).toHaveTextContent(titleOf(10));
+    // Ustundan tepaga — tooltip ustiga: o'sha ustun qoladi (WCAG 1.4.13)
+    fireEvent.mouseLeave(bars[10]!, { relatedTarget: tip() });
+    fireEvent.mouseMove(tip(), { clientX: 10 * 30 + 15 });
+    expect(tip()).toHaveTextContent(titleOf(10));
+    // Tooltip ustida yonga — qo'shni ustunlar (tooltip ostida qolganlari ham)
+    fireEvent.mouseMove(tip(), { clientX: 11 * 30 + 5 });
+    expect(tip()).toHaveTextContent(titleOf(11));
+    fireEvent.mouseMove(tip(), { clientX: 13 * 30 + 29 });
+    expect(tip()).toHaveTextContent(titleOf(13));
+    expect(bars[13]).toHaveClass('dash-bar--active');
+    // Tooltip ustida bosish — ostidagi ustun tanlanadi (klaviatura shu ustundan davom etadi)
+    fireEvent.click(tip(), { clientX: 13 * 30 + 29 });
+    expect(bars[13]).toHaveAttribute('tabindex', '0');
+  });
+
   it('oynaga qaytganda bitta so‘rov — menyudagi son o‘zgarsa ham, internet bir vaqtda tiklansa ham', async () => {
     setup();
     renderApp('/');
@@ -246,6 +285,206 @@ describe('dashboard (desktop)', { timeout: 20_000 }, () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(calls('GET /admin/dashboard') - dashboardBefore).toBe(1);
     expect(kpiValue('Bugungi buyurtmalar')).toBe('5');
+  });
+
+  it('TC6: oynaga qaytgandan keyin darrov kelgan buyurtma — menyudagi son bilan dashboard ham yangilanadi', async () => {
+    setup();
+    renderApp('/');
+    await waitForData();
+    await waitFor(() => expect(kpi('Javob kutayotgan')).toHaveAttribute('href'));
+    const calls = () => api.calls.filter((call) => call.startsWith('GET /admin/dashboard')).length;
+    const start = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(start + 31_000);
+    // 30 s dan keyin oynaga qaytildi — dashboard va menyu birga so'raldi (yangi buyurtma yo'q)
+    const before = calls();
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(calls()).toBe(before + 1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+    // Bir necha soniyadan keyin buyurtma keldi, menyu (30 s'lik tekshiruv) uni ko'rdi — dashboard ham
+    store.orders.push(order(day(0), { status: 'NEW', createdAt: new Date().toISOString() }));
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(kpiValue('Bugungi buyurtmalar')).toBe('5'));
+    await waitFor(() => expect(kpi('Javob kutayotgan').querySelector('.dash-kpi__value')).toHaveTextContent('4'));
+    expect(calls()).toBe(before + 2);
+  });
+
+  it('internet qaytganda dashboard so‘rovi xato bersa — menyudagi son o‘zgargani uchun yana so‘raladi', async () => {
+    setup();
+    renderApp('/');
+    await waitForData();
+    await waitFor(() => expect(kpi('Javob kutayotgan')).toHaveAttribute('href'));
+    const calls = () => api.calls.filter((call) => call.startsWith('GET /admin/dashboard')).length;
+    const before = calls();
+    // Internet qaytgandagi birinchi dashboard so'rovi yiqiladi, keyingilari ishlaydi
+    Object.defineProperty(store, 'dashboardStatus', {
+      configurable: true,
+      get: () => (calls() === before + 1 ? 503 : null),
+      set: () => {},
+    });
+    store.orders.push(order(day(0), { status: 'NEW', createdAt: new Date().toISOString() }));
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await waitFor(() => expect(kpiValue('Bugungi buyurtmalar')).toBe('5'));
+    expect(kpi('Javob kutayotgan').querySelector('.dash-kpi__value')).toHaveTextContent('4');
+    expect(calls()).toBe(before + 2);
+  });
+
+  it('internet qaytganda: son o‘zgarganda dashboard so‘rovi hali ketayotgan bo‘lsa — unga qo‘shiladi, u yiqilsa yana bir marta', async () => {
+    setup();
+    renderApp('/');
+    await waitForData();
+    await waitFor(() => expect(kpi('Javob kutayotgan')).toHaveAttribute('href'));
+    const calls = () => api.calls.filter((call) => call.startsWith('GET /admin/dashboard')).length;
+    const before = calls();
+    Object.defineProperty(store, 'dashboardStatus', {
+      configurable: true,
+      get: () => (calls() === before + 1 ? 503 : null),
+      set: () => {},
+    });
+    // Internet qaytgandagi dashboard so'rovi sekin: menyudagi son undan oldin o'zgaradi
+    let release = () => {};
+    const slow = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fakeFetch = globalThis.fetch;
+    let held = false;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!held && String(input).includes('/admin/dashboard')) {
+        held = true;
+        await slow;
+      }
+      return fakeFetch(input, init);
+    });
+
+    store.orders.push(order(day(0), { status: 'NEW', createdAt: new Date().toISOString() }));
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await waitFor(() => expect(kpi('Javob kutayotgan').querySelector('.dash-kpi__value')).toHaveTextContent('4'));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(calls()).toBe(before);
+    // Sekin so'rov yiqildi — son o'zgarganda unga qo'shilgan yangilanish yana bir marta so'raydi
+    act(() => release());
+    await waitFor(() => expect(kpiValue('Bugungi buyurtmalar')).toBe('5'));
+    expect(calls()).toBe(before + 2);
+  });
+
+  it('son o‘zgarganda dashboard so‘rovi yiqilsa — son eski qiymatiga qaytganda ham yana so‘raladi (eski raqamlar qolmaydi)', async () => {
+    setup();
+    renderApp('/');
+    await waitForData();
+    await waitFor(() => expect(kpi('Javob kutayotgan')).toHaveAttribute('href'));
+    const calls = () => api.calls.filter((call) => call.startsWith('GET /admin/dashboard')).length;
+    const before = calls();
+
+    // 3 → 4: yangi buyurtma, menyu ko'rdi, dashboard so'rovi 502 — eski raqamlar qoladi
+    store.dashboardStatus = 502;
+    store.orders.push(order(day(0), { status: 'NEW', createdAt: new Date().toISOString() }));
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(calls()).toBe(before + 1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(kpiValue('Bugungi buyurtmalar')).toBe('4');
+
+    // 4 → 3: boshqa admin kechagi buyurtmani tasdiqladi (son yana dashboard ko'rgan 3 ga teng), server tiklandi
+    store.dashboardStatus = null;
+    const confirmed = store.orders.find((item) => item.status === 'NEW' && item.total === 189_000);
+    if (!confirmed) throw new Error('kechagi yangi buyurtma yo‘q');
+    confirmed.status = 'CONFIRMED';
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(kpiValue('Bugungi buyurtmalar')).toBe('5'));
+    expect(calls()).toBe(before + 2);
+  });
+
+  it('son o‘zgarganda «Javob kutayotgan» so‘rovi yiqilsa — son eski qiymatiga qaytganda ham yana so‘raladi', async () => {
+    setup();
+    renderApp('/');
+    await waitForData();
+    const card = await waitFor(() => {
+      expect(kpi('Javob kutayotgan')).toHaveAttribute('href');
+      return kpi('Javob kutayotgan');
+    });
+    const newCalls = () => api.calls.filter((call) => call.startsWith('GET /admin/orders?status=NEW')).length;
+    const before = newCalls();
+    // Menyu so'rovi (1-chi) o'tadi, undan keyingi «Javob kutayotgan» so'rovi (2-chi) yiqiladi
+    Object.defineProperty(store, 'awaitingStatus', {
+      configurable: true,
+      get: () => (newCalls() === before + 2 ? 502 : null),
+      set: () => {},
+    });
+
+    store.orders.push(order(day(0), { status: 'NEW', createdAt: new Date().toISOString() }));
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(newCalls()).toBe(before + 2));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(card.querySelector('.dash-kpi__value')).toHaveTextContent('3');
+
+    const confirmed = store.orders.find((item) => item.status === 'NEW' && item.total === 189_000);
+    if (!confirmed) throw new Error('kechagi yangi buyurtma yo‘q');
+    confirmed.status = 'CONFIRMED';
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    // menyu — 3-chi, «Javob kutayotgan» — 4-chi (son 3 ga qaytdi, lekin oxirgi so'rov yiqilgan edi)
+    await waitFor(() => expect(newCalls()).toBe(before + 4));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(newCalls()).toBe(before + 4);
+    expect(kpi('Javob kutayotgan').querySelector('.dash-kpi__value')).toHaveTextContent('3');
+  });
+
+  it('son o‘zgarishidan oldin yuborilgan so‘rovga qo‘shilsa va u yangi sonni ko‘rmagan bo‘lsa — yana bir marta', async () => {
+    setup();
+    renderApp('/');
+    await waitForData();
+    await waitFor(() => expect(kpi('Javob kutayotgan')).toHaveAttribute('href'));
+    const calls = () => api.calls.filter((call) => call.startsWith('GET /admin/dashboard')).length;
+    const before = calls();
+    const start = Date.now();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(start + 31_000);
+    // Oynaga qaytildi: dashboard javobi serverda hisoblandi, lekin sekin yetib keladi
+    let release = () => {};
+    const slow = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fakeFetch = globalThis.fetch;
+    let held = false;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const response = await fakeFetch(input, init);
+      if (!held && String(input).includes('/admin/dashboard')) {
+        held = true;
+        await slow;
+      }
+      return response;
+    });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(calls()).toBe(before + 1));
+
+    // Shu orada buyurtma keldi, 0,5 s dan keyin menyu uni ko'rdi — dashboard ketayotgan so'rovga qo'shiladi
+    store.orders.push(order(day(0), { status: 'NEW', createdAt: new Date().toISOString() }));
+    now.mockReturnValue(start + 31_500);
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(kpi('Javob kutayotgan').querySelector('.dash-kpi__value')).toHaveTextContent('4'));
+    expect(calls()).toBe(before + 1);
+
+    // Sekin javob keldi — unda yangi buyurtma yo'q (son 3): yana bir marta so'raladi
+    act(() => release());
+    await waitFor(() => expect(kpiValue('Bugungi buyurtmalar')).toBe('5'));
+    expect(calls()).toBe(before + 2);
   });
 
   it('TC6: yangi buyurtma → yangilanganda +1 (menyudagi son o‘zgarganda o‘zi, sahifani yangilaganda ham)', async () => {
@@ -336,14 +575,46 @@ describe('dashboard (desktop)', { timeout: 20_000 }, () => {
     });
     expect(again).toHaveAccessibleDescription(/Kutilmagan xato \(test\)/);
 
-    // Tiklandi — fokus o'sha blok sarlavhasida (ekran o'quvchi blok nomini o'qiydi)
+    // Tiklandi — fokus o'sha blok sarlavhasida (ekran o'quvchi blok nomini o'qiydi), sahifa surilmaydi
     store.dashboardStatus = null;
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
     fireEvent.click(within(chart).getByRole('button', { name: 'Qayta yuklash: Buyurtmalar · soʻnggi 7 kun' }));
     await waitForData();
     expect(within(block('Buyurtmalar · soʻnggi 7 kun')).queryByText('Maʼlumotni yuklab boʻlmadi')).toBeNull();
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: 'Buyurtmalar · soʻnggi 7 kun', level: 2 })).toHaveFocus(),
     );
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+  });
+
+  it('C3: «Qayta yuklash» dan keyin boshqa joyga o‘tilgan yoki davr almashgan bo‘lsa — fokus tortib olinmaydi', async () => {
+    setup({ dashboardStatus: 500 });
+    renderApp('/');
+    const chartTitle = 'Buyurtmalar · soʻnggi 7 kun';
+    const retry = () => within(block(chartTitle)).findByRole('button', { name: `Qayta yuklash: ${chartTitle}` });
+    const select = await screen.findByRole('combobox', { name: 'Davr' });
+    const calls = () => api.calls.filter((call) => call.startsWith('GET /admin/dashboard')).length;
+
+    // Bosildi, javob kelguncha Tab bilan davr tanloviga o'tildi (yana xato) — fokus tanlovda qoladi
+    const first = await retry();
+    const before = calls();
+    fireEvent.click(first);
+    act(() => select.focus());
+    await waitFor(() => expect(calls()).toBe(before + 1));
+    expect(await retry()).not.toBe(first);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(select).toHaveFocus();
+
+    // Bosildi va davr almashtirildi (fokus ko'chmagan) — yangi davr yuklanganda fokus sarlavhaga sakramaydi
+    act(() => select.blur());
+    store.dashboardStatus = null;
+    fireEvent.click(await retry());
+    fireEvent.change(select, { target: { value: '30d' } });
+    const heading = await screen.findByRole('heading', { name: 'Buyurtmalar · soʻnggi 30 kun', level: 2 });
+    await waitFor(() => expect(within(block('Buyurtmalar · soʻnggi 30 kun')).getAllByRole('button')).toHaveLength(30));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(heading).not.toHaveFocus();
+    expect(document.body).toHaveFocus();
   });
 
   it('C3: «Javob kutayotgan» xatosi faqat o‘z kartasida', async () => {
@@ -370,6 +641,20 @@ describe('dashboard (desktop)', { timeout: 20_000 }, () => {
     expect(block('Reklama manbalari')).toHaveTextContent('Bu blok maʼlumotini koʻrsatib boʻlmadi');
     expect(block('Buyurtmalar · soʻnggi 7 kun')).not.toHaveTextContent('Maʼlumotni yuklab boʻlmadi');
     expect(kpiValue('7 kunlik tushum')).toContain('soʻm');
+
+    // Qayta yuklash: javob kelguncha «yuklanmoqda», yana buzilgan — fokus yangi tugmada
+    const calls = () => api.calls.filter((call) => call.startsWith('GET /admin/dashboard')).length;
+    const before = calls();
+    fireEvent.click(
+      within(block('Reklama manbalari')).getByRole('button', { name: 'Qayta yuklash: Reklama manbalari' }),
+    );
+    expect(block('Reklama manbalari')).toHaveAttribute('aria-busy', 'true');
+    await waitFor(() =>
+      expect(
+        within(block('Reklama manbalari')).getByRole('button', { name: 'Qayta yuklash: Reklama manbalari' }),
+      ).toHaveFocus(),
+    );
+    expect(calls()).toBe(before + 1);
   });
 
   it('boshqa davr yuklanmasa — davrga bog‘liq bloklarda xato, bugungi raqamlar qoladi', async () => {
