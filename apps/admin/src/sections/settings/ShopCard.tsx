@@ -1,5 +1,5 @@
 import { Form, Input } from 'antd';
-import { LocalizedField, SettingsCard } from './parts';
+import { LocalizedField, SettingsCard, trimValue } from './parts';
 import { MESSAGES, PATTERNS, validHttpsUrl, validPhone } from './settings-form';
 
 const optionalHttps = (_rule: unknown, value: string | undefined) =>
@@ -39,6 +39,7 @@ export function ShopCard({ hasAddress, hasPhone }: { hasAddress: boolean; hasPho
         </Form.Item>
         <Form.Item
           name={['shop', 'instagram']}
+          normalize={trimValue}
           label="Instagram"
           rules={[{ pattern: PATTERNS.instagram, message: MESSAGES.instagram }]}
         >
@@ -46,6 +47,7 @@ export function ShopCard({ hasAddress, hasPhone }: { hasAddress: boolean; hasPho
         </Form.Item>
         <Form.Item
           name={['shop', 'telegram']}
+          normalize={trimValue}
           label="Telegram"
           rules={[{ pattern: PATTERNS.telegram, message: MESSAGES.telegram }]}
         >

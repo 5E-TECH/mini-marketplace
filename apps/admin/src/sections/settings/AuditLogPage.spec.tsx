@@ -5,7 +5,8 @@ import { resetApiStateForTests } from '@/api/client';
 import { ADMIN, installFakeApi } from '@/test/fake-api';
 import { installFakeSettings, makeAudit } from '@/test/fake-settings';
 import { renderApp } from '@/test/render-app';
-import { resetViewport, setViewportWidth } from '@/test/viewport';
+import { resetViewport, setCoarsePointer, setViewportWidth } from '@/test/viewport';
+import { shiftDay, tashkentDay } from './format';
 
 vi.setConfig({ testTimeout: 30_000 });
 configure({ asyncUtilTimeout: 5_000 });
@@ -169,6 +170,27 @@ describe('Harakatlar jurnali (ADM-13, TC7)', () => {
     expect(location()).toBe('/settings/log');
   });
 
+  it('filtr: boʻlim va sana — UI orqali (roʻyxat va tayyor oraliq)', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup();
+    const { location } = await openLog();
+    await screen.findByText('4 ta yozuv');
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Boʻlim' }));
+    await user.click(await screen.findByTitle('Sozlamalar'));
+    await waitFor(() => expect(location()).toBe('/settings/log?section=setting'));
+    await waitFor(() => expect(lastQuery(fake).get('section')).toBe('setting'));
+
+    const today = tashkentDay(new Date());
+    await user.click(screen.getByPlaceholderText('Dan'));
+    await user.click(await screen.findByText('Oxirgi 7 kun'));
+    const from = shiftDay(today, -6);
+    await waitFor(() => expect(location()).toBe(`/settings/log?section=setting&from=${from}&to=${today}`));
+    await waitFor(() => expect(lastQuery(fake).get('from')).toBe(from));
+    expect(lastQuery(fake).get('to')).toBe(today);
+    expect(lastQuery(fake).get('section')).toBe('setting');
+  });
+
   it('filtr boʻyicha yozuv yoʻq — xabar', async () => {
     setup();
     await openLog('/settings/log?section=auth');
@@ -257,6 +279,30 @@ describe('Harakatlar jurnali (ADM-13, TC7)', () => {
     expect(await screen.findByTitle('Menejer Olimova (menejer)')).toBeInTheDocument();
   });
 
+  it('390 px: sahifa raqami matn maydoni emas (iOS kattalashtirmaydi)', async () => {
+    setViewportWidth(390);
+    setup(Array.from({ length: 60 }, (_, index) => makeAudit(index + 1)));
+    await openLog();
+    await screen.findByText('60 ta yozuv');
+    expect(document.querySelector('.adm-lg-pagination.ant-pagination-simple')).not.toBeNull();
+    expect(document.querySelector('.adm-lg-pagination input:not([readonly])')).toBeNull();
+  });
+
+  it('sensorli ekran (planshet ham): kichik tugmalar 44 px', async () => {
+    setCoarsePointer(true);
+    setup();
+    const base = globalThis.fetch;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes('/admin/audit-logs')
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : base(input, init),
+    );
+    await openLog();
+    const retry = await screen.findByRole('button', { name: 'Qayta yuklash' });
+    expect(retry).not.toHaveClass('ant-btn-sm');
+    expect(screen.getByRole('button', { name: 'Qayta urinish' })).not.toHaveClass('ant-btn-sm');
+  });
+
   it('S: 390 px — kartochkalar, sana uchun oddiy maydonlar', async () => {
     const user = userEvent.setup();
     setViewportWidth(390);
@@ -265,6 +311,10 @@ describe('Harakatlar jurnali (ADM-13, TC7)', () => {
     await screen.findByText('4 ta yozuv');
 
     expect(document.querySelector('.adm-lg-head')).toBeNull();
+    // iOS bo'sh sana maydonida hech narsa yozmaydi — qaysi biri boshi, qaysi oxiri ko'rinib turadi
+    const dates = screen.getByRole('group', { name: 'Sana' });
+    expect(within(dates).getByText('Dan')).toBeVisible();
+    expect(within(dates).getByText('Gacha')).toBeVisible();
     const from = screen.getByLabelText('Sanadan');
     expect(from).toHaveAttribute('type', 'date');
     fireEvent.change(from, { target: { value: '2026-11-21' } });

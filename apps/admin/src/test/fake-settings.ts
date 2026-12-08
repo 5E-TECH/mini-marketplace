@@ -151,6 +151,9 @@ function defaultFeed(): MetaFeedStatus {
 }
 
 /** Jurnal yozuvi (o'zgarishlar bilan) */
+/** O'z parolini almashtirish testlari uchun «joriy parol» */
+export const FAKE_OWN_PASSWORD = 'joriy-parol-1';
+
 export function makeAudit(id: number, patch: Partial<AuditDetail> = {}): AuditDetail {
   return {
     id,
@@ -458,6 +461,16 @@ export function installFakeSettings(
       if (!state.capi.configured) return json(200, { accepted: false, reason: 'not_configured' });
       pendingMeta = true;
       return json(202, { accepted: true });
+    }
+
+    if (path === '/admin/auth/change-password' && method === 'POST') {
+      state.calls.push(`POST ${path}`); // tana (parollar) yozilmaydi
+      if (body.currentPassword !== FAKE_OWN_PASSWORD) {
+        return apiError(400, 'WRONG_PASSWORD', 'Joriy parol notoʻgʻri', {
+          fields: [{ field: 'currentPassword', message: 'Joriy parol notoʻgʻri' }],
+        });
+      }
+      return json(200, { closedSessions: 2 });
     }
 
     const owned =

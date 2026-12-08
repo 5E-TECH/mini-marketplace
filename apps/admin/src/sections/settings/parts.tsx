@@ -1,5 +1,5 @@
-import { Button, Form, Input, InputNumber, type FormItemProps } from 'antd';
-import { useId, type ReactNode } from 'react';
+import { Button, Form, Input, InputNumber, type FormItemProps, type InputRef } from 'antd';
+import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { formatAmount, parseAmount } from './settings-form';
 
 // --- ikonkalar (maket: AdminSettings, AdminLog) ----------------------------------------------------------
@@ -223,6 +223,28 @@ interface SecretFieldProps {
 }
 
 /**
+ * Token maydoni parol emas: `type=password` + `new-password` bo'lsa brauzer parol menejeri token o'rniga parol
+ * yaratishni taklif qiladi va saqlangach tokenni «parol» sifatida saqlab qo'yadi (keyin kirish sahifasiga ham
+ * qo'yishi mumkin). Shuning uchun oddiy matn maydoni, belgilar CSS bilan yashiriladi (`-webkit-text-security`),
+ * parol menejerlari chetlatiladi. CSS buni bilmaydigan eski brauzerda — `type=password` (yashirinligi muhimroq).
+ */
+const textSecurity = () =>
+  typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('-webkit-text-security', 'disc');
+
+export const secretInputProps = () =>
+  ({
+    type: textSecurity() ? 'text' : 'password',
+    className: 'adm-st-secret__field',
+    autoComplete: 'off',
+    'data-1p-ignore': 'true',
+    'data-lpignore': 'true',
+    'data-bwignore': 'true',
+    'data-form-type': 'other',
+  }) as const;
+
+/** Token nusxalanmaydi va kesib olinmaydi (C: «faqat almashtiriladi») */
+const blockClipboard = (event: SyntheticEvent) => event.preventDefault();
+/**
  * Token kabi maxfiy qiymat: saqlangani hech qachon ko'rsatilmaydi va nusxalanmaydi (API ham qaytarmaydi) — faqat
  * oxirgi 4 belgisi. «Almashtirish» → yangi qiymat maydoni; saqlanmaguncha eskisi ishlayveradi.
  */
@@ -240,6 +262,12 @@ export function SecretField({
   const labelId = useId();
   const hasSaved = saved.set && !saved.unreadable;
   const form = Form.useFormInstance();
+  // «Almashtirish» bosilganda fokus yangi maydonga o'tadi (sahifa ochilganda emas)
+  const [focusInput, setFocusInput] = useState(false);
+  const inputRef = useRef<InputRef>(null);
+  useEffect(() => {
+    if (focusInput && replacing) inputRef.current?.focus();
+  }, [focusInput, replacing]);
 
   if (hasSaved && !replacing) {
     const masked = `••••••••${(saved.hint ?? '').replace(/^…/, '')}`;
@@ -253,7 +281,13 @@ export function SecretField({
             <span aria-hidden="true">{masked}</span>
             <span className="sr-only">Saqlangan, oxirgi 4 belgisi {(saved.hint ?? '').replace(/^…/, '')}</span>
           </span>
-          <Button onClick={() => onReplacingChange(true)} aria-label={`${label}ni almashtirish`}>
+          <Button
+            onClick={() => {
+              setFocusInput(true);
+              onReplacingChange(true);
+            }}
+            aria-label={`${label}ni almashtirish`}
+          >
             Almashtirish
           </Button>
         </div>
@@ -280,13 +314,16 @@ export function SecretField({
           normalize={trimValue}
           className="adm-st-secret__input"
         >
-          <Input.Password
+          <Input
+            {...secretInputProps()}
             placeholder={placeholder}
-            autoComplete="new-password"
+            ref={inputRef}
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"
-            visibilityToggle={false}
+            onCopy={blockClipboard}
+            onCut={blockClipboard}
+            onDragStart={blockClipboard}
           />
         </Form.Item>
         {hasSaved ? (
@@ -294,6 +331,7 @@ export function SecretField({
             className="adm-st-secret__cancel"
             onClick={() => {
               form.setFieldValue(name, '');
+              setFocusInput(false);
               onReplacingChange(false);
             }}
           >

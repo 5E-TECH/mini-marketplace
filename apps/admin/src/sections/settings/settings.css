@@ -667,3 +667,14 @@
     scroll-padding-bottom: calc(var(--adm-tabbar-h) + var(--adm-safe-bottom) + 80px);
   }
 }
+
+/* Token: oddiy matn maydoni, belgilar yashirin (parol menejeri uni parol deb bilmasin) */
+.adm-st-secret__field {
+  -webkit-text-security: disc;
+}
+
+/* Sensorli ekranda kichik tugmalar ham (xato holatidagi «Qayta yuklash», «Oddiy matn sifatida tahrirlash») 44 px */
+.adm-st-form--touch .ant-btn.ant-btn-sm {
+  height: auto;
+  min-height: 44px;
+}

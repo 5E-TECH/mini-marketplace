@@ -1,5 +1,5 @@
-import { Alert, Button, Input } from 'antd';
-import { useState } from 'react';
+import { Alert, Button, Input, type GetRef } from 'antd';
+import { useEffect, useRef, useState } from 'react';
 import type { EditorDoc } from '@/api/settings';
 import { docToPlainText, isPlainDoc, plainTextToDoc } from './editor-doc';
 
@@ -36,6 +36,11 @@ export function RichTextField({
   ...aria
 }: RichTextFieldProps) {
   const [unlocked, setUnlocked] = useState(false);
+  // «Oddiy matn sifatida tahrirlash» bosilgan tugma yo'qoladi — fokus matn maydoniga o'tadi
+  const textareaRef = useRef<GetRef<typeof Input.TextArea>>(null);
+  useEffect(() => {
+    if (unlocked) textareaRef.current?.focus();
+  }, [unlocked]);
   // Oxirgi yozilgan matn: qiymat tashqaridan o'zgarmagan bo'lsa, ortiqcha bo'sh qatorlar kabi farqlar saqlanadi
   const [draft, setDraft] = useState<{ text: string; doc: EditorDoc | null } | null>(null);
   const text = draft && draft.doc === (value ?? null) ? draft.text : docToPlainText(value);
@@ -71,6 +76,7 @@ export function RichTextField({
       variant="borderless"
       autoSize={{ minRows: rows, maxRows: 20 }}
       placeholder={placeholder}
+      ref={textareaRef}
       value={text}
       onChange={(event) => {
         const next = plainTextToDoc(event.target.value);

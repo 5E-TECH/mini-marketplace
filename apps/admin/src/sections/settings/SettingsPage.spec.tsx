@@ -1,16 +1,17 @@
-import { act, configure, screen, waitFor, within } from '@testing-library/react';
+import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApiStateForTests } from '@/api/client';
 import { ADMIN, holdNextRequest, installFakeApi, MANAGER } from '@/test/fake-api';
 import {
   defaultSettings,
+  FAKE_OWN_PASSWORD,
   installFakeSettings,
   SAVED_BOT_TOKEN_HINT,
   SAVED_CAPI_TOKEN_HINT,
 } from '@/test/fake-settings';
 import { renderApp } from '@/test/render-app';
-import { resetViewport, setViewportWidth } from '@/test/viewport';
+import { resetViewport, setCoarsePointer, setViewportWidth } from '@/test/viewport';
 import { META_TEST_POLL } from './MetaCard';
 
 // jsdom'da katta Ant Design formasi brauzerdan bir necha baravar sekin
@@ -605,6 +606,139 @@ describe('Sozlamalar (ADM-13)', () => {
       renderApp('/settings');
       expect(await screen.findByText('Sozlamalar yuklanmadi', {}, { timeout: 8_000 })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Harakatlar jurnali' })).toHaveAttribute('href', '/settings/log');
+    });
+  });
+  describe('mustaqil review (PR)', () => {
+    it('oʻz paroli — joriy parol bilan almashtiriladi («Yangi parol berish» emas); fokus tugmaga qaytadi', async () => {
+      const user = userEvent.setup();
+      const { fake } = setup();
+      await openSettings();
+      const admins = card('Adminlar');
+      await within(admins).findByText('Menejer Olimova');
+      const own = within(admins).getByRole('button', { name: 'Amallar: Administrator' });
+
+      await user.click(own);
+      expect(await screen.findByRole('menuitem', { name: 'Parolni almashtirish' })).toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Yangi parol berish' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('menuitem', { name: 'Parolni almashtirish' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Parolni almashtirish' });
+      expect(dialog).toHaveTextContent('bu qurilmada qolasiz');
+
+      await user.type(within(dialog).getByLabelText('Joriy parol'), 'xato-parol-1');
+      await user.type(within(dialog).getByLabelText('Yangi parol'), 'yangi-parol-77');
+      await user.click(within(dialog).getByRole('button', { name: 'Parolni saqlash' }));
+      expect(await within(dialog).findByText('Joriy parol notoʻgʻri')).toBeInTheDocument();
+
+      await user.clear(within(dialog).getByLabelText('Joriy parol'));
+      await user.type(within(dialog).getByLabelText('Joriy parol'), FAKE_OWN_PASSWORD);
+      await user.click(within(dialog).getByRole('button', { name: 'Parolni saqlash' }));
+      expect(
+        await screen.findByText('Parol almashtirildi. Boshqa qurilmalardagi 2 ta kirish yopildi'),
+      ).toBeInTheDocument();
+      expect(fake.calls.filter((call) => call === 'POST /admin/auth/change-password')).toHaveLength(2);
+      expect(fake.calls.some((call) => call.startsWith('PUT /admin/admins/1/password'))).toBe(false);
+      await waitFor(() => expect(own).toHaveFocus());
+
+      // Boshqa admin uchun — avvalgidek «Yangi parol berish»
+      await user.click(within(admins).getByRole('button', { name: 'Amallar: Menejer Olimova' }));
+      expect(await screen.findByRole('menuitem', { name: 'Yangi parol berish' })).toBeInTheDocument();
+    });
+
+    it('«Admin qoʻshish» oynasi yopilsa fokus tugmaga qaytadi', async () => {
+      const user = userEvent.setup();
+      setup();
+      await openSettings();
+      const add = within(card('Adminlar')).getByRole('button', { name: 'Admin qoʻshish' });
+
+      await user.click(add);
+      const dialog = await screen.findByRole('dialog', { name: 'Admin qoʻshish' });
+      await user.click(within(dialog).getByRole('button', { name: 'Bekor qilish' }));
+      await waitFor(() => expect(add).toHaveFocus());
+    });
+
+    it('oʻchirish tasdigʻida fokus «Bekor qilish» da', async () => {
+      const user = userEvent.setup();
+      setup();
+      await openSettings();
+      const admins = card('Adminlar');
+      await within(admins).findByText('Menejer Olimova');
+
+      await user.click(within(admins).getByRole('button', { name: 'Amallar: Menejer Olimova' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Oʻchirish' }));
+      const confirm = await screen.findByRole('dialog', { name: /oʻchirilsinmi\?/ });
+      await waitFor(() => expect(within(confirm).getByRole('button', { name: 'Bekor qilish' })).toHaveFocus());
+    });
+
+    it('bloklash tasdigʻida fokus «Bekor qilish» da', async () => {
+      const user = userEvent.setup();
+      setup();
+      await openSettings();
+      const admins = card('Adminlar');
+      await within(admins).findByText('Menejer Olimova');
+
+      await user.click(within(admins).getByRole('button', { name: 'Amallar: Menejer Olimova' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Bloklash' }));
+      const block = await screen.findByRole('dialog', { name: /bloklansinmi\?/ });
+      await waitFor(() => expect(within(block).getByRole('button', { name: 'Bekor qilish' })).toHaveFocus());
+    });
+
+    it('token maydoni: parol menejeriga parol emas, nusxalanmaydi; «Almashtirish» dan keyin fokus maydonda', async () => {
+      const user = userEvent.setup();
+      // Brauzer `-webkit-text-security` ni biladi (jsdom'da CSS.supports yo'q)
+      vi.stubGlobal('CSS', { supports: (property: string) => property === '-webkit-text-security' });
+      setup();
+      await openSettings();
+      const meta = card('Meta · Instagram va Facebook');
+
+      within(meta).getByRole('button', { name: 'Conversions API tokenini almashtirish' }).focus();
+      await user.keyboard('{Enter}');
+      const input = within(meta).getByLabelText('Conversions API tokeni');
+      await waitFor(() => expect(input).toHaveFocus());
+      expect(input).toHaveAttribute('type', 'text');
+      expect(input).toHaveClass('adm-st-secret__field');
+      expect(input).toHaveAttribute('autocomplete', 'off');
+      expect(input).toHaveAttribute('data-1p-ignore', 'true');
+      expect(input).toHaveAttribute('data-lpignore', 'true');
+      await user.type(input, 'EAAGnewtokenvalue1234567890');
+      expect(fireEvent.copy(input)).toBe(false);
+      expect(fireEvent.cut(input)).toBe(false);
+    });
+
+    it('Instagram va Telegram — chetki boʻsh joy bilan nusxalangan qiymat qabul qilinadi', async () => {
+      const user = userEvent.setup();
+      const { fake } = setup();
+      await openSettings();
+
+      await user.clear(field('Instagram'));
+      await user.paste(' @nafis.shop ');
+      await user.clear(field('Telegram'));
+      await user.paste(' nafis_shop ');
+      await user.click(screen.getByRole('button', { name: SAVE }));
+      await screen.findByText('Saqlandi. Saytda 1 daqiqa ichida yangilanadi');
+      const shop = patches(fake).find((call) => call.startsWith('PATCH /admin/settings/shop'));
+      expect(JSON.parse(shop!.slice('PATCH /admin/settings/shop '.length))).toMatchObject({
+        instagram: expect.stringMatching(/^@?nafis\.shop$/),
+        telegram: expect.stringMatching(/^@?nafis_shop$/),
+      });
+    });
+
+    it('formatlangan matn: «Oddiy matn sifatida tahrirlash» dan keyin fokus matn maydonida; sensorli ekranda 44 px', async () => {
+      const user = userEvent.setup();
+      setCoarsePointer(true);
+      const settings = defaultSettings();
+      settings.deliveryTerms.uz = {
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Qalin', marks: [{ type: 'bold' }] }] }],
+      };
+      setup(ADMIN, settings);
+      await openSettings();
+
+      const unlock = screen.getByRole('button', { name: 'Oddiy matn sifatida tahrirlash' });
+      expect(unlock.closest('.adm-st-form--touch')).not.toBeNull();
+      await user.click(unlock);
+      await waitFor(() =>
+        expect(screen.getByRole('textbox', { name: 'Toʻlov va yetkazish matni (oʻzbekcha)' })).toHaveFocus(),
+      );
     });
   });
 });

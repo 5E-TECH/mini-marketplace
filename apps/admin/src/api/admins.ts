@@ -56,6 +56,14 @@ export function setAdminPassword(id: number, password: string): Promise<{ closed
   return api.put<{ closedSessions: number }>(`/admin/admins/${id}/password`, { password });
 }
 
+/**
+ * O'z parolini almashtirish (joriy parol bilan). `PUT /admin/admins/:id/password` o'ziga ishlatilmaydi — u joriy
+ * parolni so'ramaydi. Boshqa qurilmalardagi sessiyalar yopiladi, shu qurilma qoladi.
+ */
+export function changeOwnPassword(currentPassword: string, newPassword: string): Promise<{ closedSessions: number }> {
+  return api.post<{ closedSessions: number }>('/admin/auth/change-password', { currentPassword, newPassword });
+}
+
 /** O'chirish (jurnal yozuvlari nomi bilan qoladi) */
 export function deleteAdmin(id: number): Promise<void> {
   return api.delete(`/admin/admins/${id}`);

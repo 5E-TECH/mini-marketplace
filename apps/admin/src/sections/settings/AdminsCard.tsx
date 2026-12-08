@@ -1,19 +1,23 @@
 import { Alert, App, Button, Dropdown, Skeleton, type MenuProps } from 'antd';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { AdminErrorCode, deleteAdmin, fetchAdmins, updateAdmin, type AdminAccount } from '@/api/admins';
 import { ApiError, errorMessage, isAbortError } from '@/api/client';
 import { SECTIONS } from '@/app/sections';
 import { useAdmin, useSession } from '@/auth/session';
 import { ROLE_LABEL } from '@/auth/roles';
-import { AddAdminDialog, EditAdminDialog, PasswordDialog, ROLE_SCOPE } from './AdminDialogs';
+import { AddAdminDialog, EditAdminDialog, OwnPasswordDialog, PasswordDialog, ROLE_SCOPE } from './AdminDialogs';
 import { logTime } from './format';
 import { HistoryIcon, MoreIcon, PlusIcon, SettingsCard } from './parts';
 
 const LAST_ADMIN = 'Oxirgi Administrator — avval boshqa Administrator qoʻshing';
 
 type Dialog =
-  { kind: 'add' } | { kind: 'edit'; admin: AdminAccount } | { kind: 'password'; admin: AdminAccount } | null;
+  | { kind: 'add' }
+  | { kind: 'edit'; admin: AdminAccount }
+  | { kind: 'password'; admin: AdminAccount }
+  | { kind: 'own-password'; admin: AdminAccount }
+  | null;
 
 /** Faol Administratorlardan yagonasimi (uni bloklab, o'chirib yoki rolini tushirib bo'lmaydi) */
 export function isLastAdmin(admin: AdminAccount, admins: AdminAccount[]): boolean {
@@ -31,6 +35,21 @@ export function AdminsCard() {
   const [loadError, setLoadError] = useState<unknown>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  /** Oyna yopilgach fokus uni ochgan tugmaga qaytadi (oyna o'chiriladi — antd o'zi qaytarmaydi) */
+  const closeDialog = () => {
+    const opened = dialog;
+    setDialog(null);
+    window.setTimeout(() => {
+      const row =
+        opened && opened.kind !== 'add'
+          ? listRef.current?.querySelector<HTMLElement>(`[data-admin-actions="${opened.admin.id}"]`)
+          : null;
+      (row ?? addRef.current)?.focus();
+    }, 0);
+  };
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -81,6 +100,8 @@ export function AdminsCard() {
       okText: 'Bloklash',
       okButtonProps: { danger: true },
       cancelText: 'Bekor qilish',
+      // Xavfli amal: Enter tasodifan bloklab qo'ymasin
+      focusable: { autoFocusButton: 'cancel' },
       onOk: () => setActive(admin, false),
     });
 
@@ -91,6 +112,7 @@ export function AdminsCard() {
       okText: 'Oʻchirish',
       okButtonProps: { danger: true },
       cancelText: 'Bekor qilish',
+      focusable: { autoFocusButton: 'cancel' },
       onOk: async () => {
         setBusyId(admin.id);
         try {
@@ -113,7 +135,10 @@ export function AdminsCard() {
     return {
       items: [
         { key: 'edit', label: 'Tahrirlash' },
-        { key: 'password', label: 'Yangi parol berish' },
+        // O'ziga — joriy parol bilan almashtirish (yangi parol berish joriy parolni so'ramaydi)
+        self
+          ? { key: 'own-password', label: 'Parolni almashtirish' }
+          : { key: 'password', label: 'Yangi parol berish' },
         admin.isActive
           ? {
               key: 'block',
@@ -132,6 +157,7 @@ export function AdminsCard() {
       onClick: ({ key }) => {
         if (key === 'edit') setDialog({ kind: 'edit', admin });
         else if (key === 'password') setDialog({ kind: 'password', admin });
+        else if (key === 'own-password') setDialog({ kind: 'own-password', admin });
         else if (key === 'block') confirmBlock(admin);
         else if (key === 'unblock') void setActive(admin, true);
         else if (key === 'delete') confirmDelete(admin);
@@ -146,7 +172,7 @@ export function AdminsCard() {
     <SettingsCard
       title="Adminlar"
       aside={
-        <Button className="adm-st-soft-btn" icon={<PlusIcon />} onClick={() => setDialog({ kind: 'add' })}>
+        <Button ref={addRef} className="adm-st-soft-btn" icon={<PlusIcon />} onClick={() => setDialog({ kind: 'add' })}>
           Admin qoʻshish
         </Button>
       }
@@ -166,7 +192,7 @@ export function AdminsCard() {
         />
       ) : null}
       {admins ? (
-        <ul className="adm-st-admins" aria-label="Adminlar roʻyxati">
+        <ul ref={listRef} className="adm-st-admins" aria-label="Adminlar roʻyxati">
           {admins.map((admin) => (
             <li key={admin.id} className={`adm-st-admin${admin.isActive ? '' : ' adm-st-admin--blocked'}`}>
               <span className={`adm-st-avatar adm-st-avatar--${admin.role.toLowerCase()}`} aria-hidden="true">
@@ -193,6 +219,7 @@ export function AdminsCard() {
                   icon={<MoreIcon />}
                   loading={busyId === admin.id}
                   aria-label={`Amallar: ${admin.fullName}`}
+                  data-admin-actions={admin.id}
                 />
               </Dropdown>
             </li>
@@ -216,7 +243,7 @@ export function AdminsCard() {
 
       {dialog?.kind === 'add' ? (
         <AddAdminDialog
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onCreated={(admin) => setAdmins((list) => (list ? [...list, admin] : [admin]))}
         />
       ) : null}
@@ -224,7 +251,7 @@ export function AdminsCard() {
         <EditAdminDialog
           admin={dialog.admin}
           roleLocked={roleLocked(dialog.admin, admins ?? [])}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onSaved={(saved) => {
             replace(saved);
             // O'z ismi o'zgardi — menyudagi ism va belgi darhol yangilansin
@@ -234,8 +261,9 @@ export function AdminsCard() {
         />
       ) : null}
       {dialog?.kind === 'password' ? (
-        <PasswordDialog admin={dialog.admin} onClose={() => setDialog(null)} onStale={() => void load()} />
+        <PasswordDialog admin={dialog.admin} onClose={closeDialog} onStale={() => void load()} />
       ) : null}
+      {dialog?.kind === 'own-password' ? <OwnPasswordDialog onClose={closeDialog} /> : null}
     </SettingsCard>
   );
 }

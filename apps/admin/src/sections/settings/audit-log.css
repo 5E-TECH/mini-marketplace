@@ -75,6 +75,18 @@
   height: 44px;
 }
 
+.adm-lg-date {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.adm-lg-date__label {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--adm-muted);
+}
+
 .adm-lg-count {
   flex: 0 0 auto;
   min-height: 44px;

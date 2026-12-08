@@ -1,7 +1,7 @@
 import './audit-log.css';
 import { Alert, App, Button, DatePicker, Input, Pagination, Select, Skeleton } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
   EXPORT_TOO_LARGE,
@@ -17,7 +17,7 @@ import {
 import { ApiError, errorMessage, isAbortError } from '@/api/client';
 import { SECTIONS } from '@/app/sections';
 import { PageHeader } from '@/components/PageHeader';
-import { useIsMobile } from '@/hooks/useMediaQuery';
+import { TOUCH_QUERY, useIsMobile, useMediaQuery } from '@/hooks/useMediaQuery';
 import { actorAvatar, deviceLabel, entityText, rowSummary, splitChanges } from './audit-format';
 import { apiFilter, apiQuery, logSearchParams, PAGE_SIZE, parseLogFilter, type LogFilter } from './audit-query';
 import { formatCount, fullTime, logTime, shiftDay, tashkentDay } from './format';
@@ -46,6 +46,11 @@ type DetailState = AuditDetail | 'loading' | 'error';
 /** Harakatlar jurnali (ADM-13, TC7): kim + bo'lim + sana filtri, qatorni ochish — eski va yangi qiymat, eksport */
 export default function AuditLogPage() {
   const mobile = useIsMobile();
+  // Sensorli ekranda (planshet ham) kichik tugmalar ham 44 px
+  const touch = useMediaQuery(TOUCH_QUERY) || mobile;
+  const buttonSize = touch ? 'middle' : 'small';
+  const fromId = useId();
+  const toId = useId();
   const { message } = App.useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const filter = useMemo(() => parseLogFilter(searchParams), [searchParams]);
@@ -222,21 +227,34 @@ export default function AuditLogPage() {
           <fieldset className="adm-lg-field adm-lg-field--dates">
             <legend className="adm-lg-label">Sana</legend>
             <div className="adm-lg-dates">
-              <Input
-                type="date"
-                aria-label="Sanadan"
-                value={filter.from}
-                max={filter.to || today}
-                onChange={(event) => update({ from: event.target.value })}
-              />
-              <Input
-                type="date"
-                aria-label="Sanagacha"
-                value={filter.to}
-                min={filter.from || undefined}
-                max={today}
-                onChange={(event) => update({ to: event.target.value })}
-              />
+              {/* iOS bo'sh sana maydonini bo'sh quti qilib ko'rsatadi — qaysi biri boshi, qaysi oxiri yozib qo'yiladi */}
+              <div className="adm-lg-date">
+                <label className="adm-lg-date__label" htmlFor={fromId}>
+                  Dan
+                </label>
+                <Input
+                  id={fromId}
+                  type="date"
+                  aria-label="Sanadan"
+                  value={filter.from}
+                  max={filter.to || today}
+                  onChange={(event) => update({ from: event.target.value })}
+                />
+              </div>
+              <div className="adm-lg-date">
+                <label className="adm-lg-date__label" htmlFor={toId}>
+                  Gacha
+                </label>
+                <Input
+                  id={toId}
+                  type="date"
+                  aria-label="Sanagacha"
+                  value={filter.to}
+                  min={filter.from || undefined}
+                  max={today}
+                  onChange={(event) => update({ to: event.target.value })}
+                />
+              </div>
             </div>
           </fieldset>
         ) : (
@@ -270,7 +288,7 @@ export default function AuditLogPage() {
           {filtered ? (
             <Button
               type="link"
-              size={mobile ? 'middle' : 'small'}
+              size={buttonSize}
               onClick={() => setSearchParams(new URLSearchParams(), { replace: true })}
             >
               Filtrni tozalash
@@ -280,7 +298,7 @@ export default function AuditLogPage() {
         {metaFailed ? (
           <p className="adm-lg-meta-error" role="status">
             <span>Adminlar va boʻlimlar roʻyxati yuklanmadi — filtrda hozircha faqat umumiy bandlar.</span>
-            <Button type="link" size={mobile ? 'middle' : 'small'} onClick={() => setMetaAttempt((value) => value + 1)}>
+            <Button type="link" size={buttonSize} onClick={() => setMetaAttempt((value) => value + 1)}>
               Qayta urinish
             </Button>
           </p>
@@ -297,7 +315,7 @@ export default function AuditLogPage() {
             description={errorMessage(error)}
             action={
               <Button
-                size="small"
+                size={buttonSize}
                 onClick={() => {
                   setAttempt((value) => value + 1);
                   // Filtr ro'yxatlari ham yuklanmagan bo'lsa — birga
@@ -351,7 +369,8 @@ export default function AuditLogPage() {
           pageSize={PAGE_SIZE}
           total={list.total}
           showSizeChanger={false}
-          simple={mobile}
+          // Telefonda sahifa raqami matn maydoni emas: 16 px dan kichik maydon iOS'da ekranni kattalashtiradi
+          simple={mobile ? { readOnly: true } : false}
           onChange={(page) => {
             update({ page }, { push: true });
             // Yangi sahifa ro'yxat boshidan ko'rinsin (jsdom'da scrollIntoView yo'q)

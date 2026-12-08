@@ -2,6 +2,7 @@ import { App, Form, Input, Modal, Radio, type FormInstance } from 'antd';
 import { useId, useState } from 'react';
 import {
   AdminErrorCode,
+  changeOwnPassword,
   createAdmin,
   setAdminPassword,
   updateAdmin,
@@ -337,6 +338,83 @@ export function PasswordDialog({ admin, onClose, onStale }: { admin: AdminAccoun
           label="Yangi parol"
           rules={[passwordRule]}
           extra={<PasswordRules id={rulesId} rules={passwordRules(password)} />}
+        >
+          <PasswordInput autoComplete="new-password" describedBy={rulesId} />
+        </Form.Item>
+        {error ? (
+          <p className="adm-st-form-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </Form>
+    </Modal>
+  );
+}
+
+interface OwnPasswordValues {
+  currentPassword: string;
+  newPassword: string;
+}
+
+/**
+ * O'z parolini almashtirish: joriy parol so'raladi (`POST /admin/auth/change-password`). Ochiq qolgan seansdan
+ * boshqa birov parolni almashtirib, egasini chiqarib yubora olmasin. Boshqa qurilmalardagi kirishlar yopiladi.
+ */
+export function OwnPasswordDialog({ onClose }: { onClose(): void }) {
+  const [form] = Form.useForm<OwnPasswordValues>();
+  const { message } = App.useApp();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const values = Form.useWatch([], form) as Partial<OwnPasswordValues> | undefined;
+  const newPassword = values?.newPassword ?? '';
+  const { allowLeave } = useUnsavedChangesGuard(Boolean(values?.currentPassword || values?.newPassword));
+  const applyServerErrors = useServerErrors(form);
+  const rulesId = useId();
+
+  const submit = async (data: OwnPasswordValues) => {
+    setSaving(true);
+    setError(null);
+    try {
+      const { closedSessions } = await changeOwnPassword(data.currentPassword, data.newPassword);
+      allowLeave();
+      void message.success(
+        closedSessions
+          ? `Parol almashtirildi. Boshqa qurilmalardagi ${closedSessions} ta kirish yopildi`
+          : 'Parol almashtirildi',
+      );
+      onClose();
+    } catch (caught) {
+      if (!applyServerErrors(caught)) setError(errorMessage(caught));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      open
+      title="Parolni almashtirish"
+      okText="Parolni saqlash"
+      cancelText="Bekor qilish"
+      confirmLoading={saving}
+      onOk={() => form.submit()}
+      onCancel={onClose}
+      className="adm-st-dialog"
+    >
+      <p className="adm-st-help">Saqlangach boshqa qurilmalardagi kirishlar yopiladi, bu qurilmada qolasiz.</p>
+      <Form form={form} layout="vertical" requiredMark={false} onFinish={(data) => void submit(data)}>
+        <Form.Item
+          name="currentPassword"
+          label="Joriy parol"
+          rules={[{ required: true, message: 'Joriy parolni kiriting' }]}
+        >
+          <PasswordInput autoComplete="current-password" />
+        </Form.Item>
+        <Form.Item
+          name="newPassword"
+          label="Yangi parol"
+          rules={[passwordRule]}
+          extra={<PasswordRules id={rulesId} rules={passwordRules(newPassword)} />}
         >
           <PasswordInput autoComplete="new-password" describedBy={rulesId} />
         </Form.Item>
