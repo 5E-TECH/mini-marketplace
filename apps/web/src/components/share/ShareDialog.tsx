@@ -61,8 +61,9 @@ const subscribeNever = () => () => {};
 const canNativeShare = () => typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 const onServer = () => false;
 
+/** Mobil plitka: nom ikki qatorga o'tsa ham («Boshqa ilovalar», ruscha) ikonka chetga tegmaydi — zich qator va chekinish */
 const tileClass =
-  'flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-card bg-surface px-1 text-center text-[13px] font-semibold text-ink no-underline transition-colors hover:bg-line-soft hover:text-ink md:h-12 md:min-h-0 md:flex-row md:gap-2.5 md:rounded-btn-sm md:px-4 md:text-sm';
+  'flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-card bg-surface px-1 py-2 text-center text-[13px] leading-4 font-semibold text-ink no-underline transition-colors hover:bg-line-soft hover:text-ink md:h-12 md:min-h-0 md:flex-row md:gap-2.5 md:rounded-btn-sm md:px-4 md:py-0 md:text-sm md:leading-5';
 const tileIcon = 'flex size-9 shrink-0 items-center justify-center rounded-full md:size-7';
 
 /**
@@ -229,7 +230,7 @@ export function ShareDialogContent({ titleId, product, copyFailed }: ShareDialog
           <QrBoundary>
             <section
               aria-label={t('share.qr')}
-              className="hidden min-w-[200px] flex-[0_1_252px] flex-col items-center gap-3 rounded-2xl border border-line-soft bg-qr-panel p-[18px] text-center md:flex"
+              className="hidden min-w-[200px] flex-[0_1_236px] flex-col items-center gap-3 rounded-2xl border border-line-soft bg-qr-panel p-[18px] text-center md:flex"
             >
               <span aria-hidden="true" className="font-display text-base font-bold">
                 {t('share.qr')}

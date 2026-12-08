@@ -1,11 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { useState } from 'react';
+import { StrictMode, useState } from 'react';
 import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
 import { resetMetaSentMemory } from '@/lib/meta/checkout';
 import { clearQuickAttempt } from '@/lib/quick-order/form';
 import { QuickOrder } from './QuickOrder';
+import { OPEN_GUARD_MS } from './SheetDialog';
 
 const navigation = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }));
 vi.mock('next/navigation', () => ({
@@ -120,8 +121,9 @@ function renderQuick({
   locale = 'uz',
   unitPrice = 151_000,
   maxQuantity = 15,
-}: { locale?: Locale; unitPrice?: number; maxQuantity?: number } = {}) {
-  return render(
+  strict = false,
+}: { locale?: Locale; unitPrice?: number; maxQuantity?: number; strict?: boolean } = {}) {
+  const page = (
     <I18nProvider locale={locale} messages={getMessages(locale)}>
       <main>
         <QuickOrder
@@ -131,8 +133,9 @@ function renderQuick({
           telegram="https://t.me/nafis_uz"
         />
       </main>
-    </I18nProvider>,
+    </I18nProvider>
   );
+  return render(strict ? <StrictMode>{page}</StrictMode> : page);
 }
 
 const trigger = () => screen.getByRole('button', { name: 'Bir klikda buyurtma' });
@@ -157,6 +160,19 @@ async function send() {
     fireEvent.click(submit());
   });
 }
+
+/** Sichqoncha: bosildi (`down`), qo'yib yuborildi (`up`), `click` — brauzer uni ikkalasining umumiy otasiga yuboradi */
+function press(down: Element, up: Element, click: Element, detail = 1) {
+  fireEvent.pointerDown(down);
+  fireEvent.pointerUp(up);
+  fireEvent.click(click, { detail });
+}
+
+const backdropElement = () => dialogElement().querySelector('section')!.parentElement!;
+/** Ochilgandan keyin {@link OPEN_GUARD_MS} o'tdi (ikki marta bosishdan himoya tugadi) */
+const afterOpenGuard = () => vi.spyOn(Date, 'now').mockReturnValue(Date.now() + OPEN_GUARD_MS);
+/** Yopilish asinxron (tarix qadami) — navbatdagi vazifalar tugashini kutish */
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
 /* ---------- Testlar ---------- */
 
@@ -347,6 +363,64 @@ describe('«Bir klikda buyurtma» oynasi', () => {
     expect(second?.key).toBe(first?.key);
   });
 
+  it('savol ochiq turganda asosiy tugma va Enter qayta yubormaydi — fokus savolga qaytadi', async () => {
+    api.order = () => apiError(409, 'DUPLICATE_ORDER', { details: { secondsAgo: 20 } });
+    renderQuick();
+    openSheet();
+    fill();
+    await send();
+    const question = await sheet().findByRole('alertdialog');
+    act(() => phoneInput().focus());
+    await send();
+    expect(document.activeElement).toBe(question);
+    // Telefon maydonida Enter (forma yuboriladi)
+    act(() => phoneInput().focus());
+    await act(async () => {
+      fireEvent.submit(phoneInput().form!);
+    });
+    expect(document.activeElement).toBe(question);
+    expect(sheet().getByRole('alertdialog')).toBe(question);
+    expect(orderPosts()).toHaveLength(1);
+  });
+
+  it('takror buyurtma tasdig‘i eslab qolinadi: yangi narx va «Qayta urinish» ham shu tasdiq bilan; raqam o‘zgarsa — yo‘q', async () => {
+    const replies: Reply[] = [
+      () => apiError(409, 'DUPLICATE_ORDER', { details: { secondsAgo: 20 } }),
+      () =>
+        apiError(409, 'PRICE_CHANGED', {
+          details: { priceChanges: [{ productId: 7, name: 'x', was: 151_000, now: 189_000 }], total: 189_000 },
+        }),
+      () => {
+        throw new TypeError('Failed to fetch');
+      },
+      () => apiError(429, 'RATE_LIMITED', { details: { retryAfterSeconds: 42 } }),
+    ];
+    api.order = (body, key) => (replies.shift() ?? created)(body, key);
+    renderQuick();
+    openSheet();
+    fill();
+    await send();
+    await act(async () => {
+      fireEvent.click(await sheet().findByRole('button', { name: 'Ha, yana buyurtma berish' }));
+    });
+    await waitFor(() => expect(plain(sheet().getByRole('alertdialog').textContent)).toContain('189 000'));
+    await act(async () => {
+      fireEvent.click(within(sheet().getByRole('alertdialog')).getAllByRole('button')[0]!);
+    });
+    await act(async () => {
+      fireEvent.click(await sheet().findByRole('button', { name: 'Qayta urinish' }));
+    });
+    expect(await sheet().findByText(/42 soniyadan keyin/)).toBeInTheDocument();
+    expect(orderPosts().map((post) => post.body.confirmDuplicate)).toEqual([undefined, true, true, true]);
+    expect(new Set(orderPosts().map((post) => post.key)).size).toBe(1);
+
+    // Boshqa raqam — boshqa buyurtmachi: tasdiq unutiladi
+    fireEvent.change(phoneInput(), { target: { value: '900000902' } });
+    await send();
+    await screen.findByRole('heading', { name: 'Buyurtmangiz qabul qilindi' });
+    expect(orderPosts()[4]?.body.confirmDuplicate).toBeUndefined();
+  });
+
   it('narx o‘zgardi — yangi narx so‘raladi, tasdiqlansa yangi narx bilan', async () => {
     let calls = 0;
     api.order = (body, key) => {
@@ -489,26 +563,70 @@ describe('Oynani yopish (TC7) va «Orqaga» (S)', () => {
   it('tashqarini bosish — yopiladi; ichini bosish va fon bilan ichkari orasidagi belgilash — yopmaydi', async () => {
     renderQuick();
     openSheet();
+    const clock = afterOpenGuard();
     const back = vi.spyOn(window.history, 'back');
     const panel = dialogElement().querySelector('section')!;
-    const backdrop = panel.parentElement!;
-    const press = (down: Element, up: Element, click: Element) => {
-      fireEvent.pointerDown(down);
-      fireEvent.pointerUp(up);
-      fireEvent.click(click);
-    };
+    const backdrop = backdropElement();
     press(panel, panel, panel);
     // Brauzer `click` ni bosilgan va qo'yib yuborilgan joylarning umumiy otasiga — fonga yuboradi
     press(nameInput(), backdrop, backdrop);
     press(backdrop, nameInput(), backdrop);
-    // Yopilish asinxron (tarix qadami) — navbatdagi vazifalar tugashini kutib tekshiriladi
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    await settle();
     expect(back).not.toHaveBeenCalled();
     expect(dialogElement()).toHaveAttribute('open');
     press(backdrop, backdrop, backdrop);
     await closed();
     expect(back).toHaveBeenCalledTimes(1);
     back.mockRestore();
+    clock.mockRestore();
+  });
+
+  it('ochuvchi tugmani ikki marta bosish (tegish) — ikkinchisi fonga tushsa ham oyna ochiq qoladi', async () => {
+    renderQuick();
+    const back = vi.spyOn(window.history, 'back');
+    openSheet();
+    // Ikkinchi bosish ochilishdan keyin darhol (sensorli ekranda `detail` 1 bo'lishi ham mumkin)
+    press(backdropElement(), backdropElement(), backdropElement(), 2);
+    press(backdropElement(), backdropElement(), backdropElement());
+    // Sekin ikki marta bosish: himoya vaqti o'tgan, lekin bu ketma-ket bosishning ikkinchisi
+    const clock = afterOpenGuard();
+    press(backdropElement(), backdropElement(), backdropElement(), 2);
+    await settle();
+    expect(back).not.toHaveBeenCalled();
+    expect(dialogElement()).toHaveAttribute('open');
+    // Oddiy bosish — yopiladi
+    press(backdropElement(), backdropElement(), backdropElement());
+    await closed();
+    expect(back).toHaveBeenCalledTimes(1);
+    back.mockRestore();
+    clock.mockRestore();
+  });
+
+  it('oyna ochiq turganda sahifa qayta yuklangan — ortiqcha tarix yozuvidan bir qadam orqaga (StrictMode da ham bir marta)', async () => {
+    window.history.pushState({ nafisQuickOrder: 'eski-ochilish' }, '');
+    const back = vi.spyOn(window.history, 'back');
+    renderQuick({ strict: true });
+    await waitFor(() => expect(Object.keys(window.history.state ?? {})).not.toContain('nafisQuickOrder'));
+    await settle();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(dialogElement()).not.toHaveAttribute('open');
+    expect(window.location.pathname).toBe('/uz/product/paxta-futbolka');
+    back.mockRestore();
+  });
+
+  it('oddiy skrollbarli desktop: skrollbar o‘rniga sahifaga chekinish (oq chiziq qolmaydi), yopilgach tiklanadi', async () => {
+    const html = document.documentElement;
+    Object.defineProperty(html, 'clientWidth', { configurable: true, value: window.innerWidth - 15 });
+    renderQuick();
+    openSheet();
+    expect(html.style.overflow).toBe('hidden');
+    expect(html.style.scrollbarGutter).toBe('');
+    expect(document.body.style.paddingRight).toBe('15px');
+    fireEvent.click(sheet().getByRole('button', { name: 'Yopish' }));
+    await closed();
+    expect(html.style.overflow).toBe('');
+    expect(document.body.style.paddingRight).toBe('');
+    Reflect.deleteProperty(html, 'clientWidth');
   });
 
   it('Esc va × ketma-ket (tarix qadami tugaguncha) — tarixdan faqat bitta qadam orqaga', async () => {

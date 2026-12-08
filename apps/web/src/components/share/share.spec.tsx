@@ -229,6 +229,9 @@ describe('Ulashish — desktop (qator va markazdagi oyna)', () => {
   it('TC6: «QR-kod» — QR skanerlansa mahsulot havolasi, yuklab olish fayli; Facebook; Esc fokusni qaytaradi', async () => {
     renderShare();
     const qrButton = within(row()).getByRole('button', { name: 'QR-kod' });
+    // Qator 523 px ustunga sig'sin: QR — faqat ikonka, nomi ekran o'quvchi va sichqoncha uchun
+    expect(qrButton).toHaveTextContent('');
+    expect(qrButton).toHaveAttribute('title', 'QR-kod');
     fireEvent.click(qrButton);
     const qr = await sheet().findByRole('img', { name: 'Mahsulot havolasining QR-kodi' });
     expect(qr).toHaveAttribute('data-qr-url', URL_UZ);

@@ -16,7 +16,9 @@ const chipClass =
  * Mahsulot sahifasidagi «Ulashish» (FE-09, TZ 4):
  * - mobil (< 900 px) — «Ulashish» tugmasi, pastdan oyna (MobileShare);
  * - desktop — maketdagi qator (DesktopProduct): «Havolani nusxalash» (shu yerning o'zida, «Nusxalandi»), Telegram,
- *   WhatsApp va «QR-kod» — markazdagi oyna (DesktopShare: ko'rinish, Facebook, QR va yuklab olish).
+ *   WhatsApp va QR ikonkasi — markazdagi oyna (DesktopShare: ko'rinish, Facebook, QR va yuklab olish). Ustun 523 px:
+ *   «Ulashish» yozuvi tugmalar ustida, QR — faqat ikonka (nomi `aria-label` va `title` da), shunda qator ruschada
+ *   ham bitta qatorga sig'adi.
  * Brauzer nusxalashga ruxsat bermasa — oyna havola belgilangan holda ochiladi (C). Telegram/WhatsApp — oddiy
  * havolalar (JS yuklanmasa ham ishlaydi).
  */
@@ -70,7 +72,7 @@ export function ProductShare({ product }: { product: ShareProduct }) {
       </button>
 
       <div role="group" aria-labelledby={labelId} className="hidden flex-wrap items-center gap-2 md:flex">
-        <span id={labelId} className="mr-1 text-[13px] font-semibold text-muted">
+        <span id={labelId} className="basis-full text-[13px] leading-[18px] font-semibold text-muted">
           {t('share.title')}
         </span>
         <button
@@ -97,9 +99,16 @@ export function ProductShare({ product }: { product: ShareProduct }) {
           WhatsApp
           <span className="sr-only"> {t('share.newWindow')}</span>
         </a>
-        <button ref={qrRef} type="button" aria-haspopup="dialog" onClick={() => show(qrRef)} className={chipClass}>
-          <QrIcon size={16} className="shrink-0" />
-          {t('share.qr')}
+        <button
+          ref={qrRef}
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={t('share.qr')}
+          title={t('share.qr')}
+          onClick={() => show(qrRef)}
+          className={cn(chipClass, 'w-10 justify-center px-0')}
+        >
+          <QrIcon size={18} className="shrink-0" />
         </button>
       </div>
 

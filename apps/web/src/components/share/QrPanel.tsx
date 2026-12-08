@@ -53,7 +53,8 @@ export default function QrPanel({ url, slug }: QrPanelProps) {
         download={qr.file}
         className={buttonClass(
           { variant: 'outline', size: 'md', block: true },
-          'h-auto min-h-11 py-2 text-center whitespace-normal hover:text-brand',
+          // Ustun maketdagidek 236 px: yon chekinish kichik — yozuv bir qatorga sig'adi
+          'h-auto min-h-11 px-2 py-2 text-center whitespace-normal hover:text-brand',
         )}
       >
         <DownloadIcon size={16} className="shrink-0" />

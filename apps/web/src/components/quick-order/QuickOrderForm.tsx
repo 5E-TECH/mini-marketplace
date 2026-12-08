@@ -90,6 +90,8 @@ const stepButton =
  *   kamaygan bo'lsa — miqdor kamaytiriladi va aytiladi.
  * - Shu raqamdan hozirgina buyurtma bo'lsa — «Yana bitta buyurtma berasizmi?»; narx o'zgargan bo'lsa — yangi narx
  *   bilan tasdiq so'raladi; internet uzilsa yoki ko'p urinishda — xabar va «Qayta urinish», kiritilgan ma'lumot qoladi.
+ *   Savol ochiq turganda Enter yoki asosiy tugma qayta yubormaydi (javob yana 409) — fokus savolga qaytadi. «Ha, yana
+ *   buyurtma» tasdig'i keyingi so'rovlarda ham (yangi narx, qayta urinish) eslab qolinadi — ism yoki raqam o'zgarguncha.
  */
 export function QuickOrderForm({
   titleId,
@@ -112,6 +114,11 @@ export function QuickOrderForm({
   const questionRef = useRef<HTMLDivElement>(null);
   const doneRef = useRef<HTMLHeadingElement>(null);
   const inFlight = useRef(false);
+  /**
+   * Mijoz «Ha, yana buyurtma berish» ni bosdi: shu urinishning keyingi so'rovlari ham `confirmDuplicate` bilan
+   * (aks holda yangi narxni tasdiqlash yoki «Qayta urinish» savolni qaytadan chiqaradi va limitdagi so'rovni yeydi)
+   */
+  const confirmedDuplicate = useRef(false);
   const [chosen, setChosen] = useState(1);
   /** API aytgan qoldiq (409 INSUFFICIENT_STOCK) — sahifadagidan kam bo'lishi mumkin */
   const [stockLimit, setStockLimit] = useState<number | null>(null);
@@ -137,6 +144,8 @@ export function QuickOrderForm({
   const focusField = (field: QuickOrderField) => document.getElementById(quickOrderFieldId(field))?.focus();
 
   const update = (patch: Partial<QuickOrderValues>, field: QuickOrderField) => {
+    // Boshqa ism yoki raqam — boshqa buyurtmachi: takror buyurtma tasdig'i endi o'rinli emas
+    if (patch[field] !== undefined && patch[field] !== values[field]) confirmedDuplicate.current = false;
     onValues({ ...values, ...patch });
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
     // Ma'lumot o'zgardi — avvalgi savol (takror buyurtma, yangi narx) endi o'rinli emas
@@ -218,8 +227,16 @@ export function QuickOrderForm({
     }
   };
 
-  const send = async (options: { confirmDuplicate?: boolean; price?: number } = {}) => {
+  /** `answered` — savol tugmasidan (tasdiq): savol ochiq bo'lsa faqat shular yuboradi */
+  const send = async (options: { price?: number; answered?: boolean } = {}) => {
     if (inFlight.current || status.kind === 'done' || soldOut) return;
+    // Savol ochiq (takroriy buyurtma, yangi narx): maydonda Enter yoki asosiy tugma qayta yubormaydi — javob yana 409
+    // bo'lardi va limitdagi so'rov yeyilardi. Fokus savolga: javob uning tugmalarida (FE-13 savat formasi bilan bir xil)
+    if (question && !options.answered) {
+      questionRef.current?.focus({ preventScroll: true });
+      questionRef.current?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     const invalid = validateOrderForm(values);
     const first = FIELDS.find((field) => invalid[field]);
     if (first) {
@@ -243,7 +260,7 @@ export function QuickOrderForm({
       locale,
       attribution: readAttribution(),
       meta: purchaseVisitor(),
-      confirmDuplicate: options.confirmDuplicate,
+      confirmDuplicate: confirmedDuplicate.current,
     });
     const key = quickOrderIdempotencyKey(product.id, body);
 
@@ -253,6 +270,7 @@ export function QuickOrderForm({
     try {
       const receipt = await createOrder(body, key);
       clearQuickAttempt(product.id);
+      confirmedDuplicate.current = false;
       setStatus({ kind: 'done', receipt, quantity, purchase: { ...receipt.tracking, alreadySent: false } });
       onDone();
     } catch (error) {
@@ -316,7 +334,11 @@ export function QuickOrderForm({
           />
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="line-clamp-2 text-sm leading-5 font-medium break-words md:text-[15px]">{product.name}</span>
+          {/*
+            Rang yoki variant nom oxirida — tor telefonda ham ko'rinsin (2 qator 360 px da uni kesib qo'yardi). 6 qator:
+            haqiqiy nomlar (~55 belgigacha) 320 px da ham to'liq; 200 belgilik g'ayrioddiy nom kartochkani cho'zmaydi
+          */}
+          <span className="line-clamp-6 text-sm leading-5 font-medium break-words md:text-[15px]">{product.name}</span>
           <span className="hidden text-caption text-muted md:block">{t('product.sku', { sku: product.sku })}</span>
           <span className="flex flex-wrap items-baseline gap-x-1.5">
             <span
@@ -415,7 +437,8 @@ export function QuickOrderForm({
           cancelLabel={t('orderPage.duplicate.cancel')}
           onConfirm={() => {
             keepFocus();
-            void send({ confirmDuplicate: true });
+            confirmedDuplicate.current = true;
+            void send({ answered: true });
           }}
           onCancel={() => {
             keepFocus();
@@ -443,7 +466,7 @@ export function QuickOrderForm({
           onConfirm={() => {
             keepFocus();
             onAgreePrice(status.now);
-            void send({ price: status.now });
+            void send({ price: status.now, answered: true });
           }}
           onCancel={() => {
             keepFocus();

@@ -40,6 +40,9 @@ const historyState = () => window.history.state as HistoryState;
 
 const SheetCloseContext = createContext<() => void>(() => {});
 
+/** Ochilgandan keyin shuncha vaqt fonni bosish yopmaydi — ochuvchi tugmani ikki marta bosishning ikkinchisi */
+export const OPEN_GUARD_MS = 350;
+
 /** ×, «Bekor qilish» kabi tugmalar uchun: oynani tarixdagi yozuvi bilan birga yopadi */
 export function useSheetClose(): () => void {
   return use(SheetCloseContext);
@@ -56,6 +59,8 @@ export function useSheetClose(): () => void {
  * - Klaviatura ochilganda oyna ko'rinadigan qismga sig'adi, faol maydon ko'rinib turadi (S, `visibleInsets`).
  * - Orqadagi sahifa surilmaydi (iOS Safari'da ham).
  * - Fonni bosib boshlanib oyna ichida tugagan (yoki aksincha) sichqoncha harakati — matn belgilash — oynani yopmaydi.
+ * - Ochuvchi tugmani ikki marta bosish (tegish) oynani ochib-yopib yubormaydi: ikkinchi bosish fonga tushadi, u
+ *   e'tiborsiz qoladi (`detail > 1` yoki ochilganidan {@link OPEN_GUARD_MS} o'tmagan).
  */
 export function SheetDialog({
   open,
@@ -78,6 +83,10 @@ export function SheetDialog({
    * Oyna ochiq paytda tarixga boshqa yozuv qo'shilmaydi, ketish faqat `popstate` (yoki o'zimizning `back()`) bilan.
    */
   const pushed = useRef(false);
+  /** Oxirgi ochilish vaqti (`Date.now()`) — ikki marta bosishning ikkinchisi fonni bosish deb olinmasin */
+  const openedAt = useRef(0);
+  /** Sahifa ochilganda eski oyna yozuvi bir marta tekshiriladi (StrictMode effektni ikki marta ishlatadi) */
+  const checkedEntry = useRef(false);
   const onCloseRef = useRef(onClose);
   useLayoutEffect(() => {
     onCloseRef.current = onClose;
@@ -101,12 +110,16 @@ export function SheetDialog({
     window.history.back();
   }, [onEntry]);
 
-  // Sahifa oyna ochiq turganda yangilangan bo'lsa — yozuvda eski belgi qolgan: olib tashlanadi
+  /*
+   * Oyna ochiq turganda sahifa qayta yuklangan (tab tashlab yuborilgan, boshqa sahifaga o'tib qaytilgan) — oyna
+   * yopiq, lekin tarixda uning yozuvi turibdi: belgisini o'chirish yetmaydi, keyingi «Orqaga» shu sahifada qolardi.
+   * Yozuvdan bir qadam orqaga — sahifaning o'z yozuviga (u yerda saqlangan joyiga) qaytiladi, keyingi «Orqaga»
+   * sahifadan chiqaradi. Bu yozuv `pushState` niki, ortidagi yozuv har doim shu sahifaning o'zi.
+   */
   useEffect(() => {
-    const state = historyState();
-    if (!state || state[historyKey] === undefined) return;
-    const { [historyKey]: _stale, ...rest } = state;
-    window.history.replaceState(rest, '');
+    if (checkedEntry.current) return;
+    checkedEntry.current = true;
+    if (historyState()?.[historyKey] !== undefined) window.history.back();
   }, [historyKey]);
 
   /*
@@ -119,18 +132,17 @@ export function SheetDialog({
     const { documentElement: html, body } = document;
     const y = window.scrollY;
     const previousOverflow = html.style.overflow;
-    const previousGutter = html.style.scrollbarGutter;
-    const { position, top, left, right } = body.style;
-    // Oddiy (ustma-ust emas) skrollbarli desktop: skrollbar o'rni saqlanadi — qoraytirilgan fon ortidagi sahifa
-    // yonga surilmaydi
-    if (window.innerWidth - html.clientWidth > 0) html.style.scrollbarGutter = 'stable';
+    const { position, top, left, right, paddingRight } = body.style;
+    // Oddiy (ustma-ust emas) skrollbarli desktop: skrollbar yo'qoladi, sahifa o'sha kenglikdagi chekinish bilan
+    // joyida qoladi. Skrollbar o'rnini saqlash (`scrollbar-gutter`) emas — u joy qoraytirilmay oq chiziq bo'lib qolardi
+    const scrollbar = window.innerWidth - html.clientWidth;
     html.style.overflow = 'hidden';
     Object.assign(body.style, { position: 'fixed', top: `-${y}px`, left: '0', right: '0' });
+    if (scrollbar > 0) body.style.paddingRight = `${scrollbar}px`;
     const trigger = returnFocus.current;
     return () => {
       html.style.overflow = previousOverflow;
-      html.style.scrollbarGutter = previousGutter;
-      Object.assign(body.style, { position, top, left, right });
+      Object.assign(body.style, { position, top, left, right, paddingRight });
       window.scrollTo(0, y);
       if (trigger?.isConnected) trigger.focus({ preventScroll: true });
     };
@@ -149,6 +161,7 @@ export function SheetDialog({
         token.current = null;
       }
       dialog.showModal();
+      openedAt.current = Date.now();
     } else if (!open && dialog.open) {
       dialog.close();
     }
@@ -178,14 +191,16 @@ export function SheetDialog({
       onCloseRef.current();
     };
     const onPointerDown = (event: PointerEvent) => {
-      pressedOnBackdrop = isBackdrop(event.target);
+      // Endigina ochildi — bu ochuvchi tugmani ikki marta bosishning (tegishning) ikkinchisi, fonni bosish emas
+      pressedOnBackdrop = isBackdrop(event.target) && Date.now() - openedAt.current >= OPEN_GUARD_MS;
       releasedOnBackdrop = false;
     };
     const onPointerUp = (event: PointerEvent) => {
       releasedOnBackdrop = isBackdrop(event.target);
     };
     const onClick = (event: MouseEvent) => {
-      if (pressedOnBackdrop && releasedOnBackdrop && isBackdrop(event.target)) requestClose();
+      // `detail > 1` — ketma-ket bosishning ikkinchisi (sekin ikki marta bosish ham): fon birinchisida yopilgan bo'lardi
+      if (event.detail <= 1 && pressedOnBackdrop && releasedOnBackdrop && isBackdrop(event.target)) requestClose();
       pressedOnBackdrop = false;
       releasedOnBackdrop = false;
     };

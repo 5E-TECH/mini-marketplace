@@ -466,7 +466,11 @@ ulashish. Ikkala oyna bitta asosda: `components/quick-order/SheetDialog.tsx` (br
 - **Oyna:** telefonda pastdan chiqadi, ≥ 900 px da markazdagi modal (520 px buyurtma, 760 px ulashish). Orqadagi sahifa
   `inert` va qotirilgan (iOS'da ham), yopilganda o'sha joyga qaytadi. Yopish — ×, Esc, qoraytirilgan fon; fokus oynani
   ochgan tugmaga qaytadi. Ochilganda tarixga shu sahifaning o'zi qo'shiladi (`historyKey` belgisi bilan) — telefonning
-  «Orqaga» tugmasi oynani yopadi, sahifani emas (katalog filtri bilan bir xil usul). Klaviatura ochilganda oyna
+  «Orqaga» tugmasi oynani yopadi, sahifani emas (katalog filtri bilan bir xil usul). Oyna ochiq turganda sahifa qayta
+  yuklansa (tab tashlab yuborilsa) — ortiqcha yozuvdan bir qadam orqaga qaytiladi, keyingi «Orqaga» sahifadan chiqaradi.
+  Ochuvchi tugmani ikki marta bosish oynani ochib-yopib yubormaydi (ikkinchi bosish — `detail > 1` yoki ochilganiga
+  350 ms bo'lmagan — fonga tushsa ham e'tiborsiz). Oddiy skrollbarli desktopda skrollbar o'rniga sahifaga shu kenglikdagi
+  chekinish beriladi (fon to'liq qoraytiriladi, sahifa surilmaydi). Klaviatura ochilganda oyna
   `visualViewport` ning ko'rinadigan qismiga sig'adi, faol maydon (va ostidagi xato) ko'rinadigan joyga suriladi
   (`lib/quick-order/viewport.ts`). Telefonda maydon shrifti 16 px — iOS kattalashtirmaydi.
 - **Bir klikda buyurtma** (`QuickOrder`, `QuickOrderForm`): ism, telefon (`PhoneField`) va miqdor (qoldiqqacha), tugmada
@@ -476,14 +480,16 @@ ulashish. Ikkala oyna bitta asosda: `components/quick-order/SheetDialog.tsx` (br
   bog'liq (`lib/quick-order/form.ts`, `sessionStorage`): ikki marta tez bosish, internet uzilib qayta yuborish — bitta
   buyurtma; ism, telefon yoki miqdor o'zgarsa — yangi kalit. Narx — API buyurtmada oladigani (`salePrice ?? price`),
   `onPriceChange: 'ask'`. 409: sotuvdan olingan — «Hozircha sotuvda yoʻq» va Telegram, qoldiq kam — miqdor tushiriladi,
-  takroriy — «Yana buyurtma berasizmi?», narx o'zgargan — yangi narx so'raladi; 429 — necha soniyadan keyin. Oyna ochiq
+  takroriy — «Yana buyurtma berasizmi?», narx o'zgargan — yangi narx so'raladi; 429 — necha soniyadan keyin. Savol ochiq
+  turganda Enter va asosiy tugma qayta yubormaydi — fokus savolga qaytadi. «Ha, yana buyurtma» tasdig'i keyingi
+  so'rovlarda ham (yangi narx, «Qayta urinish») `confirmDuplicate` bilan ketadi — ism yoki raqam o'zgarguncha. Oyna ochiq
   paytda mahsulot holati o'zgarsa sahifa oyna yopilgach yangilanadi (`router.refresh`). Tasdiq oynaning o'zida: raqam,
   mahsulot × miqdor — jami, «Xaridni davom ettirish», Telegram (buyurtma raqami bilan xabar). Meta: `InitiateCheckout` —
   oyna ochilganda, urinishga bir marta; `Purchase` — tasdiqda bir marta (`PurchaseTracker`, buyurtmaning `eventId` si).
 - **Ulashish** (`components/share/*`, `lib/share/*`): telefonda «Ulashish» tugmasi va oyna (havola ko'rinishi, havola va
   «Havolani nusxalash», Telegram, WhatsApp, brauzer bilsa — «Boshqa ilovalar» `navigator.share`). Desktopda maketdagi
-  qator: «Havolani nusxalash» shu yerning o'zida («Nusxalandi» 3 s), Telegram, WhatsApp va «QR-kod» — oyna (Facebook va
-  QR). Havola — kanonik manzil (`productUrl`, utm'siz). Nusxalash: `navigator.clipboard`, ruxsat bo'lmasa
+  qator («Ulashish» yozuvi ustida): «Havolani nusxalash» shu yerning o'zida («Nusxalandi» 3 s), Telegram, WhatsApp va QR
+  ikonkasi — oyna (Facebook va QR). 523 px ustunga (≥ 1280 px) ruschada ham bitta qator bo'lib sig'adi. Havola — kanonik manzil (`productUrl`, utm'siz). Nusxalash: `navigator.clipboard`, ruxsat bo'lmasa
   `execCommand('copy')`, u ham ishlamasa havola maydonda belgilanadi va izoh chiqadi (`lib/share/clipboard.ts`).
 - **QR-kod** (faqat desktop, `QrPanel` dinamik yuklanadi — kodlovchi mahsulot sahifasining JS'iga qo'shilmaydi):
   `qr` paketi (bog'liqliksiz), xatoni tuzatish `medium`, 4 katak oq hoshiya. Ekranda SVG, yuklab olinadigani PNG
