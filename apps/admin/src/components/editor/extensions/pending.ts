@@ -40,7 +40,8 @@ export const PendingInserts = Extension.create({
         state: {
           init: () => [],
           apply(tr, value) {
-            let next = tr.docChanged ? value.map((item) => ({ ...item, pos: tr.mapping.map(item.pos) })) : value;
+            // Chapga bog'lanadi (-1): belgi joyida yozilgan matn belgidan keyin qoladi, qo'yiladigan narsa — undan oldin
+            let next = tr.docChanged ? value.map((item) => ({ ...item, pos: tr.mapping.map(item.pos, -1) })) : value;
             const meta = tr.getMeta(key) as Meta | undefined;
             if (meta && 'add' in meta) next = [...next, meta.add];
             if (meta && 'remove' in meta) next = next.filter((item) => item.id !== meta.remove);

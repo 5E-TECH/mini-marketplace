@@ -1,3 +1,4 @@
+import { CellSelection } from '@tiptap/pm/tables';
 import { act } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EditorDoc, EditorMark, EditorNode } from './doc';
@@ -206,6 +207,52 @@ describe('muharrir ↔ API tozalagichi', () => {
     expect(removed).toEqual([]);
     expect(doc).toEqual(emitted);
     expect(JSON.stringify(emitted)).toContain('"color":"#1f3a2e"');
+  });
+});
+
+describe('jadval: butun qatorlarni birlashtirish', () => {
+  it('katakchasiz qator qolmaydi — API jadvalni oʻzgartirmaydi', async () => {
+    mockFetch({});
+    const cell = (type: string, value: string): EditorNode => ({ type, content: [p(text(value))] });
+    const row = (type: string, ...values: string[]): EditorNode => ({
+      type: 'tableRow',
+      content: values.map((value) => cell(type, value)),
+    });
+    const { editor, settle, lastValue } = renderEditor({
+      value: {
+        type: 'doc',
+        content: [
+          {
+            type: 'table',
+            content: [
+              row('tableHeader', 'Oʻlcham', 'Koʻkrak'),
+              row('tableCell', 'S', '96'),
+              row('tableCell', 'M', '100'),
+              row('tableCell', 'L', '104'),
+            ],
+          },
+        ],
+      },
+    });
+    act(() => {
+      const cells: number[] = [];
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name === 'tableCell') cells.push(pos);
+        return true;
+      });
+      // 2- va 3-qator (ikkala ustun) — bitta katak
+      editor.view.dispatch(editor.state.tr.setSelection(CellSelection.create(editor.state.doc, cells[0]!, cells[3]!)));
+      editor.commands.mergeCells();
+    });
+    await settle();
+    const emitted = lastValue()!;
+    const rows = emitted.content?.[0]?.content ?? [];
+    expect(rows.every((item) => (item.content ?? []).length > 0)).toBe(true);
+    expect(rows.map((item) => item.content?.length)).toEqual([2, 1, 2]);
+    expect(rows[1]?.content?.[0]?.attrs).toMatchObject({ colspan: 2, rowspan: 1 });
+    const { doc, removed } = sanitizeDoc(emitted, { mediaBase: MEDIA_BASE });
+    expect(removed).toEqual([]);
+    expect(doc).toEqual(emitted);
   });
 });
 

@@ -5,8 +5,11 @@ import { DesktopIcon, PhoneFrameIcon } from './icons';
 import { SiteRichText, type PreviewMode } from './preview/SiteRichText';
 import type { EditorVariant } from './types';
 
-/** Saytdagi ustun kengligi: mahsulot tavsifi 780, «To'lov va yetkazish» (o'ng ustun) 522, sahifa 760, telefon 390 */
-export const FRAME_WIDTH: Record<EditorVariant, number> = { product: 780, delivery: 522, page: 760 };
+/**
+ * Saytdagi ustun kengligi (1280 px sahifa, `md:px-8`, ustunlar `1fr / 0.8fr`, oraliq 40 px): mahsulot tavsifi
+ * (1216 − 40) / 1.8 ≈ 653, «To'lov va yetkazish» (o'ng ustun) 522, sahifa 760, telefon 390
+ */
+export const FRAME_WIDTH: Record<EditorVariant, number> = { product: 653, delivery: 522, page: 760 };
 export const PHONE_WIDTH = 390;
 
 interface PreviewDialogProps {

@@ -2,7 +2,15 @@ import { Node } from '@tiptap/core';
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details';
 import { ReactNodeViewRenderer } from '@tiptap/react';
 import { IMAGE_ATTR_DEFAULTS, type ImageAttrs } from '../convert';
-import { cleanText, instagramVideo, isMediaUrl, youtubeVideo, type ButtonKind, BUTTON_KINDS } from '../links';
+import {
+  buttonHref,
+  cleanText,
+  instagramVideo,
+  isMediaUrl,
+  youtubeVideo,
+  type ButtonKind,
+  BUTTON_KINDS,
+} from '../links';
 import { ButtonView } from '../views/ButtonView';
 import { CalloutView } from '../views/CalloutView';
 import { GalleryView } from '../views/GalleryView';
@@ -360,12 +368,18 @@ export const EditorButton = Node.create({
         // Havola belgisidan (`a[href]`) oldin
         priority: 60,
         getAttrs: (element) => {
-          const kind = element.getAttribute('data-kind');
-          const text = shortText(element.textContent)?.slice(0, 80) ?? '';
+          const raw = element.getAttribute('data-kind');
+          const kind: ButtonKind = (BUTTON_KINDS as readonly (string | null)[]).includes(raw)
+            ? (raw as ButtonKind)
+            : 'link';
+          // API qoidasi (`buttonHref`): yaroqsiz havola (javascript:, data:, boshqa turdagi manzil) — tugma emas, matn
+          // havola belgisi qoidasiga o'tadi (u ham tekshiradi)
+          const href = buttonHref(kind, element.getAttribute('href'));
+          if (!href) return false;
           return {
-            kind: (BUTTON_KINDS as readonly (string | null)[]).includes(kind) ? (kind as ButtonKind) : 'link',
-            text,
-            href: element.getAttribute('href'),
+            kind,
+            text: shortText(element.textContent)?.slice(0, 80) ?? '',
+            href,
             align: align(element.getAttribute('data-align')),
           };
         },
@@ -374,11 +388,9 @@ export const EditorButton = Node.create({
   },
 
   renderHTML({ node }) {
-    const attrs: Record<string, string> = {
-      'data-type': 'button',
-      'data-kind': node.attrs.kind as string,
-      href: (node.attrs.href as string | null) ?? '',
-    };
+    const href = buttonHref(node.attrs.kind as ButtonKind, node.attrs.href);
+    const attrs: Record<string, string> = { 'data-type': 'button', 'data-kind': node.attrs.kind as string };
+    if (href) attrs.href = href;
     if (node.attrs.align) attrs['data-align'] = node.attrs.align as string;
     return ['a', attrs, (node.attrs.text as string) || ' '];
   },

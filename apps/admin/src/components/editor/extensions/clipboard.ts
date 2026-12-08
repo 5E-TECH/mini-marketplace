@@ -8,7 +8,9 @@ import { cleanText, instagramVideo, isMediaUrl, youtubeVideo } from '../links';
  *   - rasm/video fayl (skrinshot, fayl sudrash) → serverga yuklanadi, o'sha joyga qo'yiladi (TC4);
  *   - boshqa dasturdan HTML (Word, Google Docs, Telegram, sayt) → API tozalaydi (`POST /admin/editor/clean` — saqlashda
  *     ham aynan shu qoidalar), natija o'sha joyga qo'yiladi; internet bo'lmasa — brauzerda tozalanadi (TC10);
- *   - muharrirning o'z nusxasi (`data-pm-slice`) — oddiy qo'yish (bloklar o'zgarmaydi);
+ *   - muharrirning o'z nusxasi (`data-pm-slice`) — oddiy qo'yish (bloklar o'zgarmaydi), lekin ProseMirror o'qiydigan
+ *     har qanday HTML (shu nusxa, sudrab tashlash) avval `cleanHtmlOffline` dan o'tadi (`transformPastedHTML`);
+ *   - boshqa joydan sudralgan HTML ham nusxa kabi serverda tozalanadi;
  *   - bo'sh qatorga yolg'iz YouTube/Instagram havolasi — video bloki.
  */
 
@@ -82,6 +84,20 @@ export function cleanHtmlOffline(html: string): string {
   return doc.body.innerHTML;
 }
 
+/**
+ * Oddiy matn nusxasi (Notepad, .tsv): API `cleanText` qoidasi — boshqaruv belgilari olib tashlanadi, tab → probel.
+ * Qator ko'chishi qoladi: ProseMirror uni paragraflarga bo'ladi (`\u2028`/`\u2029` ham yangi qator).
+ */
+export function cleanPastedText(text: string): string {
+  return (
+    text
+      // eslint-disable-next-line no-control-regex -- boshqaruv belgilari
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
+      .replace(/\t/g, ' ')
+      .replace(/[\u2028\u2029]/g, '\n')
+  );
+}
+
 /** Tanlangan joy: bo'sh paragraf ichidami (video havolasi blok bo'lib qo'yiladi) */
 const inEmptyParagraph = (view: EditorView) => {
   const { $from, empty } = view.state.selection;
@@ -144,9 +160,16 @@ export function createDropHandler(handlers: ClipboardHandlers) {
   return (view: EditorView, event: DragEvent, _slice: Slice, moved: boolean): boolean => {
     if (moved) return false;
     const { images, videos } = mediaFiles(event.dataTransfer);
-    if (!images.length && !videos.length) return false;
+    const html = event.dataTransfer?.getData('text/html') ?? '';
+    // Boshqa oynadan (sayt, Word) sudralgan matn — nusxa kabi tozalanadi
+    const foreignHtml = !images.length && !videos.length && html && !/data-pm-slice/.test(html);
+    if (!images.length && !videos.length && !foreignHtml) return false;
     event.preventDefault();
     const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? view.state.selection.from;
+    if (foreignHtml) {
+      handlers.pasteHtml(html, at);
+      return true;
+    }
     if (images.length) handlers.uploadFiles(images, 'image', at);
     if (videos.length) handlers.uploadFiles(videos, 'video', at);
     return true;

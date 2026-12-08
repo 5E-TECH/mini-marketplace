@@ -7,8 +7,10 @@ import userEvent from '@testing-library/user-event';
 import { App } from 'antd';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EditorDoc, EditorNode } from './doc';
+import { EMIT_DELAY_MS } from './controller';
+import type { EditorContent, EditorDoc, EditorNode } from './doc';
 import { RichEditorImpl } from './RichEditorImpl';
+import { RichEditorTabs } from './RichEditorTabs';
 import { editorOf, mockFetch, renderEditor } from './test-utils';
 
 afterEach(() => {
@@ -441,5 +443,89 @@ describe('RichEditor', () => {
     await waitFor(() =>
       expect(screen.getByTestId('site-preview').querySelector('.nf-site')).toHaveAttribute('data-mode', 'mobile'),
     );
+  });
+});
+
+describe('review tuzatishlari', () => {
+  const wait = (ms: number) =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+    });
+
+  it('tugma: yaroqsiz havola (javascript:, boshqa turdagi manzil) tugma boʻlmaydi, matni qoladi', () => {
+    mockFetch({});
+    const { editor } = renderEditor({
+      value:
+        '<p>Matn</p>' +
+        '<a data-type="button" data-kind="link" href="javascript:alert(1)">Sotib olish</a>' +
+        '<a data-type="button" data-kind="telegram" href="https://evil.example">Begona</a>' +
+        '<a data-type="button" data-kind="telegram" href="https://t.me/nafis_uz">Yozish</a>',
+    });
+    const nodes = walk(editor.getJSON() as EditorNode);
+    const buttons = nodes.filter((node) => node.type === 'button');
+    expect(buttons.map((node) => node.attrs?.href)).toEqual(['https://t.me/nafis_uz']);
+    expect(editor.getText()).toContain('Sotib olish');
+    expect(JSON.stringify(editor.getJSON())).not.toContain('javascript:');
+  });
+
+  it('nusxadagi havola `class`/`target` olinmaydi', () => {
+    mockFetch({});
+    const { editor } = renderEditor({
+      value: '<p><a class="ant-modal-wrap" target="_top" rel="opener" href="https://nafis.uz">Katalog</a></p>',
+    });
+    const link = walk(editor.getJSON() as EditorNode)
+      .flatMap((node) => node.marks ?? [])
+      .find((mark) => mark.type === 'link');
+    expect(link?.attrs).toMatchObject({ href: 'https://nafis.uz', class: null, target: null, rel: null });
+  });
+
+  it('`disabled` oʻzgarsa formaga qiymat yuborilmaydi', async () => {
+    mockFetch({});
+    const onChange = vi.fn();
+    const view = (disabled: boolean) => (
+      <App>
+        <RichEditorImpl label="Tavsif" lang="uz" value={doc(p('Matn'))} onChange={onChange} disabled={disabled} />
+      </App>
+    );
+    const { rerender } = render(view(true));
+    rerender(view(false));
+    rerender(view(true));
+    await wait(EMIT_DELAY_MS + 50);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('ikki tilli: bir tilni tahrirlash ikkinchi tildagi eski HTML matnni oʻchirmaydi', async () => {
+    mockFetch({});
+    const changes: Array<{ uz: EditorContent | null; ru: EditorContent | null }> = [];
+    function Form() {
+      const [value, setValue] = useState<{ uz: EditorContent | null; ru: EditorContent | null }>({
+        uz: doc(p('Salom')),
+        ru: '<p>Привет</p>',
+      });
+      return (
+        <App>
+          <RichEditorTabs
+            label="Tavsif"
+            value={value}
+            onChange={(next) => {
+              changes.push(next);
+              setValue(next);
+            }}
+          />
+        </App>
+      );
+    }
+    const { container } = render(<Form />);
+    await waitFor(() => expect(container.querySelectorAll('.ProseMirror')).toHaveLength(2));
+    const [uz, ru] = [...container.querySelectorAll('.ProseMirror')].map(
+      (dom) => (dom as HTMLElement & { editor: Editor }).editor,
+    );
+    act(() => {
+      uz!.chain().focus('end').insertContent('!').run();
+    });
+    await wait(EMIT_DELAY_MS + 50);
+    expect(changes.at(-1)?.ru).toBe('<p>Привет</p>');
+    expect(changes.at(-1)?.uz).toEqual(doc(para(text('Salom!'))));
+    expect(ru!.getText()).toBe('Привет');
   });
 });

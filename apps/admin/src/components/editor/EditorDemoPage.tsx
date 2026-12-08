@@ -2,7 +2,7 @@ import { Button, Segmented } from 'antd';
 import { useState } from 'react';
 import { NetworkError } from '@/api/client';
 import { PageHeader } from '@/components/PageHeader';
-import { countCharacters, formatCount, type EditorDoc, type EditorNode } from './doc';
+import { countCharacters, formatCount, type EditorContent, type EditorDoc, type EditorNode } from './doc';
 import { RichEditor } from './RichEditor';
 import { RichEditorTabs } from './RichEditorTabs';
 import type { EditorVariant } from './types';
@@ -13,7 +13,7 @@ import { useEditorAutosave } from './useEditorAutosave';
  * 100 000 belgili matn tezligi, «saqlab qayta ochish». Saqlash soxta: hech narsa serverga yozilmaydi.
  */
 
-type DemoValue = { uz: EditorDoc | null; ru: EditorDoc | null };
+type DemoValue = { uz: EditorContent | null; ru: EditorContent | null };
 
 const VARIANTS: Array<{ value: EditorVariant; label: string }> = [
   { value: 'product', label: 'Mahsulot tavsifi' },

@@ -43,6 +43,8 @@ export function GalleryView({ node, updateAttributes, deleteNode, selected, edit
   };
 
   const move = (index: number, delta: number) => {
+    // Chetdagi rasm chetdan tashqariga surilmaydi (aks holda splice(-1) uni oxiriga yaqin joyga qo'yardi)
+    if (index + delta < 0 || index + delta >= images.length) return;
     const next = [...images];
     const [item] = next.splice(index, 1);
     if (!item) return;

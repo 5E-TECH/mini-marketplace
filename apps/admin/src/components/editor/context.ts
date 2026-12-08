@@ -18,6 +18,8 @@ export interface UploadRequest {
   kind: 'image' | 'video';
   /** Natija shu joyga qo'yiladi; berilmasa — `onDone` o'zi qo'yadi (galereyaga qo'shish) */
   at?: number;
+  /** `at` dagi video tuguni yuklangan fayl bilan almashtiriladi (yuklanmasa — o'zgarmaydi) */
+  replace?: boolean;
   onDone?(media: EditorMedia[]): void;
   onProgress?(fraction: number | null): void;
   /** Yuklanmadi (xabar muharrirning o'zi ko'rsatadi) */

@@ -14,7 +14,11 @@ export interface RichEditorTabsProps extends Omit<
   'value' | 'onChange' | 'lang' | 'copyFrom' | 'extra' | 'id' | 'label'
 > {
   value?: RichEditorTabsValue | null;
-  onChange?(value: { uz: EditorDoc | null; ru: EditorDoc | null }): void;
+  /**
+   * Tahrirlangan til — hujjat; ikkinchisi o'zgarishsiz qaytadi (eski HTML bo'lsa — HTML: API uni ham qabul qiladi,
+   * null qilib yuborilsa, o'sha til matni o'chib ketardi)
+   */
+  onChange?(value: { uz: EditorContent | null; ru: EditorContent | null }): void;
   /** Maydon nomi; tilga qarab «…, oʻzbekcha» / «…, ruscha» qo'shiladi */
   label: string;
   defaultLang?: EditorLang;
@@ -39,8 +43,7 @@ export function RichEditorTabs({ value, onChange, label, defaultLang = 'uz', id,
   }, [value?.uz, value?.ru]);
 
   const emit = (which: EditorLang, doc: EditorDoc | null) => {
-    const asDoc = (item: EditorContent | null): EditorDoc | null => (item && typeof item === 'object' ? item : null);
-    const next = { uz: asDoc(latest.current.uz), ru: asDoc(latest.current.ru), [which]: doc };
+    const next = { ...latest.current, [which]: doc };
     latest.current = next;
     onChange?.(next);
   };

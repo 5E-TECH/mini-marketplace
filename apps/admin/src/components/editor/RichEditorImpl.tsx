@@ -51,6 +51,9 @@ const COPY_FROM: Record<string, string> = { uz: 'Oʻzbekchadan nusxa', ru: 'Rusc
 
 const DEFAULT_PLACEHOLDER = 'Matnni yozing yoki «/» bilan blok qoʻshing…';
 
+/** Almashtiriladigan video tugunlari */
+const VIDEO_NODES = new Set(['video', 'youtube', 'instagram']);
+
 export interface RichEditorImplProps extends RichEditorProps {
   /** Shablonlar (shablon oynasidagi muharrirda — yo'q) */
   allowTemplates?: boolean;
@@ -237,10 +240,13 @@ export function RichEditorImpl({
             if (request.onDone) request.onDone(media);
             else if (pos !== null && !editor.isDestroyed) {
               const nodes = mediaNodes(media);
-              editor
-                .chain()
-                .insertContentAt(blockRange(editor, pos, nodes[0]?.type), nodes, { updateSelection: false })
-                .run();
+              // Almashtirish: eski video yuklash muvaffaqiyatli tugagandagina olib tashlanadi
+              const old = request.replace ? editor.state.doc.nodeAt(pos) : null;
+              const range =
+                old && VIDEO_NODES.has(old.type.name)
+                  ? { from: pos, to: pos + old.nodeSize }
+                  : blockRange(editor, pos, nodes[0]?.type);
+              editor.chain().insertContentAt(range, nodes, { updateSelection: false }).run();
             }
           })
           .catch((error: unknown) => {
@@ -374,7 +380,7 @@ export function RichEditorImpl({
   }, [ctl, editor, value, sharedBlocks]);
 
   useEffect(() => {
-    if (editor && !editor.isDestroyed && editor.isEditable === disabled) editor.setEditable(!disabled);
+    if (editor && !editor.isDestroyed && editor.isEditable === disabled) editor.setEditable(!disabled, false);
   }, [editor, disabled]);
 
   // Yopilganda: oxirgi o'zgarish formaga, kutilayotgan yuklashlar bekor
@@ -595,7 +601,7 @@ function EditorDialogs({
           editor={editor}
           pos={dialog.pos}
           onClose={onClose}
-          onUpload={(files, at) => upload({ files, kind: 'video', at })}
+          onUpload={(files, at, replace) => upload({ files, kind: 'video', at, replace })}
         />
       );
     case 'button':

@@ -8,7 +8,13 @@ import type { EditorController } from '../controller';
 import { insertBlockAt } from '../operations';
 import { buildSlashItems } from '../slash-items';
 import { templatesStore } from '../templates/store';
-import { createDropHandler, createPasteHandler, type ClipboardHandlers } from './clipboard';
+import {
+  cleanHtmlOffline,
+  cleanPastedText,
+  createDropHandler,
+  createPasteHandler,
+  type ClipboardHandlers,
+} from './clipboard';
 import { EditorLink, HighlightColor, TextColor } from './marks';
 import {
   Callout,
@@ -80,7 +86,15 @@ export function buildExtensions(sharedBlocks: boolean, slashStore: SlashStore, c
       return [
         new Plugin({
           key: new PluginKey('admClipboard'),
-          props: { handlePaste: createPasteHandler(clipboard), handleDrop: createDropHandler(clipboard) },
+          props: {
+            handlePaste: createPasteHandler(clipboard),
+            handleDrop: createDropHandler(clipboard),
+            // ProseMirror o'zi o'qiydigan HTML (muharrir nusxasi, `data-pm-slice` li boshqa dastur) ham tozalanadi
+            transformPastedHTML: (html) => cleanHtmlOffline(html),
+            // Oddiy matn (Notepad, .tsv): API `cleanText` kabi — tab va maxsus bo'shliqlar → probel, boshqaruv belgilari
+            // olib tashlanadi; qator ko'chishi qoladi (paragraflar)
+            transformPastedText: (text) => cleanPastedText(text),
+          },
         }),
       ];
     },

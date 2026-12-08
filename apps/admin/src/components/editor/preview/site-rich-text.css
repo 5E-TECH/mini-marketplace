@@ -56,7 +56,6 @@
   margin-top: 0;
   border-top: 0;
   padding: 0;
-  max-width: 780px;
 }
 [data-mode='desktop'] .nf-section--product .nf-section__title {
   font-size: 28px;
@@ -89,6 +88,10 @@
 }
 .nf-rt--page {
   max-width: none;
+}
+/* Sahifa telefonda: `main` ning `px-4` cheti (mahsulot/yetkazishda — bo'lim cheti) */
+[data-mode='mobile'] .nf-rt--page {
+  padding: 0 16px;
 }
 [data-mode='desktop'] .nf-rt--page {
   max-width: 760px;

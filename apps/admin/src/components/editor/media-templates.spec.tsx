@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import { Slice } from '@tiptap/pm/model';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EditorDoc, EditorNode } from './doc';
@@ -138,6 +138,42 @@ describe('TC4–TC5: rasm nusxalash, o‘lcham, galereya', () => {
     await settle();
     const first = (lastValue()?.content ?? []).find((node) => node.type === 'gallery')?.content?.[0];
     expect(first?.attrs).toMatchObject({ alt: 'Old tomoni', caption: 'Paxta, 180 g' });
+
+    // Birinchi rasmni chapga surish — hech narsa o'zgarmaydi; ikkinchisini — birinchi bo'ladi
+    const order = () =>
+      ((lastValue()?.content ?? []).find((node) => node.type === 'gallery')?.content ?? []).map((node) =>
+        String(node.attrs?.src).split('/').at(-1),
+      );
+    expect(order()).toEqual(['a.png', 'b.png', 'c.png']);
+    await user.click(within(firstGallery).getAllByRole('button', { name: 'Chapga surish' })[0]!);
+    await settle();
+    expect(order()).toEqual(['a.png', 'b.png', 'c.png']);
+    await user.click(within(firstGallery).getAllByRole('button', { name: 'Chapga surish' })[1]!);
+    await settle();
+    expect(order()).toEqual(['b.png', 'a.png', 'c.png']);
+  });
+
+  it('yuklanayotganda yozilgan matn rasmdan keyin qoladi', async () => {
+    mockFetch({});
+    const pending = deferred<EditorMedia[]>();
+    upload.mockReturnValueOnce(pending.promise);
+    const { editor, settle, lastValue } = renderEditor({ value: doc(p('Futbolka')) });
+    act(() => {
+      editor.commands.focus('end');
+    });
+    paste(editor, [png('a.png')]);
+    act(() => {
+      editor.commands.insertContent(' oq rangda');
+    });
+    await act(async () => {
+      pending.resolve([media(1, 'a.png')]);
+      await pending.promise;
+    });
+    await settle();
+    const content = lastValue()?.content ?? [];
+    expect(content.map((node) => node.type)).toEqual(['paragraph', 'image', 'paragraph']);
+    expect(content[0]?.content?.[0]?.text).toBe('Futbolka');
+    expect(content[2]?.content?.[0]?.text?.trim()).toBe('oq rangda');
   });
 
   it('juda katta yoki noto‘g‘ri fayl — yuklanmaydi, sababi aytiladi', async () => {
@@ -150,6 +186,58 @@ describe('TC4–TC5: rasm nusxalash, o‘lcham, galereya', () => {
     paste(editor, [huge]);
     expect(upload).not.toHaveBeenCalled();
     expect(await screen.findByText(/katta\.png/)).toBeInTheDocument();
+  });
+});
+
+describe('TC6: videoni fayl bilan almashtirish', () => {
+  const video = (id: number, name: string): EditorMedia => ({
+    ...media(id, name),
+    kind: 'video',
+    mimeType: 'video/mp4',
+    width: null,
+    height: null,
+  });
+
+  it('fayl tekshiruvdan oʻtmasa yoki yuklanmasa — eski video joyida; yuklansa — almashtiriladi', async () => {
+    mockFetch({});
+    const user = userEvent.setup();
+    const youtube = { type: 'youtube', attrs: { src: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', start: 0 } };
+    const { editor, settle, lastValue } = renderEditor({ value: doc(p('Video:'), youtube, p('Oxiri')) });
+    const kinds = () => ((editor.getJSON() as EditorNode).content ?? []).map((node) => node.type);
+    const pick = async (file: File) => {
+      let at = -1;
+      editor.state.doc.forEach((node, offset) => {
+        if (['youtube', 'video'].includes(node.type.name)) at = offset;
+      });
+      act(() => {
+        editor.commands.setNodeSelection(at);
+      });
+      await user.click(await screen.findByRole('button', { name: 'Almashtirish' }));
+      await user.click(await screen.findByText('Video fayl'));
+      const input = document.querySelector<HTMLInputElement>('input[type=file][accept^="video"]')!;
+      fireEvent.change(input, { target: { files: [file] } });
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    };
+
+    const big = new File(['x'], 'katta.mp4', { type: 'video/mp4' });
+    Object.defineProperty(big, 'size', { value: 120 * 1024 * 1024 });
+    await pick(big);
+    expect(upload).not.toHaveBeenCalled();
+    expect(kinds()).toEqual(['paragraph', 'youtube', 'paragraph']);
+
+    upload.mockRejectedValueOnce(new Error('Server javob bermadi'));
+    await pick(new File(['x'], 'video.mp4', { type: 'video/mp4' }));
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(kinds()).toEqual(['paragraph', 'youtube', 'paragraph']);
+
+    upload.mockResolvedValueOnce([video(7, 'video.mp4')]);
+    await pick(new File(['x'], 'video.mp4', { type: 'video/mp4' }));
+    await waitFor(() => expect(kinds()).toEqual(['paragraph', 'video', 'paragraph']));
+    await settle();
+    expect(lastValue()?.content?.[1]?.attrs).toMatchObject({ src: mediaUrl('video.mp4') });
   });
 });
 

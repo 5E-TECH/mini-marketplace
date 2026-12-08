@@ -1,7 +1,9 @@
+import { Slice } from '@tiptap/pm/model';
+import type { EditorView } from '@tiptap/pm/view';
 import { render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { EditorDoc } from './doc';
-import { cleanHtmlOffline, prepareHtml } from './extensions/clipboard';
+import { cleanHtmlOffline, cleanPastedText, createDropHandler, prepareHtml } from './extensions/clipboard';
 import { filterSlashItems } from './extensions/slash';
 import { groupSizes, mediaNodes } from './operations';
 import { hasSiteContent, SiteRichText } from './preview/SiteRichText';
@@ -89,6 +91,31 @@ describe('nusxani tayyorlash', () => {
     expect(html).toContain('font-weight: bold');
     expect(html).toContain('Bir');
     expect(html).toContain('Katta');
+  });
+});
+
+describe('oddiy matn va sudrab tashlash', () => {
+  it('oddiy matn nusxasi: tab → probel, boshqaruv belgisi yoʻq, qator koʻchishi qoladi', () => {
+    expect(cleanPastedText('S\t96\t70\u000b\nM\u2028L')).toBe('S 96 70\nM\nL');
+  });
+
+  it('boshqa oynadan sudralgan HTML — nusxa kabi tozalashga; muharrirning oʻz nusxasi va ichki surish — oddiy', () => {
+    const handlers = { uploadFiles: vi.fn(), pasteHtml: vi.fn(), insertEmbed: vi.fn() };
+    const drop = createDropHandler(handlers);
+    const view = { posAtCoords: () => ({ pos: 3 }), state: { selection: { from: 1 } } } as unknown as EditorView;
+    const event = (html: string) =>
+      ({
+        dataTransfer: { files: [], getData: (type: string) => (type === 'text/html' ? html : '') },
+        preventDefault: vi.fn(),
+        clientX: 0,
+        clientY: 0,
+      }) as unknown as DragEvent;
+    const foreign = '<p style="display:none">yashirin</p><p class="MsoNormal">Matn</p>';
+    expect(drop(view, event(foreign), Slice.empty, false)).toBe(true);
+    expect(handlers.pasteHtml).toHaveBeenCalledWith(foreign, 3);
+    expect(drop(view, event('<p data-pm-slice="1 1 []">Matn</p>'), Slice.empty, false)).toBe(false);
+    expect(drop(view, event(foreign), Slice.empty, true)).toBe(false);
+    expect(handlers.pasteHtml).toHaveBeenCalledTimes(1);
   });
 });
 

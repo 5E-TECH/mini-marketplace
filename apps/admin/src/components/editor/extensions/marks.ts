@@ -135,7 +135,10 @@ export const EditorLink = Link.extend({
   inclusive: false,
   addAttributes() {
     const { title: _title, ...rest } = (this.parent?.() ?? {}) as Record<string, unknown>;
-    return rest as ReturnType<NonNullable<typeof this.parent>>;
+    // Nusxadan kelgan `class`/`target`/`rel` olinmaydi (masalan, `class="ant-modal-wrap"` admin ichida butun ekranni
+    // yopardi); API ham ularni tashlaydi yoki o'zi qo'yadi
+    const ignored = { default: null, parseHTML: () => null };
+    return { ...rest, target: ignored, rel: ignored, class: ignored } as ReturnType<NonNullable<typeof this.parent>>;
   },
 }).configure({
   openOnClick: false,

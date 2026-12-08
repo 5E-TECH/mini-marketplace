@@ -58,7 +58,30 @@ export function toEditorNode(node: EditorNode): EditorNode {
 }
 
 /** Muharrir JSON (`editor.getJSON()`) → saqlanadigan hujjat */
+/**
+ * Butun qatorlar birlashtirilganda prosemirror-tables katakchasiz qator qoldiradi (`rowspan` uni qoplaydi). API bunday
+ * qatorni tashlab, `rowspan` ni o'zgartirmaydi — jadval buzilardi. Shu yerda bo'sh qatorlar olib tashlanadi va
+ * ularni qoplagan kataklarning `rowspan` i shuncha kamayadi.
+ */
+function withoutEmptyRows(table: EditorNode): EditorNode {
+  const rows = table.content ?? [];
+  const empty = rows.map((row) => !(row.content ?? []).length);
+  if (!empty.some(Boolean)) return table;
+  const content = rows.flatMap((row, index) => {
+    if (empty[index]) return [];
+    const cells = (row.content ?? []).map((cell) => {
+      const span = Number(cell.attrs?.rowspan ?? 1);
+      let removed = 0;
+      for (let next = index + 1; next < index + span && next < rows.length; next += 1) if (empty[next]) removed += 1;
+      return removed ? { ...cell, attrs: { ...cell.attrs, rowspan: span - removed } } : cell;
+    });
+    return [{ ...row, content: cells }];
+  });
+  return { ...table, content };
+}
+
 export function fromEditorNode(node: EditorNode): EditorNode {
+  if (node.type === 'table') return withoutEmptyRows(mapContent(node, fromEditorNode));
   if (node.type === 'gallery') {
     const images = Array.isArray(node.attrs?.images) ? (node.attrs.images as Record<string, unknown>[]) : [];
     return { type: 'gallery', content: images.map((attrs) => ({ type: 'image', attrs })) };

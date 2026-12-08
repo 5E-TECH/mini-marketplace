@@ -174,7 +174,8 @@ interface VideoDialogProps {
   /** Almashtirilayotgan video tugunining joyi */
   pos?: number;
   onClose(): void;
-  onUpload(files: File[], at: number): void;
+  /** `replace` — `at` dagi video yuklash tugagach almashtiriladi */
+  onUpload(files: File[], at: number, replace: boolean): void;
 }
 
 export function VideoDialog({ editor, pos, onClose, onUpload }: VideoDialogProps) {
@@ -239,19 +240,9 @@ export function VideoDialog({ editor, pos, onClose, onUpload }: VideoDialogProps
   const pickFile = (files: FileList | null) => {
     const file = files?.[0];
     if (!file) return;
-    let at = editor.state.selection.from;
-    const current = pos !== undefined ? editor.state.doc.nodeAt(pos) : null;
-    if (current && pos !== undefined) {
-      editor
-        .chain()
-        .command(({ tr }) => {
-          tr.delete(pos, pos + current.nodeSize);
-          return true;
-        })
-        .run();
-      at = pos;
-    }
-    onUpload([file], at);
+    // Eski video hozir o'chirilmaydi: fayl tekshiruvdan o'tmasa yoki yuklanmasa, joyida qoladi
+    const replacing = pos !== undefined && editor.state.doc.nodeAt(pos) !== null;
+    onUpload([file], replacing ? pos : editor.state.selection.from, replacing);
     onClose();
   };
 
