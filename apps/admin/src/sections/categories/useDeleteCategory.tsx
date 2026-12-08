@@ -152,7 +152,7 @@ function MoveProductsDialog({ tree, moving, onDone }: MoveProductsDialogProps) {
       onOk={submit}
       onCancel={() => !saving && setOpen(false)}
       afterClose={() => onDone(deleted.current)}
-      maskClosable={!saving}
+      mask={{ closable: !saving }}
       destroyOnHidden
       rootClassName="adm-cat-dialog"
     >

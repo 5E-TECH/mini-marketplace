@@ -1,5 +1,6 @@
 import { App, Button, Form, Input, Select, Space } from 'antd';
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { BlockerFunction } from 'react-router';
 import { ApiError, errorMessage } from '@/api/client';
 import {
@@ -196,6 +197,8 @@ export function CategoryEditor({
       message.success('Saqlandi');
       await reload();
     } catch (error) {
+      // Saqlash paytida forma o'chiq (disabled) — xato maydoniga fokus qo'yishdan oldin yoqiladi
+      flushSync(() => setSaving(false));
       showApiError(error);
     } finally {
       setSaving(false);
