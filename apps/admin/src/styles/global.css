@@ -737,7 +737,7 @@ body {
   font-size: 15px;
 }
 
-/* --- to'liq ekran holatlari (yuklanmoqda, server ishlamayapti, kirish) --- */
+/* --- to'liq ekran holatlari (yuklanmoqda, server ishlamayapti); kirish sahifasi — pages/auth/auth.css --- */
 
 .adm-fullpage {
   min-height: 100vh;
@@ -755,31 +755,6 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-}
-
-.adm-login {
-  min-height: 100vh;
-  min-height: 100dvh;
-  padding: 32px 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.adm-login__card {
-  width: 100%;
-  max-width: 400px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.adm-login__title {
-  margin: 0 0 6px;
-  font-family: var(--adm-font-display);
-  font-weight: 800;
-  font-size: 28px;
-  line-height: 34px;
 }
 
 /* bo'lim yuklanayotganda tepadagi chiziq */

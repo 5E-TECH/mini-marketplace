@@ -93,14 +93,14 @@ describe('kirish (TC1)', () => {
     expect(screen.getByText('Sessiya tugagan. Davom etish uchun qaytadan kiring.')).toBeInTheDocument();
   });
 
-  it('xato parol → API xabari, login maydoni tozalanmaydi', async () => {
+  it('xato parol → «Login yoki parol xato», login maydoni tozalanmaydi', async () => {
     const user = userEvent.setup();
     installFakeApi({ me: null });
     renderApp('/login');
 
     await login(user, 'admin', 'xato-parol');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent("Login yoki parol noto'g'ri");
+    expect(await screen.findByRole('alert')).toHaveTextContent('Login yoki parol xato');
     expect(screen.getByLabelText('Login')).toHaveValue('admin');
   });
 

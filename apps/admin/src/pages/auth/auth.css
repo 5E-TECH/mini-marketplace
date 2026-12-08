@@ -1,0 +1,403 @@
+/* Kirish va parolni tiklash (maket: docs/design/AdminLogin.dc.html, AdminReset.dc.html) */
+
+.adm-auth {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  background: var(--adm-bg);
+}
+
+.adm-auth__brand {
+  /* Asos 0 emas: ichki chekinishlar har xil (48 / 24) — ustunlar baribir teng (maket: 720 / 720) */
+  flex: 1 1 480px;
+  min-width: 0;
+  padding: 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  background: var(--adm-primary);
+  color: #ffffff;
+}
+
+/* Maket (AdminLogin): yashil paneldagi «ADMIN» 13 px, oraliq 10 px (yon menyudagi 12 / 8 o'zgarmaydi) */
+.adm-auth__brand .adm-logo {
+  gap: 10px;
+}
+
+.adm-auth__brand .adm-logo__tag {
+  color: #cfe3d6;
+  font-size: 13px;
+}
+
+.adm-auth__pitch {
+  margin-top: auto;
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.adm-auth__tagline {
+  margin: 0;
+  font-family: var(--adm-font-display);
+  font-weight: 800;
+  font-size: 40px;
+  line-height: 48px;
+  letter-spacing: -0.02em;
+}
+
+.adm-auth__lead {
+  margin: 0;
+  font-size: 16px;
+  line-height: 25px;
+  color: #d9e8df;
+}
+
+.adm-auth__copy {
+  font-size: 13px;
+  color: #a9c7b5;
+}
+
+.adm-auth__main {
+  flex: 1 1 480px;
+  min-width: 0;
+  padding: 48px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.adm-auth__panel {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.adm-auth__head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adm-auth__title {
+  margin: 0;
+  font-family: var(--adm-font-display);
+  font-weight: 800;
+  font-size: 28px;
+  line-height: 34px;
+  color: var(--adm-ink);
+}
+
+.adm-auth__title:focus {
+  outline: none;
+}
+
+.adm-auth__subtitle {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--adm-muted);
+}
+
+/* forma: bloklar orasida 18 px (maket) */
+.adm-auth__form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.adm-auth__form .ant-form-item {
+  margin-bottom: 0;
+}
+
+.adm-auth__form .ant-form-item-label > label {
+  font-weight: 600;
+  color: var(--adm-ink);
+}
+
+.adm-auth__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.adm-auth__check {
+  align-self: flex-start;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 14px;
+}
+
+.adm-auth__link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--adm-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  border-radius: 6px;
+}
+
+.adm-auth__link:hover {
+  color: var(--adm-ink);
+}
+
+.adm-auth__link:focus-visible,
+.adm-auth__textbtn:focus-visible {
+  outline: 2px solid var(--adm-primary);
+  outline-offset: 2px;
+}
+
+.adm-auth__back {
+  align-self: flex-start;
+  text-decoration: none;
+}
+
+/* «Loginni oʻzgartirish», «Qayta yuborish» — matn ko'rinishidagi tugma */
+.adm-auth__textbtn {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--adm-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.adm-auth__textbtn:hover {
+  color: var(--adm-ink);
+}
+
+.adm-auth__textbtn:disabled {
+  color: var(--adm-muted);
+  font-weight: 400;
+  text-decoration: none;
+  cursor: default;
+}
+
+.adm-auth__textbtn:disabled .adm-auth__time {
+  font-weight: 600;
+  color: var(--adm-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-auth__note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--adm-muted);
+}
+
+.adm-auth__info {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  font-size: 13px;
+  line-height: 19px;
+  color: #2c3038;
+}
+
+.adm-auth__info svg {
+  flex: 0 0 18px;
+  margin-top: 1px;
+  color: var(--adm-primary);
+}
+
+/* maydon ostidagi xato (maket: noto'g'ri kod) */
+.adm-auth__error {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--adm-danger-ink);
+}
+
+.adm-auth__error svg {
+  flex: 0 0 16px;
+  margin-top: 2px;
+}
+
+.adm-auth__status {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--adm-success);
+}
+
+/* bo'sh holda joy egallamasin (forma oralig'i), lekin ekran o'quvchi uchun jonli hudud bo'lib qolsin */
+.adm-auth__status:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.adm-auth__timer {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* bosqichlar: 1. Login → 2. Kod → 3. Yangi parol */
+.adm-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-steps__item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adm-steps__bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--adm-border-strong);
+}
+
+.adm-steps__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--adm-muted);
+}
+
+.adm-steps__item--done .adm-steps__bar {
+  background: var(--adm-success);
+}
+
+.adm-steps__item--current .adm-steps__bar {
+  background: var(--adm-primary);
+}
+
+.adm-steps__item--done .adm-steps__label,
+.adm-steps__item--current .adm-steps__label {
+  color: var(--adm-ink);
+}
+
+/* tasdiqlash kodi: 6 katak */
+.adm-code {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.adm-code__box {
+  width: 100%;
+  height: 56px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid var(--adm-border-strong);
+  background: var(--adm-surface);
+  text-align: center;
+  font-family: var(--adm-font-display);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--adm-ink);
+  caret-color: var(--adm-primary);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.adm-code__box:focus {
+  outline: none;
+  border-color: var(--adm-primary);
+  box-shadow: inset 0 0 0 1px var(--adm-primary);
+}
+
+.adm-code--invalid .adm-code__box {
+  border-color: var(--adm-danger);
+  box-shadow: inset 0 0 0 0.5px var(--adm-danger);
+  background: #fbede7;
+}
+
+.adm-code--invalid .adm-code__box:focus {
+  outline: 2px solid var(--adm-danger);
+  outline-offset: 2px;
+}
+
+.adm-code__box:disabled {
+  background: var(--adm-divider);
+  color: var(--adm-subtle);
+  cursor: not-allowed;
+}
+
+/* muvaffaqiyat */
+.adm-auth__done-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 32px;
+  background: var(--adm-success-soft);
+  color: var(--adm-success);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 899px) {
+  .adm-auth {
+    flex-direction: column;
+  }
+
+  .adm-auth__brand {
+    flex: none;
+    padding: calc(14px + var(--adm-safe-top)) calc(16px + var(--adm-safe-right)) 14px calc(16px + var(--adm-safe-left));
+  }
+
+  .adm-auth__brand .adm-logo__word {
+    font-size: 26px;
+  }
+
+  .adm-auth__pitch,
+  .adm-auth__copy {
+    display: none;
+  }
+
+  .adm-auth__main {
+    flex: 1 0 auto;
+    align-items: flex-start;
+    padding: 24px calc(16px + var(--adm-safe-right)) calc(32px + var(--adm-safe-bottom))
+      calc(16px + var(--adm-safe-left));
+  }
+
+  .adm-auth__panel {
+    gap: 18px;
+  }
+
+  .adm-auth__title {
+    font-size: 24px;
+    line-height: 30px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-code__box {
+    transition: none;
+  }
+}
