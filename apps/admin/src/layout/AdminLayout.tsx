@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { BottomNav } from './BottomNav';
@@ -12,11 +12,12 @@ import { Sidebar } from './Sidebar';
  * Boshqa sahifaga o'tilganda fokus asosiy qismga ko'chadi: ekran o'quvchi yangi sahifadan boshlaydi,
  * «Yana» dagi bosilgan havola yo'qolganda fokus `<body>` ga tushib qolmaydi.
  * Sahifa o'zi fokus qo'ygan bo'lsa (masalan forma maydoniga), unga tegilmaydi.
+ * Layout effekt: fokus yangi sahifa chizilgan commit ichida ko'chadi (bir lahza `<body>` da qolmaydi).
  */
 function useFocusMainOnNavigate(main: RefObject<HTMLElement | null>) {
   const { pathname } = useLocation();
   const previous = useRef(pathname);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (previous.current === pathname) return;
     previous.current = pathname;
     const element = main.current;

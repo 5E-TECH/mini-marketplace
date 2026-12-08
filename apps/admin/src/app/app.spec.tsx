@@ -343,7 +343,8 @@ describe('sessiya (TC6)', () => {
     broadcastFromOtherTab('logout');
     expect(await screen.findByRole('heading', { name: 'Kirish' })).toBeInTheDocument();
 
-    await settle(() => hung.release());
+    // Eski ochilish so'rovi chiqishdan oldingi «kirgan» javobi bilan keladi — qo'llanmaydi
+    await settle(() => hung.respond(meResponse(ADMIN)));
     expect(screen.getByRole('heading', { name: 'Kirish' })).toBeInTheDocument();
   });
 
@@ -407,6 +408,29 @@ describe('chekka holatlar', () => {
     await settle(() => hung.fail());
     expect(screen.getByRole('heading', { name: 'Buyurtmalar', level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Server bilan aloqa yoʻq' })).not.toBeInTheDocument();
+  });
+
+  it('eski tekshiruvning kechikkan 401 javobi boshqa oynada kirilgach ochilgan qobiqni yopmaydi', async () => {
+    const api = installFakeApi({ me: 'down' });
+    const { location } = renderApp('/orders');
+    await screen.findByRole('heading', { name: 'Server bilan aloqa yoʻq' });
+
+    // Fondagi qayta urinish osilib turadi
+    const hung = holdNextRequest(isMe);
+    fireOnline();
+    await waitFor(() => expect(hung.isHeld()).toBe(true));
+
+    // Boshqa oynada kirildi → yangi tekshiruv qobiqni ochadi
+    api.me = ADMIN;
+    broadcastFromOtherTab('login');
+    expect(await screen.findByRole('heading', { name: 'Buyurtmalar', level: 1 })).toBeInTheDocument();
+
+    // Eski so'rov kirishdan oldingi 401 bilan keladi
+    await settle(() =>
+      hung.respond(new Response(JSON.stringify({ statusCode: 401, code: 'UNAUTHORIZED' }), { status: 401 })),
+    );
+    expect(screen.getByRole('heading', { name: 'Buyurtmalar', level: 1 })).toBeInTheDocument();
+    expect(location()).toBe('/orders');
   });
 
   it('keyin boshlangan tekshiruv xato bilan tugasa ham ochilgan qobiq yopilmaydi', async () => {
