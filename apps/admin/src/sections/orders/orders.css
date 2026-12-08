@@ -186,6 +186,13 @@
   top: 24px;
 }
 
+/* 1280 px noutbukda jadval (6 ustun) gorizontal surilmasdan sig'sin */
+@media (max-width: 1365px) {
+  .adm-od-side {
+    flex-basis: 320px;
+  }
+}
+
 .adm-od-list {
   transition: opacity 0.15s;
 }
@@ -253,7 +260,7 @@
 }
 
 .adm-od-col-number {
-  width: 96px;
+  width: 80px;
 }
 
 .adm-od-number {
@@ -303,6 +310,9 @@
 
 .adm-od-time {
   color: var(--adm-muted);
+}
+
+.adm-od-time__word {
   white-space: nowrap;
 }
 

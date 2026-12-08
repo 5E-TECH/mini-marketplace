@@ -1,5 +1,5 @@
 import type { TableColumnsType } from 'antd';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { OrderListItem } from '@/api/orders';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
@@ -106,7 +106,15 @@ export function OrdersList(props: OrdersListProps) {
       className: 'adm-od-col-time',
       render: (_, order) => (
         <time dateTime={order.createdAt} className="adm-od-time">
-          {listTime(order.createdAt, today)}
+          {/* Tor jadvalda «Bugun,» / «12:04» ikki qatorga bo'linadi, lekin so'z ichida («21-noyabr») bo'linmaydi */}
+          {listTime(order.createdAt, today)
+            .split(' ')
+            .map((word, index) => (
+              <Fragment key={index}>
+                {index ? ' ' : null}
+                <span className="adm-od-time__word">{word}</span>
+              </Fragment>
+            ))}
         </time>
       ),
     },
@@ -143,6 +151,9 @@ export function OrdersList(props: OrdersListProps) {
       className="adm-od-table"
       rowKey="id"
       size="middle"
+      // Panel ochiq bo'lsa ham ustunlar sig'sin (`max-content` — keng jadval, o'ngda «Vaqt» kesilardi); juda tor
+      // bo'lsagina gorizontal suriladi
+      scroll={{ x: true }}
       columns={columns}
       dataSource={items}
       loading={loading}
