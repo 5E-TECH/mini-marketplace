@@ -213,7 +213,7 @@ describe('ADM-13 «Toʻlov va yetkazish» matni — ADM-06 muharriri', () => {
     setup();
     const { card, uz } = await openTerms();
     await write(uz);
-    await user.click(within(card).getAllByRole('button', { name: 'Saytda koʻrish' })[0]!);
+    await user.click(within(card).getByRole('button', { name: `Saytda koʻrish — ${UZ}` }));
     const preview = await screen.findByTestId('site-preview');
     expect(preview.querySelector('.nf-rt--delivery')).not.toBeNull();
     expect(preview).toHaveTextContent('karta orqali');

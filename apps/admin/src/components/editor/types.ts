@@ -48,4 +48,6 @@ export interface RichEditorProps {
   'aria-invalid'?: boolean | 'true' | 'false';
   /** Form.Item o'zi qo'yadi: xato/izoh matni — matn maydoniga bog'lanadi */
   'aria-describedby'?: string;
+  /** Form.Item o'zi qo'yadi (majburiy maydon qoidasi bo'lsa) — matn maydoniga */
+  'aria-required'?: boolean | 'true' | 'false';
 }

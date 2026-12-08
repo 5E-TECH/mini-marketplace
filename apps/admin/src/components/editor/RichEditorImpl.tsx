@@ -135,6 +135,7 @@ export function RichEditorImpl({
   invalid: invalidProp = false,
   'aria-invalid': ariaInvalid,
   'aria-describedby': describedBy,
+  'aria-required': ariaRequired,
   allowTemplates = true,
 }: RichEditorImplProps) {
   const invalid = invalidProp || ariaInvalid === true || ariaInvalid === 'true';
@@ -386,7 +387,7 @@ export function RichEditorImpl({
     if (editor && !editor.isDestroyed && editor.isEditable === disabled) editor.setEditable(!disabled, false);
   }, [editor, disabled]);
 
-  // Xato holati va izoh (Form.Item tekshiruvi) o'zgarsa — matn maydoni atributlari ham (ekran o'quvchi uchun)
+  // Xato holati, izoh va majburiylik (Form.Item) o'zgarsa — matn maydoni atributlari ham (ekran o'quvchi uchun)
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     const props = editor.options.editorProps;
@@ -396,8 +397,10 @@ export function RichEditorImpl({
     };
     if (describedBy) attributes['aria-describedby'] = describedBy;
     else delete attributes['aria-describedby'];
+    if (ariaRequired === true || ariaRequired === 'true') attributes['aria-required'] = 'true';
+    else delete attributes['aria-required'];
     editor.setOptions({ editorProps: { ...props, attributes } });
-  }, [editor, invalid, describedBy]);
+  }, [editor, invalid, describedBy, ariaRequired]);
 
   // Yopilganda: oxirgi o'zgarish formaga, kutilayotgan yuklashlar bekor
   useEffect(() => () => ctl.dispose(), [ctl]);
@@ -540,6 +543,8 @@ export function RichEditorImpl({
             size="small"
             type="link"
             className="adm-re-foot__preview"
+            // Sahifada saytni ochadigan «Saytda koʻrish» ham bo'lishi mumkin (mahsulot formasi) — nomi aniq bo'lsin
+            aria-label={`Saytda koʻrish — ${label}`}
             onClick={() => setPreview({ mode: canvas, doc: ctl.currentDoc() })}
           >
             Saytda koʻrish

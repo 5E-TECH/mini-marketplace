@@ -221,8 +221,8 @@ export function DescriptionSection({ lang }: { lang: Lang }) {
             lang={part === 'Uz' ? 'uz' : 'ru'}
             placeholder={
               part === 'Uz'
-                ? 'Mahsulot haqida batafsil: material, oʻlchamlar, parvarish. Xatboshilar orasida boʻsh qator qoldiring.'
-                : 'Подробно о товаре. Пустая строка — новый абзац.'
+                ? 'Mahsulot haqida batafsil: material, oʻlchamlar, parvarish. «/» — blok qoʻshish'
+                : 'Подробно о товаре: материал, размеры, уход'
             }
           />
         </Form.Item>
@@ -510,6 +510,7 @@ export function DeliverySection({ lang }: { lang: Lang }) {
           <DescriptionField
             label={part === 'Uz' ? 'Toʻlov va yetkazish matni' : 'Toʻlov va yetkazish matni (ruscha)'}
             lang={part === 'Uz' ? 'uz' : 'ru'}
+            variant="delivery"
             rows={4}
             placeholder={part === 'Uz' ? 'Masalan: Toshkent boʻylab yetkazish 1 kun, toʻlov qabul qilganda.' : ''}
           />

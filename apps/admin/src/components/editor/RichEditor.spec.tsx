@@ -435,7 +435,7 @@ describe('RichEditor', () => {
     mockFetch({});
     const user = userEvent.setup();
     renderEditor({ value: doc({ type: 'heading', attrs: { level: 2 }, content: [text('Sarlavha')] }, p('Matn')) });
-    await user.click(screen.getByRole('button', { name: 'Saytda koʻrish' }));
+    await user.click(screen.getByRole('button', { name: 'Saytda koʻrish — Toʻliq tavsif' }));
     const preview = await screen.findByTestId('site-preview');
     expect(preview).toHaveTextContent('Sarlavha');
     expect(preview.querySelector('h2')).not.toBeNull();

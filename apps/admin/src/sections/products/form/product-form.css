@@ -398,33 +398,6 @@
   background: #f4f3ef;
 }
 
-/* --- to'liq tavsif (ADM-06 muharriri shu joyga) ---------------------------------------------- */
-
-.adm-pf-desc--rich {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.adm-pf-desc__preview {
-  max-height: 320px;
-  overflow: auto;
-  padding: 12px 14px;
-  border: 1px solid var(--adm-border);
-  border-radius: 10px;
-  background: #fbfaf8;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-
-.adm-pf-desc__preview > :first-child {
-  margin-top: 0;
-}
-
-.adm-pf-desc__preview > :last-child {
-  margin-bottom: 0;
-}
-
 /* --- rasmlar ----------------------------------------------------------------------------- */
 
 .adm-pf-images {

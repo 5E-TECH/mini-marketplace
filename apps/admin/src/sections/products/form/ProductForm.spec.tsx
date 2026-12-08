@@ -224,7 +224,8 @@ describe('xatolar (TC2, C)', () => {
     ];
     setValue(textbox('Mahsulot nomi'), 'Paxta futbolka 2');
     await user.click(saveButton());
-    const description = textbox('Toʻliq tavsif');
+    // Tavsif — muharrir (ADM-06), alohida bo'lakda yuklanadi
+    const description = await screen.findByRole('textbox', { name: 'Toʻliq tavsif' });
     await waitFor(() => expect(description).toHaveAttribute('aria-invalid', 'true'));
     expect(description).toHaveAccessibleDescription(/Tavsif juda uzun/);
     // Guruh (`role="group"`) aria-invalid'ni qo'llamaydi — xato tavsif orqali o'qiladi

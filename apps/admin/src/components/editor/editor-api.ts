@@ -1,5 +1,5 @@
-import { api, ApiError, buildUrl, NetworkError } from '@/api/client';
-import type { ErrorBody } from '@/api/types';
+import { api } from '@/api/client';
+import { MEDIA_LIMITS, uploadMedia } from '@/api/media';
 import type { EditorContent, EditorDoc } from './doc';
 
 /*
@@ -112,8 +112,8 @@ export interface EditorMedia {
 
 const MB = 1024 * 1024;
 
-/** API chegaralari (`media.constants.ts`) */
-export const MEDIA_LIMITS = { imageBytes: 15 * MB, svgBytes: 1 * MB, videoBytes: 50 * MB, filesPerUpload: 10 } as const;
+/** API chegaralari (`media.constants.ts`) — umumiy `@/api/media` dagi */
+export { MEDIA_LIMITS };
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/svg+xml'];
 const VIDEO_TYPES = ['video/mp4', 'video/webm'];
@@ -144,44 +144,13 @@ export const isImageFile = (file: File) => file.type.startsWith('image/');
 export const isVideoFile = (file: File) => file.type.startsWith('video/');
 
 /**
- * `POST /admin/media` — yuklash foizi bilan (XHR: `fetch` yuborilgan qismni bilmaydi). Bittasi yaroqsiz bo'lsa —
- * hech biri saqlanmaydi (API), xato `ApiError`. Aloqa uzilsa — `NetworkError`.
+ * `POST /admin/media` — umumiy yuklash (`@/api/media`, ADM-05 bilan bir xil): foiz, 401 — «Sessiya tugadi» oynasi,
+ * 403 — rol qayta o'qiladi. Bittasi yaroqsiz bo'lsa — hech biri saqlanmaydi (API), xato `ApiError`. Aloqa uzilsa —
+ * `NetworkError`, bekor qilinsa — `AbortError`.
  */
 export function uploadEditorMedia(
   files: File[],
   options: { onProgress?(fraction: number): void; signal?: AbortSignal } = {},
 ): Promise<EditorMedia[]> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    const form = new FormData();
-    for (const file of files) form.append('files', file);
-    xhr.open('POST', buildUrl('/admin/media'));
-    xhr.withCredentials = true;
-    xhr.timeout = 10 * 60_000;
-    xhr.setRequestHeader('Accept', 'application/json');
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable && event.total > 0) options.onProgress?.(event.loaded / event.total);
-    };
-    const parse = (): unknown => {
-      try {
-        return xhr.responseText ? JSON.parse(xhr.responseText) : undefined;
-      } catch {
-        return undefined;
-      }
-    };
-    xhr.onload = () => {
-      const body = parse();
-      if (xhr.status >= 200 && xhr.status < 300 && Array.isArray(body)) resolve(body as EditorMedia[]);
-      else reject(new ApiError(xhr.status, (body ?? {}) as Partial<ErrorBody>));
-    };
-    xhr.onerror = () => reject(new NetworkError());
-    xhr.ontimeout = () => reject(new NetworkError({ timedOut: true }));
-    xhr.onabort = () => reject(new DOMException('Bekor qilindi', 'AbortError'));
-    if (options.signal?.aborted) {
-      reject(new DOMException('Bekor qilindi', 'AbortError'));
-      return;
-    }
-    options.signal?.addEventListener('abort', () => xhr.abort(), { once: true });
-    xhr.send(form);
-  });
+  return uploadMedia(files, options);
 }
