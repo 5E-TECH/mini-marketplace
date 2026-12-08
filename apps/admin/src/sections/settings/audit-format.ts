@@ -135,6 +135,17 @@ export function fieldLabel(path: string): string {
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+/**
+ * Katta matnlar (to'lov matni, sahifa va shablon matni) jurnalga o'zi emas, qisqa belgisi bilan yoziladi:
+ * `#` + sha1 ning 8 belgisi (API `marker`); ro'yxatlar — «3 ta #…». Belgi foydalanuvchiga ma'nosiz, eski va yangi
+ * qiymatlar esa turli kalit tartibida hisoblanadi (bir xil matn ham boshqa belgi oladi) — shuning uchun ko'rsatilmaydi.
+ */
+const TEXT_MARK = /^#[0-9a-f]{8}$/;
+/** API telefonni `+998XXXXXXXXX` ko'rinishida saqlaydi — sozlamalardagidek bo'lib ko'rsatiladi */
+const UZ_PHONE = /^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/;
+const COUNT_MARK = /^(\d+) ta #[0-9a-f]{8}$/;
+const TEXT_OLD = 'avvalgi matn';
+const TEXT_NEW = 'yangi matn';
 
 /** Jurnal qiymati ko'rinishi */
 export function formatValue(path: string, value: unknown): string {
@@ -146,12 +157,19 @@ export function formatValue(path: string, value: unknown): string {
     const key = path.split('.')[0] ?? path;
     const label = VALUE_LABELS[key]?.[value];
     if (label) return label;
+    const phone = UZ_PHONE.exec(value);
+    if (phone) return `+998 ${phone[1]} ${phone[2]} ${phone[3]} ${phone[4]}`;
+    if (TEXT_MARK.test(value)) return 'matn';
+    const count = COUNT_MARK.exec(value);
+    if (count) return `${formatCount(Number(count[1]))} ta`;
     if (ISO_DATE.test(value) && !Number.isNaN(Date.parse(value))) return fullTime(value);
     return value;
   }
   const text = JSON.stringify(value);
   return text.length > 400 ? `${text.slice(0, 400)}…` : text;
 }
+
+const isTextMark = (value: unknown) => typeof value === 'string' && TEXT_MARK.test(value);
 
 const isChange = (value: AuditChange): value is { old: unknown; new: unknown } =>
   value !== null && typeof value === 'object' && !Array.isArray(value) && 'old' in value && 'new' in value;
@@ -178,8 +196,8 @@ export function splitChanges(changes: AuditItem['changes']): { changes: ChangeRo
       result.changes.push({
         field,
         label: fieldLabel(field),
-        old: formatValue(field, value.old),
-        new: formatValue(field, value.new),
+        old: isTextMark(value.old) ? TEXT_OLD : formatValue(field, value.old),
+        new: isTextMark(value.new) ? TEXT_NEW : formatValue(field, value.new),
       });
     } else {
       result.info.push({ field, label: fieldLabel(field), value: formatValue(field, value) });
@@ -200,8 +218,10 @@ export function rowSummary(item: AuditItem): string {
   const { changes, info } = splitChanges(item.changes);
   if (!changes.length) return item.summary || info.map((row) => `${row.label}: ${short(row.value)}`).join('; ') || '—';
   const parts = changes.slice(0, 3).map((row) => {
-    if (row.old === SECRET || row.new === SECRET) {
-      return `${row.label}: ${row.new === '—' ? 'oʻchirildi' : row.old === '—' ? 'kiritildi' : 'almashtirildi'}`;
+    const text = row.old === TEXT_OLD || row.new === TEXT_NEW;
+    if (text || row.old === SECRET || row.new === SECRET) {
+      const replaced = text ? 'oʻzgartirildi' : 'almashtirildi';
+      return `${row.label}: ${row.new === '—' ? 'oʻchirildi' : row.old === '—' ? 'kiritildi' : replaced}`;
     }
     return `${row.label}: ${short(row.old)} → ${short(row.new)}`;
   });

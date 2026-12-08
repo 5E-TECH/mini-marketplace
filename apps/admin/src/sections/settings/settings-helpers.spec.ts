@@ -121,6 +121,7 @@ describe('audit-format', () => {
     expect(formatValue('price', 189_000)).toBe('189 000');
     expect(formatValue('capiToken', '[yashirilgan]')).toBe('yashirilgan');
     expect(formatValue('phone', null)).toBe('—');
+    expect(formatValue('phone', '+998901234567')).toBe('+998 90 123 45 67');
   });
 
   it('oʻzgarishlar va qoʻshimcha maʼlumot ajratiladi', () => {
@@ -160,6 +161,15 @@ describe('audit-format', () => {
         fullName: { old: 'A', new: 'B' },
       }),
     ).toMatch(/; yana 2 ta$/);
+    // Katta matn — API faqat belgisini yozadi (#sha1); belgi ko'rsatilmaydi
+    expect(row({ uz: { old: '#3f9ba6c6', new: '#c78e5eef' } })).toBe('UZ: oʻzgartirildi');
+    expect(row({ ru: { old: null, new: '#c78e5eef' } })).toBe('RU: kiritildi');
+    expect(row({ ru: { old: '#3f9ba6c6', new: null } })).toBe('RU: oʻchirildi');
+    expect(row({ faq: { old: '3 ta #3f9ba6c6', new: '4 ta #c78e5eef' } })).toBe('Savol-javob: 3 ta → 4 ta');
+    expect(splitChanges({ uz: { old: '#3f9ba6c6', new: '#c78e5eef' } }).changes[0]).toMatchObject({
+      old: 'avvalgi matn',
+      new: 'yangi matn',
+    });
     expect(row({ reason: 'Sabab' })).toBe('api summary');
     expect(row({ reason: 'Sabab' }, '')).toBe('Sabab: Sabab');
     expect(row(null, '')).toBe('—');
