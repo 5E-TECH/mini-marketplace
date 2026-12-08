@@ -287,3 +287,39 @@ export interface ProductDetail extends Omit<ProductCardData, 'image'> {
   };
   publishedAt: string | null;
 }
+
+/*
+ * Buyurtma sahifasi (FE-08): `GET /catalog/order-page/:slug` — reklama uchun bitta mahsulot va forma.
+ */
+
+/** AVAILABLE — buyurtma berish mumkin; SOLD_OUT — tugagan; UNAVAILABLE — sotuvdan olingan (faqat nomi) */
+export type OrderPageStatus = 'AVAILABLE' | 'SOLD_OUT' | 'UNAVAILABLE';
+
+/** Buyurtma sahifasidagi aloqa (sozlamalardan; kiritilmagani — null) */
+export interface OrderPageContacts {
+  phone: string | null;
+  /** Nom (@ siz) */
+  telegram: string | null;
+  instagram: string | null;
+  address: string | null;
+  workingHours: string | null;
+}
+
+interface OrderPageCommon {
+  /** Tugagan yoki sotuvdan olinganda — boshqa mahsulotlar (sotuvda bo'lsa bo'sh) */
+  suggestions: ProductCardData[];
+  /** Afzalliklar (sozlamalar → «Buyurtma sahifasi») */
+  benefits: { title: string; text: string }[];
+  faq: { question: string; answer: string }[];
+  contacts: OrderPageContacts;
+  /** Statik sahifa sluglari; nashr etilmagan bo'lsa — null (havola chiqmaydi) */
+  legalPages: { offer: string | null; privacy: string | null; delivery: string | null };
+  /** `path` — OG uchun shu sahifa, `canonicalPath` — mahsulot sahifasi */
+  seo: { title: string; description: string | null; path: string; canonicalPath: string };
+}
+
+export type OrderPageData = OrderPageCommon &
+  (
+    | { status: 'AVAILABLE' | 'SOLD_OUT'; statusLabel: string | null; product: ProductDetail }
+    | { status: 'UNAVAILABLE'; statusLabel: string; product: { slug: string; name: string } }
+  );

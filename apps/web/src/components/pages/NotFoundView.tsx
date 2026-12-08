@@ -1,44 +1,26 @@
 import { Suspense } from 'react';
-import { SearchIcon } from '@/components/icons';
 import { SimpleHeader } from '@/components/layout/SimpleHeader';
+import { SearchBox } from '@/components/search/SearchBox';
 import { ButtonLink } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { localePath, type Locale } from '@/i18n/config';
 import type { Translate } from '@/i18n/translator';
 import { NotFoundPromotions } from './NotFoundPromotions';
 
-/** Qidiruv: oddiy forma (`/search?q=…`), JavaScript'siz ham ishlaydi — sarlavhadagi qidiruv bilan bir xil manzil */
-function NotFoundSearch({ locale, t }: { locale: Locale; t: Translate }) {
-  const label = t('header.searchPlaceholder');
+/**
+ * Qidiruv: sarlavhadagi bilan bir xil — yozish paytida takliflar (FE-05), JavaScript'siz oddiy forma (`/search?q=…`).
+ * Bu yerda alohida «Qidirish» tugmasi bilan.
+ */
+function NotFoundSearch({ t }: { t: Translate }) {
   return (
-    <form
-      role="search"
-      aria-label={t('notFound.searchLabel')}
-      action={localePath(locale, '/search')}
-      method="get"
-      className="mt-2.5 flex w-full max-w-[560px] gap-2"
-    >
-      <label className="flex h-[52px] min-w-0 flex-1 items-center gap-2.5 rounded-btn bg-surface px-4 text-muted focus-within:ring-2 focus-within:ring-brand">
-        <SearchIcon size={18} />
-        <input
-          type="search"
-          name="q"
-          required
-          maxLength={100}
-          enterKeyHint="search"
-          autoComplete="off"
-          placeholder={label}
-          aria-label={label}
-          className="h-full min-w-0 flex-1 bg-transparent text-body text-ellipsis text-ink placeholder:text-muted focus-visible:outline-hidden"
-        />
-      </label>
-      <button
-        type="submit"
-        className="h-[52px] shrink-0 rounded-btn bg-ink px-5 text-[15px] font-semibold text-white hover:bg-brand md:px-[22px]"
-      >
-        {t('notFound.searchSubmit')}
-      </button>
-    </form>
+    <SearchBox
+      label={t('header.searchPlaceholder')}
+      formLabel={t('notFound.searchLabel')}
+      submitLabel={t('notFound.searchSubmit')}
+      className="mt-2.5 w-full max-w-[560px]"
+      fieldClassName="h-[52px] rounded-btn px-4"
+      submitClassName="h-[52px] shrink-0 rounded-btn bg-ink px-5 text-[15px] font-semibold text-white hover:bg-brand md:px-[22px]"
+    />
   );
 }
 
@@ -77,7 +59,7 @@ export function NotFoundContent({ locale, t }: { locale: Locale; t: Translate })
           </>
         }
       >
-        <NotFoundSearch locale={locale} t={t} />
+        <NotFoundSearch t={t} />
       </EmptyState>
       <Suspense fallback={null}>
         <NotFoundPromotions locale={locale} />

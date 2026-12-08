@@ -268,6 +268,23 @@ export const WhatsappIcon = (props: IconProps) => (
   </Svg>
 );
 
+/** Quti — «Ko'rib, keyin to'laysiz» (buyurtma sahifasi afzalliklari, FE-08) */
+export const BoxIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M3 7l9-4 9 4v10l-9 4-9-4z" />
+    <path d="M3 7l9 4 9-4M12 11v10" />
+  </Svg>
+);
+
+/** Aylana strelkalar — almashtirish/qaytarish (FE-08) */
+export const ExchangeIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M20 11a8 8 0 0 0-14-5L4 8" />
+    <path d="M4 4v4h4" />
+    <path d="M4 13a8 8 0 0 0 14 5l2-2" />
+  </Svg>
+);
+
 /** Savatdan o'chirish (FE-10) */
 export const TrashIcon = (props: IconProps) => (
   <Svg strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>

@@ -238,6 +238,156 @@ admin aksiyani o'chirsa yoki to'xtatsa, keyingi ochilishda yo'q (TC3).
 - **«Tez orada»** (`UpcomingPromotions`): rejalashtirilganlar boshlanish sanasi bilan («10-dekabrdan boshlanadi»),
   pastida do'kon Telegram kanali (sozlamalarda bo'lsa). Faol aksiya yo'q — bo'sh holat va katalogga havola.
 
+## Qidiruv (FE-05)
+
+`app/[locale]/(site)/search/page.tsx` → `components/search/`, yordamchilar `lib/search/`. Qidiruv maydoni bitta
+(`SearchBox`): sarlavhada (`layout/SearchForm`), qidiruv sahifasining mobil qatorida (`SearchPageBar`, «Orqaga» bilan)
+va 404 da.
+
+| URL kaliti | API (`/catalog/search`)                             | Izoh                                                        |
+| ---------- | --------------------------------------------------- | ----------------------------------------------------------- |
+| `q`        | `q`                                                 | bo'sh joylar qisqaradi, 200 belgigacha; bo'sh — so'rov yo'q |
+| `category` | `category`                                          | tab; yo'q/yashirilgan kategoriya (API 404) — kategoriyasiz  |
+| `onSale`   | `true`                                              | «Aksiyadagilar» tabi, URL'da `1`                            |
+| `sort`     | `relevance` (standart), `cheap`, `expensive`, `new` | standart qiymat URL'ga yozilmaydi                           |
+| `page`     | — (`page`/`pageSize` o'zi)                          | «Yana yuklash» (katalogdagi `ProductGrid`, `source` prop)   |
+
+- **Takliflar** (`/catalog/search/suggest`): yozish to'xtagach 150 ms da bitta so'rov, oldingisi bekor qilinadi.
+  Javobdagi `query` joriy matnga teng bo'lmasa tashlanadi — eski takliflar miltillamaydi; yangisi kelguncha eski ro'yxat
+  xira holda turadi (davomi, Backspace, xato tuzatish) — oyna va xira fon o'chib-yonmaydi, eski «Barcha natijalar»
+  soni ko'rsatilmaydi; matn tozalansa yoki oyna boshqa matn bilan yopilsa — eski javob unutiladi. 1 harfda API mahsulot
+  qidirmaydi: mos so'rov/kategoriya bo'lmasa oyna ochilmaydi («topilmadi» deyilmaydi). Mos qism qalin
+  (`lib/search/key.ts` — API `searchKey` qoidasi: kirill/lotin, apostrof, tire farq qilmaydi). ARIA combobox: ↑ ↓ variantlar, Enter — tanlangani yoki qidiruv, Esc — yopadi (ikkinchi
+  Esc — tozalaydi), × — tozalaydi.
+- **Telefonda** takliflar oynasi ekran enida (chetlarida 16 px), balandligi `visualViewport` bo'yicha — klaviatura
+  ochiq bo'lsa ham oxirigacha suriladi. Ochiq oyna suzuvchi aloqa tugmasidan yuqorida, sarlavhadan pastda. Xira fon
+  `body` da (z-21) — sarlavha xiralashmaydi, undagi havolalar birinchi bosishda ishlaydi.
+- **So'rov uzunligi:** maydon ham, URL'dagi `q` ham 200 belgigacha (`SUGGEST_QUERY_MAX`), emoji o'rtasidan kesilmaydi.
+- **Natijalar:** birinchi `page` × 12 serverda, yangi so'rovda skeleton (`Suspense key={q}`), tab va saralash
+  almashganda eski ro'yxat xiralashadi. Hech narsa topilmasa — maslahatlar, ommabop kategoriyalar, mashhur so'rovlar va
+  Telegram kartasi. `/search` (`q` siz) — «Nima qidiryapsiz?». Qidiruv sahifasi `noindex, follow`.
+- **Statistika:** natijalar sahifasi brauzerda ochilganda `POST /track/search` (har so'rov uchun bir marta, SSR'da
+  emas); `sessionId` — umumiy `analyticsSessionId()` (`lib/analytics/track.ts`), mahsulot ko'rishlari bilan bitta.
+
+## Muharrir bloklari (FE-12)
+
+`components/rich-text/` — admin muharriri (TZ 6.1, docs/editor.md) ning har bir bloki saytda: `RichText` (server
+komponent, statik sahifalar) va mahsulotda `ProductRichText` (`variant="product"`). Sof yordamchilar — `media.ts`.
+Mahsulotdagi client qismlar (`VideoEmbed`, `DeferredMedia`, `EditorZoom`) `ProductMedia` prop orqali beriladi:
+`RichText` ularni import qilmaydi, shuning uchun statik sahifalarning HTML'i va JS'i FE-11 dagidek (tekshirildi:
+5 sahifa × 2 til `<main>` bayt-bayt bir xil, JS bo'laklari ham).
+
+| Blok                                              | Statik sahifa                                  | Mahsulot                                                        |
+| ------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------- |
+| Sarlavha H2–H4, matn belgilari, rang, tekislash   | `h2`–`h4`                                      | bir daraja pastga (`h3`–`h5`), maket o'lchamlari                |
+| Ro'yxat, iqtibos, chiziq                          | ✓                                              | ✓                                                               |
+| Callout (info/success/warning/danger)             | rang + ikonka, `role="note"`                   | ✓                                                               |
+| Jadval (birlashgan kataklar)                      | `w-full`, o'z ichida suriladi                  | kenglik mazmunga qarab, suriladi                                |
+| Rasm                                              | lazy, `alt` → izoh                             | `DeferredMedia`, joyi oldindan ajratiladi, bosilsa kattalashadi |
+| Galereya 2/3/4                                    | 2/3/2 ustun, bosilsa asl fayl yangi oynada     | 2/3/2 (desktopda 4), bosilsa `GalleryLightbox`                  |
+| YouTube                                           | lazy `youtube-nocookie` iframe                 | muqova → pleyer                                                 |
+| Instagram Reels / post                            | lazy Instagram embed iframe                    | muqova → Instagram pleyeri                                      |
+| Video fayl                                        | `preload="metadata"`                           | `preload="none"`, muqova                                        |
+| Savol-javob                                       | `details`/`summary` (klaviatura — brauzerniki) | ✓                                                               |
+| Tugmalar (Telegram, qo'ng'iroq, WhatsApp, havola) | brend tugma                                    | oq, chegarali (maket), telefonda to'liq kenglik                 |
+
+- **Xavfsizlik:** faqat docs/editor.md dagi tugunlar chiziladi; `script`, `iframe`, `svg`, `form` va shu kabilar matni
+  bilan birga tashlanadi. Havola va media manzillari yana tekshiriladi (`safeHref`: http(s), `/yo'l`, `tel:`, `mailto:`),
+  YouTube/Instagram manzili faqat videoning ID sidan yasaladi. Muharrir qo'ygan `nofollow`/`ugc`/`sponsored` saqlanadi.
+- **Bo'sh tavsif:** `hasRichContent` faqat ko'rinadigan narsa bo'lsa `true` (bo'sh paragraf, sarlavha, ro'yxat, noto'g'ri
+  manzilli rasm yoki video hisobga olinmaydi) — bo'lim chizilmaydi. Boshidagi va oxiridagi bo'sh qatorlar olib tashlanadi.
+- **Jadval:** tashqi chiziqni ramka chizadi, ichida faqat qatorlar orasida chiziq (maketlarda tik chiziq yo'q). Chiziq
+  `<tr>` da emas, har katakda (`border-t`, jadvalda `border-hidden`) — pastga birlashgan katak ustidan chiziq o'tmaydi.
+  Birinchi qatorda `rowspan` bo'lsa, `<thead>` qilinmaydi (aks holda katak `tbody` ga o'tolmaydi). Mahsulot desktopda —
+  maket DesktopProduct: matn 15/22, katak 12×16 px, radius 14.
+- **Savol-javob:** ketma-ket savollar bitta o'ramda — oralig'i yo'q, faqat pastki chiziq (maket Product, MobileInfo).
+- **Tugma:** matn kesilmaydi (API 80 belgigacha) — telefonda qatorga o'tadi, balandligi kamida 44 px.
+- **Eslatma:** mahsulot desktopda — 16×18 px, radius 14, matn 16/24, ikonka 22 (DesktopProduct); statik sahifada FE-11 o'lchami.
+- **Rasm:** alt → izoh → mahsulot nomi. O'lcham — API qabul qiladigan shakllar: son yoki «300px» (px), «50%» (ustun
+  enining yarmi). Mahsulotda eni va bo'yi ma'lum rasmga joy oldindan ajratiladi (CLS yo'q), keng rasm ustundan chiqmaydi
+  (`max-w-full`). Tekislangan rasm va tugma ro'yxat bandi va jadval katagida ham tekislanadi (`w-fit` + `auto` margin).
+  Kattalashtirish — galereyadagi `GalleryLightbox` (muharrir o'lchami oynaga faqat ikkalasi bo'lsa beriladi — bittasi
+  bo'lsa ×2.5 da rasm cho'zilardi); Ctrl/⌘-bosish — asl fayl.
+- **Rasm joylashuvi:** figure ichi ham `align` bo'yicha tekislanadi (`items-start|center|end`, tekislanmagan — chapda):
+  flex ustunning `stretch` i o'lchamsiz rasmni ustun eniga kattalashtirmaydi (statik sahifada xira bo'lardi) va
+  mahsulotda kattalashtirish havolasi rasm eniga teng (yonidagi bo'sh joy oynani ochmaydi). Tekislangan rasmda izoh
+  figure'ni faqat eng uzun so'zigacha kengaytiradi (`w-min min-w-full max-w-full` — rasm eniga o'raladi, kamida
+  240 px), aks holda uzun izoh markaz/o'ngdagi rasmni chap chetga surardi; `w-0` emas — jadval katagida ustunni rasm
+  eniga siqib, so'zlarni bo'lardi. Tekislanmagan, foizli va galereyadagi rasm izohi — oddiy blok. Foizli rasm figure
+  enini to'ldiradi.
+- **Marklar tartibi** natijaga ta'sir qilmaydi (API HTML importi `[bold, textStyle]`, `[underline, textStyle]` beradi,
+  TipTap — `[textStyle, bold]`). Ichkaridan tashqariga: kursiv/tagi/ustidan chiziq → rang/fon → qalin → havola. Shuning
+  uchun tagi/ustidan chiziq matn rangida, rangli qalin matn rangini yo'qotmaydi. Qalin matn `text-ink` (asosiy matn
+  `text-ink-2`), havola ichida — havola rangida.
+- **Video fayl muqovasi (mahsulot tavsifi):** serverda yozilmaydi — gidratsiyadan keyin, video ekranga ~800 px
+  yaqinlashganda (`lazyPoster`): asosiy rasm (LCP) bilan tarmoqni bo'lishmaydi. Galereyadagi video — FE-07 dagidek.
+- **Jadval sarlavhasi:** `scope` qatorga qarab — faqat sarlavha kataklaridan iborat qator `col` (ikki qavatli
+  sarlavhaning ikkinchi qatori ham), ma'lumot bilan aralash qator — `row`.
+- **Ro'yxat:** raqamli ro'yxatda bo'sh band qoladi (raqamlar muharrirdagidek), belgili ro'yxatda — tashlanadi.
+- **Ro'yxat qiymatlari** (`textAlign`, `variant`, `kind`, `align`, `type`) faqat o'z kaliti bilan olinadi
+  (`Object.hasOwn`) — `constructor` kabi qiymat sahifani yiqitmaydi.
+- **Instagram:** embed balandligi ≈ en × 1.25 + 208 px (`INSTAGRAM_FRAME`). Padding foizi ota-element eniga nisbatan,
+  shuning uchun en cheklovi (400 px) tashqi qutida, foiz ichkisida. Mahsulotda pleyer ochilgach Instagram `MEASURE`
+  xabaridagi aniq balandlik olinadi (faqat `https://www.instagram.com` va o'sha iframe'dan).
+- **O'chirilgan video:** YouTube muqovasi o'rniga 120×90 rasm kelsa yoki fayl topilmasa/o'qilmasa
+  (`MEDIA_ERR_SRC_NOT_SUPPORTED`, `MEDIA_ERR_DECODE`) — «Video mavjud emas» xabari, sahifa buzilmaydi (faqat mahsulotda —
+  statik sahifada JS yo'q). Fokus pleyerda bo'lsa — xabarga o'tadi. Muqova umuman yuklanmasa yoki tarmoq uzilsa
+  (`MEDIA_ERR_NETWORK`) — bu o'chirilgani emas: muqova/pleyer qoladi. O'chirilgan Reels — Instagram'ning o'z xabari.
+
+## Buyurtma sahifasi (FE-08)
+
+`app/[locale]/order/[slug]/page.tsx` (reklama havolasi) va `…/success/page.tsx` (rahmat sahifasi) — `(site)` guruhidan
+tashqarida: do'kon sarlavhasi, menyu, qidiruv va savat yo'q, o'z sarlavhasi (logo, telefon, Telegram) va footeri (aloqa,
+oferta, maxfiylik, yetkazish, til). Komponentlar — `components/order-page/`, sof funksiyalar — `lib/order-page/`, buyurtma
+mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham shundan foydalanadi), Pixel Purchase —
+`lib/meta/checkout.ts` (`trackPurchase`).
+
+- **Ma'lumot:** `GET /catalog/order-page/:slug` — mahsulot (`ProductDetail`), holat (`AVAILABLE` / `SOLD_OUT` /
+  `UNAVAILABLE`), afzalliklar, savol-javob, aloqa, huquqiy sahifalar, boshqa mahsulotlar; `no-store`, metadata va sahifa
+  `cache()` orqali bitta so'rov. Galereya, taymer, tavsif — FE-07 komponentlari. Serverdagi so'rovlarga mijoz IP'si
+  `X-Forwarded-For` bilan uzatiladi (`clientIpHeaders`): API buyurtma sahifasini daqiqasiga 120, rahmat sahifasini 60 ta
+  bilan IP bo'yicha cheklaydi — IP uzatilmasa reklama tushganda hamma mijoz bitta IP bo'lib 429 oladi. Sayt oldidagi
+  proksi `X-Forwarded-For` ni qo'yishi kerak (oxirgi qiymat olinadi).
+- **Manzil:** eski slug → 308 yangisiga, utm va fbclid saqlanadi. Hech qachon bo'lmagan slug — 404; tugagan yoki sotuvdan
+  olingan mahsulot 404 emas: «Tugagan», «Telegramda so'rash», qo'ng'iroq va boshqa mahsulotlar (`OrderSoldOut`).
+  Kanonik — mahsulot sahifasi, `og:url` — buyurtma sahifasi; og:title — «nom — narx», og:description boshida narx
+  (chegirmada — eski narx bilan). Sotuvdan olingani va rahmat sahifasi — `noindex`, kanoniksiz (bosh sahifaniki meros
+  qolmaydi).
+- **Forma (`OrderForm`):** miqdor, ism, telefon (majburiy), manzil (ixtiyoriy), jami. Bo'sh yoki chala yuborish — har
+  maydon ostida xato, fokus birinchi xatoga, so'rov ketmaydi. `POST /orders`: `source: ORDER_PAGE`, `lang`, utm, fbclid,
+  `landingPath`, `referrer`, Meta `fbp`/`fbc`/`pageUrl`, narx bilan `onPriceChange: 'ask'`. `Idempotency-Key` ma'lumot
+  (ism, telefon, manzil, mahsulot, miqdor) o'zgarmaguncha bir xil — tez bosish, internet uzilib qayta yuborish va
+  javob yo'qolib sahifa qayta yuklangach yuborish ham bitta buyurtma. Narx kalitga kirmaydi: javob yo'qolgach aksiya
+  tugab, yangi narxga rozi bo'lib qayta yuborilsa ham API kalit bo'yicha o'sha buyurtmani qaytaradi. Gidratsiyagacha
+  tugma yubormaydi (brauzerning GET yuborishi utm/fbclid ni o'chirardi), lekin shu paytda yozilgan yoki avtomatik
+  to'ldirilgan ism, telefon va manzil gidratsiya commit'ida DOM dan olinadi (React 19 ularni qayta o'ynatmaydi —
+  aks holda bo'sh holat ustidan yozilardi). Ism maydonida «Keyingi» — telefonga o'tadi. Javoblar: 400 — maydon ostida; 409 `DUPLICATE_ORDER` — «Yana bittasini berasizmi?» → `confirmDuplicate`;
+  409 `PRICE_CHANGED` — yangi narx va jami, tasdiqlansa yangi narx bilan; 409 `CART_PROBLEMS` — miqdor qoldiqqa
+  tushiriladi yoki «tugadi»; 429 — necha soniyadan keyin; tarmoq — «Qayta urinish», ma'lumot qoladi. Aksiya sahifa
+  ochiqligida tugasa (`RefreshOnExpiry`) narx yangilanadi va yuborishda tasdiq so'raladi. Formadagi narx (jami va
+  yuboriladigani) — API oladigani (`salePrice ?? price`): muddat o'tgach aksiya tekshiruvi chegirmani o'chirguncha
+  (≤30 s) ko'rsatilgan narx bilan server narxi farq qiladi, forma server narxida qoladi — qarama-qarshi ikki savol yo'q. Matnlar lug'atdan (API matni
+  faqat o'zbekcha).
+- **Qoralama va manba:** kiritilgan ma'lumot `sessionStorage` da (`nafis:order-draft:v1:<id>`) — sahifa qayta yuklansa
+  ham qoladi, buyurtmadan keyin o'chadi; server HTML va gidratsiya — bo'sh forma, qoralama keyin `useSyncExternalStore`
+  orqali o'sha maydonlarga qo'yiladi (forma qayta mount qilinmaydi — yangi DOM tugunlari LCP ni surardi). Urinish
+  (`nafis:order-attempt:v1:<id>`): `Idempotency-Key` va `InitiateCheckout` belgisi — qayta yuklash, oferta sahifasidan
+  qaytish yoki til almashtirishda ham hodisa bir marta. utm/fbclid tab davomida `nafis:order-attribution:v1` da: til almashtirilsa yoki oferta ochib
+  qaytilsa ham yo'qolmaydi, yangi reklama havolasi eskisining ustidan yoziladi.
+- **Telefonda:** pastda doimiy «Buyurtma berish» (`OrderStickyBar`) — forma ekranda bo'lsa yashirin (`inert`; JS
+  yuklanmaguncha faqat CSS bilan, JS o'chiq bo'lsa oddiy `#buyurtma` havolasi), bosilsa
+  formaga va ism maydoniga fokus; safe area hisobga olinadi; `scroll-padding-bottom` panel balandligicha — klaviatura
+  bilan fokuslangan element panel ostida qolmaydi (WCAG 2.4.11). Klaviatura ochilganda faol maydon ham, yuborish
+  tugmasi ham ko'rinsin (`useKeepSubmitVisible`, `visualViewport`): sig'sa sahifa suriladi, sig'masa (iPhone SE da
+  ~340 px) ko'rinadigan qism pastida ixcham «Buyurtma berish» chiqadi — asl tugmani bosadi, fokus maydonda qoladi,
+  maydon va xato matni undan yuqorida. Faqat klaviatura ochiq paytda; u ko'ringanda pastki panel yashirinadi. Desktopda forma o'ng ustunda yopishib turadi (`StickyAside`): ustun
+  ekrandan baland bo'lsa `top` manfiy — tugma doim ko'rinadi.
+- **Rahmat sahifasi:** `/uz/order/<slug>/success?t=<publicToken>` — `GET /orders/thank-you/:token` so'rovda bir marta
+  (API birinchi ochilishni belgilaydi). Pixel `Purchase` faqat `purchase.alreadySent === false` bo'lsa, server Conversions
+  API bilan bir xil `eventID` da; `trackPurchase` belgisi Orqaga/Oldinga takrorini to'xtatadi; Pixel kech yuklansa
+  `PurchaseTracker` 5 soniyagacha kutadi, bloklangan bo'lsa jim o'tadi. Yangilash yangi buyurtma yaratmaydi. `noindex`.
+  Muvaffaqiyatdan keyin `router.replace` — «Orqaga» to'ldirilgan formaga qaytarmaydi.
+
 ## Savat va buyurtma (FE-10)
 
 `/uz/cart` (`app/[locale]/(site)/cart/page.tsx`, mijoz qismi `components/cart/CartView.tsx`) va
