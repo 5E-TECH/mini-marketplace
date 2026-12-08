@@ -11,8 +11,10 @@ import { ProductInfo } from '@/components/product/ProductInfo';
 import { ProductRichText } from '@/components/product/ProductRichText';
 import { ProductViewTracker } from '@/components/product/ProductViewTracker';
 import { SimilarProducts, SimilarProductsSkeleton } from '@/components/product/SimilarProducts';
+import { QuickOrder } from '@/components/quick-order/QuickOrder';
 import { hasRichContent } from '@/components/rich-text/RichText';
 import { JsonLd } from '@/components/seo/JsonLd';
+import { ProductShare } from '@/components/share/ProductShare';
 import { Badge } from '@/components/ui/Badge';
 import { RememberViewed } from '@/components/viewed/RememberViewed';
 import { getT, isLocale } from '@/i18n';
@@ -22,13 +24,16 @@ import { getSiteConfig } from '@/lib/api/site';
 import type { ProductDetail, ProductPhoto } from '@/lib/api/types';
 import { cartThumbnail } from '@/lib/cart/thumbnail';
 import { cn } from '@/lib/cn';
+import { telegramUrl } from '@/lib/contacts';
 import { formatDiscount } from '@/lib/format';
 import { currentPrice, GALLERY_MAIN_SIZES, parseVideo, productPath, productUrl, toQueryString } from '@/lib/product';
+import { quickOrderPrice, quickOrderProduct } from '@/lib/quick-order/product';
 import { isSaleActive, nextExpiry } from '@/lib/sale';
 import { canonicalLocale } from '@/lib/seo/alternates';
 import { productJsonLd } from '@/lib/seo/json-ld';
 import { notFoundMetadata, pageMetadata } from '@/lib/seo/metadata';
 import { productDescription, productOgImage, productPageLanguages, productShareTitle } from '@/lib/seo/product';
+import { shareProduct } from '@/lib/share/product';
 import type { ViewedInput } from '@/lib/viewed/store';
 
 type Params = Promise<{ locale: string; slug: string }>;
@@ -138,7 +143,21 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
           <ProductInfo product={product} locale={locale} onSale={onSale} now={now}>
             {/* Tugmalar ekranda — suzuvchi Telegram tugmasi ularni yopmasin (yashiriladi) */}
             <FloatingContactGuard>
-              <ProductActions product={product} unitPrice={price} shop={config.shop} locale={locale} />
+              <ProductActions
+                product={product}
+                unitPrice={price}
+                shop={config.shop}
+                locale={locale}
+                quickOrder={
+                  <QuickOrder
+                    product={quickOrderProduct(product)}
+                    unitPrice={quickOrderPrice(product)}
+                    maxQuantity={product.availability.maxQuantity}
+                    telegram={telegramUrl(config.shop.telegram)}
+                  />
+                }
+                share={<ProductShare product={shareProduct(product, locale, price, languages)} />}
+              />
             </FloatingContactGuard>
           </ProductInfo>
         </div>

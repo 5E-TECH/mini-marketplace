@@ -8,7 +8,7 @@ import { extendTailwindMerge } from 'tailwind-merge';
 export const THEME_TOKENS = {
   text: ['h1', 'h2', 'h3', 'price', 'body', 'caption'],
   radius: ['btn', 'btn-sm', 'field', 'card', 'panel'],
-  shadow: ['toast', 'float', 'segment'],
+  shadow: ['toast', 'float', 'segment', 'sheet', 'modal'],
   animate: ['shimmer', 'drawer-in'],
 };
 
