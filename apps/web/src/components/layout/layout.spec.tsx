@@ -4,8 +4,10 @@ import { getMessages, getT } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
 import type { MenuCategory, ShopInfo } from '@/lib/api/types';
+import { readAttribution, resetAttributionMemory } from '@/lib/cart/attribution';
 import { CART_STORAGE_KEY } from '@/lib/cart/store';
 import { AnnouncementBar } from './AnnouncementBar';
+import { AttributionCapture } from './AttributionCapture';
 import { CartLink } from './CartLink';
 import { FloatingContact } from './FloatingContact';
 import { MobileMenu } from './MobileMenu';
@@ -319,6 +321,32 @@ describe('CartLink', () => {
     wrap(<CartLink variant="button" />, 'ru');
     expect(screen.getByRole('link')).toHaveAccessibleName('Корзина, 2 товара');
     expect(screen.getByRole('link')).toHaveAttribute('href', '/ru/cart');
+  });
+});
+
+describe('AttributionCapture', () => {
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+    window.sessionStorage.clear();
+    resetAttributionMemory();
+  });
+
+  it('reklamadan sarlavhasiz buyurtma sahifasiga tushgan mijoz manbasi savat buyurtmasiga ham oʻtadi (FE-08 → FE-10)', () => {
+    window.history.replaceState(null, '', '/uz/order/polo?utm_source=ig&utm_campaign=yoz&fbclid=f1');
+    render(<AttributionCapture />);
+    // Mijoz logotip orqali saytga o'tib, savatdan buyurtma beradi
+    window.history.replaceState(null, '', '/uz/cart');
+    expect(readAttribution()).toEqual({
+      utm: { source: 'ig', campaign: 'yoz' },
+      fbclid: 'f1',
+      landingPath: '/uz/order/polo',
+    });
+  });
+
+  it('UTMsiz kirish — faqat sessiyaning birinchi sahifasi', () => {
+    window.history.replaceState(null, '', '/uz/order/polo?ref=x');
+    render(<AttributionCapture />);
+    expect(readAttribution()).toEqual({ landingPath: '/uz/order/polo?ref=x' });
   });
 });
 

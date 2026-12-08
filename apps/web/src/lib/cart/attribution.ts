@@ -82,7 +82,7 @@ function externalReferrer(referrer: string, origin: string): string | undefined 
 }
 
 /**
- * Sahifa ochilganda chaqiriladi (sarlavhadagi savat havolasi — har bir sahifada). UTM yoki `fbclid` bo'lsa —
+ * Sahifa ochilganda chaqiriladi (`AttributionCapture`, `[locale]` layoutida — har bir sahifada, buyurtma sahifasi ham). UTM yoki `fbclid` bo'lsa —
  * yangi manba sifatida saqlanadi; bo'lmasa — sessiyaning birinchi sahifasi (bir marta).
  */
 export function captureAttribution(href: string = window.location.href, referrer: string = document.referrer) {

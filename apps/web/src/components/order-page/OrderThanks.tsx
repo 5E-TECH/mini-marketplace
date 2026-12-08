@@ -11,7 +11,7 @@ import { formatPrice } from '@/lib/format';
 import { telegramMessageHref } from '@/lib/product';
 import { OrderFooter } from './OrderFooter';
 import { OrderHeader } from './OrderHeader';
-import { PurchaseTracker } from './PurchaseTracker';
+import { PurchaseTracker } from '@/components/meta/PurchaseTracker';
 
 const NO_CONTACTS: OrderPageData['contacts'] = {
   phone: null,

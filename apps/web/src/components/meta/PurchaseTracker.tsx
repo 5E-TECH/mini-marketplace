@@ -8,15 +8,20 @@ import { trackPurchase } from '@/lib/meta/checkout';
 const PIXEL_WAIT_TRIES = 10;
 const PIXEL_WAIT_MS = 500;
 
+interface PurchaseTrackerProps {
+  purchase: ThankYou['purchase'];
+  orderNumber: number;
+}
+
 /**
- * Rahmat sahifasi ochilganda Meta `Purchase` (Pixel) — faqat birinchi ochilishda (`alreadySent === false`); sahifa
- * yangilansa API `true` beradi va hodisa qayta ketmaydi (FE-08 TC6). Orqaga/Oldinga takrorini `trackPurchase` ning
- * belgisi to'xtatadi.
+ * Pixel `Purchase` — rahmat sahifasi (savat FE-10 va buyurtma sahifasi FE-08) birinchi ochilganda bir marta (API `alreadySent: false`), buyurtmaning
+ * `eventId` si bilan: server CAPI nusxasi bilan Meta'da bitta hodisa bo'lib birlashadi. Sahifa yangilansa yoki
+ * havola qayta ochilsa — yuborilmaydi (`alreadySent: true` va brauzerdagi belgi).
  *
- * `trackPurchase` hodisani bir marta belgilaydi: Pixel hali yuklanmagan paytda chaqirilsa, hodisa yo'qolardi — shuning
- * uchun `fbq` paydo bo'lishi kutiladi (reklama bloklovchida — 5 soniyadan keyin belgilanadi, sahifaga ta'sir yo'q).
+ * `trackPurchase` hodisani bir marta belgilaydi: Pixel hali yuklanmagan paytda chaqirilsa hodisa yo'qolardi — `fbq`
+ * paydo bo'lishi 5 soniyagacha kutiladi (reklama bloklovchida — keyin belgilanadi, sahifaga ta'siri yo'q).
  */
-export function PurchaseTracker({ purchase, orderNumber }: { purchase: ThankYou['purchase']; orderNumber: number }) {
+export function PurchaseTracker({ purchase, orderNumber }: PurchaseTrackerProps) {
   useEffect(() => {
     if (purchase.alreadySent) return;
     let tries = 0;

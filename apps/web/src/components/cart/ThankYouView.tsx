@@ -6,7 +6,7 @@ import { localePath, type Locale, type Translate } from '@/i18n';
 import type { ThankYou } from '@/lib/api/orders';
 import { telegramUrl } from '@/lib/contacts';
 import { formatPrice } from '@/lib/format';
-import { PurchaseTracker } from './PurchaseTracker';
+import { PurchaseTracker } from '@/components/meta/PurchaseTracker';
 
 interface ThankYouViewProps {
   order: ThankYou;

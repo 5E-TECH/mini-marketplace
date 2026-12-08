@@ -1,11 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect } from 'react';
 import { BagIcon } from '@/components/icons';
 import { localePath } from '@/i18n/config';
 import { useLocale, useT } from '@/i18n/provider';
-import { captureAttribution } from '@/lib/cart/attribution';
 import { formatCartCount, useCartCount } from '@/lib/cart/store';
 import { cn } from '@/lib/cn';
 import type { MessageKey } from '@/i18n/translator';
@@ -36,9 +34,6 @@ export function CartLink({ variant }: { variant: 'icon' | 'button' }) {
   const label = count ? t(cartLabelKey(locale, count), { count }) : t('common.cart');
   const badge = count ? formatCartCount(count) : null;
   const href = localePath(locale, '/cart');
-
-  // Reklama manbasi (utm, fbclid) buyurtmaga (FE-10): savat havolasi har bir sahifada — sahifa ochilganda bir marta
-  useEffect(() => captureAttribution(), []);
 
   if (variant === 'icon') {
     return (

@@ -417,7 +417,9 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   ko'rsatilib, qayta yuboriladi. 409 `CART_PROBLEMS` — mahsulot belgilanadi; `DUPLICATE_ORDER` — «Yana buyurtma berasizmi?»
   (`confirmDuplicate`); 429 — necha soniyadan keyin. UTM, `fbclid`, kirish sahifasi va tashqi referrer
   (`lib/cart/attribution.ts`: oxirgi reklama 7 kun `localStorage` da, sessiyaning kirish sahifasi `sessionStorage` da;
-  `CartLink` har sahifada yozadi — META-05 to'liq atributsiyani qiladi). Muvaffaqiyatda buyurtmaga kirganlari savatdan
+  `AttributionCapture` `[locale]` layoutida har sahifada yozadi, sarlavhasiz buyurtma sahifasi `/order/<slug>` ham — reklamadan
+  o'sha sahifaga tushib, keyin savatdan buyurtma bergan mijozning manbasi yo'qolmaydi; FE-08 formasi o'z manbasini alohida
+  oladi (`lib/order-page/attribution.ts`), ikkalasini META-05 bitta qoidaga keltiradi). Muvaffaqiyatda buyurtmaga kirganlari savatdan
   olinadi va rahmat sahifasiga `router.replace`.
 - **Rahmat sahifasi:** `GET /orders/thank-you/:token` (UUID, raqam bilan begona buyurtma ochilmaydi) — raqam, soni · jami ·
   usul (`?delivery=`), keyingi 3 qadam, «Xaridni davom ettirish» va Telegram. `noindex`. Buyurtma metadata va sahifa
