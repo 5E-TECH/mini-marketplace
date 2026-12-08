@@ -1,6 +1,7 @@
 import './settings.css';
 import { Alert, App, Button, ConfigProvider, Form, Result, Skeleton } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Link } from 'react-router';
 import { ApiError, errorMessage, isAbortError } from '@/api/client';
 import {
   fetchMetaCapi,
@@ -17,6 +18,7 @@ import {
   type TelegramPatch,
   type TelegramSettings,
 } from '@/api/settings';
+import { SECTIONS } from '@/app/sections';
 import { PageHeader } from '@/components/PageHeader';
 import { TOUCH_QUERY, useIsMobile, useMediaQuery } from '@/hooks/useMediaQuery';
 import { apiFieldName, useScrollToField } from '@/hooks/useScrollToField';
@@ -87,9 +89,15 @@ export default function SettingsPage() {
           title="Sozlamalar yuklanmadi"
           subTitle={errorMessage(loadError)}
           extra={
-            <Button type="primary" onClick={() => setAttempt((value) => value + 1)}>
-              Qayta yuklash
-            </Button>
+            <>
+              <Button type="primary" onClick={() => setAttempt((value) => value + 1)}>
+                Qayta yuklash
+              </Button>
+              {/* Jurnal sozlamalarga bog'liq emas — u ochilaversin */}
+              <Link to={SECTIONS.auditLog.path} className="adm-st-result-link">
+                Harakatlar jurnali
+              </Link>
+            </>
           }
         />
       </>
@@ -147,6 +155,8 @@ function SettingsForm({ initial }: { initial: Loaded }) {
   const [savedMeta, setSavedMeta] = useState<MetaSettings>(initial.settings.meta);
   const [savedTelegram, setSavedTelegram] = useState<TelegramSettings>(initial.telegram);
   const [hasAddress, setHasAddress] = useState(Boolean(initial.settings.shop.address));
+  // Telefon saqlangan bo'lsa — o'chirib bo'lmaydi (API); yangi bazada bo'sh — boshqa bo'limlarni saqlashga xalaqit bermasin
+  const [hasPhone, setHasPhone] = useState(Boolean(initial.settings.shop.phone));
   const [replacingCapi, setReplacingCapi] = useState(false);
   const [replacingBot, setReplacingBot] = useState(false);
   const [termsLang, setTermsLang] = useState<TermsLang>('uz');
@@ -190,6 +200,17 @@ function SettingsForm({ initial }: { initial: Loaded }) {
       // holat keyingi ochilishda yangilanadi
     }
   }, []);
+
+  /**
+   * Saqlangan token maydoni yopiladimi. Saqlash davomida boshqa token yozilgan bo'lsa — maydon ochiq qoladi
+   * (yangi qiymat yo'qolmasin); saqlangan tokenning o'zi qolgan bo'lsa — tozalanadi (qayta yuborilmasin).
+   */
+  const closeSecret = (name: [FormSection, string], sent: string | undefined) => {
+    const current = String(form.getFieldValue(name) ?? '').trim();
+    if (current && current !== (sent ?? '').trim()) return false;
+    if (current) form.setFieldValue(name, '');
+    return true;
+  };
 
   const save = async () => {
     if (saving) return;
@@ -235,14 +256,18 @@ function SettingsForm({ initial }: { initial: Loaded }) {
       if (sameJson(form.getFieldValue(section), submitted[section])) form.setFieldValue(section, fresh);
       if (section === 'meta') {
         setSavedMeta(result.value as MetaSettings);
-        setReplacingCapi(false);
+        if (closeSecret(['meta', 'capiToken'], submitted.meta.capiToken)) setReplacingCapi(false);
         metaSaved = true;
       }
       if (section === 'telegram') {
         setSavedTelegram(result.value as TelegramSettings);
-        setReplacingBot(false);
+        if (closeSecret(['telegram', 'botToken'], submitted.telegram.botToken)) setReplacingBot(false);
       }
-      if (section === 'shop') setHasAddress(Boolean((result.value as AllSettings['shop']).address));
+      if (section === 'shop') {
+        const shop = result.value as AllSettings['shop'];
+        setHasAddress(Boolean(shop.address));
+        setHasPhone(Boolean(shop.phone));
+      }
     });
 
     baselineRef.current = nextBaseline;
@@ -299,13 +324,20 @@ function SettingsForm({ initial }: { initial: Loaded }) {
         requiredMark={false}
         initialValues={initialValues}
         onFinish={() => void save()}
-        className={`adm-st-form${mobile ? ' adm-st-form--mobile' : ''}`}
+        onFinishFailed={({ errorFields }) => {
+          const first = errorFields[0]?.name;
+          if (!first) return;
+          if (first[0] === 'deliveryTerms' && (first[1] === 'uz' || first[1] === 'ru')) setTermsLang(first[1]);
+          // Telefonda xato maydon ko'rinmay qolishi mumkin (pastki paneldan saqlanganda)
+          window.setTimeout(() => scrollToField(first), 0);
+        }}
+        className={`adm-st-form${mobile ? ' adm-st-form--mobile' : ''}${touch ? ' adm-st-form--touch' : ''}`}
         style={{ '--adm-st-control-h': `${controlHeight}px` } as CSSProperties}
         aria-label={TITLE}
       >
         <div className="adm-st-layout">
           <div className="adm-st-col adm-st-col--main">
-            <ShopCard hasAddress={hasAddress} />
+            <ShopCard hasAddress={hasAddress} hasPhone={hasPhone} />
             <DeliveryTermsCard lang={termsLang} onLangChange={setTermsLang} />
             <AdminsCard />
             <DeliveryCard />

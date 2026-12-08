@@ -1,10 +1,10 @@
 import { Alert, App, Button, Dropdown, Skeleton, type MenuProps } from 'antd';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { Link } from 'react-router';
 import { AdminErrorCode, deleteAdmin, fetchAdmins, updateAdmin, type AdminAccount } from '@/api/admins';
 import { ApiError, errorMessage, isAbortError } from '@/api/client';
 import { SECTIONS } from '@/app/sections';
-import { useAdmin } from '@/auth/session';
+import { useAdmin, useSession } from '@/auth/session';
 import { ROLE_LABEL } from '@/auth/roles';
 import { AddAdminDialog, EditAdminDialog, PasswordDialog, ROLE_SCOPE } from './AdminDialogs';
 import { logTime } from './format';
@@ -24,6 +24,8 @@ export function isLastAdmin(admin: AdminAccount, admins: AdminAccount[]): boolea
 /** Sozlamalar › Adminlar (TC4): ro'yxat, qo'shish, tahrirlash, yangi parol, bloklash, o'chirish */
 export function AdminsCard() {
   const me = useAdmin();
+  const { revalidate } = useSession();
+  const logLinkId = useId();
   const { modal, message } = App.useApp();
   const [admins, setAdmins] = useState<AdminAccount[] | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -197,10 +199,19 @@ export function AdminsCard() {
           ))}
         </ul>
       ) : null}
-      <Link to={SECTIONS.auditLog.path} className="adm-st-loglink">
+      <Link
+        to={SECTIONS.auditLog.path}
+        className="adm-st-loglink"
+        aria-labelledby={`${logLinkId}-t`}
+        aria-describedby={`${logLinkId}-h`}
+      >
         <HistoryIcon />
-        <span className="adm-st-loglink__title">Harakatlar jurnali</span>
-        <span className="adm-st-loglink__hint">kim nimani oʻzgartirdi</span>
+        <span className="adm-st-loglink__title" id={`${logLinkId}-t`}>
+          Harakatlar jurnali
+        </span>
+        <span className="adm-st-loglink__hint" id={`${logLinkId}-h`}>
+          kim nimani oʻzgartirdi
+        </span>
       </Link>
 
       {dialog?.kind === 'add' ? (
@@ -214,10 +225,17 @@ export function AdminsCard() {
           admin={dialog.admin}
           roleLocked={roleLocked(dialog.admin, admins ?? [])}
           onClose={() => setDialog(null)}
-          onSaved={replace}
+          onSaved={(saved) => {
+            replace(saved);
+            // O'z ismi o'zgardi — menyudagi ism va belgi darhol yangilansin
+            if (saved.id === me.id) void revalidate({ force: true });
+          }}
+          onStale={() => void load()}
         />
       ) : null}
-      {dialog?.kind === 'password' ? <PasswordDialog admin={dialog.admin} onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === 'password' ? (
+        <PasswordDialog admin={dialog.admin} onClose={() => setDialog(null)} onStale={() => void load()} />
+      ) : null}
     </SettingsCard>
   );
 }

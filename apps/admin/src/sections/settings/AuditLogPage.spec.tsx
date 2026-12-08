@@ -88,7 +88,9 @@ describe('Harakatlar jurnali (ADM-13, TC7)', () => {
     const product = rowFor('Paxta futbolka');
     expect(product).toHaveTextContent('Menejer Olimova');
     expect(product).toHaveTextContent('Mahsulotni oʻzgartirdi');
-    expect(product).toHaveTextContent('Narx: 239 000 → 189 000');
+    // O'zbekcha nomlar (API summary emas): «Holat: Qoralama → Nashr etilgan»
+    expect(product).toHaveTextContent('Narx: 239 000 → 189 000; Holat: Qoralama → Nashr etilgan');
+    expect(rowFor('Kuzgi aksiya')).toHaveTextContent('21 ta mahsulot');
     expect(rowFor('Kuzgi aksiya')).toHaveTextContent('Tizim');
     expect(lastQuery(fake).get('pageSize')).toBe('50');
     const crumbs = screen.getByRole('navigation', { name: 'Joylashuv' });
@@ -117,7 +119,7 @@ describe('Harakatlar jurnali (ADM-13, TC7)', () => {
     expect(fake.calls).toContain('GET /admin/audit-logs/2');
 
     // Maxfiy qiymat — «yashirilgan»
-    await user.click(rowFor('Conversions API tokeni almashtirildi'));
+    await user.click(rowFor('Conversions API tokeni: almashtirildi'));
     expect(rowFor('Paxta futbolka')).toHaveAttribute('aria-expanded', 'false');
     const secret = document.getElementById(rowFor('Conversions API tokeni').getAttribute('aria-controls')!)!;
     expect(within(secret).getByText('Conversions API tokeni').closest('div')).toHaveTextContent(
@@ -125,8 +127,8 @@ describe('Harakatlar jurnali (ADM-13, TC7)', () => {
     );
 
     // Qayta bosish — yopiladi
-    await user.click(rowFor('Conversions API tokeni almashtirildi'));
-    expect(rowFor('Conversions API tokeni almashtirildi')).toHaveAttribute('aria-expanded', 'false');
+    await user.click(rowFor('Conversions API tokeni: almashtirildi'));
+    expect(rowFor('Conversions API tokeni: almashtirildi')).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('filtr: kim — soʻrov va manzilda', async () => {
@@ -234,6 +236,25 @@ describe('Harakatlar jurnali (ADM-13, TC7)', () => {
     expect(await screen.findByText('4 ta yozuv')).toBeInTheDocument();
     expect(screen.queryByText('Jurnal yuklanmadi')).not.toBeInTheDocument();
     expect(listCalls(fake)).toHaveLength(1);
+  });
+
+  it('filtr roʻyxatlari yuklanmasa — xabar, qayta urinish', async () => {
+    const user = userEvent.setup();
+    setup();
+    const base = globalThis.fetch;
+    let fail = true;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+      fail && String(input).endsWith('/admin/audit-logs/meta')
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : base(input, init),
+    );
+    await openLog();
+    expect(await screen.findByText(/Adminlar va boʻlimlar roʻyxati yuklanmadi/)).toBeInTheDocument();
+    fail = false;
+    await user.click(screen.getByRole('button', { name: 'Qayta urinish' }));
+    await waitFor(() => expect(screen.queryByText(/roʻyxati yuklanmadi/)).not.toBeInTheDocument());
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kim' }));
+    expect(await screen.findByTitle('Menejer Olimova (menejer)')).toBeInTheDocument();
   });
 
   it('S: 390 px — kartochkalar, sana uchun oddiy maydonlar', async () => {

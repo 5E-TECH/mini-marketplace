@@ -109,7 +109,7 @@ export function defaultAdmins(): AdminAccount[] {
       fullName: 'Administrator',
       role: 'ADMIN',
       isActive: true,
-      telegramChatId: '1001',
+      telegramChatId: '123456789',
       telegramConnected: true,
       lastLoginAt: '2026-12-08T06:00:00.000Z',
       createdAt: '2026-10-01T06:00:00.000Z',

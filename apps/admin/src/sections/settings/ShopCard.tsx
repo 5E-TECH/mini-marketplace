@@ -8,7 +8,7 @@ const optionalHttps = (_rule: unknown, value: string | undefined) =>
     : Promise.reject(new Error(MESSAGES.httpsUrl));
 
 /** Do'kon ma'lumotlari — sayt sarlavhasi, footer va «Aloqa» sahifasi shu yerdan (TC1) */
-export function ShopCard({ hasAddress }: { hasAddress: boolean }) {
+export function ShopCard({ hasAddress, hasPhone }: { hasAddress: boolean; hasPhone: boolean }) {
   return (
     <SettingsCard title="Doʻkon maʼlumotlari" description="Saytning footer va «Aloqa» sahifasida chiqadi.">
       <div className="adm-st-grid">
@@ -26,7 +26,7 @@ export function ShopCard({ hasAddress }: { hasAddress: boolean }) {
           name={['shop', 'phone']}
           label="Telefon"
           rules={[
-            { required: true, whitespace: true, message: 'Telefon raqamini kiriting' },
+            { required: hasPhone, whitespace: true, message: 'Telefon raqamini kiriting' },
             {
               validator: (_rule, value: string | undefined) =>
                 !(value ?? '').trim() || validPhone((value ?? '').trim())

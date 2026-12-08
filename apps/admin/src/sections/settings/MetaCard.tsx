@@ -11,7 +11,7 @@ import {
   type MetaSettings,
 } from '@/api/settings';
 import { formatCount, timeAgo } from './format';
-import { CopyIcon, SecretField, SettingsCard, StatusBadge, savedHint } from './parts';
+import { CopyIcon, savedHint, SecretField, SettingsCard, StatusBadge, trimValue } from './parts';
 import { MESSAGES, PATTERNS } from './settings-form';
 
 /** «Test hodisa» natijasini kutish: navbat ishchisi hodisani odatda 1–3 s da yuboradi */
@@ -114,9 +114,11 @@ export function MetaCard({
     abortRef.current = controller;
     setTesting(true);
     setResult(null);
+    let accepted = false;
     try {
       const before = await fetchMetaCapi(controller.signal);
       const sent = await sendMetaTestEvent(newEventId());
+      accepted = sent.accepted;
       if (!sent.accepted) {
         setResult({
           type: 'error',
@@ -165,7 +167,16 @@ export function MetaCard({
       );
     } catch (error) {
       if (isAbortError(error)) return;
-      setResult({ type: 'error', title: 'Test hodisa yuborilmadi', text: errorMessage(error) });
+      setResult(
+        accepted
+          ? {
+              // Hodisa navbatda — faqat natijasini kuzatib bo'lmadi; qayta yuborish shart emas
+              type: 'info',
+              title: 'Hodisa yuborildi, natijasini tekshirib boʻlmadi',
+              text: `Events Manager › Test events oynasini tekshiring. (${errorMessage(error)})`,
+            }
+          : { type: 'error', title: 'Test hodisa yuborilmadi', text: errorMessage(error) },
+      );
     } finally {
       if (abortRef.current === controller) {
         abortRef.current = null;
@@ -207,6 +218,7 @@ export function MetaCard({
         name={['meta', 'pixelId']}
         label="Pixel ID"
         rules={[{ pattern: PATTERNS.pixelId, message: MESSAGES.pixelId }]}
+        normalize={trimValue}
         extra={savedHint(pixelId, saved.pixelId ?? '')}
       >
         <Input inputMode="numeric" placeholder="123456789012345" autoComplete="off" spellCheck={false} />
@@ -233,6 +245,7 @@ export function MetaCard({
         name={['meta', 'testEventCode']}
         label="Test Events kodi"
         rules={[{ pattern: PATTERNS.testEventCode, message: MESSAGES.testEventCode }]}
+        normalize={trimValue}
         extra={
           savedHint(testEventCode, saved.testEventCode ?? '') ??
           'Kiritilsa server hodisalari Events Manager › Test events oynasiga tushadi. Tekshirib boʻlgach oʻchiring.'
@@ -244,6 +257,7 @@ export function MetaCard({
         name={['meta', 'domainVerification']}
         label="Domen tasdiqlash kodi"
         rules={[{ pattern: PATTERNS.domainVerification, message: MESSAGES.domainVerification }]}
+        normalize={trimValue}
         extra="Business Manager › Brand safety › Domains: meta-teg kodi (facebook-domain-verification)"
       >
         <Input autoComplete="off" spellCheck={false} autoCapitalize="off" />
@@ -301,7 +315,7 @@ export function MetaCard({
         />
       ) : null}
 
-      <Button block loading={testing} onClick={() => void runTest()}>
+      <Button block color="primary" variant="outlined" loading={testing} onClick={() => void runTest()}>
         Test hodisa yuborish
       </Button>
       <div aria-live="polite" className="adm-st-result">

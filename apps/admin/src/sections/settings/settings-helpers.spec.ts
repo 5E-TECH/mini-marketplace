@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeAudit } from '@/test/fake-settings';
 import { defaultSettings, defaultTelegram } from '@/test/fake-settings';
-import { deviceLabel, entityText, fieldLabel, formatValue, splitChanges } from './audit-format';
+import { deviceLabel, entityText, fieldLabel, formatValue, rowSummary, splitChanges } from './audit-format';
 import { apiFilter, apiQuery, logSearchParams, parseLogFilter } from './audit-query';
 import { docToPlainText, isPlainDoc, plainTextToDoc, sameJson } from './editor-doc';
 import { fullTime, logTime, shiftDay, tashkentDay } from './format';
@@ -138,6 +138,32 @@ describe('audit-format', () => {
     expect(deviceLabel(null)).toBeNull();
     expect(entityText(makeAudit(1, { entity: { id: '12', label: 'Paxta futbolka' } }))).toBe('Paxta futbolka · #12');
     expect(entityText(makeAudit(1, { entity: { id: '1045', label: '#1045 · Sardor A.' } }))).toBe('#1045 · Sardor A.');
+  });
+
+  it('qator tafsiloti — oʻzbekcha nomlar, maxfiy qiymat, qisqartirish', () => {
+    const row = (changes: Record<string, unknown> | null, summary = 'api summary') =>
+      rowSummary(makeAudit(1, { changes, summary }));
+    expect(row({ role: { old: 'MANAGER', new: 'ADMIN' } })).toBe('Rol: Menejer → Administrator');
+    expect(row({ capiToken: { old: '[yashirilgan]', new: '[yashirilgan]' } })).toBe(
+      'Conversions API tokeni: almashtirildi',
+    );
+    expect(row({ botToken: { old: null, new: '[yashirilgan]' } })).toBe('Bot tokeni: kiritildi');
+    expect(row({ capiToken: { old: '[yashirilgan]', new: null } })).toBe('Conversions API tokeni: oʻchirildi');
+    const long = 'a'.repeat(80);
+    expect(row({ 'address.uz': { old: long, new: 'Qisqa' } })).toBe(`Manzil › UZ: ${'a'.repeat(59)}… → Qisqa`);
+    expect(
+      row({
+        phone: { old: '+998712000001', new: '+998712000000' },
+        role: { old: 'MANAGER', new: 'ADMIN' },
+        isActive: { old: true, new: false },
+        price: { old: 1, new: 2 },
+        fullName: { old: 'A', new: 'B' },
+      }),
+    ).toMatch(/; yana 2 ta$/);
+    expect(row({ reason: 'Sabab' })).toBe('api summary');
+    expect(row({ reason: 'Sabab' }, '')).toBe('Sabab: Sabab');
+    expect(row(null, '')).toBe('—');
+    expect(entityText(makeAudit(1, { entity: { id: 'meta', label: 'Meta' } }))).toBe('Meta');
   });
 });
 

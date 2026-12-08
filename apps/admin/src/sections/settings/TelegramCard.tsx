@@ -11,7 +11,7 @@ import {
 import { ErrorCode } from '@/api/types';
 import { apiFieldName } from '@/hooks/useScrollToField';
 import { fullTime } from './format';
-import { SecretField, SettingsCard, StatusBadge, savedHint } from './parts';
+import { savedHint, SecretField, SettingsCard, StatusBadge, trimValue } from './parts';
 import { MESSAGES, PATTERNS } from './settings-form';
 
 type TestResult = { type: 'success' | 'warning' | 'error'; title: string; text?: string };
@@ -81,6 +81,8 @@ export function TelegramCard({ saved, replacingToken, onReplacingToken, onTested
       });
       if (!unsaved) onTested();
     } catch (error) {
+      // Saqlangan sozlama rad etilsa server holatni «xato» qilib yozadi — kartadagi holat ham yangilansin
+      if (!unsaved && error instanceof ApiError && error.code !== ErrorCode.TooManyRequests) onTested();
       if (error instanceof ApiError && error.fields.length) {
         const fields = error.fields;
         // Saqlangan token rad etildi — almashtirish maydonini ochamiz (xato shu maydon ostida ko'rinadi)
@@ -135,6 +137,7 @@ export function TelegramCard({ saved, replacingToken, onReplacingToken, onTested
         name={['telegram', 'chatId']}
         label="Guruh (chat ID)"
         rules={[{ pattern: PATTERNS.chatId, message: MESSAGES.chatId }]}
+        normalize={trimValue}
         extra={
           savedHint(chatId, saved.chatId ?? '') ??
           (saved.chatTitle ? `Guruh: ${saved.chatTitle}` : 'Odatda -100 bilan boshlanadi')
@@ -168,7 +171,7 @@ export function TelegramCard({ saved, replacingToken, onReplacingToken, onTested
         <p className="adm-st-help">Oxirgi xabar yetib bordi: {fullTime(saved.status.lastSuccessAt)}</p>
       ) : null}
 
-      <Button block loading={testing} onClick={() => void runTest()}>
+      <Button block color="primary" variant="outlined" loading={testing} onClick={() => void runTest()}>
         Test xabar yuborish
       </Button>
       <div aria-live="polite" className="adm-st-result">

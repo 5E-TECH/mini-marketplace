@@ -188,6 +188,27 @@ export function splitChanges(changes: AuditItem['changes']): { changes: ChangeRo
   return result;
 }
 
+const SECRET = 'yashirilgan';
+const short = (text: string) => (text.length > 60 ? `${text.slice(0, 59)}…` : text);
+
+/**
+ * Qator «Tafsilot» matni — kengaytirilgan qism bilan bir xil o'zbekcha nomlar («Telefon: … → …», «Rol: Menejer →
+ * Administrator»). API'ning `summary` si sozlama kalitlarini va enum qiymatlarni tarjima qilmaydi; o'zgarish
+ * bo'lmasa (kirish urinishi, tizim harakati) — o'sha `summary`.
+ */
+export function rowSummary(item: AuditItem): string {
+  const { changes, info } = splitChanges(item.changes);
+  if (!changes.length) return item.summary || info.map((row) => `${row.label}: ${short(row.value)}`).join('; ') || '—';
+  const parts = changes.slice(0, 3).map((row) => {
+    if (row.old === SECRET || row.new === SECRET) {
+      return `${row.label}: ${row.new === '—' ? 'oʻchirildi' : row.old === '—' ? 'kiritildi' : 'almashtirildi'}`;
+    }
+    return `${row.label}: ${short(row.old)} → ${short(row.new)}`;
+  });
+  if (changes.length > 3) parts.push(`yana ${changes.length - 3} ta`);
+  return parts.join('; ');
+}
+
 /** Brauzer satridan qisqa nom: «Chrome, macOS», «Safari, iPhone» */
 export function deviceLabel(userAgent: string | null | undefined): string | null {
   if (!userAgent) return null;

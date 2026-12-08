@@ -1,6 +1,13 @@
 import { App, Form, Input, Modal, Radio, type FormInstance } from 'antd';
 import { useId, useState } from 'react';
-import { createAdmin, setAdminPassword, updateAdmin, type AdminAccount, type AdminPatch } from '@/api/admins';
+import {
+  AdminErrorCode,
+  createAdmin,
+  setAdminPassword,
+  updateAdmin,
+  type AdminAccount,
+  type AdminPatch,
+} from '@/api/admins';
 import { ApiError, errorMessage } from '@/api/client';
 import type { AdminRole } from '@/api/types';
 import { passwordRules, passwordTooLong, PASSWORD_MAX_LENGTH } from '@/auth/password-rules';
@@ -48,6 +55,10 @@ function useServerErrors(form: FormInstance) {
     return true;
   };
 }
+
+/** Ro'yxat eskirgan: admin boshqa oynada o'chirilgan (404) yoki oxirgi Administrator holati o'zgargan */
+const isStale = (error: unknown) =>
+  error instanceof ApiError && (error.status === 404 || error.code === AdminErrorCode.LastAdmin);
 
 interface NewAdminValues {
   fullName: string;
@@ -175,10 +186,12 @@ interface EditAdminDialogProps {
   roleLocked: string | null;
   onClose(): void;
   onSaved(admin: AdminAccount): void;
+  /** Ro'yxatni qayta yuklash kerak (404 / LAST_ADMIN) */
+  onStale(): void;
 }
 
 /** Ism, rol va Telegram chat ID ni tahrirlash */
-export function EditAdminDialog({ admin, roleLocked, onClose, onSaved }: EditAdminDialogProps) {
+export function EditAdminDialog({ admin, roleLocked, onClose, onSaved, onStale }: EditAdminDialogProps) {
   const [form] = Form.useForm<EditAdminValues>();
   const { message } = App.useApp();
   const [saving, setSaving] = useState(false);
@@ -206,6 +219,13 @@ export function EditAdminDialog({ admin, roleLocked, onClose, onSaved }: EditAdm
       onSaved(saved);
       onClose();
     } catch (caught) {
+      if (isStale(caught)) onStale();
+      if (caught instanceof ApiError && caught.status === 404) {
+        void message.error(caught.message);
+        allowLeave();
+        onClose();
+        return;
+      }
       if (!applyServerErrors(caught)) setError(errorMessage(caught));
     } finally {
       setSaving(false);
@@ -263,7 +283,7 @@ export function EditAdminDialog({ admin, roleLocked, onClose, onSaved }: EditAdm
 }
 
 /** Yangi parol berish (Telegram ulanmagan admin parolini unutganda). Uning ochiq sessiyalari yopiladi */
-export function PasswordDialog({ admin, onClose }: { admin: AdminAccount; onClose(): void }) {
+export function PasswordDialog({ admin, onClose, onStale }: { admin: AdminAccount; onClose(): void; onStale(): void }) {
   const [form] = Form.useForm<{ password: string }>();
   const { message } = App.useApp();
   const [saving, setSaving] = useState(false);
@@ -286,6 +306,13 @@ export function PasswordDialog({ admin, onClose }: { admin: AdminAccount; onClos
       );
       onClose();
     } catch (caught) {
+      if (isStale(caught)) onStale();
+      if (caught instanceof ApiError && caught.status === 404) {
+        void message.error(caught.message);
+        allowLeave();
+        onClose();
+        return;
+      }
       if (!applyServerErrors(caught)) setError(errorMessage(caught));
     } finally {
       setSaving(false);

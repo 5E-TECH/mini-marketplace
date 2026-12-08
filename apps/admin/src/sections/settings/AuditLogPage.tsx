@@ -18,7 +18,7 @@ import { ApiError, errorMessage, isAbortError } from '@/api/client';
 import { SECTIONS } from '@/app/sections';
 import { PageHeader } from '@/components/PageHeader';
 import { useIsMobile } from '@/hooks/useMediaQuery';
-import { actorAvatar, deviceLabel, entityText, splitChanges } from './audit-format';
+import { actorAvatar, deviceLabel, entityText, rowSummary, splitChanges } from './audit-format';
 import { apiFilter, apiQuery, logSearchParams, PAGE_SIZE, parseLogFilter, type LogFilter } from './audit-query';
 import { formatCount, fullTime, logTime, shiftDay, tashkentDay } from './format';
 import { ChevronIcon, DownloadIcon, LockIcon } from './parts';
@@ -69,11 +69,18 @@ export default function AuditLogPage() {
   const [today] = useState(() => tashkentDay(new Date()));
   const listRef = useRef<HTMLElement>(null);
 
+  // Filtr ro'yxatlari (adminlar, bo'limlar): yuklanmasa — xabar va qayta urinish
+  const [metaAttempt, setMetaAttempt] = useState(0);
+  const [metaFailedAt, setMetaFailedAt] = useState<number | null>(null);
+  const metaFailed = meta === null && metaFailedAt === metaAttempt;
+
   useEffect(() => {
     const controller = new AbortController();
-    fetchAuditMeta(controller.signal).then(setMeta, () => undefined);
+    fetchAuditMeta(controller.signal).then(setMeta, (caught: unknown) => {
+      if (!isAbortError(caught)) setMetaFailedAt(metaAttempt);
+    });
     return () => controller.abort();
-  }, []);
+  }, [metaAttempt]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -261,11 +268,23 @@ export default function AuditLogPage() {
         <div className="adm-lg-count" aria-live="polite">
           <span>{countText}</span>
           {filtered ? (
-            <Button type="link" size="small" onClick={() => setSearchParams(new URLSearchParams(), { replace: true })}>
+            <Button
+              type="link"
+              size={mobile ? 'middle' : 'small'}
+              onClick={() => setSearchParams(new URLSearchParams(), { replace: true })}
+            >
               Filtrni tozalash
             </Button>
           ) : null}
         </div>
+        {metaFailed ? (
+          <p className="adm-lg-meta-error" role="status">
+            <span>Adminlar va boʻlimlar roʻyxati yuklanmadi — filtrda hozircha faqat umumiy bandlar.</span>
+            <Button type="link" size={mobile ? 'middle' : 'small'} onClick={() => setMetaAttempt((value) => value + 1)}>
+              Qayta urinish
+            </Button>
+          </p>
+        ) : null}
       </section>
 
       <section ref={listRef} className="adm-lg-list" aria-label="Jurnal yozuvlari" aria-busy={loading}>
@@ -277,7 +296,14 @@ export default function AuditLogPage() {
             title="Jurnal yuklanmadi"
             description={errorMessage(error)}
             action={
-              <Button size="small" onClick={() => setAttempt((value) => value + 1)}>
+              <Button
+                size="small"
+                onClick={() => {
+                  setAttempt((value) => value + 1);
+                  // Filtr ro'yxatlari ham yuklanmagan bo'lsa — birga
+                  if (!meta) setMetaAttempt((value) => value + 1);
+                }}
+              >
                 Qayta yuklash
               </Button>
             }
@@ -381,7 +407,7 @@ function LogRow({ item, open, detail, onToggle }: LogRowProps) {
           <span className="adm-lg-section">{item.sectionLabel}</span>
           <span className="adm-lg-entity">{entityText(item)}</span>
         </span>
-        <span className="adm-lg-detail">{item.summary || '—'}</span>
+        <span className="adm-lg-detail">{rowSummary(item)}</span>
         <span className="adm-lg-chevron">
           <ChevronIcon />
         </span>

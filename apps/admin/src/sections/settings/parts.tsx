@@ -100,6 +100,9 @@ export function StatusBadge({ tone, children }: { tone: BadgeTone; children: Rea
 // --- maydonlar --------------------------------------------------------------------------------------------
 
 /** Til belgisi maydon ichida (UZ / RU) */
+/** Bo'sh joysiz qiymatlar (ID, kod, token): nusxalanganda qo'shilib qolgan bo'sh joy xato bermasin */
+export const trimValue = (value: unknown) => (typeof value === 'string' ? value.trim() : value);
+
 export const LangTag = ({ lang }: { lang: 'uz' | 'ru' }) => (
   <span className="adm-st-lang" aria-hidden="true">
     {lang.toUpperCase()}
@@ -269,7 +272,14 @@ export function SecretField({
         </p>
       ) : null}
       <div className="adm-st-secret__row adm-st-secret__row--edit">
-        <Form.Item name={name} label={label} rules={rules} extra={extra} className="adm-st-secret__input">
+        <Form.Item
+          name={name}
+          label={label}
+          rules={rules}
+          extra={extra}
+          normalize={trimValue}
+          className="adm-st-secret__input"
+        >
           <Input.Password
             placeholder={placeholder}
             autoComplete="new-password"

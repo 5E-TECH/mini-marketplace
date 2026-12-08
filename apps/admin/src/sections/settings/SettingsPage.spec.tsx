@@ -1,9 +1,14 @@
-import { configure, screen, waitFor, within } from '@testing-library/react';
+import { act, configure, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApiStateForTests } from '@/api/client';
-import { ADMIN, installFakeApi, MANAGER } from '@/test/fake-api';
-import { installFakeSettings, SAVED_BOT_TOKEN_HINT, SAVED_CAPI_TOKEN_HINT } from '@/test/fake-settings';
+import { ADMIN, holdNextRequest, installFakeApi, MANAGER } from '@/test/fake-api';
+import {
+  defaultSettings,
+  installFakeSettings,
+  SAVED_BOT_TOKEN_HINT,
+  SAVED_CAPI_TOKEN_HINT,
+} from '@/test/fake-settings';
 import { renderApp } from '@/test/render-app';
 import { resetViewport, setViewportWidth } from '@/test/viewport';
 import { META_TEST_POLL } from './MetaCard';
@@ -13,12 +18,20 @@ vi.setConfig({ testTimeout: 30_000 });
 configure({ asyncUtilTimeout: 5_000 });
 
 const SAVE = 'Oʻzgarishlarni saqlash';
+/** Ikkinchi saqlash: jsdom'da yuklanish belgisining chiqish animatsiyasi tugamaydi — nomi «loading …» bilan qoladi */
+const SAVE_AGAIN = /Oʻzgarishlarni saqlash$/;
 
-function setup(me = ADMIN) {
+function setup(me = ADMIN, settings = defaultSettings()) {
   const api = installFakeApi({ me });
-  const fake = installFakeSettings(api);
+  const fake = installFakeSettings(api, { settings });
   return { api, fake };
 }
+
+const apiError = (status: number, body: object) =>
+  new Response(JSON.stringify({ statusCode: status, ...body }), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
 
 async function openSettings() {
   const utils = renderApp('/settings');
@@ -447,7 +460,151 @@ describe('Sozlamalar (ADM-13)', () => {
   it('jurnalga havola bor', async () => {
     setup();
     await openSettings();
-    const link = within(card('Adminlar')).getByRole('link', { name: /Harakatlar jurnali/ });
+    const link = within(card('Adminlar')).getByRole('link', { name: 'Harakatlar jurnali' });
+    expect(link).toHaveAccessibleDescription('kim nimani oʻzgartirdi');
     expect(link).toHaveAttribute('href', '/settings/log');
+  });
+  describe('chekka holatlar', () => {
+    it('telefon hali kiritilmagan (yangi baza) — boshqa boʻlimlar saqlanadi', async () => {
+      const user = userEvent.setup();
+      const settings = defaultSettings();
+      settings.shop.phone = null;
+      const { fake } = setup(ADMIN, settings);
+      await openSettings();
+
+      expect(field('Telefon')).toHaveValue('');
+      await replaceText(user, money('Toshkent shahri, soʻm'), '30000');
+      await user.click(screen.getByRole('button', { name: SAVE }));
+      await screen.findByText('Saqlandi. Saytda 1 daqiqa ichida yangilanadi');
+      expect(patches(fake)).toEqual(['PATCH /admin/settings/delivery {"tashkentCity":30000}']);
+    });
+
+    it('nusxalangan qiymatdagi chetki boʻsh joy xato bermaydi', async () => {
+      const user = userEvent.setup();
+      const { fake } = setup();
+      await openSettings();
+
+      await user.clear(field('Pixel ID'));
+      await user.paste(' 987654321098765 ');
+      await user.click(screen.getByRole('button', { name: SAVE }));
+      await screen.findByText('Saqlandi. Saytda 1 daqiqa ichida yangilanadi');
+      expect(patches(fake)).toEqual(['PATCH /admin/settings/meta {"pixelId":"987654321098765"}']);
+    });
+
+    it('saqlash davomida boshqa maydon oʻzgarsa — saqlangan token qayta yuborilmaydi', async () => {
+      const user = userEvent.setup();
+      const { fake } = setup();
+      await openSettings();
+      const meta = card('Meta · Instagram va Facebook');
+
+      await user.click(within(meta).getByRole('button', { name: 'Conversions API tokenini almashtirish' }));
+      await user.type(within(meta).getByLabelText('Conversions API tokeni'), 'EAAGnewtokenvalue1234567890');
+      const held = holdNextRequest((url) => url.pathname === '/admin/settings/meta');
+      await user.click(screen.getByRole('button', { name: SAVE }));
+      await waitFor(() => expect(held.isHeld()).toBe(true));
+      await replaceText(user, field('Test Events kodi'), 'TEST777');
+      await act(() => held.release());
+
+      expect(await within(meta).findByText('Saqlangan, oxirgi 4 belgisi 7890')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: SAVE_AGAIN }));
+      await waitFor(() => expect(patches(fake)).toHaveLength(2));
+      expect(patches(fake)[1]).toBe('PATCH /admin/settings/meta {"testEventCode":"TEST777"}');
+    });
+
+    it('saqlash davomida token oʻzgartirilsa — yangisi oʻchib ketmaydi', async () => {
+      const user = userEvent.setup();
+      const { fake } = setup();
+      await openSettings();
+      const meta = card('Meta · Instagram va Facebook');
+
+      await user.click(within(meta).getByRole('button', { name: 'Conversions API tokenini almashtirish' }));
+      const input = within(meta).getByLabelText('Conversions API tokeni');
+      await user.type(input, 'EAAGnewtokenvalue1234567890');
+      const held = holdNextRequest((url) => url.pathname === '/admin/settings/meta');
+      await user.click(screen.getByRole('button', { name: SAVE }));
+      await waitFor(() => expect(held.isHeld()).toBe(true));
+      await user.type(input, 'X');
+      await act(() => held.release());
+
+      await screen.findByText('Saqlandi. Saytda 1 daqiqa ichida yangilanadi');
+      expect(within(meta).getByLabelText('Conversions API tokeni')).toHaveValue('EAAGnewtokenvalue1234567890X');
+      await user.click(screen.getByRole('button', { name: SAVE_AGAIN }));
+      await waitFor(() => expect(patches(fake)).toHaveLength(2));
+      expect(patches(fake)[1]).toBe('PATCH /admin/settings/meta {"capiToken":"EAAGnewtokenvalue1234567890X"}');
+    });
+
+    it('Telegram saqlangan sozlamani rad etsa — karta holati serverdan yangilanadi', async () => {
+      const user = userEvent.setup();
+      const { fake } = setup();
+      fake.telegramTest = 'bad-chat';
+      await openSettings();
+      const telegram = card('Telegram bildirishnomalar');
+
+      await user.click(within(telegram).getByRole('button', { name: 'Test xabar yuborish' }));
+      await within(telegram).findByText('Telegram rad etdi');
+      await waitFor(() => expect(fake.calls.filter((call) => call === 'GET /admin/settings/telegram')).toHaveLength(2));
+    });
+
+    it('Meta: hodisa qabul qilingach holatni oʻqib boʻlmasa — «yuborilmadi» emas', async () => {
+      const user = userEvent.setup();
+      const { fake } = setup();
+      await openSettings();
+      const meta = card('Meta · Instagram va Facebook');
+      const settingsFetch = globalThis.fetch;
+      vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+        fake.tracked.length && String(input).endsWith('/admin/meta/capi')
+          ? Promise.resolve(apiError(502, {}))
+          : settingsFetch(input, init),
+      );
+
+      await user.click(within(meta).getByRole('button', { name: 'Test hodisa yuborish' }));
+      expect(await within(meta).findByText('Hodisa yuborildi, natijasini tekshirib boʻlmadi')).toBeInTheDocument();
+      expect(within(meta).queryByText('Test hodisa yuborilmadi')).not.toBeInTheDocument();
+    });
+
+    it('oʻz ismini oʻzgartirsa — menyudagi ism ham yangilanadi (sessiya qayta oʻqiladi)', async () => {
+      const user = userEvent.setup();
+      const { api, fake } = setup();
+      await openSettings();
+      const admins = card('Adminlar');
+      await within(admins).findByText('Menejer Olimova');
+      const meChecks = () => api.calls.filter((call) => call === 'GET /admin/auth/me').length;
+      const before = meChecks();
+
+      await user.click(within(admins).getByRole('button', { name: 'Amallar: Administrator' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Tahrirlash' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Administrator (admin)' });
+      await replaceText(user, within(dialog).getByRole('textbox', { name: 'Ism' }), 'Dilshod Urozov');
+      await user.click(within(dialog).getByRole('button', { name: 'Saqlash' }));
+
+      expect(await within(admins).findByText('Dilshod Urozov')).toBeInTheDocument();
+      expect(fake.admins[0]!.fullName).toBe('Dilshod Urozov');
+      await waitFor(() => expect(meChecks()).toBeGreaterThan(before));
+    });
+
+    it('admin boshqa oynada oʻchirilgan (404) — oyna yopiladi, roʻyxat yangilanadi', async () => {
+      const user = userEvent.setup();
+      const { fake } = setup();
+      await openSettings();
+      const admins = card('Adminlar');
+      await within(admins).findByText('Menejer Olimova');
+      fake.admins = fake.admins.filter((admin) => admin.id !== 2);
+
+      await user.click(within(admins).getByRole('button', { name: 'Amallar: Menejer Olimova' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Yangi parol berish' }));
+      const dialog = await screen.findByRole('dialog', { name: /Yangi parol: Menejer Olimova/ });
+      await user.type(within(dialog).getByLabelText('Yangi parol'), 'sinov-parol-9');
+      await user.click(within(dialog).getByRole('button', { name: 'Parolni saqlash' }));
+
+      expect(await screen.findByText('Admin topilmadi')).toBeInTheDocument();
+      await waitFor(() => expect(within(admins).queryByText('Menejer Olimova')).not.toBeInTheDocument());
+    });
+
+    it('sozlamalar yuklanmasa ham jurnalga havola bor', async () => {
+      installFakeApi({ me: ADMIN });
+      renderApp('/settings');
+      expect(await screen.findByText('Sozlamalar yuklanmadi', {}, { timeout: 8_000 })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Harakatlar jurnali' })).toHaveAttribute('href', '/settings/log');
+    });
   });
 });

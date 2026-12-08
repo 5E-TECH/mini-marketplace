@@ -110,6 +110,8 @@
 .adm-st-form .ant-form-item-extra,
 .adm-st-dialog .ant-form-item-extra,
 .adm-st-help {
+  /* antd bir qatorli izohga ham controlHeightSM balandlik beradi — ortiqcha bo'sh joy */
+  min-height: 0;
   margin: 4px 0 0;
   font-size: 12px;
   line-height: 17px;
@@ -148,7 +150,8 @@
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  color: var(--adm-subtle);
+  /* yagona farq belgisi (UZ / RU) — o'qiladigan kontrast */
+  color: var(--adm-muted);
 }
 
 .adm-st-money.ant-input-number {
@@ -632,5 +635,35 @@
 
   .adm-st-loglink__hint {
     display: none;
+  }
+}
+
+/* --- sensorli ekran: barmoq uchun 44 px, iOS fokusda kattalashtirmasin (16 px) --- */
+
+.adm-st-form--touch .adm-st-rich.ant-input {
+  font-size: 16px;
+}
+
+.adm-st-form--touch .adm-st-soft-btn.ant-btn {
+  height: var(--adm-st-control-h);
+}
+
+.adm-st-form--touch .adm-st-check .ant-checkbox-wrapper {
+  min-height: 44px;
+}
+
+.adm-st-form--touch .adm-st-editor__bar .ant-segmented-item-label {
+  min-height: 44px;
+  line-height: 44px;
+}
+
+.adm-st-form--touch .adm-st-facts dd .ant-btn-link {
+  min-height: 44px;
+}
+
+@media (max-width: 899px) {
+  /* fokusdagi maydon pastki saqlash paneli ostida qolmasin (global.css faqat pastki menyuni hisobga oladi) */
+  html:has(.adm-st-savebar) {
+    scroll-padding-bottom: calc(var(--adm-tabbar-h) + var(--adm-safe-bottom) + 80px);
   }
 }

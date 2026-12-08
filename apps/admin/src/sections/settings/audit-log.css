@@ -85,6 +85,17 @@
   color: var(--adm-muted);
 }
 
+.adm-lg-meta-error {
+  flex: 1 1 100%;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 13px;
+  color: var(--adm-danger-ink);
+}
+
 .adm-lg-list {
   min-width: 0;
   scroll-margin-top: 16px;
@@ -346,7 +357,19 @@
 /* telefon va planshet (< 900 px): jadval o'rniga kartochkalar */
 @media (max-width: 899px) {
   .adm-lg-crumbs {
-    margin-bottom: -8px;
+    /* havola 44 px (barmoq uchun), matn sarlavhaga yaqin qoladi */
+    margin: -12px 0 -20px;
+  }
+
+  .adm-lg-crumbs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .adm-lg-count .ant-btn,
+  .adm-lg-meta-error .ant-btn {
+    min-height: 44px;
   }
 
   .adm-lg-filters {
