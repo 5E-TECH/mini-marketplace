@@ -410,6 +410,7 @@ export const uz = {
     },
     sku: 'Artikul: {sku}',
     allResults: 'Barcha natijalar ({count})',
+    allResultsPending: 'Barcha natijalar',
     skuHint: 'Artikul boʻyicha ham qidirsa boʻladi, masalan: NF‑1042',
     noSuggestions: '«{query}» boʻyicha hech narsa topilmadi',
     /** Takliflar chiqqanda ekran o'quvchiga aytiladi */

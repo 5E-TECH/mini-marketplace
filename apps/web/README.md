@@ -254,9 +254,10 @@ va 404 da.
 
 - **Takliflar** (`/catalog/search/suggest`): yozish to'xtagach 150 ms da bitta so'rov, oldingisi bekor qilinadi.
   Javobdagi `query` joriy matnga teng bo'lmasa tashlanadi — eski takliflar miltillamaydi; yangisi kelguncha eski ro'yxat
-  matn uning davomi yoki boshi (Backspace) bo'lsa turadi — oyna va xira fon o'chib-yonmaydi. 1 harfda API mahsulot
-  qidirmaydi: mos so'rov/kategoriya bo'lmasa oyna ochilmaydi («topilmadi» deyilmaydi). Mos qism qalin (`lib/search/key.ts` — API `searchKey` qoidasi: kirill/lotin,
-  apostrof, tire farq qilmaydi). ARIA combobox: ↑ ↓ variantlar, Enter — tanlangani yoki qidiruv, Esc — yopadi (ikkinchi
+  xira holda turadi (davomi, Backspace, xato tuzatish) — oyna va xira fon o'chib-yonmaydi, eski «Barcha natijalar»
+  soni ko'rsatilmaydi; matn tozalansa yoki oyna boshqa matn bilan yopilsa — eski javob unutiladi. 1 harfda API mahsulot
+  qidirmaydi: mos so'rov/kategoriya bo'lmasa oyna ochilmaydi («topilmadi» deyilmaydi). Mos qism qalin
+  (`lib/search/key.ts` — API `searchKey` qoidasi: kirill/lotin, apostrof, tire farq qilmaydi). ARIA combobox: ↑ ↓ variantlar, Enter — tanlangani yoki qidiruv, Esc — yopadi (ikkinchi
   Esc — tozalaydi), × — tozalaydi.
 - **Telefonda** takliflar oynasi ekran enida (chetlarida 16 px), balandligi `visualViewport` bo'yicha — klaviatura
   ochiq bo'lsa ham oxirigacha suriladi. Ochiq oyna suzuvchi aloqa tugmasidan yuqorida, sarlavhadan pastda. Xira fon

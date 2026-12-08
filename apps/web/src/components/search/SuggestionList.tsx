@@ -54,6 +54,8 @@ interface Props {
   options: SuggestOption[];
   /** Klaviatura bilan tanlangan (aria-activedescendant) */
   activeId: string | null;
+  /** Oldingi matnning javobi (yangisi kutilmoqda): ro'yxat xira, «Barcha natijalar» sonsiz */
+  stale?: boolean;
   locale: Locale;
   t: Translate;
   onPick: (option: SuggestOption) => void;
@@ -72,7 +74,7 @@ const divider = (key: string) => <div key={key} aria-hidden="true" className="mx
  * ARIA combobox: maydonda fokus qoladi, variantlar `role="option"` (havola — o'rta tugma/yangi oyna ham ishlaydi),
  * tanlangani `aria-activedescendant`. Bosilganda maydon fokusni yo'qotmaydi (`mousedown` to'xtatiladi).
  */
-export function SuggestionList({ listId, data, options, activeId, locale, t, onPick, style }: Props) {
+export function SuggestionList({ listId, data, options, activeId, stale = false, locale, t, onPick, style }: Props) {
   const query = data.query;
   const byKind = (kind: SuggestOption['kind']) => options.filter((option) => option.kind === kind);
   const queries = byKind('query');
@@ -214,7 +216,13 @@ export function SuggestionList({ listId, data, options, activeId, locale, t, onP
       className="absolute top-[calc(100%+8px)] z-20 flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border border-line bg-white py-2 text-left text-ink shadow-[0_18px_48px_rgb(22_24_29/0.18)]"
     >
       {options.length > 0 ? (
-        <div id={listId} role="listbox" aria-label={t('search.suggestions')}>
+        <div
+          id={listId}
+          role="listbox"
+          aria-label={t('search.suggestions')}
+          aria-busy={stale || undefined}
+          className={cn('transition-opacity duration-150', stale && 'opacity-55')}
+        >
           {sections.flatMap((section, index) => (index > 0 ? [divider(`d${index}`), section] : [section]))}
           {all && (
             <>
@@ -223,7 +231,8 @@ export function SuggestionList({ listId, data, options, activeId, locale, t, onP
                 all,
                 'min-h-12 justify-between font-semibold text-brand hover:text-brand',
                 <>
-                  {t('search.allResults', { count: formatNumber(data.total) })}
+                  {/* Eski javobning soni yangi matnga tegishli emas — kelguncha sonsiz */}
+                  {stale ? t('search.allResultsPending') : t('search.allResults', { count: formatNumber(data.total) })}
                   <ChevronRightIcon size={18} className="shrink-0" />
                 </>,
               )}
@@ -231,7 +240,15 @@ export function SuggestionList({ listId, data, options, activeId, locale, t, onP
           )}
         </div>
       ) : (
-        <p className="px-4 py-2 text-[15px] break-words text-ink-2">{t('search.noSuggestions', { query })}</p>
+        <p
+          aria-busy={stale || undefined}
+          className={cn(
+            'px-4 py-2 text-[15px] break-words text-ink-2 transition-opacity duration-150',
+            stale && 'opacity-55',
+          )}
+        >
+          {t('search.noSuggestions', { query })}
+        </p>
       )}
       <p className="px-4 pt-1 pb-1 text-xs leading-[18px] text-muted">{t('search.skuHint')}</p>
     </div>

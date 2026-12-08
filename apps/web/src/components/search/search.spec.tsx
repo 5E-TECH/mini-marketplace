@@ -11,6 +11,7 @@ import {
 import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import SearchPage from '@/app/[locale]/(site)/search/page';
+import { SimpleHeader } from '@/components/layout/SimpleHeader';
 import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
@@ -513,18 +514,22 @@ describe('qidiruv maydoni — takliflar', () => {
     expect(screen.getByText('«velo» boʻyicha hech narsa topilmadi', { selector: 'p' })).toBeInTheDocument();
     expect(screen.queryByText(/futbolka/i)).not.toBeInTheDocument();
 
-    // «fut» → «futb» (davomi) va Backspace bilan «fu» (boshi): yangisi kelguncha eski ro'yxat turadi;
-    // «ve» — boshqa so'rov, darhol yashiriladi
+    // «fut» → «futb», Backspace bilan «fu», boshqa matn «zz»: yangisi kelguncha eski ro'yxat xira turadi (o'chib-yonmaydi),
+    // yangisi kelgach — o'rnini egallaydi
     suggestGates.clear();
     type('fut');
     await wait(SUGGEST_DEBOUNCE_MS);
-    expect(listbox()).toBeInTheDocument();
-    type('futb');
-    expect(listbox()).toBeInTheDocument();
-    type('fu');
-    expect(listbox()).toBeInTheDocument();
-    type('ve');
+    const list = listbox()!;
+    expect(list).not.toHaveAttribute('aria-busy');
+    for (const value of ['futb', 'fu', 'zz']) {
+      type(value);
+      expect(listbox()).toBe(list);
+      expect(list).toHaveAttribute('aria-busy', 'true');
+      expect(list).toHaveClass('opacity-55');
+    }
+    await wait(SUGGEST_DEBOUNCE_MS);
     expect(listbox()).not.toBeInTheDocument();
+    expect(screen.getByText('«zz» boʻyicha hech narsa topilmadi', { selector: 'p' })).not.toHaveAttribute('aria-busy');
     expect(screen.queryByText(/futbolka/i)).not.toBeInTheDocument();
   });
 
@@ -546,7 +551,109 @@ describe('qidiruv maydoni — takliflar', () => {
     await wait(SUGGEST_DEBOUNCE_MS);
     expect(suggestRequests()).toEqual(['futbolka', 'futbo']);
     expect(listbox()).toBe(before);
+    expect(before).not.toHaveAttribute('aria-busy');
     expect(backdrop()).toBeInTheDocument();
+  });
+
+  it('C: xato tuzatish (Backspace + boshqa harf) — oyna va fon turadi, eski qatorlar xira, son aytilmaydi', async () => {
+    renderBox();
+    input().focus();
+    type('futb');
+    await wait(SUGGEST_DEBOUNCE_MS);
+    const list = listbox()!;
+    const panel = list.parentElement!;
+    expect(screen.getByRole('status')).toHaveTextContent('10 ta taklif');
+    // «futb» → Backspace → «futx» (javob hali kelmagan): oldingi qadam (prefiks) ham, xato tuzatish ham
+    type('fut');
+    await wait(50);
+    let release = () => {};
+    suggestGates.set(
+      'futx',
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    type('futx');
+    await wait(SUGGEST_DEBOUNCE_MS);
+    expect(suggestRequests()).toEqual(['futb', 'futx']);
+    expect(listbox()).toBe(list);
+    expect(list).toHaveAttribute('aria-busy', 'true');
+    expect(backdrop()).toBeInTheDocument();
+    // Eski javobning «Barcha natijalar (5)» soni yangi matnga tegishli emas — sonsiz, havola yangi matnga
+    const all = within(list).getByRole('option', { name: /Barcha natijalar/ });
+    expect(all).toHaveTextContent(/^Barcha natijalar$/);
+    expect(all).toHaveAttribute('href', '/uz/search?q=futx');
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+
+    release();
+    await flush();
+    // Yangi javob: o'sha oyna, endi «topilmadi» — xira emas, aytiladi
+    expect(screen.getByText('«futx» boʻyicha hech narsa topilmadi', { selector: 'p' }).parentElement).toBe(panel);
+    expect(listbox()).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('«futx» boʻyicha hech narsa topilmadi');
+  });
+
+  it("C: maydon tozalansa eski takliflar unutiladi — yangi so'rovning birinchi harfida eski ro'yxat chiqmaydi", async () => {
+    renderBox();
+    input().focus();
+    for (const clearField of [
+      () => fireEvent.click(screen.getByRole('button', { name: 'Qidiruvni tozalash' })),
+      () => {
+        key('Escape');
+        key('Escape');
+      },
+      () => type(''),
+    ]) {
+      suggestGates.clear();
+      type('futbolka');
+      await wait(SUGGEST_DEBOUNCE_MS);
+      expect(within(listbox()!).getByRole('option', { name: /Barcha natijalar \(5\)/ })).toBeInTheDocument();
+      clearField();
+      expect(input()).toHaveValue('');
+      // «f» javobi kechikadi: shu orada «futbolka» ro'yxati (mahsulotlar, «Barcha natijalar (5)») ko'rinmasligi kerak
+      let release = () => {};
+      suggestGates.set(
+        'f',
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+      );
+      input().focus();
+      type('f');
+      await wait(SUGGEST_DEBOUNCE_MS);
+      expect(listbox()).not.toBeInTheDocument();
+      expect(screen.queryByText(/Barcha natijalar/)).not.toBeInTheDocument();
+      expect(backdrop()).not.toBeInTheDocument();
+      release();
+      await flush();
+      // «f» (1 harf) — faqat so'rov va kategoriyalar, mahsulotsiz
+      expect(within(listbox()!).queryByRole('group', { name: 'Mahsulotlar' })).not.toBeInTheDocument();
+      expect(listbox()).not.toHaveAttribute('aria-busy');
+      type('');
+    }
+  });
+
+  it('oyna boshqa matn bilan yopilsa (variant tanlandi) — eski javob qaytib ochilmaydi', async () => {
+    renderBox();
+    input().focus();
+    type('fut');
+    await wait(SUGGEST_DEBOUNCE_MS);
+    fireEvent.click(within(listbox()!).getByRole('option', { name: 'futbolka oq' }));
+    expect(input()).toHaveValue('futbolka oq');
+    let release = () => {};
+    suggestGates.set(
+      'futbolka oq',
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    input().focus();
+    await wait(SUGGEST_DEBOUNCE_MS);
+    // «fut» ro'yxati «futbolka oq» uchun ko'rsatilmaydi
+    expect(listbox()).not.toBeInTheDocument();
+    release();
+    await flush();
+    expect(within(listbox()!).getByRole('option', { name: /Barcha natijalar \(1\)/ })).toBeInTheDocument();
   });
 
   it("1 harf (API mahsulot qidirmaydi): mos so'rov/kategoriya bo'lmasa oyna ochilmaydi, «topilmadi» aytilmaydi", async () => {
@@ -632,12 +739,32 @@ describe('qidiruv maydoni — takliflar', () => {
     const dim = backdrop()!;
     expect(dim.parentElement).toBe(document.body);
     expect(container.contains(dim)).toBe(false);
-    // Sarlavha z-30, suzuvchi aloqa tugmasi z-20; ro'yxat (z-25) fon ustida
+    // Sarlavha z-30, suzuvchi aloqa tugmasi z-20; butun forma (ro'yxat ham) z-25 — fon ustida
     expect(dim).toHaveClass('fixed', 'inset-0', 'z-[21]');
-    expect(listbox()!.closest('.z-\\[25\\]')).not.toBeNull();
+    expect(input().form).toHaveClass('relative', 'z-[25]');
+    expect(input().form!.contains(listbox())).toBe(true);
     fireEvent.blur(input(), { relatedTarget: null });
     expect(backdrop()).not.toBeInTheDocument();
     expect(listbox()).not.toBeInTheDocument();
+    expect(input().form).not.toHaveClass('z-[25]');
+  });
+
+  it('404: forma tugmasi («Qidirish») va SimpleHeader (logo, til) xira fon ustida — birinchi bosishda ishlaydi', async () => {
+    render(
+      <I18nProvider locale="uz" messages={getMessages('uz')}>
+        <SimpleHeader locale="uz" />
+        <SearchBox label="Mahsulot yoki artikul qidirish" submitLabel="Qidirish" />
+      </I18nProvider>,
+    );
+    input().focus();
+    type('fut');
+    await wait(SUGGEST_DEBOUNCE_MS);
+    const submit = screen.getByRole('button', { name: 'Qidirish' });
+    // «Qidirish» forma ichida — forma z-25 (fon z-21 dan yuqori)
+    expect(submit.closest('form')).toHaveClass('relative', 'z-[25]');
+    // SimpleHeader — SiteHeader dagidek z-30 (fondan yuqori)
+    expect(screen.getByRole('banner')).toHaveClass('sticky', 'z-30');
+    expect(backdrop()).toHaveClass('z-[21]');
   });
 
   it('C: `<script>` — oddiy matn, bajarilmaydi', async () => {
@@ -867,7 +994,8 @@ describe('natijalar sahifasi', () => {
     // Haqiqiy sahifa: o'sha oraliqlar
     await renderSearch('/uz/search?q=futbolka');
     const heading = screen.getByRole('heading', { level: 1 });
-    expect(heading.parentElement).toHaveClass('md:mt-1.5', 'items-start');
+    // Mobilda kamida 54 px: 1 qatorli sarlavha (32 px + 44 px saralash) ham skeleton balandligida
+    expect(heading.parentElement).toHaveClass('md:mt-1.5', 'items-start', 'min-h-[54px]', 'md:min-h-0');
     expect(heading).toHaveClass('pt-2.5', 'leading-[22px]', 'md:leading-[42px]');
     const tabsRow = screen.getByRole('navigation', { name: 'Natijalarni ajratish' }).parentElement!;
     expect(tabsRow).toHaveClass('mt-3', 'md:mt-6');

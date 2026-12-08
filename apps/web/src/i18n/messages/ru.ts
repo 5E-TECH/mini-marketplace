@@ -368,6 +368,7 @@ export const ru: PartialMessages = {
     },
     sku: 'Артикул: {sku}',
     allResults: 'Все результаты ({count})',
+    allResultsPending: 'Все результаты',
     skuHint: 'Можно искать и по артикулу, например: NF‑1042',
     noSuggestions: 'По запросу «{query}» ничего не найдено',
     suggestionCount: { one: '{count} подсказка', few: '{count} подсказки', many: '{count} подсказок' },

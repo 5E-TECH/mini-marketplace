@@ -172,7 +172,7 @@ function SearchField({
   const [open, setOpen] = useState(false);
   const [cursor, setCursor] = useState<Cursor>(NO_CURSOR);
 
-  const data = useSuggestions(locale, value, open);
+  const { data, stale } = useSuggestions(locale, value, open);
   const typed = cleanQuery(value);
   const options = data ? suggestOptions(data, locale, listId, typed) : [];
   // 1 harfda API mahsulot qidirmaydi: so'rov va kategoriya bo'lmasa — oyna ochilmaydi («hech narsa topilmadi» yolg'on
@@ -288,11 +288,13 @@ function SearchField({
     inputRef.current?.focus();
   };
 
-  const announcement = !visible
-    ? ''
-    : options.length
-      ? t(`search.suggestionCount.${pluralForm(locale, options.length)}`, { count: options.length })
-      : t('search.noSuggestions', { query: data.query });
+  // Eski javob (yangisi kutilmoqda) — soni aytilmaydi, yangisi kelganda aytiladi
+  const announcement =
+    !visible || stale
+      ? ''
+      : options.length
+        ? t(`search.suggestionCount.${pluralForm(locale, options.length)}`, { count: options.length })
+        : t('search.noSuggestions', { query: data.query });
 
   return (
     <form
@@ -302,11 +304,12 @@ function SearchField({
       method="get"
       ref={formRef}
       onSubmit={onSubmit}
-      className={cn('flex min-w-0 items-center gap-2', className)}
+      // Oyna ochiq — butun forma (maydon, oyna, 404 dagi «Qidirish», «Orqaga») xira fon (z-21) va suzuvchi aloqa
+      // tugmasidan (z-20) yuqorida, sarlavhadan (z-30) pastda: forma tugmalari birinchi bosishdayoq ishlaydi
+      className={cn('flex min-w-0 items-center gap-2', visible && 'relative z-[25]', className)}
     >
       {before}
-      {/* Ochiq oyna xira fon (z-21) va suzuvchi aloqa tugmasidan (z-20) yuqorida, sarlavhadan (z-30) pastda */}
-      <div ref={anchorRef} className={cn('relative min-w-0 flex-1', visible && 'z-[25]')}>
+      <div ref={anchorRef} className="relative min-w-0 flex-1">
         <label
           className={cn(
             'flex h-11 min-w-0 items-center gap-2.5 rounded-field bg-surface pr-1.5 pl-3.5 text-muted',
@@ -363,6 +366,7 @@ function SearchField({
             data={data}
             options={options}
             activeId={activeOption?.id ?? null}
+            stale={stale}
             locale={locale}
             t={t}
             onPick={pick}
@@ -379,8 +383,9 @@ function SearchField({
         {announcement}
       </span>
       {visible &&
-        // Sahifa xiralashadi, sarlavha esa yo'q (DesktopSearch): fon `body` da, sarlavhadan (z-30) pastda — sarlavhadagi
-        // havolalar birinchi bosishdayoq ishlaydi. Fon bosilsa maydon fokusni yo'qotadi — oyna yopiladi
+        // Sahifa xiralashadi, sarlavha esa yo'q (DesktopSearch): fon `body` da, sarlavhadan (SiteHeader va 404 dagi
+        // SimpleHeader — z-30) pastda — sarlavhadagi havolalar birinchi bosishdayoq ishlaydi. Fon bosilsa maydon fokusni
+        // yo'qotadi — oyna yopiladi
         createPortal(
           <div aria-hidden="true" data-search-backdrop="" className="fixed inset-0 z-[21] bg-ink/20" />,
           document.body,

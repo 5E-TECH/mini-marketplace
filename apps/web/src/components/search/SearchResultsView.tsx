@@ -228,7 +228,8 @@ export async function SearchResultsView({
   return (
     <CatalogProvider path={searchPath(locale)} filters={{ sort: DEFAULT_SORT }}>
       <SearchTracker query={state.q} />
-      <div className="flex items-start justify-between gap-3 px-4 md:mt-1.5 md:items-baseline md:justify-start md:gap-3.5 md:px-0">
+      {/* Mobilda kamida 54 px (2 qatorli sarlavha): qisqa so'rovda ham skeleton bilan bir xil — ro'yxat sakramaydi */}
+      <div className="flex min-h-[54px] items-start justify-between gap-3 px-4 md:mt-1.5 md:min-h-0 md:items-baseline md:justify-start md:gap-3.5 md:px-0">
         <h1 className="min-w-0 pt-2.5 text-[15px] leading-[22px] font-medium break-words text-muted md:pt-0 md:font-display md:text-[34px] md:leading-[42px] md:font-extrabold md:text-ink">
           <span className="md:hidden">
             {withSlot(t(`search.resultsCount.${pluralForm(locale, total)}`, { query: SLOT, count: total }), boldQuery)}
