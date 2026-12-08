@@ -111,8 +111,8 @@ export default function ResetPasswordPage() {
     rememberSentCode(next);
   };
 
-  /** Kod so'rash (1-qadam va «Qayta yuborish»). Xatoni chaqiruvchi ko'rsatadi. */
-  const sendCode = async (value: string) => {
+  /** Kod so'rash (1-qadam va «Qayta yuborish»). Yangi kod amal qiladigan soniyalarni qaytaradi; xatoni chaqiruvchi ko'rsatadi. */
+  const sendCode = async (value: string): Promise<number> => {
     const response = await authApi.passwordReset.request(value);
     const ttl = response.codeTtlSeconds || DEFAULT_CODE_TTL;
     const now = Date.now();
@@ -124,6 +124,7 @@ export default function ResetPasswordPage() {
     });
     setCodeTtl(ttl);
     resend.start(response.resendAfterSeconds);
+    return ttl;
   };
 
   /** Shu login uchun kod yaqinda so'ralgan — yangisini kutmasdan kiritish mumkin */

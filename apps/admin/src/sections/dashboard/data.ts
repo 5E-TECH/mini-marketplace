@@ -50,13 +50,18 @@ interface Flight<A> {
   startedAt: number;
   /** Ketayotgan so'rov eskiroq — tugagach yana bir marta so'raladi */
   again: boolean;
+  /**
+   * Yangi ma'lumot kerak bo'lib (menyudagi son o'zgardi, internet qaytdi) shu so'rov kutilyapti — u xato bersa,
+   * yana bir marta so'raladi (aks holda raqamlar menyudan orqada qoladi)
+   */
+  retryOnError: boolean;
 }
 
 /**
  * So'rov holati: oxirgi muvaffaqiyatli javob, oxirgi xato va yuklanyaptimi. Boshqa davr tanlansa eski so'rov
  * bekor qilinadi (ekranda faqat oxirgisi). Orqa fonda yangilash (`refetch`) xato bersa, oldingi raqamlar qoladi;
  * xuddi shu so'rov ketayotgan bo'lsa bekor qilinmaydi (server ishini ikki marta qilmasin): u yangi bo'lsa —
- * o'sha kutiladi, eskiroq bo'lsa — tugagach yana bir marta. `retry` — foydalanuvchi bosganda, javob kelguncha
+ * o'sha kutiladi (xato bersa — yana bir marta), eskiroq bo'lsa — tugagach yana bir marta. `retry` — foydalanuvchi bosganda, javob kelguncha
  * blok «yuklanmoqda».
  */
 function useRemote<T, A>(load: (arg: A, signal: AbortSignal) => Promise<T>, arg: A) {
@@ -65,28 +70,31 @@ function useRemote<T, A>(load: (arg: A, signal: AbortSignal) => Promise<T>, arg:
   const flight = useRef<Flight<A> | null>(null);
   const argRef = useRef(arg);
   const loadedAt = useRef(0);
+  /** Ekrandagi javob bergan so'rov qachon yuborilgan (shundan keyingi o'zgarishlarni ko'rmagan) */
+  const requestedAt = useRef(0);
 
   const start = useCallback(
     function run(value: A) {
       controller.current?.abort();
       const current = new AbortController();
       controller.current = current;
-      const mine: Flight<A> = { arg: value, startedAt: Date.now(), again: false };
+      const mine: Flight<A> = { arg: value, startedAt: Date.now(), again: false, retryOnError: false };
       flight.current = mine;
-      const finish = (update: (previous: RemoteState<T, A>) => RemoteState<T, A>) => {
+      const finish = (update: (previous: RemoteState<T, A>) => RemoteState<T, A>, failed: boolean) => {
         flight.current = null;
         setState(update);
-        if (mine.again) run(value);
+        if (mine.again || (failed && mine.retryOnError)) run(value);
       };
       load(value, current.signal).then(
         (data) => {
           if (current.signal.aborted) return;
           loadedAt.current = Date.now();
-          finish(() => ({ data, error: null, arg: value, retrying: false }));
+          requestedAt.current = mine.startedAt;
+          finish(() => ({ data, error: null, arg: value, retrying: false }), false);
         },
         (error: unknown) => {
           if (current.signal.aborted) return;
-          finish((previous) => ({ ...previous, error, arg: value, retrying: false }));
+          finish((previous) => ({ ...previous, error, arg: value, retrying: false }), true);
         },
       );
     },
@@ -99,11 +107,15 @@ function useRemote<T, A>(load: (arg: A, signal: AbortSignal) => Promise<T>, arg:
     return () => controller.current?.abort();
   }, [arg, start]);
 
-  /** Shu so'rov ketmoqdami (ketayotgan bo'lsa — eskiroq bo'lsa tugagach yana bir marta) */
+  /**
+   * Shu so'rov ketmoqdami — unga qo'shiladi: eskiroq bo'lsa tugagach yana bir marta, yangi bo'lsa — u xato
+   * bersa yana bir marta (bir so'rovga ko'pi bilan bitta qo'shimcha)
+   */
   const joinFlight = useCallback(() => {
     const current = flight.current;
     if (!current || current.arg !== argRef.current) return false;
     if (Date.now() - current.startedAt >= REUSE_IN_FLIGHT_MS) current.again = true;
+    else current.retryOnError = true;
     return true;
   }, []);
 
@@ -122,6 +134,7 @@ function useRemote<T, A>(load: (arg: A, signal: AbortSignal) => Promise<T>, arg:
     refetch,
     retry,
     loadedAt,
+    requestedAt,
   };
 }
 
@@ -155,7 +168,10 @@ export function blockState<D, T>(
   const { data, error, loading } = remote;
   const resolve = (source: D, pending: boolean): BlockState<T> => {
     const value = pick(source);
-    return value === null ? { status: 'error', error: new InvalidBlockError() } : { status: 'ready', value, pending };
+    if (value !== null) return { status: 'ready', value, pending };
+    // Buzilgan qism: yangi javob kutilayotgan bo'lsa (qayta yuklash, boshqa davr) — «yuklanmoqda», javob
+    // kelganda qayta tekshiriladi (bosilgani ko'rinadi, natija — yana xato yoki tiklandi — alohida holat)
+    return loading ? { status: 'loading' } : { status: 'error', error: new InvalidBlockError() };
   };
   if (data !== null && matches(data)) return resolve(data, false);
   if (loading) return data !== null ? resolve(data, true) : { status: 'loading' };

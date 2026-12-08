@@ -611,6 +611,32 @@ describe('Toaster', () => {
     expect(lift()).toBe(`${828 - 738 + 12}px`);
   });
 
+  it('to‘siq bildirishnomadan keyin chizilsa (yangi tugun, atribut o‘zgarmaydi) — ko‘tarilish qayta hisoblanadi', async () => {
+    render(wrap(<FeedbackLayer />));
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const [top, bottom] = this.getAttribute('data-testid') === 'late' ? [700, 800] : [828, 828];
+      return { top, bottom, left: 16, right: 374, width: 358, height: bottom - top, x: 16, y: top } as DOMRect;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(60);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(844);
+    const lift = () => region().style.getPropertyValue('--toast-lift');
+    act(() => {
+      showToast({ kind: 'error', title: 'Savat toʻla' });
+    });
+    expect(lift()).toBe('0px');
+    // Masalan, oynada savol yoki xato bloki: atributlari qo'shilishdan oldin — faqat `childList`
+    const late = document.createElement('div');
+    late.setAttribute('data-toast-avoid', '');
+    late.setAttribute('data-testid', 'late');
+    await act(async () => {
+      document.body.append(late);
+      await Promise.resolve();
+      vi.advanceTimersByTime(32);
+    });
+    expect(lift()).toBe(`${828 - 700 + 12}px`);
+    late.remove();
+  });
+
   it('modal oyna ochilganda — oynadagi `alert` nusxasi eski xatosiz (qayta o‘qilmaydi); yopilganda sahifadagisi ham', async () => {
     render(
       wrap(

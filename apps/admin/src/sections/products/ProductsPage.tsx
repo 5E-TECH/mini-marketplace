@@ -99,7 +99,41 @@ export default function ProductsPage() {
     () => (mobile ? mobileListRef : panelRef).current?.focus({ preventScroll: true }),
     [mobile],
   );
-  const actions = useProductActions(list.reload, focusList);
+  // Tanlov (kompyuter): sahifalar orasida saqlanadi, filtr o'zgarsa tozalanadi
+  const [selection, setSelection] = useState({ key: '', items: NO_SELECTION });
+  /** Amal javobi kech keladi (oyna ochilgan paytdagi render yopilmasi eskirgan) — eng so'nggi tanlov va ro'yxat */
+  const latest = useRef({ selection, key: list.key });
+  useEffect(() => {
+    latest.current = { selection, key: list.key };
+  });
+  const { reload } = list;
+  const onActionsChanged = useCallback(
+    (uncertain?: readonly ActionTarget[]) => {
+      reload();
+      // Natija noma'lum (tarmoq/vaqt/5xx): server so'rovdagi mahsulotlarning bir qismini o'zgartirgan yoki o'chirgan
+      // bo'lishi mumkin — tanlovda «arvoh» qolmasin (soni tasdiq matniga kirib, qayta amalda «Mahsulot topilmadi»
+      // bo'lardi). Tanlovdan aynan so'rovdagilar olinadi: so'rovga kirmagan tanlanganlarga (boshqa sahifalar, «⋯»
+      // qator amalida qolgan qatorlar) amal tegmagan. Ro'yxat bilan solishtirilmaydi — u faqat joriy sahifa, sahifalar
+      // siljigan bo'lishi ham mumkin. Qaysi biri o'zgargani noma'lum — xabar shuni aytadi.
+      if (!uncertain?.length) return;
+      const { selection: current, key } = latest.current;
+      const affected = uncertain.filter((target) => current.items.has(target.id));
+      if (!affected.length) return;
+      const gone = new Set(affected.map((target) => target.id));
+      setSelection({ key: current.key, items: new Map([...current.items].filter(([id]) => !gone.has(id))) });
+      // Boshqa filtrdagi (ko'rinmayotgan) tanlov jimgina tozalanadi
+      if (current.key !== key) return;
+      const [single] = affected;
+      const what =
+        affected.length === 1 && single ? `«${single.nameUz}»` : `${formatNumber(affected.length)} ta mahsulot`;
+      void message.info(
+        `Amal natijasi nomaʼlum — ${what} tanlovdan olindi. Roʻyxatni tekshirib, keragini qayta tanlang.`,
+        6,
+      );
+    },
+    [reload, message],
+  );
+  const actions = useProductActions(onActionsChanged, focusList);
   const categories = useCategoryOptions();
   const { search } = useLocation();
   const listId = useId();
@@ -168,8 +202,6 @@ export default function ProductsPage() {
     update({ page: Math.max(1, Math.ceil(total / state.pageSize)) }, { replace: true });
   }, [mobile, fresh, list.loading, items.length, total, state.page, state.pageSize, update]);
 
-  // Tanlov (kompyuter): sahifalar orasida saqlanadi, filtr o'zgarsa tozalanadi
-  const [selection, setSelection] = useState({ key: '', items: NO_SELECTION });
   const selected = selection.key === list.key ? selection.items : NO_SELECTION;
   const selectedList = [...selected.values()];
   const onSelect = (ids: number[], rows: ProductListItem[]) => {

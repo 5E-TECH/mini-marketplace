@@ -291,3 +291,47 @@ export const TrashIcon = (props: IconProps) => (
     <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
   </Svg>
 );
+
+/** Ulashish — mobil «Ulashish» tugmasi (FE-09, Product maketi sarlavhasidagi belgi) */
+export const ShareIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} {...props}>
+    <circle cx="18" cy="5" r="3" />
+    <circle cx="6" cy="12" r="3" />
+    <circle cx="18" cy="19" r="3" />
+    <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
+  </Svg>
+);
+
+/** Havola (zanjir) — «Havolani nusxalash» (FE-09) */
+export const LinkIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinecap="round" {...props}>
+    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+    <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+  </Svg>
+);
+
+/** QR-kod (FE-09) */
+export const QrIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinejoin="round" {...props}>
+    <rect x="4" y="4" width="6" height="6" rx="1" />
+    <rect x="14" y="4" width="6" height="6" rx="1" />
+    <rect x="4" y="14" width="6" height="6" rx="1" />
+    <path d="M14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5zM14 20h1M20 14v1" />
+  </Svg>
+);
+
+/** Yuklab olish — «QR-kodni yuklab olish» (FE-09) */
+export const DownloadIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M12 4v11M7 10l5 5 5-5" />
+    <path d="M5 19h14" />
+  </Svg>
+);
+
+/** Boshqa ilovalar (tizimning ulashish oynasi) — FE-09 */
+export const UploadIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M12 3v12M7 8l5-5 5 5" />
+    <path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+  </Svg>
+);

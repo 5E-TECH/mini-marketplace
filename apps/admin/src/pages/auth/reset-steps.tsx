@@ -110,8 +110,6 @@ export function RequestStep({ initialLogin, hasCode, submitRef, onSend, onResume
       className="adm-auth__form"
       layout="vertical"
       requiredMark={false}
-      // Bo'sh maydon bilan yuborilsa — fokus o'sha maydonga (ekran o'quvchi xatoni eshitadi)
-      scrollToFirstError={{ focus: true }}
       initialValues={{ login: initialLogin }}
       onFinish={onFinish}
     >
@@ -190,7 +188,8 @@ interface CodeStepProps {
   /** «Qayta yuborish» faol bo'lguncha qolgan soniyalar */
   resendSeconds: number;
   submitRef: RefObject<HTMLButtonElement | null>;
-  onResend(): Promise<void>;
+  /** Yangi kod so'raydi; u amal qiladigan soniyalarni qaytaradi */
+  onResend(): Promise<number>;
   /** Qayta yuborish rad etildi (429) — shuncha kutish */
   onCooldown(seconds: number): void;
   onChangeLogin(): void;
@@ -200,6 +199,14 @@ interface CodeStepProps {
 }
 
 const DEAD_CODE = 'Bu kod endi ishlamaydi: muddati tugagan yoki urinishlar tugagan. Yangi kod soʻrang.';
+
+const toMinutes = (seconds: number) => Math.max(1, Math.round(seconds / 60));
+
+/** Server rad etgan kod va uning xabari */
+interface RejectedCode {
+  code: string;
+  message: string;
+}
 
 interface CodeError {
   message: string;
@@ -227,29 +234,34 @@ export function CodeStep(props: CodeStepProps) {
    * Server rad etgan kod: raqam o'zgarmaguncha qayta yuborilmaydi (tez javobdan keyingi 2-3-bosish yoki Enter
    * har safar API'dagi 5 urinishdan birini yeb qo'yardi). Ref — bosish qayta chizishdan oldin kelsa ham.
    */
-  const [rejected, setRejected] = useState<string | null>(null);
-  const rejectedRef = useRef<string | null>(null);
+  const [rejected, setRejected] = useState<RejectedCode | null>(null);
+  const rejectedRef = useRef<RejectedCode | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const codeRef = useRef<CodeInputHandle>(null);
   const verify = useSingleFlight();
   const resend = useSingleFlight();
   const errorId = useId();
-  const minutes = Math.max(1, Math.round(codeTtlSeconds / 60));
+  const minutes = toMinutes(codeTtlSeconds);
 
   // 2-qadam ochilganda — birinchi katakka
   useEffect(() => {
     codeRef.current?.focus(0);
   }, []);
 
-  const reject = (value: string | null) => {
+  const reject = (value: RejectedCode | null) => {
     rejectedRef.current = value;
     setRejected(value);
   };
+  /** O'sha rad etilgan kod yana yozilgan — xabari qaytadi («Davom etish» nega yopiqligi ko'rinsin) */
+  const showRejected = (value: RejectedCode) => setError({ message: value.message, invalid: true });
 
   const onCodeChange = (next: string[]) => {
     setCode(next);
-    // Qayta kiritilmoqda — qizil holat olib tashlanadi (eskirgan yoki o'sha rad etilgan kod bundan mustasno)
-    if (error && !error.expired && next.join('') !== rejectedRef.current) setError(null);
+    if (error?.expired) return;
+    const value = rejectedRef.current;
+    // Qayta kiritilmoqda — qizil holat olib tashlanadi; tahrirdan keyin yana rad etilgan kod chiqsa — uning xabari
+    if (value && next.join('') === value.code) showRejected(value);
+    else if (error) setError(null);
   };
 
   const onSubmit = (event: FormEvent) => {
@@ -257,7 +269,8 @@ export function CodeStep(props: CodeStepProps) {
     void verify.run(async () => {
       if (error?.expired || resend.pending) return;
       const value = code.join('');
-      if (value === rejectedRef.current) {
+      if (value === rejectedRef.current?.code) {
+        showRejected(rejectedRef.current);
         codeRef.current?.focus(0);
         return;
       }
@@ -275,11 +288,12 @@ export function CodeStep(props: CodeStepProps) {
         if (caught instanceof ApiError && caught.code === ResetErrorCode.InvalidCode) {
           const remaining = detailNumber(caught, 'remainingAttempts') ?? 0;
           if (remaining > 0) {
-            reject(value);
-            setError({
+            const rejection = {
+              code: value,
               message: `Kod notoʻgʻri. Yana ${remaining} ta urinish qoldi — keyin yangi kod soʻraladi.`,
-              invalid: true,
-            });
+            };
+            reject(rejection);
+            showRejected(rejection);
             // Qayta kiritish: birinchi katakdan, yozilgani almashadi
             codeRef.current?.focus(0);
           } else {
@@ -301,10 +315,11 @@ export function CodeStep(props: CodeStepProps) {
       setCode(emptyCode());
       reject(null);
       try {
-        await onResend();
+        const ttl = await onResend();
         // Kataklar yoqilsin (eskirgan kod holati olib tashlanadi) — keyin fokus
         flushSync(() => setError(null));
-        setStatus(`Yangi kod yuborildi. U ${minutes} daqiqa amal qiladi.`);
+        // Yangi kodning muddati — serverdan (qayta yuklangandan keyin eski kodning qolgan daqiqalari emas)
+        setStatus(`Yangi kod yuborildi. U ${toMinutes(ttl)} daqiqa amal qiladi.`);
         codeRef.current?.focus(0);
       } catch (caught) {
         const seconds = retryAfter(caught);
@@ -374,7 +389,7 @@ export function CodeStep(props: CodeStepProps) {
         size="large"
         block
         loading={verify.pending}
-        disabled={expired || resend.pending || (rejected !== null && code.join('') === rejected)}
+        disabled={expired || resend.pending || code.join('') === rejected?.code}
       >
         Davom etish
       </Button>

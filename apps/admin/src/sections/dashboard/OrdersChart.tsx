@@ -18,6 +18,31 @@ const SCRUB_THRESHOLD_PX = 8;
 
 const dayOf = (item: DashboardChartItem) => item.date ?? item.key;
 
+/** Grafikdagi x (ekran koordinatasi) qaysi ustunga to'g'ri keladi — ustunlar teng kenglikda */
+function columnAt(plot: Element, clientX: number, count: number): number | null {
+  const rect = plot.getBoundingClientRect();
+  if (!rect.width) return null;
+  return Math.max(0, Math.min(count - 1, Math.floor(((clientX - rect.left) / rect.width) * count)));
+}
+
+type TipAlign = 'start' | 'center' | 'end';
+/** Chetdagi ustunlarda tooltip grafikdan chiqib ketmasin: chapda — chapga, o'ngda — o'ngga tekislanadi */
+const alignOf = (index: number, count: number): TipAlign =>
+  index < count * 0.2 ? 'start' : index >= count * 0.8 ? 'end' : 'center';
+
+interface Tip {
+  index: number;
+  /** Tooltip'ning grafik chap chetidan joyi, px */
+  left: number;
+  by: 'mouse' | 'focus';
+}
+
+function tipFor(index: number, element: HTMLElement, count: number, by: Tip['by']): Tip {
+  const align = alignOf(index, count);
+  const offset = align === 'start' ? 0 : align === 'end' ? element.offsetWidth : element.offsetWidth / 2;
+  return { index, left: element.offsetLeft + offset, by };
+}
+
 /** Ustunning to'liq nomi: «Yakshanba, 6-dekabr» yoki «Bugun, 14:00–15:00» */
 function itemTitle(item: DashboardChartItem, unit: ChartValue['unit'], today: string): string {
   return unit === 'hour' ? `Bugun, ${hourRange(item.key)}` : fullDayLabel(dayOf(item), today);
@@ -68,7 +93,7 @@ export function OrdersChart({ value, mobile }: OrdersChartProps) {
 
   const [selected, setSelected] = useState<number | null>(null);
   /** Sichqoncha yoki Tab bilan kelingan ustun (tooltip), tooltip'ning chap chetdan joyi (px) va nima ochgani */
-  const [hovered, setHovered] = useState<{ index: number; left: number; by: 'mouse' | 'focus' } | null>(null);
+  const [hovered, setHovered] = useState<Tip | null>(null);
   const [focusIndex, setFocusIndex] = useState(defaultIndex);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   /** Telefonda barmoq tegingan joy; `scrubbing` — barmoq chapga-o'ngga surilmoqda */
@@ -76,6 +101,7 @@ export function OrdersChart({ value, mobile }: OrdersChartProps) {
   /** Surish tugagach brauzer `click` yuborsa — tanlov bosilgan ustunga qaytib ketmasin */
   const skipClick = useRef(false);
   const tipRef = useRef<HTMLDivElement>(null);
+  const plotRef = useRef<HTMLDivElement>(null);
 
   const shownIndex = selected ?? defaultIndex;
   const highlighted = mobile ? shownIndex : (hovered?.index ?? selected ?? defaultIndex);
@@ -138,9 +164,8 @@ export function OrdersChart({ value, mobile }: OrdersChartProps) {
    * barmoq tekkanda hech narsa tanlanmaydi, surish faqat gorizontal harakatdan keyin boshlanadi.
    */
   const indexAt = (event: PointerEvent<HTMLButtonElement>) => {
-    const rect = event.currentTarget.parentElement?.getBoundingClientRect();
-    if (!rect?.width) return null;
-    return Math.max(0, Math.min(count - 1, Math.floor(((event.clientX - rect.left) / rect.width) * count)));
+    const plot = event.currentTarget.parentElement;
+    return plot ? columnAt(plot, event.clientX, count) : null;
   };
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     skipClick.current = false;
@@ -164,14 +189,47 @@ export function OrdersChart({ value, mobile }: OrdersChartProps) {
     touch.current = null;
   };
 
-  /** Chetdagi ustunlarda tooltip grafikdan chiqib ketmasin: chapda — chapga, o'ngda — o'ngga tekislanadi */
-  const alignOf = (index: number) => (index < count * 0.2 ? 'start' : index >= count * 0.8 ? 'end' : 'center');
-  const showTip = (index: number, element: HTMLElement, by: 'mouse' | 'focus') => {
-    if (mobile) return;
-    const align = alignOf(index);
-    const offset = align === 'start' ? 0 : align === 'end' ? element.offsetWidth : element.offsetWidth / 2;
-    setHovered({ index, left: element.offsetLeft + offset, by });
+  const showTip = (index: number, element: HTMLElement, by: Tip['by']) => {
+    if (!mobile) setHovered(tipFor(index, element, count, by));
   };
+
+  /**
+   * Tooltip ustiga o'tish mumkin (WCAG 1.4.13), lekin u zich grafikda (30 kun, soatlar) bir nechta qo'shni
+   * ustunni yopadi — tooltip ustida ham sichqoncha qaysi ustun ustida ekani x bo'yicha olinadi: yuqoriga
+   * (tooltip'ga) o'tilsa o'sha ustun qoladi, yonga surilsa — qo'shni ustun; bosilsa — o'sha ustun tanlanadi.
+   */
+  useEffect(() => {
+    const plot = plotRef.current;
+    if (mobile || !plot) return;
+    const columnOnTip = (event: globalThis.MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node) || !tipRef.current?.contains(target)) return null;
+      const index = columnAt(plot, event.clientX, count);
+      const bar = index === null ? null : buttons.current[index];
+      return index !== null && bar ? { index, bar } : null;
+    };
+    const onMove = (event: globalThis.MouseEvent) => {
+      const column = columnOnTip(event);
+      if (!column) return;
+      setHovered((current) =>
+        current?.index === column.index && current.by === 'mouse'
+          ? current
+          : tipFor(column.index, column.bar, count, 'mouse'),
+      );
+    };
+    const onClick = (event: globalThis.MouseEvent) => {
+      const column = columnOnTip(event);
+      if (!column) return;
+      setSelected(column.index);
+      setFocusIndex(column.index);
+    };
+    plot.addEventListener('mousemove', onMove);
+    plot.addEventListener('click', onClick);
+    return () => {
+      plot.removeEventListener('mousemove', onMove);
+      plot.removeEventListener('click', onClick);
+    };
+  }, [mobile, count]);
 
   const shown = items[shownIndex];
   const tipItem = !mobile && hovered ? items[hovered.index] : undefined;
@@ -186,6 +244,7 @@ export function OrdersChart({ value, mobile }: OrdersChartProps) {
         </p>
       ) : null}
       <div
+        ref={plotRef}
         className={dense ? 'dash-chart__plot dash-chart__plot--dense' : 'dash-chart__plot'}
         role="group"
         aria-label={`Buyurtmalar grafigi, ${count} ta ${unit === 'hour' ? 'soat' : 'kun'}`}
@@ -251,7 +310,7 @@ export function OrdersChart({ value, mobile }: OrdersChartProps) {
           <div
             ref={tipRef}
             role="tooltip"
-            className={`dash-tip dash-tip--${alignOf(hovered?.index ?? 0)}`}
+            className={`dash-tip dash-tip--${alignOf(hovered?.index ?? 0, count)}`}
             style={{ '--dash-h': tipRatio, '--dash-left': `${hovered?.left ?? 0}px` } as CSSProperties}
           >
             <span className="dash-tip__title">{itemTitle(tipItem, unit, today)}</span>

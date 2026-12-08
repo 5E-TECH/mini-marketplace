@@ -173,6 +173,57 @@ describe('parolni tiklash (ADM-02)', { timeout: 30_000 }, () => {
     expect(countCalls(fake, VERIFY)).toBe(2);
   });
 
+  it('rad etilgan kod tahrirdan keyin yana yozilsa — xabari qaytadi, so‘rov ketmaydi', async () => {
+    const user = userEvent.setup({ delay: null });
+    const fake = installFakeAuthApi({ me: null });
+    renderApp('/login/reset');
+    await requestCode(user);
+    await typeCode(user, '111111');
+    await user.click(button(/Davom etish$/));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kod notoʻgʻri. Yana 4 ta urinish qoldi');
+
+    // Bitta raqam almashtirilib, keyin qaytarildi
+    await user.click(boxes()[1]!);
+    await user.keyboard('2');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(boxes()[1]!);
+    await user.keyboard('1');
+    expect(codeValue()).toBe('111111');
+    expect(screen.getByRole('alert')).toHaveTextContent('Kod notoʻgʻri. Yana 4 ta urinish qoldi');
+    expect(button(/Davom etish$/)).toBeDisabled();
+
+    // Oxirgi raqam o'chirildi, Enter («6 ta raqamni kiriting»), keyin o'sha raqam qayta yozildi — eskirgan xabar qolmaydi
+    await user.click(boxes()[5]!);
+    await user.keyboard('{Backspace}');
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kodning 6 ta raqamini kiriting.');
+    await user.keyboard('1');
+    expect(codeValue()).toBe('111111');
+    expect(screen.getByRole('alert')).toHaveTextContent('Kod notoʻgʻri. Yana 4 ta urinish qoldi');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('6 ta raqamini');
+    expect(button(/Davom etish$/)).toBeDisabled();
+    expect(countCalls(fake, VERIFY)).toBe(1);
+  });
+
+  it('qayta yuklangandan keyin «Kodni qayta yuborish» — xabarda yangi kodning muddati (serverdan)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime });
+    const fake = installFakeAuthApi({ me: null });
+    const first = renderApp('/login/reset');
+    await requestCode(user, 'admin');
+    // 7 daqiqadan keyin qayta yuklandi: eski kodga 3 daqiqa qolgan
+    passSeconds(7 * 60);
+    first.unmount();
+    resetApiStateForTests();
+    renderApp('/login/reset');
+    expect(await screen.findByText(/Kod 3 daqiqa amal qiladi/)).toBeInTheDocument();
+
+    fake.cooldown.clear();
+    await user.click(button('Kodni qayta yuborish'));
+    expect(await screen.findByText('Yangi kod yuborildi. U 10 daqiqa amal qiladi.')).toBeInTheDocument();
+    expect(screen.getByText(/Kod 10 daqiqa amal qiladi/)).toBeInTheDocument();
+  });
+
   it('kod tekshirilayotganda qayta yuborib bo‘lmaydi, qayta yuborilayotganda — tekshirib', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime });
