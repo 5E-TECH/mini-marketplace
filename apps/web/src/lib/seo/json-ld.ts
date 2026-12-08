@@ -2,10 +2,14 @@ import type { AvailabilityCode, ProductDetail } from '@/lib/api/types';
 
 const SCHEMA = 'https://schema.org';
 
+/**
+ * Google qo'llaydigan qiymatlar (Product snippets / Merchant listings): `MadeToOrder` ular orasida yo'q. Buyurtma
+ * asosidagi mahsulotni hozir buyurtma qilish mumkin (`canOrder`) — `InStock`. Tayyorlash muddati API da yo'q.
+ */
 const AVAILABILITY: Record<AvailabilityCode, string> = {
   IN_STOCK: `${SCHEMA}/InStock`,
   LOW_STOCK: `${SCHEMA}/LimitedAvailability`,
-  MADE_TO_ORDER: `${SCHEMA}/MadeToOrder`,
+  MADE_TO_ORDER: `${SCHEMA}/InStock`,
   OUT_OF_STOCK: `${SCHEMA}/OutOfStock`,
 };
 

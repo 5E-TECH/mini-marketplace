@@ -249,6 +249,11 @@ function seedContent() {
     product('kuzgi-kurtka-qora', 'Осенняя куртка, чёрная'),
   ];
   api.products['qol-kremi'] = [product('qol-kremi', 'Qoʻl kremi'), product('qol-kremi', 'Qoʻl kremi')];
+  // Brend/model nomi ikki tilda bir xil, lekin qisqa tavsifi ruscha — tarjima qilingan
+  api.products['casio-mtp-1302d'] = [
+    product('casio-mtp-1302d', 'Casio MTP-1302D', { shortDescription: 'Klassik soat' }),
+    product('casio-mtp-1302d', 'Casio MTP-1302D', { shortDescription: 'Классические часы' }),
+  ];
   api.pages['biz-haqimizda'] = {
     uz: sitePage('biz-haqimizda', 'Biz haqimizda'),
     ru: sitePage('biz-haqimizda', 'О нас'),
@@ -378,6 +383,21 @@ describe('C3: tarjimasiz sahifada noto‘g‘ri hreflang yo‘q', () => {
     expect((await orderMetadata(params({ locale: 'ru', slug: 'qol-kremi' }))).alternates).toEqual(expected);
   });
 
+  it('nomi ikki tilda bir xil (brend), tavsifi ruscha — ikkala til, /ru o‘z kanonigi', async () => {
+    seedContent();
+    for (const locale of ['uz', 'ru'] as const) {
+      const { alternates } = await productMetadata(params({ locale, slug: 'casio-mtp-1302d' }));
+      expect(alternates).toEqual({
+        canonical: `/${locale}/product/casio-mtp-1302d`,
+        languages: {
+          uz: '/uz/product/casio-mtp-1302d',
+          ru: '/ru/product/casio-mtp-1302d',
+          'x-default': '/uz/product/casio-mtp-1302d',
+        },
+      });
+    }
+  });
+
   it('buyurtma sahifasining schema.org manzili — kanonik mahsulot sahifasi (tarjimasizda /uz)', async () => {
     seedContent();
     const offerUrl = async (locale: Locale, slug: string) => {
@@ -395,6 +415,51 @@ describe('C3: tarjimasiz sahifada noto‘g‘ri hreflang yo‘q', () => {
       'https://nafis.uz/ru/product/kuzgi-kurtka-qora',
       'https://nafis.uz/ru/product/kuzgi-kurtka-qora',
     ]);
+  });
+
+  /*
+   * Til tekshiruvi faqat slug'ga bog'liq — asosiy so'rov (mahsulot, buyurtma sahifasi, statik sahifa) bilan bir
+   * vaqtda boshlanadi. Asosiy javob ushlab turiladi: shunda ham tekshiruv so'rovlari ketgan bo'lishi kerak.
+   */
+  it.each([
+    {
+      name: 'mahsulot metadata',
+      held: (url: URL, init?: RequestInit) =>
+        url.pathname === '/catalog/products/qol-kremi' && init?.cache === 'no-store',
+      run: () => productMetadata(params({ locale: 'ru', slug: 'qol-kremi' })),
+      started: () => calls('/catalog/products/qol-kremi').length >= 3,
+    },
+    {
+      name: 'buyurtma metadata',
+      held: (url: URL) => url.pathname === '/catalog/order-page/qol-kremi',
+      run: () => orderMetadata(params({ locale: 'ru', slug: 'qol-kremi' })),
+      started: () => calls('/catalog/products/qol-kremi').length === 2,
+    },
+    {
+      name: 'buyurtma sahifasi',
+      held: (url: URL) => url.pathname === '/catalog/order-page/qol-kremi',
+      run: () => OrderPage({ ...params({ locale: 'ru', slug: 'qol-kremi' }), searchParams: Promise.resolve({}) }),
+      started: () => calls('/catalog/products/qol-kremi').length === 2,
+    },
+    {
+      name: 'o‘zbekcha statik sahifa',
+      held: (url: URL) => url.pathname === '/site/pages/biz-haqimizda' && url.searchParams.get('lang') === 'uz',
+      run: () => staticPageMetadata(params({ locale: 'uz', slug: 'biz-haqimizda' })),
+      started: () => calls('/site/pages/biz-haqimizda').some((url) => url.searchParams.get('lang') === 'ru'),
+    },
+  ])('$name: til tekshiruvi asosiy so‘rovni kutmaydi', async ({ held, run, started }) => {
+    seedContent();
+    const base = fetchMock.getMockImplementation()!;
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    fetchMock.mockImplementation(async (input, init) => {
+      if (held(new URL(String(input)), init)) await gate;
+      return base(input, init);
+    });
+    const pending = run();
+    await vi.waitFor(() => expect(started()).toBe(true));
+    release();
+    await pending;
   });
 
   it('statik sahifa ruscha matnsiz (fallback) — /ru kanonigi /uz, hreflang ru yo‘q', async () => {
@@ -514,19 +579,31 @@ describe('sitemap.xml (TC5, C2)', () => {
   });
 
   it('mahsulotlar fayli: faqat API ro‘yxatidagi (nashr etilgan, ko‘rinadigan) mahsulotlar, ikkala til', async () => {
+    seedContent();
     api.list = [
       { slug: 'kuzgi-kurtka-qora', uz: 'Kuzgi kurtka', ru: 'Осенняя куртка' },
       { slug: 'qol-kremi', uz: 'Qoʻl kremi', ru: 'Qoʻl kremi' },
+      { slug: 'casio-mtp-1302d', uz: 'Casio MTP-1302D', ru: 'Casio MTP-1302D' },
     ];
     const xml = await (await file('products-1.xml')).text();
     expect(locs(xml)).toEqual([
       'https://nafis.uz/uz/product/kuzgi-kurtka-qora',
       'https://nafis.uz/ru/product/kuzgi-kurtka-qora',
-      // C3: ruscha nomsiz — faqat uz
+      // C3: ruscha matnsiz (nom, qisqa tavsif, tavsif bir xil) — faqat uz
       'https://nafis.uz/uz/product/qol-kremi',
+      // Nomi bir xil, lekin tavsifi ruscha — ikkala til (sahifadagi qoida bilan bir xil)
+      'https://nafis.uz/uz/product/casio-mtp-1302d',
+      'https://nafis.uz/ru/product/casio-mtp-1302d',
     ]);
     expect(xml).toContain('hreflang="ru" href="https://nafis.uz/ru/product/kuzgi-kurtka-qora"');
     expect(xml).not.toContain('/ru/product/qol-kremi');
+    // To'liq matn faqat nomi bir xil mahsulotlar uchun so'raladi (uz va ru)
+    const details = fetchMock.mock.calls
+      .map(([input]) => new URL(String(input)))
+      .filter((url) => url.pathname.startsWith('/catalog/products/'))
+      .map((url) => `${url.pathname.split('/').at(-1)}:${url.searchParams.get('lang')}`)
+      .sort();
+    expect(details).toEqual(['casio-mtp-1302d:ru', 'casio-mtp-1302d:uz', 'qol-kremi:ru', 'qol-kremi:uz']);
     // Katalog bilan bir xil filtr: `sort=new`, sahifa 50 tadan
     const lists = calls('/catalog/products').filter((url) => url.searchParams.has('page'));
     expect(lists[0]?.searchParams.get('sort')).toBe('new');

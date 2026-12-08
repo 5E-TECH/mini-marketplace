@@ -33,8 +33,12 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
-  // API xatosi — sahifaning o'zi xato sahifasini ko'rsatadi (umumiy sarlavha)
-  const product = await getProduct(locale, slug).catch(() => undefined);
+  // API xatosi — sahifaning o'zi xato sahifasini ko'rsatadi (umumiy sarlavha). Til tekshiruvi mahsulot so'rovi
+  // bilan bir vaqtda (faqat slug kerak) — javobni ketma-ket kutmaydi
+  const [product, languages] = await Promise.all([
+    getProduct(locale, slug).catch(() => undefined),
+    productPageLanguages(slug, locale),
+  ]);
   if (product === undefined) return {};
   // Yo'q yoki yashirilgan — sahifa 404: bosh sahifaning kanonik/hreflang'i meros qolmaydi
   if (product === null) return notFoundMetadata(locale);
@@ -46,7 +50,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     path: `/product/${product.slug}`,
     title: product.seo.title,
     description: productDescription(product, locale),
-    languages: await productPageLanguages(product, locale),
+    languages,
     og: { title: productShareTitle(product, locale, price), image: productOgImage(product) },
   });
 }
@@ -67,12 +71,16 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
   const { locale, slug } = await params;
   if (!isLocale(locale)) notFound();
 
-  const [product, config] = await Promise.all([getProduct(locale, slug), getSiteConfig(locale)]);
+  // Til tekshiruvi (schema.org dagi kanonik manzil uchun) mahsulot so'rovi bilan bir vaqtda; metadata bilan bitta
+  // natija (`cache`)
+  const [product, config, languages] = await Promise.all([
+    getProduct(locale, slug),
+    getSiteConfig(locale),
+    productPageLanguages(slug, locale),
+  ]);
   if (!product) notFound();
   if (product.slug !== slug)
     permanentRedirect(`${productPath(locale, product.slug)}${toQueryString(await searchParams)}`);
-  // schema.org dagi manzil — kanonik (tarjimasiz mahsulotda `/uz/…`); metadata bilan bitta natija (`cache`)
-  const languages = await productPageLanguages(product, locale);
 
   const t = getT(locale);
   const now = Date.now();

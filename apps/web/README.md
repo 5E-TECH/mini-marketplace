@@ -466,16 +466,20 @@ languages, robots, canonicalPath, og })` orqali: sarlavha, tavsif, kanonik, href
   sahifaning kanonikini meros olardi. 404 (`notFoundMetadata`, `(site)/not-found.tsx`) — faqat «Bu sahifa topilmadi»
   sarlavhasi; shaxsiy sahifalar (`privateMetadata`) — `noindex`, kanoniksiz.
 - **Tillar:** ruscha tarjimasi yo'q sahifa faqat `uz` da — `/ru/…` kanonik bilan `/uz/…` ga, hreflang `ru` berilmaydi.
-  Mahsulot: ruscha nom o'zbekchasi bilan bir xil (API tarjima yo'q maydonni o'zbekchadan oladi) — tarjimasiz; statik sahifa:
-  API `fallback: true`. Admin rus tilini o'chirsa (`site/config` → `languages.available`) — hamma joyda faqat `uz`.
+  Mahsulot (`productLanguages`): API tarjima yo'q maydonni o'zbekchadan oladi, shuning uchun nom, qisqa tavsif va tavsif —
+  uchalasi ham o'zbekchasi bilan bir xil bo'lsagina tarjimasiz. Brend/model nomi ikki tilda bir xil, tavsifi ruscha — ikkala
+  tilda. Statik sahifa: API `fallback: true`. Admin rus tilini o'chirsa (`site/config` → `languages.available`) — hamma
+  joyda faqat `uz`. Til tekshiruvi faqat slug'ga bog'liq — sahifaning asosiy so'rovi bilan bir vaqtda boshlanadi.
 - **Kanonik qoidalari:** filtr/saralash/sahifa raqamli katalog → asosiy kategoriya; qidiruv → `noindex, follow`;
   buyurtma sahifasi (`/order/<slug>`) → kanonik mahsulot sahifasiga, `og:url` — buyurtma sahifasining o'zi.
 - **schema.org Product (`productJsonLd`, `components/seo/JsonLd.tsx`):** mahsulot va buyurtma sahifasida — nom, rasm, sku,
-  brend, kategoriya, `Offer` (UZS, joriy narx, mavjudlik, `NewCondition`). Aksiya paytida eski narx
+  brend, kategoriya, `Offer` (UZS, joriy narx, mavjudlik, `NewCondition`). Mavjudlik — faqat Google qo'llaydigan qiymatlar:
+  buyurtma asosida → `InStock` (`MadeToOrder` ni Google tanimaydi). Aksiya paytida eski narx
   `priceSpecification: StrikethroughPrice` va `priceValidUntil`; aksiya tugagach sahifa yangilanadi — narx ham.
 - **sitemap:** `/sitemap.xml` — indeks, `/sitemap/pages.xml` (bosh sahifa, katalog, aksiyalar, kategoriyalar, footer
   sahifalari) va `/sitemap/products-N.xml` (1 000 tadan mahsulot × 2 til). Faqat API ochiq ro'yxatidagilar (nashr qilingan);
-  tarjimasiz — faqat `/uz/…`. Javob 15 daqiqa keshlanadi, API xatosida 503 (`Retry-After`).
+  tarjimasiz — faqat `/uz/…` (ro'yxatda faqat nom bor: nomi ikki tilda bir xil mahsulotlarning to'liq matni alohida
+  olinadi). Javob 15 daqiqa keshlanadi, API xatosida 503 (`Retry-After`).
 - **Indekslash — `SITE_INDEXING=true` (runtime env, faqat productionda):** bo'lmasa (staging, lokal) `robots.txt` —
   `Disallow: /`, har sahifada `noindex, nofollow`. Productionda `robots.txt` savat, qidiruv, ui-kit va rahmat sahifalarini
   yopadi va sitemap manzilini beradi.

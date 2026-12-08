@@ -65,11 +65,29 @@ describe('tillar: sozlamalar va tarjima', () => {
     expect(configLanguages(null)).toEqual(['uz', 'ru']);
   });
 
-  it('mahsulot: ruscha nom kiritilmagan (API o‘zbekchasini qaytaradi) — faqat uz; bilinmasa — ikkala til', () => {
-    expect(productLanguages({ uz: 'Qo‘l kremi', ru: 'Qo‘l kremi' })).toEqual(['uz']);
-    expect(productLanguages({ uz: 'Qo‘l kremi ', ru: ' Qo‘l kremi' })).toEqual(['uz']);
-    expect(productLanguages({ uz: 'Kurtka', ru: 'Куртка' })).toEqual(['uz', 'ru']);
-    expect(productLanguages({ uz: 'Kurtka', ru: null })).toEqual(['uz', 'ru']);
+  const doc = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
+  const UZ = { name: 'Qo‘l kremi', shortDescription: 'Yumshoq krem', description: doc('Har kuni surting') };
+
+  it('mahsulot: ruscha matn kiritilmagan (API o‘zbekchasini qaytaradi) — faqat uz; bilinmasa — ikkala til', () => {
+    expect(productLanguages({ uz: UZ, ru: { ...UZ } })).toEqual(['uz']);
+    expect(
+      productLanguages({ uz: UZ, ru: { ...UZ, name: ' Qo‘l kremi ', shortDescription: 'Yumshoq krem ' } }),
+    ).toEqual(['uz']);
+    expect(productLanguages({ uz: { name: 'Shlyapa' }, ru: { name: 'Shlyapa', shortDescription: null } })).toEqual([
+      'uz',
+    ]);
+    expect(productLanguages({ uz: UZ, ru: { ...UZ, name: 'Крем для рук' } })).toEqual(['uz', 'ru']);
+    expect(productLanguages({ uz: UZ, ru: null })).toEqual(['uz', 'ru']);
+  });
+
+  it('nomi ikki tilda bir xil (brend, model), lekin tavsifi ruscha — ikkala til', () => {
+    const uz = { name: 'Casio MTP-1302D', shortDescription: 'Klassik soat', description: doc('Po‘lat korpus') };
+    // Qisqa tavsif ruscha, to'liq tavsif hali o'zbekcha
+    expect(productLanguages({ uz, ru: { ...uz, shortDescription: 'Классические часы' } })).toEqual(['uz', 'ru']);
+    // Faqat to'liq tavsif ruscha
+    expect(productLanguages({ uz, ru: { ...uz, description: doc('Стальной корпус') } })).toEqual(['uz', 'ru']);
+    // Ruscha nom ham, tavsif ham kiritilmagan — faqat uz
+    expect(productLanguages({ uz, ru: { ...uz } })).toEqual(['uz']);
   });
 });
 
@@ -211,8 +229,8 @@ describe('schema.org Product', () => {
     expect(data.offers).not.toHaveProperty('priceValidUntil');
   });
 
-  it('mavjudlik: kam qoldi, buyurtma asosida, tugagan; tavsif/brend/rasm bo‘lmasa — maydon yo‘q', () => {
-    const codes = { LOW_STOCK: 'LimitedAvailability', MADE_TO_ORDER: 'MadeToOrder', OUT_OF_STOCK: 'OutOfStock' };
+  it('mavjudlik: kam qoldi, buyurtma asosida (Google qo‘llaydigan InStock), tugagan; tavsif/brend/rasm bo‘lmasa — maydon yo‘q', () => {
+    const codes = { LOW_STOCK: 'LimitedAvailability', MADE_TO_ORDER: 'InStock', OUT_OF_STOCK: 'OutOfStock' };
     for (const [code, value] of Object.entries(codes)) {
       const data = productJsonLd(
         { ...PRODUCT, availability: { ...PRODUCT.availability, code: code as 'LOW_STOCK' } },

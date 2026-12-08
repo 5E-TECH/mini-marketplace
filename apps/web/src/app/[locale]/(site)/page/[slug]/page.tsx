@@ -27,7 +27,11 @@ async function loadPage(locale: Locale, slug: string): Promise<SitePage | null> 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
-  const page = await loadPage(locale, slug).catch(() => null);
+  // Til tekshiruvi (ruscha nusxa bormi) sahifa so'rovi bilan bir vaqtda — javobni ketma-ket kutmaydi
+  const [page, languages] = await Promise.all([
+    loadPage(locale, slug).catch(() => null),
+    staticPageLanguages(slug, locale),
+  ]);
   // Sahifa 404 beradi: sarlavha ham shunga mos, kanonik/hreflang yo'q (robots noindex — Next o'zi qo'yadi)
   if (!page) return notFoundMetadata(locale);
   const t = getT(locale);
@@ -40,7 +44,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     path: `/page/${page.slug}`,
     title,
     description,
-    languages: await staticPageLanguages(page, locale),
+    languages,
     og: { title },
   });
 }

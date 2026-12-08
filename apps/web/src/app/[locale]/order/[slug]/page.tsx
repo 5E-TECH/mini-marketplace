@@ -25,8 +25,12 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
-  // API xatosi — sahifaning o'zi xato sahifasini ko'rsatadi (404 emas)
-  const data = await getOrderPage(locale, slug).catch(() => undefined);
+  // API xatosi — sahifaning o'zi xato sahifasini ko'rsatadi (404 emas). Til tekshiruvi buyurtma sahifasi so'rovi
+  // bilan bir vaqtda (faqat slug kerak) — reklama sahifasi javobni ketma-ket kutmaydi
+  const [data, languages] = await Promise.all([
+    getOrderPage(locale, slug).catch(() => undefined),
+    productPageLanguages(slug, locale),
+  ]);
   if (data === undefined) return {};
   // Bunday mahsulot yo'q — metadata'ning o'zi ham 404: Next `[locale]/not-found` metadata'sini («Bu sahifa
   // topilmadi — Nafis», kanoniksiz) RSC payload'ga ham qo'yadi. `{}` qaytarilsa gidratsiyadan keyin head bosh
@@ -70,7 +74,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       canonicalPath: `/product/${product.slug}`,
       title: data.seo.title,
       description,
-      languages: await productPageLanguages(product, locale),
+      languages,
       og: { url: orderPath(locale, product.slug), title: ogTitle, image },
     }),
     twitter: { card: image ? 'summary_large_image' : 'summary', title: ogTitle, description },
@@ -90,15 +94,16 @@ export default async function OrderPage({ params, searchParams }: { params: Para
   const { locale, slug } = await params;
   if (!isLocale(locale)) notFound();
 
-  const data = await getOrderPage(locale, slug);
+  // Til tekshiruvi (schema.org dagi kanonik manzil uchun) buyurtma sahifasi so'rovi bilan bir vaqtda; metadata bilan
+  // bitta natija (`cache`)
+  const [data, languages] = await Promise.all([getOrderPage(locale, slug), productPageLanguages(slug, locale)]);
   if (!data) notFound();
   if (data.product.slug !== slug)
     permanentRedirect(`${orderPath(locale, data.product.slug)}${toQueryString(await searchParams)}`);
 
   if (data.status === 'AVAILABLE') {
     const now = Date.now();
-    // schema.org dagi manzil — kanonik mahsulot sahifasi (tarjimasiz mahsulotda `/uz/…`); metadata bilan bitta natija
-    const languages = await productPageLanguages(data.product, locale);
+    // schema.org dagi manzil — kanonik mahsulot sahifasi (tarjimasiz mahsulotda `/uz/…`)
     return (
       <>
         <JsonLd

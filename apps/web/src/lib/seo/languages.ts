@@ -39,12 +39,36 @@ export async function siteLanguages(locale: Locale): Promise<Locale[]> {
   return configLanguages(await getSiteConfig(locale).catch(() => null));
 }
 
+/** Admin har til uchun kiritadigan mahsulot matnlari (`GET /catalog/products/:slug`) */
+export interface ProductTexts {
+  name: string;
+  shortDescription?: string | null;
+  /** Muharrir hujjati (EditorDoc) */
+  description?: unknown;
+}
+
+const plain = (text: string | null | undefined) => (text ?? '').trim();
+
+/** Ikki tildagi nom bir xilmi (bo'shliqlarsiz) — sitemap shu bilan kimni batafsil tekshirishni tanlaydi */
+export function sameProductName(uz: string, ru: string): boolean {
+  return plain(uz) === plain(ru);
+}
+
 /**
- * Mahsulot ruschaga tarjima qilinganmi: ruscha nom kiritilmagan bo'lsa API ruscha so'rovga o'zbekcha nomni
- * qaytaradi (`localized()` — maydon bo'yicha). Bir xil qoida sahifada ham, sitemap'da ham ishlatiladi —
- * sitemap'dagi har havola o'zining kanonik manzili bo'ladi.
+ * Mahsulot ruschaga tarjima qilinganmi. API ruscha maydon kiritilmagan bo'lsa o'zbekchasini qaytaradi
+ * (`localized()` — maydon bo'yicha), «bo'sh qoldirilgan» va «ataylab bir xil yozilgan» ni ajratib bo'lmaydi.
+ * Shuning uchun nom, qisqa tavsif va tavsif — uchalasi ham o'zbekchasi bilan bir xil bo'lsagina «tarjimasiz»
+ * (faqat `uz`). Brend yoki model nomi ikki tilda bir xil, lekin tavsifi ruscha mahsulot — ikkala tilda.
+ * Ruscha matn bilinmasa (`null`) — ikkala til (noto'g'ri kanonik berilmaydi).
+ *
+ * Bir xil qoida sahifada ham, sitemap'da ham ishlatiladi — sitemap'dagi har havola o'zining kanonik manzili bo'ladi.
  */
-export function productLanguages(names: { uz: string; ru: string | null | undefined }): Locale[] {
-  if (names.ru == null) return [...LOCALES];
-  return names.ru.trim() === names.uz.trim() ? ['uz'] : [...LOCALES];
+export function productLanguages(texts: { uz: ProductTexts; ru: ProductTexts | null | undefined }): Locale[] {
+  const { uz, ru } = texts;
+  if (ru == null) return [...LOCALES];
+  const untranslated =
+    sameProductName(uz.name, ru.name) &&
+    plain(uz.shortDescription) === plain(ru.shortDescription) &&
+    JSON.stringify(uz.description ?? null) === JSON.stringify(ru.description ?? null);
+  return untranslated ? ['uz'] : [...LOCALES];
 }
