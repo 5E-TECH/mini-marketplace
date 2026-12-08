@@ -1,6 +1,6 @@
 import { Button, Spin } from 'antd';
 import { ApiError, errorMessage } from '@/api/client';
-import type { PromotionAnalysis } from '@/api/promotions';
+import type { PromotionAnalysis, PromotionStatus } from '@/api/promotions';
 import {
   discountBadge,
   formatDay,
@@ -13,6 +13,7 @@ import {
 } from './format';
 import type { PromotionFormValues } from './form-model';
 import { ClockIcon, ImageIcon, InfoIcon, WarningIcon } from './icons';
+import { useNow } from './parts';
 
 export interface PreviewState {
   /** `idle` — forma hali yetarli to'ldirilmagan */
@@ -26,28 +27,39 @@ interface ResultPanelProps {
   values: PromotionFormValues;
   /** Namuna mahsulot rasmi (birinchi rasm) */
   image: string | null;
-  now: number;
+  /** Tahrirlanayotgan aksiya holati (o'chirilgan aksiya saytda ko'rinmaydi) */
+  status?: PromotionStatus;
   onRetry(): void;
 }
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
 /** Saytdagi «Aksiyalar» sahifasi kartasi: holat va muddat, nom, belgi, taymer yoki «… gacha», bosh sahifa */
-function SiteCard({ values, now }: { values: PromotionFormValues; now: number }) {
+function SiteCard({ values, status }: { values: PromotionFormValues; status?: PromotionStatus }) {
+  // Taymer soniyalab yuradi — faqat shu karta har soniyada qayta chiziladi
+  const now = useNow(1_000);
   const hasDates = isTashkentTime(values.startsAt) && isTashkentTime(values.endsAt);
   const started = hasDates && tashkentToMs(values.startsAt) <= now;
+  const ended = hasDates && tashkentToMs(values.endsAt) <= now;
+  // Saytda ko'rinmaydi: «Saytda» o'chiq yoki muddati tugagan
+  const off = status === 'DISABLED' || ended;
   const badge = values.value ? discountBadge(values.type, values.value) : null;
   const state = !hasDates
     ? 'Muddat tanlanmagan'
-    : started
-      ? `Faol · ${formatPeriod(values.startsAt, values.endsAt, now)}`
-      : `Tez orada · ${formatDay(values.startsAt, now)}dan`;
-  const left = hasDates ? timerParts(tashkentToMs(values.endsAt) - Math.max(now, tashkentToMs(values.startsAt))) : null;
+    : status === 'DISABLED'
+      ? 'Oʻchirilgan — saytda koʻrinmaydi'
+      : ended
+        ? 'Tugagan — saytda koʻrinmaydi'
+        : started
+          ? `Faol · ${formatPeriod(values.startsAt, values.endsAt, now)}`
+          : `Tez orada · ${formatDay(values.startsAt, now)}dan`;
+  const left =
+    hasDates && !off ? timerParts(tashkentToMs(values.endsAt) - Math.max(now, tashkentToMs(values.startsAt))) : null;
   const endTime = hasDates ? `${formatDay(values.endsAt, now)}, ${values.endsAt.slice(11)} gacha` : '';
   return (
     <figure className="adm-promo-site">
       <figcaption className="adm-promo-preview-caption">Aksiyalar sahifasida</figcaption>
-      <div className="adm-promo-site__card">
+      <div className={off ? 'adm-promo-site__card adm-promo-site__card--off' : 'adm-promo-site__card'}>
         <div className="adm-promo-site__top">
           <div className="adm-promo-site__titles">
             <span className="adm-promo-site__state">
@@ -58,7 +70,7 @@ function SiteCard({ values, now }: { values: PromotionFormValues; now: number })
           </div>
           {badge ? <span className="adm-promo-site__badge">{badge}</span> : null}
         </div>
-        {values.showTimer ? (
+        {values.showTimer && !off ? (
           left ? (
             <div
               className="adm-promo-site__timer"
@@ -158,7 +170,7 @@ function Warnings({ analysis, values }: { analysis: PromotionAnalysis; values: P
  * qo'llanadi, saytda qanday ko'rinadi (mahsulot kartasi va aksiya kartasi), tannarx va to'qnashuv ogohlantirishlari.
  * Hisob — serverda (`POST /admin/promotions/preview`): yaxlitlash va qamrov sayt bilan bir xil.
  */
-export function ResultPanel({ preview, values, image, now, onRetry }: ResultPanelProps) {
+export function ResultPanel({ preview, values, image, status, onRetry }: ResultPanelProps) {
   const { analysis } = preview;
   const sample = analysis?.sample[0];
   const more = analysis?.sample.slice(1) ?? [];
@@ -236,7 +248,7 @@ export function ResultPanel({ preview, values, image, now, onRetry }: ResultPane
           ) : null}
         </div>
       </Spin>
-      <SiteCard values={values} now={now} />
+      <SiteCard values={values} status={status} />
     </section>
   );
 }

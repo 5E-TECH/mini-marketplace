@@ -283,6 +283,65 @@ describe('yangi aksiya', () => {
     expect(promotions.promotions).toHaveLength(0);
   });
 
+  it('tanlangan mahsulotni tanlash oynasida olib tashlash; 20 tadan ko‘pi — «yana N ta» bilan ochiladi', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 25 }, (_, index) => makeProduct(index + 1, { price: 100_000 }));
+    setup({ products: many });
+    renderApp(`/promotions/new?products=${many.map((product) => product.id).join(',')}`);
+    await screen.findByRole('heading', { level: 1, name: 'Yangi aksiya' });
+    expect(await screen.findByRole('button', { name: 'Olib tashlash: Mahsulot 20' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Olib tashlash: Mahsulot 21/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Yana 5 tasini koʻrsatish/ }));
+    expect(await screen.findByRole('button', { name: 'Olib tashlash: Mahsulot 25' })).toBeInTheDocument();
+
+    // Oynada tanlanganning belgisini olish → formadan olib tashlanadi
+    await user.click(screen.getByRole('button', { name: 'Mahsulot qoʻshish' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mahsulot qoʻshish' });
+    const box = await within(dialog).findByRole('checkbox', { name: /^Mahsulot 25/ });
+    expect(box).toBeChecked();
+    await user.click(box);
+    expect(within(dialog).getByText(/olib tashlanadi/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Olib tashlash (1)' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Olib tashlash: Mahsulot 25' })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: 'Olib tashlash: Mahsulot 24' })).toBeInTheDocument();
+  });
+
+  it('tanlash oynasi: keyingi sahifa kelmasa — xabar va o‘sha sahifani qayta so‘rash', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 30 }, (_, index) => makeProduct(index + 1));
+    const { products } = setup({ products: many });
+    const real = globalThis.fetch;
+    let failed = false;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (!failed && url.pathname === '/admin/products' && url.searchParams.get('page') === '2') {
+        failed = true;
+        return Promise.resolve(
+          new Response(JSON.stringify({ statusCode: 500, code: 'INTERNAL_ERROR', message: 'Serverda xato' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }
+      return real(input, init);
+    });
+    renderApp('/promotions/new');
+    await screen.findByRole('heading', { level: 1, name: 'Yangi aksiya' });
+    await user.click(screen.getByRole('button', { name: 'Mahsulot qoʻshish' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mahsulot qoʻshish' });
+    await user.click(await within(dialog).findByRole('button', { name: 'Yana yuklash (10)' }));
+    expect(await within(dialog).findByText('Serverda xato')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /Yana yuklash/ })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Qayta urinish' }));
+    await waitFor(() => expect(within(dialog).getAllByRole('checkbox')).toHaveLength(30));
+    const pages = products.calls
+      .filter((call) => call.startsWith('GET /admin/products?'))
+      .map((call) => new URL(call.split(' ')[1]!, 'http://x').searchParams.get('page'));
+    expect(pages).not.toContain('3');
+  });
+
   it('saqlanmagan o‘zgarish — chiqishda tasdiq; «Qolish» — forma joyida', async () => {
     const user = userEvent.setup();
     setup();
@@ -376,6 +435,7 @@ describe('nusxa va tahrirlash', () => {
     setup({ promotions: [makePromotion(1, { nameUz: 'Toʻxtatilgan', status: 'DISABLED' })] });
     const first = renderApp('/promotions/1');
     expect(await screen.findByText(/«Saytda» oʻchiq — aksiya saytda koʻrinmaydi/)).toBeInTheDocument();
+    expect(screen.getByText('Oʻchirilgan — saytda koʻrinmaydi')).toBeInTheDocument();
     first.unmount();
     renderApp('/promotions/999');
     expect(await screen.findByRole('heading', { level: 1, name: 'Aksiya topilmadi' })).toBeInTheDocument();

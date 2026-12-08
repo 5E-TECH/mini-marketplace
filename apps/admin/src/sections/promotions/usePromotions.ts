@@ -7,6 +7,7 @@ import {
   type PromotionList,
   type PromotionListItem,
 } from '@/api/promotions';
+import { useLazyValues } from './parts';
 
 /** Holat vaqt bo'yicha o'zgaradi (API har 30 s da tekshiradi) — ochiq ro'yxat shu oraliqda yangilanadi */
 const REFRESH_MS = 60_000;
@@ -54,7 +55,9 @@ export function usePromotions(): PromotionsState {
   }, [attempt]);
 
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
+  // «Qayta yuklash»: xato o'rniga yuklanish ko'rinsin
   const retry = useCallback(() => {
+    setError(null);
     setLoading(true);
     reload();
   }, [reload]);
@@ -74,23 +77,30 @@ export function usePromotions(): PromotionsState {
     };
   }, [reload]);
 
+  // Tab sonlari ham shu zahoti (TC7: sonlar va ro'yxat mos); keyingi `reload` serverdagi bilan tenglaydi
   const patch = useCallback((promotion: Promotion) => {
-    setData((previous) =>
-      previous
-        ? {
-            ...previous,
-            items: previous.items.map((item) =>
-              item.id === promotion.id ? { ...item, ...pickView(promotion) } : item,
-            ),
-          }
-        : previous,
-    );
+    setData((previous) => {
+      const old = previous?.items.find((item) => item.id === promotion.id);
+      if (!previous || !old) return previous;
+      const statusCounts = { ...previous.statusCounts };
+      statusCounts[old.status] -= 1;
+      statusCounts[promotion.status] += 1;
+      return {
+        ...previous,
+        statusCounts,
+        items: previous.items.map((item) => (item.id === promotion.id ? { ...item, ...pickView(promotion) } : item)),
+      };
+    });
   }, []);
 
   const remove = useCallback((id: number) => {
-    setData((previous) =>
-      previous ? { ...previous, items: previous.items.filter((item) => item.id !== id) } : previous,
-    );
+    setData((previous) => {
+      const old = previous?.items.find((item) => item.id === id);
+      if (!previous || !old) return previous;
+      const statusCounts = { ...previous.statusCounts, all: previous.statusCounts.all - 1 };
+      statusCounts[old.status] -= 1;
+      return { ...previous, statusCounts, items: previous.items.filter((item) => item.id !== id) };
+    });
   }, []);
 
   return { data, error, loading: loading && !error, reload: error ? retry : reload, patch, remove };
@@ -105,42 +115,18 @@ function pickView(promotion: Promotion): Partial<PromotionListItem> {
 }
 
 const countKey = (row: Pick<Promotion, 'id' | 'updatedAt'>) => `${row.id}:${row.updatedAt}`;
-const PARALLEL = 3;
+const loadCount = (key: string, signal: AbortSignal) =>
+  fetchPromotion(Number(key.split(':')[0]), signal).then((details) => details.analysis.affectedCount);
 
 /**
- * «Mahsulotlar» ustuni: faol aksiyada — hozir saytda shu aksiya narxi qo'yilgan mahsulotlar (`appliedCount`);
- * qolganlarida — qo'llansa nechta mahsulotga tegishi (forma «Natija» blokidagi son, `GET /admin/promotions/:id`).
- * Faqat ko'rinib turgan qatorlar uchun so'raladi, natija aksiya o'zgarmaguncha eslab qolinadi.
- * `undefined` — hali kelmadi, `null` — olib bo'lmadi.
+ * «Mahsulotlar» ustuni — hamma holatda bir xil maʼno: qo'llanadigan (saytda ko'rinadigan) mahsulotlar soni, forma
+ * «Natija» blokidagi son bilan bir xil (`GET /admin/promotions/:id` → `analysis.affectedCount`). `appliedCount`
+ * olinmaydi: u qoralama va yashirilgan mahsulotlarni ham sanaydi. Faqat ko'rinib turgan qatorlar uchun so'raladi,
+ * natija aksiya o'zgarmaguncha (`updatedAt`) eslab qolinadi. `undefined` — hali kelmadi, `null` — olib bo'lmadi.
  */
 export function useProductCounts(
   rows: readonly PromotionListItem[],
 ): (row: PromotionListItem) => number | null | undefined {
-  const [counts, setCounts] = useState<ReadonlyMap<string, number | null>>(new Map());
-  const pendingKey = rows
-    .filter((row) => row.status !== 'ACTIVE' && !counts.has(countKey(row)))
-    .map(countKey)
-    .join(',');
-
-  useEffect(() => {
-    if (!pendingKey) return;
-    const controller = new AbortController();
-    const queue = pendingKey.split(',');
-    const save = (key: string, value: number | null) => setCounts((previous) => new Map(previous).set(key, value));
-    const worker = async () => {
-      for (let key = queue.shift(); key !== undefined && !controller.signal.aborted; key = queue.shift()) {
-        try {
-          const details = await fetchPromotion(Number(key.split(':')[0]), controller.signal);
-          save(key, details.analysis.affectedCount);
-        } catch (reason) {
-          if (controller.signal.aborted || isAbortError(reason)) return;
-          save(key, null);
-        }
-      }
-    };
-    for (let index = 0; index < PARALLEL; index++) void worker();
-    return () => controller.abort();
-  }, [pendingKey]);
-
-  return (row) => (row.status === 'ACTIVE' ? row.appliedCount : counts.get(countKey(row)));
+  const counts = useLazyValues(rows.map(countKey), loadCount);
+  return (row) => counts.get(countKey(row));
 }

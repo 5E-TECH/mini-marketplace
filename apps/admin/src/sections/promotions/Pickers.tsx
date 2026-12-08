@@ -22,7 +22,8 @@ interface ProductPickerProps {
   /** Formada allaqachon tanlanganlar */
   selected: readonly number[];
   onClose(): void;
-  onAdd(items: ProductListItem[]): void;
+  /** Yangi belgilanganlar va belgisi olingan (formadan olib tashlanadigan) tanlanganlar */
+  onApply(added: ProductListItem[], removed: number[]): void;
 }
 
 interface ResultState {
@@ -35,10 +36,11 @@ interface ResultState {
 }
 
 /**
- * «Mahsulot qoʻshish»: nom yoki artikul bo'yicha qidirib, bir nechtasini belgilash.
+ * «Mahsulot qoʻshish»: nom yoki artikul bo'yicha qidirib, bir nechtasini belgilash; tanlanganining belgisini olib —
+ * formadan olib tashlash (ko'p mahsulotda chip ko'rinmaganlari ham qidiruv bilan topiladi).
  * Har ochilishda yangi `key` bilan chiziladi (ota komponent) — qidiruv va belgilar toza.
  */
-export function ProductPicker({ open, selected, onClose, onAdd }: ProductPickerProps) {
+export function ProductPicker({ open, selected, onClose, onApply }: ProductPickerProps) {
   const mobile = useIsMobile();
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
@@ -46,8 +48,9 @@ export function ProductPicker({ open, selected, onClose, onAdd }: ProductPickerP
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<ResultState | null>(null);
   const [checked, setChecked] = useState<ReadonlyMap<number, ProductListItem>>(new Map());
+  const [unchecked, setUnchecked] = useState<ReadonlySet<number>>(new Set());
   const already = new Set(selected);
-  const room = PROMOTION_LIMITS.products - already.size - checked.size;
+  const room = PROMOTION_LIMITS.products - already.size + unchecked.size - checked.size;
   const requestKey = `${query}|${page}|${attempt}`;
 
   useEffect(() => {
@@ -89,13 +92,30 @@ export function ProductPicker({ open, selected, onClose, onAdd }: ProductPickerP
   const loading = open && result?.key !== requestKey;
   const error = result?.key === requestKey ? result.error : null;
 
-  const toggle = (item: ProductListItem, on: boolean) =>
+  const toggle = (item: ProductListItem, on: boolean) => {
+    if (already.has(item.id)) {
+      setUnchecked((previous) => {
+        const next = new Set(previous);
+        if (on) next.delete(item.id);
+        else next.add(item.id);
+        return next;
+      });
+      return;
+    }
     setChecked((previous) => {
       const next = new Map(previous);
       if (on) next.set(item.id, item);
       else next.delete(item.id);
       return next;
     });
+  };
+  const applyLabel = unchecked.size
+    ? checked.size
+      ? `Saqlash (+${formatNumber(checked.size)}, −${formatNumber(unchecked.size)})`
+      : `Olib tashlash (${formatNumber(unchecked.size)})`
+    : checked.size
+      ? `Qoʻshish (${formatNumber(checked.size)})`
+      : 'Qoʻshish';
 
   const items = result?.query === query ? result.items : [];
   const total = result?.query === query ? result.total : 0;
@@ -115,13 +135,13 @@ export function ProductPicker({ open, selected, onClose, onAdd }: ProductPickerP
         <Button
           key="add"
           type="primary"
-          disabled={!checked.size}
+          disabled={!checked.size && !unchecked.size}
           onClick={() => {
-            onAdd([...checked.values()]);
+            onApply([...checked.values()], [...unchecked]);
             onClose();
           }}
         >
-          {checked.size ? `Qoʻshish (${formatNumber(checked.size)})` : 'Qoʻshish'}
+          {applyLabel}
         </Button>,
       ]}
     >
@@ -155,14 +175,14 @@ export function ProductPicker({ open, selected, onClose, onAdd }: ProductPickerP
           <ul className="adm-promo-picker__items">
             {items.map((item) => {
               const isSelected = already.has(item.id);
-              const isChecked = isSelected || checked.has(item.id);
+              const isChecked = isSelected ? !unchecked.has(item.id) : checked.has(item.id);
               const note = STATUS_NOTE[item.status];
               return (
                 <li key={item.id}>
                   <Checkbox
                     className="adm-promo-picker__item"
                     checked={isChecked}
-                    disabled={isSelected || (!isChecked && room <= 0)}
+                    disabled={!isChecked && room <= 0}
                     onChange={(event) => toggle(item, event.target.checked)}
                   >
                     <span className="adm-promo-picker__thumb" aria-hidden="true">
@@ -172,7 +192,7 @@ export function ProductPicker({ open, selected, onClose, onAdd }: ProductPickerP
                       <span className="adm-promo-picker__name">{item.nameUz}</span>
                       <span className="adm-promo-picker__meta">
                         {item.sku} · {formatMoney(item.price)}
-                        {isSelected ? ' · tanlangan' : ''}
+                        {isSelected ? (isChecked ? ' · tanlangan' : ' · olib tashlanadi') : ''}
                       </span>
                       {note ? <span className="adm-promo-picker__note">{note}</span> : null}
                     </span>
@@ -187,7 +207,16 @@ export function ProductPicker({ open, selected, onClose, onAdd }: ProductPickerP
             <Spin size="small" /> Yuklanmoqda…
           </div>
         ) : null}
-        {!loading && items.length < total ? (
+        {error && items.length ? (
+          // Keyingi sahifa kelmadi: o'sha sahifa qayta so'raladi (keyingisiga o'tib ketilmaydi)
+          <div className="adm-promo-picker__state" role="alert">
+            {errorMessage(error)}{' '}
+            <Button type="link" onClick={() => setAttempt((value) => value + 1)}>
+              Qayta urinish
+            </Button>
+          </div>
+        ) : null}
+        {!loading && !error && items.length < total ? (
           <Button block onClick={() => setPage((value) => value + 1)}>
             Yana yuklash ({formatNumber(total - items.length)})
           </Button>

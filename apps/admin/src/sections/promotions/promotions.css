@@ -183,7 +183,6 @@
 }
 
 .adm-promo-tab__count {
-  margin-left: 4px;
   color: var(--adm-muted);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -669,6 +668,7 @@
 }
 
 .adm-promo-chip__remove {
+  position: relative;
   flex: 0 0 24px;
   width: 24px;
   height: 24px;
@@ -689,6 +689,11 @@
 .adm-promo-chips__more {
   font-size: 13px;
   color: var(--adm-muted);
+}
+
+.adm-promo-chips__more.ant-btn {
+  padding: 0 4px;
+  font-weight: 600;
 }
 
 .adm-promo-add {
@@ -727,14 +732,17 @@
   color: var(--adm-ink);
 }
 
-.adm-promo-date-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.adm-promo-date-cell {
+  position: relative;
+  min-width: 0;
 }
 
-.adm-promo-now.ant-btn {
-  height: auto;
+/* «Hozirdan» — «Boshlanishi» yorlig'i qatorida, o'ngda (yorliq ichida emas) */
+.adm-promo-date-cell > .adm-promo-now.ant-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 22px;
   padding: 0;
   font-size: 13px;
   font-weight: 600;
@@ -1017,6 +1025,11 @@
   border-radius: 18px;
   background: var(--adm-primary);
   color: #ffffff;
+}
+
+/* Saytda ko'rinmaydi (o'chirilgan yoki tugagan) */
+.adm-promo-site__card--off {
+  background: #6b6f76;
 }
 
 .adm-promo-site__top {
@@ -1353,13 +1366,28 @@
     border-radius: 16px;
   }
 
+  /* Bosiladigan joy 44 px (ko'rinishi 32 px) */
+  .adm-promo-chip__remove::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+
+  .adm-promo-chips__clear.ant-btn,
+  .adm-promo-chips__more.ant-btn {
+    min-height: 44px;
+  }
+
   .adm-promo-segment__btn {
     height: 44px;
     font-size: 13px;
   }
 
-  .adm-promo-now.ant-btn {
-    min-height: 32px;
+  .adm-promo-date-cell > .adm-promo-now.ant-btn {
+    top: -11px;
+    height: 44px;
+    padding: 0 8px;
+    margin-right: -8px;
   }
 
   .adm-promo-option__box.ant-checkbox-wrapper {

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { isAbortError } from '@/api/client';
 import { fetchCategoryTree, type CategoryNode } from '@/api/products';
 import type { Promotion, PromotionStatus } from '@/api/promotions';
 import { STATUS_LABEL } from './format';
@@ -87,4 +88,52 @@ export function scopeText(promotion: Pick<Promotion, 'scope' | 'categoryIds'>, c
   if (names.length === 1 && names[0]) return `«${names[0]}» kategoriyasi`;
   if (names.length === 2 && names.every(Boolean)) return `«${names[0]}», «${names[1]}» kategoriyalari`;
   return `${names.length} ta kategoriya`;
+}
+
+/**
+ * Ko'rinib turgan kalitlar uchun qiymatni `parallel` tadan so'raydi va eslab qoladi (`undefined` — hali kelmadi,
+ * `null` — olib bo'lmadi). Bitta javob kelishi qolgan so'rovlarni bekor qilmaydi: so'rovlar faqat kalitlar ro'yxati
+ * o'zgarganda yoki sahifadan chiqilganda to'xtaydi, bekor bo'lganlari keyingi safar qayta so'raladi.
+ * `load` — o'zgarmas (modul darajasidagi) funksiya bo'lsin.
+ */
+export function useLazyValues<T>(
+  keys: readonly string[],
+  load: (key: string, signal: AbortSignal) => Promise<T>,
+  parallel = 3,
+): ReadonlyMap<string, T | null> {
+  const [values, setValues] = useState<ReadonlyMap<string, T | null>>(new Map());
+  /** So'ralayotgan yoki kelgan kalitlar */
+  const claimed = useRef(new Set<string>());
+  const joined = keys.join(',');
+
+  useEffect(() => {
+    if (!joined) return;
+    const controller = new AbortController();
+    const taken = claimed.current;
+    const queue = joined.split(',').filter((key) => !taken.has(key));
+    // Shu effekt olgan, hali javobi kelmagan kalitlar — bekor qilinsa qaytariladi
+    const owned = new Set(queue);
+    for (const key of queue) taken.add(key);
+    const save = (key: string, value: T | null) => {
+      owned.delete(key);
+      setValues((previous) => new Map(previous).set(key, value));
+    };
+    const worker = async () => {
+      for (let key = queue.shift(); key !== undefined && !controller.signal.aborted; key = queue.shift()) {
+        try {
+          save(key, await load(key, controller.signal));
+        } catch (reason) {
+          if (controller.signal.aborted || isAbortError(reason)) return;
+          save(key, null);
+        }
+      }
+    };
+    for (let index = 0; index < parallel; index++) void worker();
+    return () => {
+      controller.abort();
+      for (const key of owned) taken.delete(key);
+    };
+  }, [joined, load, parallel]);
+
+  return values;
 }

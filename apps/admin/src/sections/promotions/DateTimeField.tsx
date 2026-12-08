@@ -1,6 +1,7 @@
 import { DatePicker, Input } from 'antd';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
+import { useMemo, useState } from 'react';
 import { isTashkentTime, TASHKENT_OFFSET_MS, tashkentNow } from './format';
 
 dayjs.extend(utc);
@@ -10,6 +11,9 @@ const VALUE_FORMAT = 'YYYY-MM-DDTHH:mm';
 /** Ko'rinishi (maket: «27.11.2026, 00:00») — 24 soatlik, oy-kun adashmaydi */
 const DISPLAY_FORMAT = 'DD.MM.YYYY, HH:mm';
 
+/** «Devordagi soat» UTC rejimida: brauzer mintaqasi va yozgi vaqt sakrashi ta'sir qilmaydi */
+const wallClock = (value: string) => dayjs.utc(`${value}:00Z`);
+
 interface TashkentDateTimeProps {
   id?: string;
   value?: string;
@@ -18,7 +22,11 @@ interface TashkentDateTimeProps {
   native: boolean;
   placeholder?: string;
   status?: '' | 'error' | 'warning';
+  /** Maydon ostidagi doimiy izoh (Form.Item o'z xato/izoh id'larini `aria-describedby` bilan beradi — ikkalasi qo'shiladi) */
+  hintId?: string;
   'aria-describedby'?: string;
+  'aria-invalid'?: boolean | 'true' | 'false';
+  'aria-required'?: boolean | 'true' | 'false';
 }
 
 /**
@@ -33,8 +41,15 @@ export function TashkentDateTime({
   native,
   placeholder,
   status,
+  hintId,
   ...aria
 }: TashkentDateTimeProps) {
+  const describedBy = [aria['aria-describedby'], hintId].filter(Boolean).join(' ') || undefined;
+  // Bir xil qiymat — bir xil obyekt: yangi obyekt kalendardagi tasdiqlanmagan tanlovni bekor qilardi
+  const picked = useMemo(() => (isTashkentTime(value) ? wallClock(value) : null), [value]);
+  // Bo'sh maydonda kalendar va standart soat ham UTC rejimida, Toshkentdagi «hozir» dan (brauzer soatidan emas)
+  const [pickerBase] = useState(() => wallClock(tashkentNow()));
+
   if (native) {
     return (
       <Input
@@ -44,7 +59,9 @@ export function TashkentDateTime({
         value={value}
         step={60}
         status={status}
-        aria-describedby={aria['aria-describedby']}
+        aria-describedby={describedBy}
+        aria-invalid={aria['aria-invalid']}
+        aria-required={aria['aria-required']}
         // Ba'zi brauzerlar soniya bilan beradi («…T09:00:00») — daqiqagacha
         onChange={(event) => onChange?.(event.target.value.slice(0, 16))}
       />
@@ -56,13 +73,17 @@ export function TashkentDateTime({
       className="adm-promo-datetime"
       showTime={{ format: 'HH:mm' }}
       format={DISPLAY_FORMAT}
-      value={isTashkentTime(value) ? dayjs.utc(`${value}:00Z`) : null}
+      value={picked}
+      // Faqat bo'sh maydonda: qiymat bo'lsa kalendar o'sha oyda ochiladi
+      defaultPickerValue={picked ? undefined : pickerBase}
       onChange={(date) => onChange?.(date ? date.format(VALUE_FORMAT) : '')}
       // «Hozir» brauzer vaqtini olardi — o'rniga maydon yonidagi «Hozirdan» (Toshkent vaqti)
       showNow={false}
       placeholder={placeholder}
       status={status}
-      aria-describedby={aria['aria-describedby']}
+      aria-describedby={describedBy}
+      aria-invalid={aria['aria-invalid']}
+      aria-required={aria['aria-required']}
       allowClear
     />
   );

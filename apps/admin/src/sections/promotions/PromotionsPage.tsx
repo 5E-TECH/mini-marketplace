@@ -116,9 +116,10 @@ function ProductCount({ value }: { value: number | null | undefined }) {
 
 /** Tannarxdan past narx — faol va rejalashtirilgan aksiyalar (maket: ro'yxat tepasidagi sariq xabar) */
 function BelowCostNotes({ items }: { items: PromotionListItem[] }) {
-  const risky = items.filter(
-    (item) => (item.status === 'ACTIVE' || item.status === 'SCHEDULED') && item.belowCostCount > 0,
-  );
+  // Avval faollari: ularda narx hozir tannarxdan past
+  const risky = items
+    .filter((item) => (item.status === 'ACTIVE' || item.status === 'SCHEDULED') && item.belowCostCount > 0)
+    .sort((a, b) => Number(b.status === 'ACTIVE') - Number(a.status === 'ACTIVE'));
   if (!risky.length) return null;
   const shown = risky.slice(0, 2);
   const rest = risky.length - shown.length;
@@ -138,7 +139,7 @@ function BelowCostNotes({ items }: { items: PromotionListItem[] }) {
               ? ` va yana ${formatNumber(item.belowCostCount - item.belowCost.length)} ta`
               : ''}
             {rest > 0 && item === shown[shown.length - 1] ? (
-              <span className="adm-promo-note__more"> Yana {rest} ta aksiyada ham shunday.</span>
+              <span className="adm-promo-note__more">. Yana {rest} ta aksiyada ham shunday.</span>
             ) : null}
           </div>
           <Link to={promotionPath(item.id)} className="adm-promo-note__link" aria-label={`Koʻrish: ${item.nameUz}`}>
@@ -161,6 +162,10 @@ interface TabsProps {
 function StatusTabs({ value, counts, onChange, controls }: TabsProps) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const active = TABS.indexOf(value);
+  // Telefonda tablar yonga suriladi — tanlangani (masalan manzildan «Oʻchirilgan») ko'rinib tursin
+  useEffect(() => {
+    refs.current[active]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [active]);
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const last = TABS.length - 1;
     const next: Record<string, number> = {
@@ -193,7 +198,13 @@ function StatusTabs({ value, counts, onChange, controls }: TabsProps) {
           onKeyDown={(event) => onKeyDown(event, index)}
         >
           {key === 'all' ? 'Hammasi' : STATUS_LABEL[key]}
-          {counts ? <span className="adm-promo-tab__count">{formatNumber(counts[key])}</span> : null}
+          {/* Bo'sh joy — ekran o'quvchi «Hammasi 5» deb o'qisin («Hammasi5» emas) */}
+          {counts ? (
+            <>
+              {' '}
+              <span className="adm-promo-tab__count">{formatNumber(counts[key])}</span>
+            </>
+          ) : null}
         </button>
       ))}
     </div>
@@ -317,6 +328,7 @@ export default function PromotionsPage() {
   };
 
   const onDelete = (row: PromotionListItem) => {
+    let removed = false;
     modal.confirm({
       title: `«${row.nameUz}» oʻchirilsinmi?`,
       content:
@@ -331,18 +343,23 @@ export default function PromotionsPage() {
         try {
           await deletePromotion(row.id);
           list.remove(row.id);
+          removed = true;
           message.success(`«${row.nameUz}» oʻchirildi`);
         } catch (error) {
           if (error instanceof ApiError && error.code === ErrorCode.NotFound) {
             list.remove(row.id);
+            removed = true;
             message.info(`«${row.nameUz}» allaqachon oʻchirilgan`);
           } else {
             message.error(errorMessage(error));
           }
         } finally {
           list.reload();
-          panelRef.current?.focus({ preventScroll: true });
         }
+      },
+      // Oyna yopilib, o'z fokusini qaytargandan keyin: o'chirilgan qator tugmasi yo'q — fokus ro'yxatga
+      afterClose: () => {
+        if (removed) panelRef.current?.focus({ preventScroll: true });
       },
     });
   };

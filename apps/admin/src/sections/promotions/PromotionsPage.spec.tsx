@@ -65,7 +65,7 @@ afterEach(() => {
 
 describe('aksiyalar ro‘yxati', () => {
   it('jadval: nom va muddat, chegirma va turi, qamrov, mahsulotlar soni, holat, «Saytda», amallar', async () => {
-    setup();
+    const { promotions } = setup();
     renderApp('/promotions');
     expect(await screen.findByRole('heading', { level: 1, name: 'Aksiyalar' })).toBeInTheDocument();
     await waitRows(4);
@@ -76,7 +76,7 @@ describe('aksiyalar ro‘yxati', () => {
     expect(active).toHaveTextContent('Tanlangan mahsulotlar');
     expect(active).toHaveTextContent(/Tugashiga \d+ kun/);
     expect(within(active).getByText('Faol')).toBeInTheDocument();
-    expect(active.querySelector('.adm-promo-col-count')).toHaveTextContent('3');
+    await waitFor(() => expect(active.querySelector('.adm-promo-col-count')).toHaveTextContent('3'));
     expect(within(active).getByRole('switch', { name: 'Saytda: Kuzgi aksiya' })).toBeChecked();
     expect(within(active).getByRole('link', { name: 'Tahrirlash: Kuzgi aksiya' })).toHaveAttribute(
       'href',
@@ -97,6 +97,10 @@ describe('aksiyalar ro‘yxati', () => {
     const scheduled = rowOf('Yangi yil')!;
     await waitFor(() => expect(scheduled.querySelector('.adm-promo-col-count')).toHaveTextContent('8'));
     expect(scheduled).toHaveTextContent(/Boshlanishiga \d+ kun/);
+    // «Mahsulotlar» soni har qatorga bitta so'rov bilan (bir javob qolganlarini bekor qilmaydi)
+    await waitFor(() => expect(document.querySelectorAll('.adm-promo-count-loading')).toHaveLength(0));
+    const details = promotions.calls.filter((call) => /^GET \/admin\/promotions\/\d+$/.test(call));
+    expect([...details].sort()).toEqual([1, 2, 3, 4].map((id) => `GET /admin/promotions/${id}`));
     expect(screen.getByText(/eng katta chegirma qoʻllanadi — chegirmalar qoʻshilmaydi/)).toBeInTheDocument();
   });
 
@@ -105,7 +109,7 @@ describe('aksiyalar ro‘yxati', () => {
     const { promotions } = setup();
     const { location } = renderApp('/promotions');
     await waitRows(4);
-    expect(tab(/^Hammasi/)).toHaveTextContent('Hammasi4');
+    expect(tab(/^Hammasi/)).toHaveTextContent('Hammasi 4');
     expect(tab(/^Faol/)).toHaveTextContent('1');
     expect(tab(/^Rejalashtirilgan/)).toHaveTextContent('1');
     expect(tab(/^Tugagan/)).toHaveTextContent('1');
@@ -244,7 +248,7 @@ describe('telefon (390 px)', () => {
     const card = await screen.findByRole('article', { name: 'Kuzgi aksiya' });
     expect(rows()).toHaveLength(0);
     expect(card).toHaveTextContent('−20%');
-    expect(card).toHaveTextContent('Tanlangan mahsulotlar · 3 ta mahsulot');
+    await waitFor(() => expect(card).toHaveTextContent('Tanlangan mahsulotlar · 3 ta mahsulot'));
     expect(within(card).getByText('Faol')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: 'Tahrirlash: Kuzgi aksiya' })).toHaveClass('adm-promo-icon-btn');
     // «Saytda» yozuvini bosish ham ishlaydi

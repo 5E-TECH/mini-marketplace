@@ -8,8 +8,8 @@ import { promotionPath } from './paths';
 const ORDER: Record<PromotionStatus, number> = { ACTIVE: 0, SCHEDULED: 1, ENDED: 2, DISABLED: 3 };
 const LIMIT = 5;
 
+/** Qamrov: «3 ta mahsulot» (tanlanganlar), kategoriya nomi yoki «barcha mahsulotlar» — hamma holatda bir xil */
 function scopeNote(item: PromotionListItem, categories: CategoryCatalog): string {
-  if (item.status === 'ACTIVE') return productsCount(item.appliedCount);
   if (item.scope === 'PRODUCTS') return productsCount(item.productIds.length);
   return scopeText(item, categories).replace(/^Barcha/, 'barcha');
 }

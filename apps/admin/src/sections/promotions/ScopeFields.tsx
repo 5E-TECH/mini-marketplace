@@ -1,11 +1,10 @@
 import { Button } from 'antd';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { isAbortError } from '@/api/client';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { fetchProduct, type ProductListItem } from '@/api/products';
 import type { DiscountType, PromotionScope } from '@/api/promotions';
 import { formatNumber, SCOPE_HINT, SCOPE_LABEL, TYPE_LABEL } from './format';
 import { CloseIcon, PlusIcon } from './icons';
-import type { CategoryCatalog } from './parts';
+import { useLazyValues, type CategoryCatalog } from './parts';
 import { CategoryPicker, ProductPicker } from './Pickers';
 
 // --- chegirma turi ------------------------------------------------------------------------------
@@ -91,8 +90,9 @@ export function ScopeCards({ id, value = 'PRODUCTS', onChange }: ScopeCardsProps
 
 // --- chiplar -----------------------------------------------------------------------------------
 
-/** Ko'pi bilan shuncha chip ko'rsatiladi (qolgani — «yana N ta») */
+/** Avval shuncha chip ko'rsatiladi; «yana N ta» bosilsa — yana shuncha (nomlari ko'ringanlari uchun so'raladi) */
 const MAX_CHIPS = 20;
+const MORE_CHIPS = 100;
 const PARALLEL = 3;
 
 function Chip({ label, onRemove }: { label: string; onRemove(): void }) {
@@ -111,44 +111,23 @@ function Chip({ label, onRemove }: { label: string; onRemove(): void }) {
   );
 }
 
+const loadProductName = (key: string, signal: AbortSignal) =>
+  fetchProduct(Number(key), signal).then((product) => product.nameUz);
+
 /**
  * Tanlangan mahsulotlar nomlari: ro'yxatdan tanlanganlari darhol, «Chegirma berish» yoki tahrirlashdan
  * kelganlari — `GET /admin/products/:id` bilan (faqat ko'rinadigan chiplar uchun).
  */
 function useProductNames(ids: readonly number[]) {
-  const [names, setNames] = useState<ReadonlyMap<number, string | null>>(new Map());
-  const missingKey = ids
-    .slice(0, MAX_CHIPS)
-    .filter((id) => !names.has(id))
-    .join(',');
-
-  useEffect(() => {
-    if (!missingKey) return;
-    const controller = new AbortController();
-    const queue = missingKey.split(',').map(Number);
-    const save = (id: number, name: string | null) => setNames((previous) => new Map(previous).set(id, name));
-    const worker = async () => {
-      for (let id = queue.shift(); id !== undefined && !controller.signal.aborted; id = queue.shift()) {
-        try {
-          const product = await fetchProduct(id, controller.signal);
-          save(id, product.nameUz);
-        } catch (reason) {
-          if (controller.signal.aborted || isAbortError(reason)) return;
-          save(id, null);
-        }
-      }
-    };
-    for (let index = 0; index < PARALLEL; index++) void worker();
-    return () => controller.abort();
-  }, [missingKey]);
-
+  const [known, setKnown] = useState<ReadonlyMap<number, string>>(new Map());
+  const fetched = useLazyValues(ids.filter((id) => !known.has(id)).map(String), loadProductName, PARALLEL);
   return {
     label: (id: number) => {
-      const name = names.get(id);
+      const name = known.get(id) ?? fetched.get(String(id));
       return name === undefined ? `#${id}` : name === null ? `#${id} (topilmadi)` : name;
     },
     remember: (items: ProductListItem[]) =>
-      setNames((previous) => {
+      setKnown((previous) => {
         const next = new Map(previous);
         for (const item of items) next.set(item.id, item.nameUz);
         return next;
@@ -156,36 +135,61 @@ function useProductNames(ids: readonly number[]) {
   };
 }
 
-interface ProductSelectionProps {
+/**
+ * Form.Item beradigan xato/izoh id'lari — «qoʻshish» tugmasiga (xatoda fokus shu tugmaga keladi va ekran o'quvchi
+ * xato matnini o'qiydi). `aria-invalid` tugmaga qo'yilmaydi (button roli uni qo'llamaydi).
+ */
+interface FieldAria {
+  'aria-invalid'?: boolean | 'true' | 'false';
+  'aria-describedby'?: string;
+}
+
+interface ProductSelectionProps extends FieldAria {
   id?: string;
   value?: number[];
   onChange?(value: number[]): void;
 }
 
-/** Tanlangan mahsulotlar: chiplar, «Mahsulot qoʻshish», ko'p bo'lsa «yana N ta» va «Hammasini olib tashlash» */
-export function ProductSelection({ id, value = [], onChange }: ProductSelectionProps) {
+/**
+ * Tanlangan mahsulotlar: chiplar, «Mahsulot qoʻshish», ko'p bo'lsa «yana N ta» (bosilsa — yana ko'rsatiladi)
+ * va «Hammasini olib tashlash». Tanlash oynasida belgini olib, tanlanganini ham olib tashlash mumkin.
+ */
+export function ProductSelection({ id, value = [], onChange, ...aria }: ProductSelectionProps) {
   const [open, setOpen] = useState(false);
   // Har ochilishda oyna toza holatdan (qidiruv, belgilanganlar) — yangi `key`
   const [session, setSession] = useState(0);
-  const names = useProductNames(value);
-  const hidden = value.length - Math.min(value.length, MAX_CHIPS);
+  const [limit, setLimit] = useState(MAX_CHIPS);
+  const shown = value.slice(0, limit);
+  const names = useProductNames(shown);
+  const hidden = value.length - shown.length;
   return (
     <div className="adm-promo-chips">
       <span className="sr-only" aria-live="polite">
         {value.length ? `Tanlangan: ${formatNumber(value.length)} ta mahsulot` : 'Mahsulot tanlanmagan'}
       </span>
-      {value.slice(0, MAX_CHIPS).map((productId) => (
+      {shown.map((productId) => (
         <Chip
           key={productId}
           label={names.label(productId)}
           onRemove={() => onChange?.(value.filter((item) => item !== productId))}
         />
       ))}
-      {hidden > 0 ? <span className="adm-promo-chips__more">yana {formatNumber(hidden)} ta</span> : null}
+      {hidden > 0 ? (
+        <Button
+          type="link"
+          size="small"
+          className="adm-promo-chips__more"
+          aria-label={`Yana ${formatNumber(Math.min(hidden, MORE_CHIPS))} tasini koʻrsatish (jami yana ${formatNumber(hidden)} ta)`}
+          onClick={() => setLimit((current) => current + MORE_CHIPS)}
+        >
+          yana {formatNumber(hidden)} ta
+        </Button>
+      ) : null}
       <button
         id={id}
         type="button"
         className="adm-promo-add"
+        aria-describedby={aria['aria-describedby']}
         onClick={() => {
           setSession((value) => value + 1);
           setOpen(true);
@@ -204,17 +208,19 @@ export function ProductSelection({ id, value = [], onChange }: ProductSelectionP
         open={open}
         selected={value}
         onClose={() => setOpen(false)}
-        onAdd={(items) => {
-          names.remember(items);
-          const known = new Set(value);
-          onChange?.([...value, ...items.map((item) => item.id).filter((item) => !known.has(item))]);
+        onApply={(added, removed) => {
+          names.remember(added);
+          const drop = new Set(removed);
+          const kept = value.filter((item) => !drop.has(item));
+          const known = new Set(kept);
+          onChange?.([...kept, ...added.map((item) => item.id).filter((item) => !known.has(item))]);
         }}
       />
     </div>
   );
 }
 
-interface CategorySelectionProps {
+interface CategorySelectionProps extends FieldAria {
   id?: string;
   value?: number[];
   onChange?(value: number[]): void;
@@ -222,7 +228,7 @@ interface CategorySelectionProps {
 }
 
 /** Tanlangan kategoriyalar: chiplar va «Kategoriya qoʻshish» (ota kategoriya — ichidagilari bilan) */
-export function CategorySelection({ id, value = [], onChange, catalog }: CategorySelectionProps) {
+export function CategorySelection({ id, value = [], onChange, catalog, ...aria }: CategorySelectionProps) {
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState(0);
   const label = (categoryId: number) => catalog.byId.get(categoryId)?.label ?? `#${categoryId}`;
@@ -242,6 +248,7 @@ export function CategorySelection({ id, value = [], onChange, catalog }: Categor
         id={id}
         type="button"
         className="adm-promo-add"
+        aria-describedby={aria['aria-describedby']}
         onClick={() => {
           setSession((value) => value + 1);
           setOpen(true);

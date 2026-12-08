@@ -164,7 +164,8 @@ function PromotionForm({ mode, initial, promotion, copiedFrom }: PromotionFormPr
   const { message } = App.useApp();
   const navigate = useNavigate();
   const mobile = useIsMobile();
-  const now = useNow(1_000);
+  // Soniyalik taymer — faqat «Natija» ichida (forma har soniyada qayta chizilmasin)
+  const now = useNow();
   const categories = useCategoryCatalog();
   const [form] = Form.useForm<PromotionFormValues>();
   const scrollToField = useScrollToField(form);
@@ -443,38 +444,37 @@ function PromotionForm({ mode, initial, promotion, copiedFrom }: PromotionFormPr
                 Muddat <span className="adm-promo-section__note">· Toshkent vaqti</span>
               </h2>
               <div className="adm-promo-grid">
-                <Form.Item
-                  name="startsAt"
-                  extra={mobile ? <DateEcho value={values.startsAt} /> : undefined}
-                  label={
-                    <span className="adm-promo-date-label">
-                      Boshlanishi
-                      <Button
-                        type="link"
-                        size="small"
-                        className="adm-promo-now"
-                        onClick={() => {
-                          form.setFieldValue('startsAt', tashkentNow());
-                          // Tugash hali bo'sh bo'lsa — «Tugash vaqtini tanlang» oldindan chiqmasin
-                          const fields = form.getFieldValue('endsAt') ? ['startsAt', 'endsAt'] : ['startsAt'];
-                          void form.validateFields(fields as (keyof PromotionFormValues)[]).catch(() => undefined);
-                        }}
-                      >
-                        Hozirdan
-                      </Button>
-                    </span>
-                  }
-                  rules={[
-                    { required: true, message: 'Boshlanish vaqtini tanlang' },
-                    {
-                      validator: async (_, value: string) => {
-                        if (value && !isTashkentTime(value)) throw new Error('Sana va vaqtni toʻliq kiriting');
+                <div className="adm-promo-date-cell">
+                  <Form.Item
+                    name="startsAt"
+                    label="Boshlanishi"
+                    extra={mobile ? <DateEcho value={values.startsAt} /> : undefined}
+                    rules={[
+                      { required: true, message: 'Boshlanish vaqtini tanlang' },
+                      {
+                        validator: async (_, value: string) => {
+                          if (value && !isTashkentTime(value)) throw new Error('Sana va vaqtni toʻliq kiriting');
+                        },
                       },
-                    },
-                  ]}
-                >
-                  <TashkentDateTime native={mobile} placeholder="Sana va vaqt" aria-describedby={datesHintId} />
-                </Form.Item>
+                    ]}
+                  >
+                    <TashkentDateTime native={mobile} placeholder="Sana va vaqt" hintId={datesHintId} />
+                  </Form.Item>
+                  {/* Yorliq (label) ichida emas: maydon nomi «Boshlanishi» bo'lib qolsin */}
+                  <Button
+                    type="link"
+                    size="small"
+                    className="adm-promo-now"
+                    onClick={() => {
+                      form.setFieldValue('startsAt', tashkentNow());
+                      // Tugash hali bo'sh bo'lsa — «Tugash vaqtini tanlang» oldindan chiqmasin
+                      const fields = form.getFieldValue('endsAt') ? ['startsAt', 'endsAt'] : ['startsAt'];
+                      void form.validateFields(fields as (keyof PromotionFormValues)[]).catch(() => undefined);
+                    }}
+                  >
+                    Hozirdan
+                  </Button>
+                </div>
                 <Form.Item
                   name="endsAt"
                   label="Tugashi"
@@ -495,7 +495,7 @@ function PromotionForm({ mode, initial, promotion, copiedFrom }: PromotionFormPr
                     }),
                   ]}
                 >
-                  <TashkentDateTime native={mobile} placeholder="Sana va vaqt" aria-describedby={datesHintId} />
+                  <TashkentDateTime native={mobile} placeholder="Sana va vaqt" hintId={datesHintId} />
                 </Form.Item>
               </div>
               <p id={datesHintId} className="adm-promo-muted">
@@ -519,7 +519,13 @@ function PromotionForm({ mode, initial, promotion, copiedFrom }: PromotionFormPr
           </div>
 
           <div className="adm-promo-form__side">
-            <ResultPanel preview={preview} values={values} image={image} now={now} onRetry={preview.retry} />
+            <ResultPanel
+              preview={preview}
+              values={values}
+              image={image}
+              status={mode === 'edit' ? promotion?.status : undefined}
+              onRetry={preview.retry}
+            />
             {mobile ? (
               <div className="adm-promo-mobile-save">
                 {saveButton}
