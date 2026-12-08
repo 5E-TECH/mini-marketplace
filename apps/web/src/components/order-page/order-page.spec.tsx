@@ -326,9 +326,13 @@ async function touchPhone(layout: Record<string, [number, number]>) {
     pinnedButton,
     scrollBy,
     settle,
-    /** Klaviatura ochildi/yopildi: ko'rinadigan qism balandligi */
-    keyboard: async (height: number) => {
+    /** Klaviatura ochildi/yopildi: ko'rinadigan qism balandligi; burilishda — kenglik va layout balandligi ham */
+    keyboard: async (height: number, rotated?: { width: number; innerHeight: number }) => {
       viewport.height = height;
+      if (rotated) {
+        viewport.width = rotated.width;
+        vi.stubGlobal('innerHeight', rotated.innerHeight);
+      }
       act(() => viewport.dispatchEvent(new Event('resize')));
       await settle();
     },
@@ -1024,6 +1028,60 @@ describe('Buyurtma formasi', () => {
     // Ixcham tugma ko'rinsa pastki doimiy panel yashirinadi — bir vaqtda bittasi
     const bar = screen.getByRole('link', { name: 'Buyurtma berish', hidden: true }).parentElement!;
     expect(bar.className).toContain('[:root:has([data-pinned])_&]:invisible');
+  });
+
+  it('S: klaviatura ochiq holda telefon burildi va qaytdi — ixcham «Buyurtma berish» yo‘qolmaydi', async () => {
+    const phone = await touchPhone({ 'order-name': [208, 50], submit: [498, 56] });
+    act(() => nameInput().focus());
+    await phone.keyboard(340);
+    expect(phone.pinned).toHaveAttribute('data-pinned');
+    // Landshaft, klaviatura ochiq: layout balandligi (360) klaviatura bilan kichraymaydi — klaviatura sezildi
+    await phone.keyboard(150, { width: 640, innerHeight: 360 });
+    expect(phone.pinned).toHaveAttribute('data-pinned');
+    // Portretga qaytdi, klaviatura hali ochiq. Eng yomon holat: layout balandligi ham kichraygan (emulyator) —
+    // shu kenglikning to'liq balandligi (640) eslab qolingan
+    await phone.keyboard(340, { width: 360, innerHeight: 340 });
+    expect(phone.pinned).toHaveAttribute('data-pinned');
+    // Klaviatura yopildi — yo'q
+    await phone.keyboard(640, { width: 360, innerHeight: 640 });
+    expect(phone.pinned).not.toHaveAttribute('data-pinned');
+  });
+
+  it('S: ixcham tugma bosildi, internet uzildi — xabar klaviatura ostida qolmaydi: fokus «Qayta urinish»ga', async () => {
+    const phone = await touchPhone({ 'order-name': [208, 50], submit: [498, 56] });
+    fill('FE08 Test', '900000814');
+    act(() => nameInput().focus());
+    await phone.keyboard(340);
+    expect(phone.pinned).toHaveAttribute('data-pinned');
+    api.order = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    fireEvent.mouseDown(phone.pinnedButton);
+    vi.useRealTimers();
+    await act(async () => {
+      fireEvent.click(phone.pinnedButton);
+    });
+    expect(orderPosts()).toHaveLength(1);
+    const retry = within(form()).getByRole('button', { name: 'Qayta urinish' });
+    expect(retry.closest('[role="alert"]')).toHaveTextContent(/server javob bermadi/);
+    // Fokus maydondan xabarga — telefonda klaviatura yopiladi, brauzer xabarni ko'rsatadi; ixcham tugma kerak emas
+    expect(document.activeElement).toBe(retry);
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    expect(phone.pinned).not.toHaveAttribute('data-pinned');
+  });
+
+  it('yuborish xatosi tugma bosib yuborilganda — fokus o‘sha tugmada qoladi (xabar uning ustida ko‘rinadi)', async () => {
+    await renderOrder();
+    fill('FE08 Test', '900000815');
+    api.order = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    submitButton().focus();
+    await submit();
+    expect(screen.getByText(/server javob bermadi/)).toBeInTheDocument();
+    expect(document.activeElement).toBe(submitButton());
   });
 
   it('S: telefon — raqamli klaviatura, ism — avtoto‘ldirish', async () => {

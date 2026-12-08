@@ -381,7 +381,9 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   bilan fokuslangan element panel ostida qolmaydi (WCAG 2.4.11). Klaviatura ochilganda faol maydon ham, yuborish
   tugmasi ham ko'rinsin (`useKeepSubmitVisible`, `visualViewport`): sig'sa sahifa suriladi, sig'masa (iPhone SE da
   ~340 px) ko'rinadigan qism pastida ixcham «Buyurtma berish» chiqadi — asl tugmani bosadi, fokus maydonda qoladi,
-  maydon va xato matni undan yuqorida. Faqat klaviatura ochiq paytda; u ko'ringanda pastki panel yashirinadi. Desktopda forma o'ng ustunda yopishib turadi (`StickyAside`): ustun
+  maydon va xato matni undan yuqorida. Faqat klaviatura ochiq paytda (har kenglik uchun to'liq balandlik eslab
+  qolinadi — klaviatura ochiq holda burilsa ham); u ko'ringanda pastki panel yashirinadi. Yuborish xatosi maydon
+  fokusda turganda bo'lsa — fokus xabardagi «Qayta urinish» ga (klaviatura yopiladi, xabar ko'rinadi). Desktopda forma o'ng ustunda yopishib turadi (`StickyAside`): ustun
   ekrandan baland bo'lsa `top` manfiy — tugma doim ko'rinadi.
 - **Rahmat sahifasi:** `/uz/order/<slug>/success?t=<publicToken>` — `GET /orders/thank-you/:token` so'rovda bir marta
   (API birinchi ochilishni belgilaydi). Pixel `Purchase` faqat `purchase.alreadySent === false` bo'lsa, server Conversions

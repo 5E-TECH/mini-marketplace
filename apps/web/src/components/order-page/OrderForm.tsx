@@ -135,6 +135,7 @@ export function OrderForm({
   const submitRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const pinnedRef = useRef<HTMLDivElement>(null);
+  const alertRef = useRef<HTMLDivElement>(null);
 
   // Shu tabda avval kiritilgan ma'lumot (qoralama): server HTML va gidratsiya — bo'sh forma (HTML farqi yo'q), keyin
   // o'sha maydonlarga qo'yiladi. Forma qayta yaratilmaydi: yangi DOM tugunlari LCP ni JS tugaguncha surardi.
@@ -188,6 +189,21 @@ export function OrderForm({
   useEffect(() => {
     if (status.kind === 'duplicate' || status.kind === 'priceChanged') confirmRef.current?.focus();
   }, [status.kind]);
+
+  /*
+   * Yuborish xatosi maydon fokusda turganda (telefonda klaviatura ochiq: ixcham «Buyurtma berish» yoki Enter) —
+   * xabar klaviatura va ixcham tugma ostida qolmasin: fokus xabardagi birinchi tugmaga («Qayta urinish»), u bo'lmasa
+   * xabarning o'ziga. Klaviatura yopiladi, brauzer xabarni ko'rsatadi.
+   */
+  useEffect(() => {
+    if (status.kind !== 'error') return;
+    const active = document.activeElement;
+    const form = formRef.current;
+    if (!form || !(active instanceof HTMLElement) || !form.contains(active)) return;
+    if (!active.matches('input, textarea')) return;
+    const box = alertRef.current;
+    (box?.querySelector<HTMLElement>('button, a[href]') ?? box)?.focus();
+  }, [status]);
 
   /** Shu mahsulot bo'yicha joriy urinish: avvalgisi (qayta yuklashdan oldin) yoki yangisi */
   const currentAttempt = () => {
@@ -497,31 +513,33 @@ export function OrderForm({
         />
       )}
       {status.kind === 'error' && (
-        <FormAlert>
-          <p>{status.message}</p>
-          {(status.retry || (status.contact && telegramHref)) && (
-            <div className="mt-2.5 flex flex-wrap gap-2">
-              {status.retry && (
-                <button
-                  type="button"
-                  onClick={() => void send()}
-                  className="flex min-h-11 items-center rounded-[10px] border border-sale bg-white px-3 text-[13px] font-semibold text-sale hover:bg-sale-soft"
-                >
-                  {t('orderPage.errors.retry')}
-                </button>
-              )}
-              {status.contact && telegramHref && (
-                <ContactLink
-                  href={telegramHref}
-                  className="flex min-h-11 items-center gap-1.5 rounded-[10px] px-2 text-[13px] font-semibold text-sale-ink"
-                >
-                  <TelegramIcon size={16} className="shrink-0" />
-                  {t('contact.writeTelegram')}
-                </ContactLink>
-              )}
-            </div>
-          )}
-        </FormAlert>
+        <div ref={alertRef} tabIndex={-1} className="outline-none">
+          <FormAlert>
+            <p>{status.message}</p>
+            {(status.retry || (status.contact && telegramHref)) && (
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {status.retry && (
+                  <button
+                    type="button"
+                    onClick={() => void send()}
+                    className="flex min-h-11 items-center rounded-[10px] border border-sale bg-white px-3 text-[13px] font-semibold text-sale hover:bg-sale-soft"
+                  >
+                    {t('orderPage.errors.retry')}
+                  </button>
+                )}
+                {status.contact && telegramHref && (
+                  <ContactLink
+                    href={telegramHref}
+                    className="flex min-h-11 items-center gap-1.5 rounded-[10px] px-2 text-[13px] font-semibold text-sale-ink"
+                  >
+                    <TelegramIcon size={16} className="shrink-0" />
+                    {t('contact.writeTelegram')}
+                  </ContactLink>
+                )}
+              </div>
+            )}
+          </FormAlert>
+        </div>
       )}
 
       {/*
