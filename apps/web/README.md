@@ -345,7 +345,7 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
 - **Ma'lumot:** `GET /catalog/order-page/:slug` — mahsulot (`ProductDetail`), holat (`AVAILABLE` / `SOLD_OUT` /
   `UNAVAILABLE`), afzalliklar, savol-javob, aloqa, huquqiy sahifalar, boshqa mahsulotlar; `no-store`, metadata va sahifa
   `cache()` orqali bitta so'rov. Galereya, taymer, tavsif — FE-07 komponentlari. Serverdagi so'rovlarga mijoz IP'si
-  `X-Forwarded-For` bilan uzatiladi (`clientIpHeaders`): API buyurtma sahifasini daqiqasiga 120, rahmat sahifasini 60 ta
+  `X-Forwarded-For` bilan uzatiladi (`lib/api/client-ip.ts`, savatning rahmat sahifasi ham shundan): API buyurtma sahifasini daqiqasiga 120, rahmat sahifasini 60 ta
   bilan IP bo'yicha cheklaydi — IP uzatilmasa reklama tushganda hamma mijoz bitta IP bo'lib 429 oladi. Sayt oldidagi
   proksi `X-Forwarded-For` ni qo'yishi kerak (oxirgi qiymat olinadi).
 - **Manzil:** eski slug → 308 yangisiga, utm va fbclid saqlanadi. Hech qachon bo'lmagan slug — 404; tugagan yoki sotuvdan

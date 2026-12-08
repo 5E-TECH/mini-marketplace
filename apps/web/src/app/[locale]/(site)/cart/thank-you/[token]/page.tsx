@@ -6,7 +6,7 @@ import { getT, isLocale } from '@/i18n';
 import { ApiError } from '@/lib/api/client';
 import { getThankYouFor, isThankYouToken, type ThankYou } from '@/lib/api/orders';
 import { getSiteConfig } from '@/lib/api/site';
-import { clientIpHeaders } from '@/lib/cart/client-ip';
+import { clientIpHeaders } from '@/lib/api/client-ip';
 
 type Params = Promise<{ locale: string; token: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
