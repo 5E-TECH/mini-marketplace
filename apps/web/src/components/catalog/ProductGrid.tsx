@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { RefreshOnExpiry } from '@/components/home/RefreshOnExpiry';
 import { Button } from '@/components/ui/Button';
 import { Toast } from '@/components/ui/Notice';
@@ -211,8 +211,10 @@ export function ProductGrid({
   };
 
   // Javobdan keyin: bosilgan tugma yo'qolgan bo'lsa — xatoda «Qayta urinish», ro'yxat davom etsa «Yana yuklash»,
-  // tugagan bo'lsa birinchi yangi kartochka (yo'q bo'lsa — «N tadan M tasi»). Fokus boshqa joyda — tegilmaydi
-  useEffect(() => {
+  // tugagan bo'lsa birinchi yangi kartochka (yo'q bo'lsa — «N tadan M tasi»). Fokus boshqa joyda — tegilmaydi.
+  // Layout effekt: javobni chizgan commit ichida, brauzer chizishidan oldin — fokus <body> da qolgan kadr bo'lmaydi
+  // (oddiy `useEffect` keyingi vazifada, chizishdan keyin ishlaydi)
+  useLayoutEffect(() => {
     const request = focusAfterLoad.current;
     if (!request || load.status === 'loading') return;
     focusAfterLoad.current = null;
