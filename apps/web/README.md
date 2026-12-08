@@ -40,7 +40,8 @@ src/
     global-not-found.tsx  hech bir yo'lga mos kelmagan manzil (/uz/yoq, /foo.png) — SSR 404, to'g'ri til bilan
     healthz/          Docker healthcheck
   components/ui/      UI-kit: Button, Badge, Price, ProductCard, TextField, PhoneField, Notice, Skeleton, …
-  components/layout/  SiteHeader, MobileMenu, SiteFooter, CartLink, FloatingContact, ContactLink, …
+  components/layout/  SiteHeader, MobileMenu, SiteFooter, CartLink, FloatingContact, ContactLink, AttributionCapture, …
+  components/meta/    PurchaseTracker — Pixel Purchase (savat va buyurtma sahifasining rahmat sahifalari)
   i18n/               lug'atlar (uz — asosiy), tarjima funksiyasi, provider
   lib/api/            API klienti (ApiError, API_UNAVAILABLE), javob tiplari, sozlama/katalog so'rovlari
   lib/cart/           savat: localStorage (`nafis:cart:v1`), tablar orasida sinxron, useCart/useCartCount

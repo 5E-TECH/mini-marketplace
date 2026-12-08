@@ -1,12 +1,12 @@
 import { CheckIcon, TelegramIcon } from '@/components/icons';
 import { ContactLink } from '@/components/layout/ContactLink';
+import { PurchaseTracker } from '@/components/meta/PurchaseTracker';
 import { FloatingContactGuard } from '@/components/product/FloatingContactGuard';
 import { ButtonLink, buttonClass } from '@/components/ui/Button';
 import { localePath, type Locale, type Translate } from '@/i18n';
 import type { ThankYou } from '@/lib/api/orders';
 import { telegramUrl } from '@/lib/contacts';
 import { formatPrice } from '@/lib/format';
-import { PurchaseTracker } from '@/components/meta/PurchaseTracker';
 
 interface ThankYouViewProps {
   order: ThankYou;

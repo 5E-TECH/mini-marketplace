@@ -4,12 +4,21 @@ import { useEffect } from 'react';
 import { captureAttribution } from '@/lib/cart/attribution';
 
 /**
+ * Rahmat sahifalari (`/cart/thank-you/<token>`, `/order/<slug>/success?t=<token>`) — voronka oxiri, reklama u yerga
+ * olib bormaydi. Yangi tabda birinchi bo'lib ochilsa, token yozilgan manzil sessiyaning kirish sahifasi bo'lib keyingi
+ * buyurtmaga yozilmasin.
+ */
+const THANK_YOU_PAGE = /\/(cart\/thank-you\/[^/]+|order\/[^/]+\/success)\/?$/;
+
+/**
  * Reklama manbasi (utm, fbclid) va sessiyaning kirish sahifasi — savatdan beriladigan buyurtma uchun (FE-10,
  * `lib/cart/attribution`). `[locale]` layoutida turadi: do'kon sahifalari ham, sarlavhasiz reklama buyurtma sahifasi
  * (`/order/<slug>`, FE-08) ham yozadi — mijoz reklamadan buyurtma sahifasiga tushib, keyin saytga o'tib savatdan
  * buyurtma bersa ham manba yo'qolmaydi. Sahifa birinchi ochilganda bir marta (layout ichki o'tishlarda qolib ketadi).
  */
 export function AttributionCapture() {
-  useEffect(() => captureAttribution(), []);
+  useEffect(() => {
+    if (!THANK_YOU_PAGE.test(window.location.pathname)) captureAttribution();
+  }, []);
   return null;
 }

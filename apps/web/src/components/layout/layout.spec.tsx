@@ -343,6 +343,16 @@ describe('AttributionCapture', () => {
     });
   });
 
+  it.each(['/uz/cart/thank-you/0f8e2a1c-3b4d-4e5f-8a9b-0c1d2e3f4a5b', '/ru/order/polo/success?t=abc'])(
+    'rahmat sahifasi (%s) kirish sahifasi boʻlib yozilmaydi',
+    (path) => {
+      window.history.replaceState(null, '', path);
+      render(<AttributionCapture />);
+      expect(readAttribution()).toEqual({});
+      expect(window.sessionStorage.length).toBe(0);
+    },
+  );
+
   it('UTMsiz kirish — faqat sessiyaning birinchi sahifasi', () => {
     window.history.replaceState(null, '', '/uz/order/polo?ref=x');
     render(<AttributionCapture />);
