@@ -80,7 +80,8 @@ export function toSearchParams(state: ListState): URLSearchParams {
 
 /** API filtri — ro'yxat ham, Excel ham shu bilan (TC7: fayldagi son va summa ro'yxatdagidek) */
 export function toApiFilter(state: ListState): OrderFilter {
-  const q = state.q.trim();
+  // «#1048» (jadvaldan yoki Telegram xabaridan nusxa) — API raqam sifatida faqat raqamlarni taniydi
+  const q = state.q.trim().replace(/^#\s*(?=\d)/, '');
   return {
     status: state.status,
     source: state.source,

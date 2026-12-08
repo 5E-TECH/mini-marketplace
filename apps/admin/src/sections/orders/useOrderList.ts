@@ -8,6 +8,8 @@ import { toApiFilter, type ListState } from './list-query';
 export const LIST_POLL_MS = 30_000;
 /** Oyna qaytganda: oxirgi yuklashdan shuncha vaqt o'tgan bo'lsa — darhol yangilanadi */
 const REFRESH_ON_RETURN_MS = 5_000;
+/** Menyu soni o'zgarganda: ro'yxat shundan yaqinroq so'ralgan bo'lsa — qayta so'ralmaydi (eng ko'pi keyingi 30 s da keladi) */
+const COUNT_RELOAD_GAP_MS = 2_000;
 
 export interface ListData extends OrderList {
   /** Qaysi filtr va sahifa uchun (yangisi yuklanayotganda eskisi xira ko'rinadi) */
@@ -49,11 +51,14 @@ export function useOrderList(state: ListState): OrderListResult {
     error: null,
   });
   const lastLoaded = useRef(0);
+  /** Oxirgi so'rov qachon yuborilgan — menyu soni o'zgarganda ikkinchi marta so'ralmasin */
+  const lastStarted = useRef(0);
   /** Oxirgi `reload` jim bo'lganmi: jim yangilanish xatosi ko'rsatilmaydi (keyingi urinishda tiklanadi) */
   const silentRef = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
+    lastStarted.current = Date.now();
     const query = JSON.parse(filterKey) as ReturnType<typeof toApiFilter>;
     fetchOrders({ ...query, page, pageSize }, controller.signal).then(
       (list) => {
@@ -105,7 +110,15 @@ export function useOrderList(state: ListState): OrderListResult {
   useEffect(() => {
     const previous = seenCount.current;
     seenCount.current = count;
-    if (previous !== null && count !== null && previous !== count) reload(true);
+    // O'z o'zgarishimiz (holat saqlandi) yoki oyna qaytishi — ro'yxat hozirgina so'ralgan, yana so'ralmaydi
+    if (
+      previous !== null &&
+      count !== null &&
+      previous !== count &&
+      Date.now() - lastStarted.current > COUNT_RELOAD_GAP_MS
+    ) {
+      reload(true);
+    }
   }, [count, reload]);
 
   const patchItem = useCallback((id: number, patch: Partial<OrderListItem>) => {

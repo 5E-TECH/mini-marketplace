@@ -11,6 +11,7 @@ import { formatMoney, formatNumber, ordersCount } from './format';
 import { FilterIcon, SearchIcon } from './icons';
 import {
   extraFilterCount,
+  filterKey,
   hasFilters,
   listPath,
   orderPath,
@@ -79,13 +80,20 @@ function EmptyState({ state, onReset }: { state: ListState; onReset(): void }) {
   );
 }
 
-/** Hozirgina kelgan buyurtmalar: oldingi ro'yxatda yo'q va undagi eng yangisidan keyin yaratilgan */
+/**
+ * Hozirgina kelgan buyurtmalar: oldingi ro'yxatda yo'q, undagi eng yangisidan keyin yaratilgan va hali «Yangi»
+ * (boshqa menejer tasdiqlagani «Tasdiqlandi» tabiga tushsa — bu yangi buyurtma emas)
+ */
 function arrivedIds(previous: ListData, next: ListData): number[] {
   if (previous.key !== next.key || previous.page !== 1) return [];
   const known = new Set(previous.items.map((item) => item.id));
   const newest = previous.items.reduce((max, item) => Math.max(max, Date.parse(item.createdAt)), -Infinity);
-  return next.items.filter((item) => !known.has(item.id) && Date.parse(item.createdAt) > newest).map((item) => item.id);
+  return next.items
+    .filter((item) => item.status === 'NEW' && !known.has(item.id) && Date.parse(item.createdAt) > newest)
+    .map((item) => item.id);
 }
+
+const NO_ARRIVALS = { ids: new Set<number>(), text: '' };
 
 /**
  * Buyurtmalar (ADM-09; maket: AdminOrders, AdminMobile). Filtr, sahifa va ochiq buyurtma URL'da:
@@ -135,7 +143,7 @@ export default function OrdersPage() {
   }, [fresh, list.loading, items.length, total, state.page, state.pageSize, update]);
 
   // Yangi kelgan buyurtmalar (avtomatik yangilanishda): bir necha soniya ajralib turadi va ekran o'quvchiga aytiladi
-  const [arrived, setArrived] = useState<{ ids: ReadonlySet<number>; text: string }>({ ids: new Set(), text: '' });
+  const [arrived, setArrived] = useState<{ ids: ReadonlySet<number>; text: string }>(NO_ARRIVALS);
   const previousData = useRef<ListData | null>(null);
   useEffect(() => {
     const previous = previousData.current;
@@ -143,10 +151,19 @@ export default function OrdersPage() {
     if (!previous || !data || previous === data) return;
     const ids = arrivedIds(previous, data);
     if (!ids.length) return;
-    setArrived({ ids: new Set(ids), text: `${formatNumber(ids.length)} ta yangi buyurtma keldi` });
-    const timer = window.setTimeout(() => setArrived({ ids: new Set(), text: '' }), ARRIVED_HIGHLIGHT_MS);
-    return () => window.clearTimeout(timer);
+    // Raqamlar bilan — ketma-ket ikkita «1 ta yangi buyurtma» ham alohida aytiladi
+    const numbers = data.items.filter((item) => ids.includes(item.id)).map((item) => `#${item.number}`);
+    setArrived({
+      ids: new Set(ids),
+      text: `${formatNumber(ids.length)} ta yangi buyurtma keldi: ${numbers.join(', ')}`,
+    });
   }, [data]);
+  // Ajratish bir necha soniyadan keyin o'chadi (orada ro'yxat yana yangilansa ham)
+  useEffect(() => {
+    if (!arrived.ids.size) return;
+    const timer = window.setTimeout(() => setArrived(NO_ARRIVALS), ARRIVED_HIGHLIGHT_MS);
+    return () => window.clearTimeout(timer);
+  }, [arrived]);
 
   // --- tafsilot ochish / yopish ------------------------------------------------------
   /** Oxirgi ochilgan buyurtma: yopilganda fokus uning qatoriga (kartasiga) qaytadi */
@@ -210,7 +227,9 @@ export default function OrdersPage() {
   const filtered = hasFilters(state);
   const stale = data !== null && !fresh && !list.loading;
   const counts = data && !stale ? data.statusCounts : undefined;
-  const summary = data && fresh ? { total: data.total, totalSum: data.totalSum } : undefined;
+  // Son va summa sahifaga bog'liq emas: sahifa almashayotganda (filtr o'sha) eski qiymat qoladi, qator yo'qolib-chiqmaydi
+  const summary =
+    data && data.filterKey === filterKey(state) ? { total: data.total, totalSum: data.totalSum } : undefined;
   const listVersion = orderId ? items.find((item) => item.id === orderId)?.version : undefined;
 
   const announcement =
@@ -278,9 +297,12 @@ export default function OrdersPage() {
           search={search}
           today={today}
           onOpen={open}
-          onPage={(page, pageSize) =>
-            update(pageSize === state.pageSize ? { page } : { page: 1, pageSize }, { replace: false })
-          }
+          onPage={(page, pageSize) => {
+            update(pageSize === state.pageSize ? { page } : { page: 1, pageSize }, { replace: false });
+            // Sahifalash ro'yxat ostida — yangi sahifa boshidan ko'rinsin
+            const top = document.getElementById(listId);
+            if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView?.({ block: 'start' });
+          }}
           // Birinchi yuklanish (yoki yangi filtr) tugamaguncha «Hech narsa topilmadi» chiqmasin
           empty={list.loading && !fresh ? null : empty}
         />

@@ -296,13 +296,16 @@ export function installFakeOrders(
             item.stockDeducted = 0;
           }
         }
-        changes.push(`Bekor qilish sababi: ${order.cancelReason}`);
+        changes.push(`Bekor qilish sababi: — → ${order.cancelReason}`);
       }
       order.status = status;
-      changes.unshift(`Holat: ${STATUS_LABELS[before]} → ${STATUS_LABELS[status]}`);
+      // Haqiqiy API (audit `summarizeChanges`) holatni xom kod bilan yozadi: «Holat: NEW → CONFIRMED»
+      changes.unshift(`Holat: ${before} → ${status}`);
     }
     if (body.adminNote !== undefined) {
-      const note = body.adminNote?.trim() || null;
+      // API `clean()`: boshqaruv belgilari (yangi qator ham) olib tashlanadi, bo'sh → null
+      // oxlint-disable-next-line no-control-regex -- API `clean()` bilan bir xil
+      const note = body.adminNote?.replace(/[\u0000-\u001f\u007f]/g, '').trim() || null;
       if (note && note.length > 2000) {
         return apiError(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri", {
           fields: [{ field: 'adminNote', message: "Ko'pi bilan 2000 belgi" }],
@@ -398,6 +401,12 @@ export function installFakeOrders(
 
     const match = /^\/admin\/orders\/(\d+)$/.exec(path);
     if (match) {
+      // API `orderIdSchema` — musbat butun son; 0 → 400
+      if (Number(match[1]) <= 0) {
+        return apiError(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri", {
+          fields: [{ field: 'id', message: 'Musbat son' }],
+        });
+      }
       const order = state.orders.find((item) => item.id === Number(match[1]));
       if (!order) return apiError(404, 'NOT_FOUND', 'Buyurtma topilmadi');
       if (method === 'GET') return json(200, detailsView(order, state.orders));

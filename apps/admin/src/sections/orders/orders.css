@@ -479,6 +479,24 @@
   border-radius: 12px;
 }
 
+/* Xato va to'qnashuv xabarlari (ikkalasi birga ham) — telefonda xato bo'lsa fokus shu yerga keladi */
+.adm-od-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scroll-margin-block: 72px 16px;
+}
+
+.adm-od-notices:focus {
+  outline: none;
+}
+
+.adm-od-notices:focus-visible {
+  outline: 2px solid var(--adm-primary);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
 .adm-od-customer {
   padding: 14px;
   border-radius: 12px;
@@ -651,7 +669,7 @@
 }
 
 .adm-od-line__meta s {
-  color: var(--adm-subtle);
+  color: var(--adm-muted);
 }
 
 .adm-od-line__deleted {
@@ -864,8 +882,12 @@
   color: #ffffff;
 }
 
-.adm-od-sheet .ant-drawer-content {
+.adm-od-sheet .ant-drawer-section {
   border-radius: 20px 20px 0 0;
+}
+
+.adm-od-sheet .ant-drawer-content-wrapper {
+  max-height: calc(100dvh - 24px);
 }
 
 .adm-od-sheet .ant-drawer-footer {
@@ -1263,6 +1285,50 @@
   }
 
   .adm-od-number {
+    min-height: 44px;
+  }
+
+  /* Segment tugmasi ko'rinishda 40 px, bosiladigan joyi 44 px (konteynerning 4 px chetidan) */
+  .adm-od-tabs--segment .adm-od-tab {
+    position: relative;
+  }
+
+  .adm-od-tabs--segment .adm-od-tab::before {
+    content: '';
+    position: absolute;
+    inset: -2px 0;
+  }
+
+  .adm-od-sheet .ant-drawer-close,
+  .adm-od-modal .ant-modal-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .adm-od-sheet .ant-drawer-close {
+    margin: -10px -10px -10px 0;
+  }
+
+  .adm-od-search .ant-input-clear-icon {
+    position: relative;
+  }
+
+  .adm-od-search .ant-input-clear-icon::before {
+    content: '';
+    position: absolute;
+    inset: -16px;
+  }
+
+  .adm-od-related a {
+    min-height: 44px;
+    min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .adm-od-notice .ant-btn,
+  .adm-od-notice .ant-alert-close-icon {
+    min-width: 44px;
     min-height: 44px;
   }
 }

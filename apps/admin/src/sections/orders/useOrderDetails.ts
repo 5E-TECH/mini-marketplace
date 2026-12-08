@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { isAbortError } from '@/api/client';
 import { fetchOrder, type OrderDetails } from '@/api/orders';
 
@@ -49,11 +49,17 @@ export function useOrderDetails(id: number | null): OrderDetailsResult {
     return () => controller.abort();
   }, [id, request]);
 
+  /** Hozir ochiq buyurtma — kech kelgan PATCH javobi (oldingi buyurtmaniki) yangisining o'rnini egallamasin */
+  const currentId = useRef(id);
+  useEffect(() => {
+    currentId.current = id;
+  }, [id]);
+
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
-  const set = useCallback(
-    (order: OrderDetails) => setResult((previous) => ({ request: previous.request, order, error: null })),
-    [],
-  );
+  const set = useCallback((order: OrderDetails) => {
+    if (order.id !== currentId.current) return;
+    setResult((previous) => ({ request: previous.request, order, error: null }));
+  }, []);
 
   const order = result.order && result.order.id === id ? result.order : null;
   const loading = id !== null && result.request !== request;

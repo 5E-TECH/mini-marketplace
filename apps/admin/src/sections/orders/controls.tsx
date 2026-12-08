@@ -1,6 +1,6 @@
 import { App, Button, DatePicker, Input, Select, type InputRef } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { errorMessage } from '@/api/client';
 import { fetchDashboard } from '@/api/dashboard';
 import {
@@ -277,7 +277,19 @@ const SOURCE_OPTIONS = ORDER_SOURCES.map((source) => ({ value: source, label: SO
 export function FilterControls({ state, today, onChange, stacked }: FilterControlsProps) {
   const [typed, setTyped] = useState('');
   const utmOptions = useUtmOptions(state.utmSource, typed);
-  const presets = datePresets(today);
+  const presets = useMemo(() => datePresets(today), [today]);
+  // Qiymatlar barqaror bo'lsin: har 30 s dagi yangilanishda yangi massiv — oraliqning yarim tanlangan boshini o'chirardi
+  const fromValue = useMemo(() => (state.from ? dayjs(state.from) : null), [state.from]);
+  const toValue = useMemo(() => (state.to ? dayjs(state.to) : null), [state.to]);
+  const range = useMemo<[Dayjs | null, Dayjs | null]>(() => [fromValue, toValue], [fromValue, toValue]);
+  const rangePresets = useMemo(
+    () =>
+      presets.map((preset) => ({
+        label: preset.label,
+        value: [dayjs(preset.from), dayjs(preset.to)] as [Dayjs, Dayjs],
+      })),
+    [presets],
+  );
   const futureDisabled = (date: Dayjs) => date.format('YYYY-MM-DD') > today;
 
   const source = (
@@ -336,7 +348,7 @@ export function FilterControls({ state, today, onChange, stacked }: FilterContro
           </div>
           <div className="adm-od-mfilters__dates">
             <DatePicker
-              value={state.from ? dayjs(state.from) : null}
+              value={fromValue}
               format={DAY_FORMAT}
               placeholder="dan"
               aria-label="Sana: dan"
@@ -345,7 +357,7 @@ export function FilterControls({ state, today, onChange, stacked }: FilterContro
               onChange={(value) => onChange({ from: toDay(value) })}
             />
             <DatePicker
-              value={state.to ? dayjs(state.to) : null}
+              value={toValue}
               format={DAY_FORMAT}
               placeholder="gacha"
               aria-label="Sana: gacha"
@@ -371,13 +383,13 @@ export function FilterControls({ state, today, onChange, stacked }: FilterContro
     <>
       <DatePicker.RangePicker
         className="adm-od-filter adm-od-filter--dates"
-        value={[state.from ? dayjs(state.from) : null, state.to ? dayjs(state.to) : null]}
+        value={range}
         format={DAY_FORMAT}
         placeholder={['Sana: dan', 'gacha']}
         aria-label="Sana oraligʻi"
         allowEmpty={[true, true]}
         disabledDate={futureDisabled}
-        presets={presets.map((preset) => ({ label: preset.label, value: [dayjs(preset.from), dayjs(preset.to)] }))}
+        presets={rangePresets}
         onChange={(values) => onChange({ from: toDay(values?.[0]), to: toDay(values?.[1]) })}
       />
       {source}

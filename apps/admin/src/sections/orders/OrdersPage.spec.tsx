@@ -16,8 +16,23 @@ configure({ asyncUtilTimeout: 4_000 });
 
 const tableRows = () => [...document.querySelectorAll<HTMLElement>('.adm-od-table tbody tr.ant-table-row')];
 const cards = () => screen.queryAllByRole('link', { name: /^Buyurtma #\d+, / });
-const waitRows = (count: number) => waitFor(() => expect(tableRows()).toHaveLength(count), { timeout: 6000 });
-const waitCards = (count: number) => waitFor(() => expect(cards()).toHaveLength(count), { timeout: 6000 });
+/** Qatorlar/kartalar chiqdi va antd `Spin` (yuklanish xiraligi) o'chdi — u effektda, bir chizishdan keyin o'chadi */
+const waitRows = (count: number) =>
+  waitFor(
+    () => {
+      expect(tableRows()).toHaveLength(count);
+      expect(document.querySelector('.adm-od-list .ant-spin-spinning')).toBeNull();
+    },
+    { timeout: 6000 },
+  );
+const waitCards = (count: number) =>
+  waitFor(
+    () => {
+      expect(cards()).toHaveLength(count);
+      expect(document.querySelector('.adm-od-list .ant-spin-spinning')).toBeNull();
+    },
+    { timeout: 6000 },
+  );
 /** Ro'yxat so'rovlari (menyudagi «Yangi» nishonining `pageSize=1` so'rovisiz) */
 const listCalls = (fake: { calls: string[] }) =>
   fake.calls.filter((call) => call.startsWith('GET /admin/orders?') && !/[?&]pageSize=1(&|$)/.test(call));
@@ -221,6 +236,13 @@ describe('roʻyxat (kompyuter)', () => {
     await user.type(screen.getByRole('searchbox', { name: 'Raqam, ism yoki telefon' }), 'jasur{Enter}');
     await waitRows(1);
     expect(row(1102)).toBeDefined();
+
+    // «#1103» (Telegram xabaridan nusxa) — API'ga raqam sifatida
+    await user.clear(screen.getByRole('searchbox', { name: 'Raqam, ism yoki telefon' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Raqam, ism yoki telefon' }), '#1103{Enter}');
+    await waitFor(() => expect(lastListQuery(fake).get('q')).toBe('1103'));
+    await waitRows(1);
+    expect(row(1103)).toBeDefined();
   });
 
   it('bo‘sh natija — tushunarli matn va «Filtrlarni tozalash»', async () => {
@@ -339,6 +361,15 @@ describe('tafsilot (TC2, C2, C3)', () => {
     expect(await loadedPanel(1002)).toBeInTheDocument();
     renderApp('/orders/9999');
     expect(await screen.findByText('Buyurtma topilmadi')).toBeInTheDocument();
+  });
+
+  it('noto‘g‘ri manzil (/orders/abc, /orders/0) — so‘rovsiz «Buyurtma topilmadi»', async () => {
+    const { fake } = setup(makeOrders(2));
+    renderApp('/orders/abc');
+    expect(await screen.findByText('Buyurtma topilmadi')).toBeInTheDocument();
+    expect(screen.getByText('Manzildagi buyurtma raqami notoʻgʻri.')).toBeInTheDocument();
+    await waitRows(2);
+    expect(fake.calls.some((call) => /^GET \/admin\/orders\/[^?]/.test(call))).toBe(false);
   });
 
   it('×: panel yopiladi, filtr saqlanadi, fokus qatorga qaytadi', async () => {
@@ -474,6 +505,49 @@ describe('holatlar (TC3, TC4)', () => {
   });
 });
 
+describe('holatlar — chekka holatlar', () => {
+  it('bekor qilingan buyurtmaga ham ichki izoh yoziladi; yangi qator bo‘shliqqa aylanadi', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup([makeOrder(1048, { status: 'CANCELLED', cancelReason: 'Mijoz rad etdi' })]);
+    renderApp('/orders/1048');
+    const aside = await loadedPanel(1048);
+    expect(within(aside).queryByRole('combobox', { name: 'Holatni oʻzgartirish' })).toBeNull();
+    const note = await within(aside).findByRole('textbox', { name: /Ichki izoh/ });
+    await user.type(note, 'Qaytib{Enter}qoʻngʻiroq qildi');
+    expect(note).toHaveValue('Qaytib qoʻngʻiroq qildi');
+    await user.click(within(aside).getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByText('Ichki izoh saqlandi')).toBeInTheDocument();
+    expect(lastPatch(fake)).toBe('PATCH /admin/orders/1048 {"version":1,"adminNote":"Qaytib qoʻngʻiroq qildi"}');
+  });
+
+  it('bekor qilishda o‘chirilgan mahsulot qoldiqqa qo‘shib aytilmaydi', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup(
+      [
+        makeOrder(1048, {
+          status: 'CONFIRMED',
+          items: [
+            makeItem(1, { productId: 7, quantity: 3, stockDeducted: 3 }),
+            makeItem(2, { productId: null, productSlug: null, quantity: 2, stockDeducted: 2 }),
+          ],
+        }),
+      ],
+      { stock: new Map([[7, 4]]) },
+    );
+    renderApp('/orders/1048');
+    const aside = await loadedPanel(1048);
+    await choose(user, await within(aside).findByRole('combobox', { name: 'Holatni oʻzgartirish' }), 'Bekor qilindi');
+    await user.click(within(aside).getByRole('button', { name: 'Saqlash' }));
+    const dialog = await openDialog('#1048 buyurtmani bekor qilish');
+    expect(dialog).toHaveTextContent('qoldiqdan 3 dona ayrilgan — bekor qilinsa omborga qaytadi');
+    await sleep(TAP_GUARD_MS);
+    await user.click(within(dialog).getByRole('button', { name: 'Mijoz javob bermadi' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Bekor qilish' }));
+    expect(await screen.findByText('#1048 bekor qilindi. Omborga 3 dona qaytarildi')).toBeInTheDocument();
+    expect(fake.stock.get(7)).toBe(7);
+  });
+});
+
 describe('ikki menejer (C1)', () => {
   it('orada boshqa menejer o‘zgartirgan → ikkinchisiga xabar, yangi holat ko‘rsatiladi', async () => {
     const user = userEvent.setup();
@@ -517,7 +591,7 @@ describe('yangi buyurtma (TC1)', () => {
     });
     await waitRows(2);
     expect(row(1002)).toHaveClass('adm-od-row--arrived');
-    expect(screen.getByText('1 ta yangi buyurtma keldi')).toBeInTheDocument();
+    expect(screen.getByText('1 ta yangi buyurtma keldi: #1002')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Yangi 2' })).toBeInTheDocument();
   });
 });

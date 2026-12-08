@@ -2,7 +2,7 @@ import { Button, Drawer, Form, Input, Modal } from 'antd';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { CANCEL_REASON_MAX, CANCEL_REASON_MIN, type OrderDetails, type OrderStatus } from '@/api/orders';
 import type { FieldError } from '@/api/types';
-import { formatMoney, formatNumber, NEXT_ACTION_LABEL, NEXT_ACTION_QUESTION } from './format';
+import { formatMoney, formatNumber, NEXT_ACTION_LABEL, NEXT_ACTION_QUESTION, singleLine } from './format';
 
 /**
  * Tasodifiy bosishdan himoya: oyna (yoki tafsilot) ochilgandan keyin shuncha vaqt ichidagi bosish hisobga olinmaydi —
@@ -28,14 +28,19 @@ export const CANCEL_REASONS = [
   'Takroriy buyurtma',
 ] as const;
 
-/** Tasdiqlangan (yoki yuborilgan) buyurtmada qoldiqdan ayrilgan jami dona — bekor qilinsa shuncha qaytadi */
-export const deductedUnits = (order: OrderDetails) => order.items.reduce((sum, item) => sum + item.stockDeducted, 0);
+/**
+ * Tasdiqlangan (yoki yuborilgan) buyurtmada qoldiqdan ayrilgan jami dona — bekor qilinsa shuncha qaytadi.
+ * O'chirilgan mahsulot (`productId: null`) hisobga olinmaydi: API uning qoldig'ini qaytarmaydi.
+ */
+export const deductedUnits = (order: OrderDetails) =>
+  order.items.reduce((sum, item) => (item.productId === null ? sum : sum + item.stockDeducted), 0);
 
 function Sheet({
   mobile,
   open,
   title,
   onClose,
+  onAfterClose,
   footer,
   children,
 }: {
@@ -43,6 +48,8 @@ function Sheet({
   open: boolean;
   title: string;
   onClose(): void;
+  /** Yopilish animatsiyasidan keyin (fokus ochgan tugmaga qaytmagan bo'lsa — joyiga qo'yish uchun) */
+  onAfterClose?(): void;
   footer: ReactNode;
   children: ReactNode;
 }) {
@@ -57,6 +64,9 @@ function Sheet({
         rootClassName="adm-od-sheet"
         closable={{ placement: 'end', 'aria-label': 'Yopish' }}
         footer={footer}
+        afterOpenChange={(visible) => {
+          if (!visible) onAfterClose?.();
+        }}
       >
         {children}
       </Drawer>
@@ -71,6 +81,7 @@ function Sheet({
       rootClassName="adm-od-modal"
       closable={{ 'aria-label': 'Yopish' }}
       width={480}
+      afterClose={onAfterClose}
     >
       {children}
     </Modal>
@@ -85,10 +96,11 @@ interface CancelDialogProps {
   /** Server maydon xatolarini qaytaradi (masalan sabab qisqa) yoki `null` */
   onSubmit(reason: string): Promise<FieldError[] | null>;
   onClose(): void;
+  onAfterClose?(): void;
 }
 
 /** «Bekor qilish» — sabab so'raladi (TC4); qoldiq ayrilgan bo'lsa, qaytishi oldindan aytiladi */
-export function CancelDialog({ order, open, mobile, saving, onSubmit, onClose }: CancelDialogProps) {
+export function CancelDialog({ order, open, mobile, saving, onSubmit, onClose, onAfterClose }: CancelDialogProps) {
   const [form] = Form.useForm<{ reason: string }>();
   const units = deductedUnits(order);
   const guard = useTapGuard(open);
@@ -100,7 +112,7 @@ export function CancelDialog({ order, open, mobile, saving, onSubmit, onClose }:
   const submit = async () => {
     const values = await form.validateFields().catch(() => null);
     if (!values) return;
-    const fields = await onSubmit(values.reason.trim());
+    const fields = await onSubmit(singleLine(values.reason).trim());
     const reasonError = fields?.find((field) => field.field === 'cancelReason');
     if (reasonError) form.setFields([{ name: 'reason', errors: [reasonError.message] }]);
   };
@@ -111,6 +123,7 @@ export function CancelDialog({ order, open, mobile, saving, onSubmit, onClose }:
       open={open}
       title={`#${order.number} buyurtmani bekor qilish`}
       onClose={onClose}
+      onAfterClose={onAfterClose}
       footer={
         <div className="adm-od-dialog-actions">
           <Button onClick={onClose} disabled={saving}>
@@ -178,6 +191,7 @@ interface ConfirmSheetProps {
   saving: boolean;
   onConfirm(): void;
   onClose(): void;
+  onAfterClose?(): void;
 }
 
 const IMPACT: Partial<Record<OrderStatus, string>> = {
@@ -187,7 +201,16 @@ const IMPACT: Partial<Record<OrderStatus, string>> = {
 };
 
 /** Telefondagi pastki tugma: ikkinchi tasdiq (tasodifiy bosishdan himoya) */
-export function ConfirmSheet({ order, open, next, mobile, saving, onConfirm, onClose }: ConfirmSheetProps) {
+export function ConfirmSheet({
+  order,
+  open,
+  next,
+  mobile,
+  saving,
+  onConfirm,
+  onClose,
+  onAfterClose,
+}: ConfirmSheetProps) {
   const guard = useTapGuard(open);
   return (
     <Sheet
@@ -195,6 +218,7 @@ export function ConfirmSheet({ order, open, next, mobile, saving, onConfirm, onC
       open={open}
       title={(next && NEXT_ACTION_QUESTION[next]) ?? ''}
       onClose={onClose}
+      onAfterClose={onAfterClose}
       footer={
         <div className="adm-od-dialog-actions">
           <Button onClick={onClose} disabled={saving}>

@@ -42,6 +42,35 @@ export function deliveryLabel(method: DeliveryMethod | null): string {
   return 'Menejer bilan kelishiladi';
 }
 
+/**
+ * Tarix yozuvi: API jurnali enum kodlarini o'zgartirmasdan yozadi («Holat: NEW → CONFIRMED»,
+ * «Qabul qilish usuli: — → COURIER») — panelda o'zbekcha nomlar. Erkin matn (izoh, sabab) o'zgarmaydi.
+ */
+const STATUS_CODE =
+  /(^|; )Holat: (NEW|CONFIRMED|SHIPPED|DELIVERED|CANCELLED) → (NEW|CONFIRMED|SHIPPED|DELIVERED|CANCELLED)(?=;|$)/g;
+const DELIVERY_CODE = /(^|; )Qabul qilish usuli: (PICKUP|COURIER|—) → (PICKUP|COURIER|—)(?=;|$)/g;
+const deliveryCode = (code: string) => (code === '—' ? code : deliveryLabel(code as DeliveryMethod));
+
+export const historySummary = (summary: string) =>
+  summary
+    .replace(
+      STATUS_CODE,
+      (_, start: string, from: OrderStatus, to: OrderStatus) =>
+        `${start}Holat: ${STATUS_LABEL[from]} → ${STATUS_LABEL[to]}`,
+    )
+    .replace(
+      DELIVERY_CODE,
+      (_, start: string, from: string, to: string) =>
+        `${start}Qabul qilish usuli: ${deliveryCode(from)} → ${deliveryCode(to)}`,
+    );
+
+/**
+ * API matndagi boshqaruv belgilarini (qator ko'chishi, tab) bo'shliqsiz o'chiradi — so'zlar yopishib qolmasin.
+ * Izoh va bekor qilish sababi bir qatorli matn sifatida yuboriladi (ko'rinishda baribir qatorga sig'adi).
+ */
+// oxlint-disable-next-line no-control-regex -- boshqaruv belgilarini aynan shu yerda tozalaymiz
+export const singleLine = (value: string) => value.replace(/[\u0000-\u001f\u007f]+/g, ' ');
+
 export function deliveryFeeLabel(fee: number | null): string {
   if (fee === null) return 'kelishiladi';
   if (fee === 0) return 'bepul';

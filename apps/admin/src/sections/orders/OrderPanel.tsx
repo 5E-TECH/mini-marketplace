@@ -1,9 +1,10 @@
 import { Alert, App, Button, Input, Result, Select, Spin } from 'antd';
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type Ref } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
+import { Link, useLocation } from 'react-router';
 import { ApiError, errorMessage, NetworkError } from '@/api/client';
 import {
   ADMIN_NOTE_MAX,
+  fetchOrder,
   OrderErrorCode,
   updateOrder,
   type OrderDetails,
@@ -23,7 +24,9 @@ import {
   formatNumber,
   formatPhone,
   fullTime,
+  historySummary,
   NEXT_ACTION_LABEL,
+  singleLine,
   SOURCE_LABEL,
   STATUS_LABEL,
   telegramHref,
@@ -50,21 +53,31 @@ interface OrderPanelProps {
 /** Buyurtma tafsiloti: kompyuterda o'ngdagi panel (maket: AdminOrders), telefonda alohida ekran (maket: AdminMobile). */
 export function OrderPanel(props: OrderPanelProps) {
   const { id, mobile, onClose } = props;
-  const details = useOrderDetails(id);
+  // `/orders/abc` (0) — so'rov yuborilmaydi: API musbat bo'lmagan id ga 404 emas, 400 qaytaradi
+  const invalid = id <= 0;
+  const details = useOrderDetails(invalid ? null : id);
   const { order } = details;
+  /** Panel ichidagi havola («Shu raqamdan») bosildi — yangi buyurtma chizilganda fokus uning sarlavhasiga */
+  const focusNextRef = useRef(false);
 
   if (!order) {
-    const notFound = details.error instanceof ApiError && details.error.status === 404;
+    const notFound = invalid || (details.error instanceof ApiError && details.error.status === 404);
     return (
-      <PanelFrame mobile={mobile} label={`Buyurtma #${id}`}>
-        <PanelHeader mobile={mobile} number={id} onClose={onClose} />
-        {details.error ? (
+      <PanelFrame mobile={mobile} label={invalid ? 'Buyurtma topilmadi' : `Buyurtma #${id}`}>
+        <PanelHeader mobile={mobile} number={invalid ? null : id} onClose={onClose} />
+        {details.error || invalid ? (
           <Result
             status={notFound ? '404' : 'warning'}
             title={
               <h2 className="adm-result-title">{notFound ? 'Buyurtma topilmadi' : 'Buyurtmani yuklab boʻlmadi'}</h2>
             }
-            subTitle={notFound ? `#${id} raqamli buyurtma yoʻq.` : errorMessage(details.error)}
+            subTitle={
+              invalid
+                ? 'Manzildagi buyurtma raqami notoʻgʻri.'
+                : notFound
+                  ? `#${id} raqamli buyurtma yoʻq.`
+                  : errorMessage(details.error)
+            }
             extra={
               notFound ? (
                 <Button onClick={onClose}>Roʻyxatga qaytish</Button>
@@ -84,7 +97,7 @@ export function OrderPanel(props: OrderPanelProps) {
       </PanelFrame>
     );
   }
-  return <OrderView key={order.id} {...props} order={order} details={details} />;
+  return <OrderView key={order.id} {...props} order={order} details={details} focusNextRef={focusNextRef} />;
 }
 
 function PanelFrame({ mobile, label, children }: { mobile: boolean; label: string; children: ReactNode }) {
@@ -101,7 +114,8 @@ function PanelFrame({ mobile, label, children }: { mobile: boolean; label: strin
 
 interface PanelHeaderProps {
   mobile: boolean;
-  number: number;
+  /** `null` — manzildagi raqam noto'g'ri */
+  number: number | null;
   onClose(): void;
   status?: OrderStatus;
   time?: string;
@@ -120,7 +134,7 @@ function PanelHeader({ mobile, number, onClose, status, time, headingRef }: Pane
       <div className="adm-od-head__text">
         <div className="adm-od-head__title">
           <Heading ref={headingRef} tabIndex={-1} className="adm-od-head__number">
-            #{number}
+            {number === null ? 'Buyurtma' : `#${number}`}
           </Heading>
           {status ? <StatusPill status={status} /> : null}
         </div>
@@ -135,7 +149,7 @@ function PanelHeader({ mobile, number, onClose, status, time, headingRef }: Pane
   );
 }
 
-type Notice = { kind: 'conflict'; status?: OrderStatus } | { kind: 'error'; title: string; text?: string };
+type Notice = { kind: 'conflict'; status?: OrderStatus } | { kind: 'error' | 'info'; title: string; text?: string };
 
 /** «instagram / paid_social / kuzgi_aksiya» — UTMsiz bo'lsa «Toʻgʻridan-toʻgʻri» */
 function utmLine(order: OrderDetails): string {
@@ -148,11 +162,14 @@ const noteOf = (order: OrderDetails) => order.adminNote ?? '';
 interface OrderViewProps extends OrderPanelProps {
   order: OrderDetails;
   details: ReturnType<typeof useOrderDetails>;
+  focusNextRef: RefObject<boolean>;
 }
 
-function OrderView({ order, details, mobile, listVersion, search, today, onClose, onChanged }: OrderViewProps) {
+function OrderView(props: OrderViewProps) {
+  const { order, details, mobile, listVersion, search, today, onClose, onChanged, focusNextRef } = props;
   const { message } = App.useApp();
   const newOrders = useNewOrders();
+  const location = useLocation();
   const [statusChoice, setStatusDraft] = useState<OrderStatus>(order.status);
   const [noteDraft, setNoteDraft] = useState(noteOf(order));
   const [noteError, setNoteError] = useState<string | null>(null);
@@ -164,6 +181,7 @@ function OrderView({ order, details, mobile, listVersion, search, today, onClose
   /** Bu panel ko'rgan (yoki o'zi saqlagan) oxirgi versiya — tafsilot undan yangi bo'lsa, boshqa menejer o'zgartirgan */
   const [knownVersion, setKnownVersion] = useState(order.version);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
 
   const allowed = order.allowedTransitions.map((transition) => transition.status);
   const next = allowed.find((status) => status !== 'CANCELLED') ?? null;
@@ -176,24 +194,89 @@ function OrderView({ order, details, mobile, listVersion, search, today, onClose
   useUnsavedChangesGuard(dirty);
   useDocumentTitle(mobile ? `Buyurtma #${order.number}` : undefined);
 
-  // Telefonda tafsilot alohida ekran — ekran o'quvchi sarlavhadan boshlaydi
+  // Telefonda tafsilot alohida ekran — ekran o'quvchi sarlavhadan boshlaydi. Kompyuterda — faqat panel ichidagi
+  // havoladan kelinganda (aks holda fokus ro'yxatdagi qatorda qoladi)
   useEffect(() => {
-    if (mobile) headingRef.current?.focus({ preventScroll: true });
-  }, [mobile]);
+    if (!mobile && !focusNextRef.current) return;
+    focusNextRef.current = false;
+    headingRef.current?.focus({ preventScroll: true });
+  }, [mobile, focusNextRef]);
+
+  /** Fokus yo'qolgan bo'lsa (ochgan tugma yo'qoldi yoki o'chdi) — panel sarlavhasiga; joyida bo'lsa tegilmaydi */
+  const refocusIfLost = () => {
+    window.setTimeout(() => {
+      const active = document.activeElement;
+      const lost =
+        !active ||
+        active === document.body ||
+        !active.isConnected ||
+        (active as HTMLButtonElement).disabled ||
+        active.closest('.adm-od-sheet, .adm-od-modal') !== null;
+      if (lost) headingRef.current?.focus({ preventScroll: true });
+    });
+  };
+
+  // Xato yoki to'qnashuv xabari uzun sahifaning tepasida — ko'rinadigan joyga (telefonda fokus ham)
+  useEffect(() => {
+    const element = noticeRef.current;
+    if (!notice || !element) return;
+    element.scrollIntoView?.({ block: 'nearest' });
+    if (mobile) element.focus({ preventScroll: true });
+  }, [notice, mobile]);
 
   // Ro'yxat avtomatik yangilanganda versiya kattaroq — orada boshqa menejer o'zgartirgan (C1). Saqlanmagan o'zgarish
   // bo'lmasa — yangi ma'lumot darhol olinadi; bo'lsa — ogohlantirish (yo'qolib ketmasin, avval ko'rib chiqsin)
   const stale = listVersion !== undefined && listVersion > order.version;
   const changedByOther = order.version > knownVersion;
+  // Tasdiqlash/bekor qilish oynasi ochiq — yangilanmaydi: aks holda «Ha» yangi versiya bilan boshqa menejer allaqachon
+  // qilgan o'tishni yuborib, «muvaffaqiyat» deb ko'rsatardi. Eski versiya bilan PATCH 409 oladi (C1)
+  const sheetOpen = confirm.open || cancelOpen;
   const reloadStale = useEffectEvent(() => {
-    if (!dirty && !savingRef.current) details.reload();
+    if (!dirty && !sheetOpen && !savingRef.current) details.reload();
   });
   useEffect(() => {
     if (stale) reloadStale();
-  }, [stale, listVersion]);
+  }, [stale, listVersion, sheetOpen]);
+
+  /** Saqlangan buyurtma: panel, ro'yxat qatori, menyu soni; saqlash paytida yozilgan izoh matni yo'qolmaydi */
+  const applySaved = (updated: OrderDetails, statusSent: boolean, draftAtSend: string) => {
+    details.set(updated);
+    setKnownVersion(updated.version);
+    setStatusDraft(updated.status);
+    setNoteDraft((current) => (current === draftAtSend ? noteOf(updated) : current));
+    onChanged(updated);
+    if (statusSent) void newOrders.refresh();
+    refocusIfLost();
+  };
+
+  /**
+   * Javob kelmadi (tarmoq): so'rov serverga yetgan-yetmagani noma'lum. Buyurtma qayta o'qiladi; o'zgarish aynan shu
+   * so'rovdan bo'lsa — saqlangan deb ko'rsatiladi (boshqa menejer o'zgartirdi deyilmaydi).
+   */
+  const recheck = async (sent: OrderUpdate, draftAtSend: string) => {
+    let fresh: OrderDetails;
+    try {
+      fresh = await fetchOrder(order.id);
+    } catch {
+      details.reload();
+      return;
+    }
+    details.set(fresh);
+    const applied =
+      fresh.version === sent.version + 1 &&
+      (sent.status === undefined || fresh.status === sent.status) &&
+      (sent.adminNote === undefined || fresh.adminNote === sent.adminNote);
+    if (!applied) return;
+    applySaved(fresh, sent.status !== undefined, draftAtSend);
+    setNotice({
+      kind: 'info',
+      title: 'Oʻzgarish saqlangan',
+      text: 'Aloqa uzilgan edi, lekin buyurtma qayta yuklanganda oʻzgarishingiz saqlangani koʻrindi.',
+    });
+  };
 
   /** Xatoni ko'rsatadi; maydon xatolarini qaytaradi (sabab/izoh ostida chiqadi) */
-  const fail = (error: unknown): FieldError[] | null => {
+  const fail = (error: unknown, sent: OrderUpdate, draftAtSend: string): FieldError[] | null => {
     if (error instanceof ApiError) {
       if (error.code === OrderErrorCode.VersionConflict) {
         const status = error.details.status as OrderStatus | undefined;
@@ -221,7 +304,6 @@ function OrderView({ order, details, mobile, listVersion, search, today, onClose
       if (error.status === 404) details.reload();
       return null;
     }
-    // Tarmoq: so'rov serverga yetgan-yetmagani noma'lum — joriy holat qayta o'qiladi
     setNotice({
       kind: 'error',
       title: errorMessage(error),
@@ -230,7 +312,7 @@ function OrderView({ order, details, mobile, listVersion, search, today, onClose
           ? 'Saqlangan-saqlanmagani nomaʼlum — buyurtma qayta yuklandi, holatini tekshiring.'
           : undefined,
     });
-    details.reload();
+    void recheck(sent, draftAtSend);
     return null;
   };
 
@@ -240,20 +322,18 @@ function OrderView({ order, details, mobile, listVersion, search, today, onClose
     setSaving(true);
     setNotice(null);
     setNoteError(null);
+    // Menejer ko'rib turgan versiya bilan saqlayapti — undan oldingi «boshqa menejer o'zgartirdi» xabari eskirdi
+    setKnownVersion(order.version);
+    const draftAtSend = noteDraft;
     const body: OrderUpdate = { version: order.version, ...patch };
     if (noteDirty && patch.adminNote === undefined) body.adminNote = noteDraft.trim() || null;
     try {
       const updated = await updateOrder(order.id, body);
-      details.set(updated);
-      setKnownVersion(updated.version);
-      setStatusDraft(updated.status);
-      setNoteDraft(noteOf(updated));
-      onChanged(updated);
-      if (patch.status) void newOrders.refresh();
+      applySaved(updated, body.status !== undefined, draftAtSend);
       void message.success(done(updated));
       return null;
     } catch (error) {
-      return fail(error);
+      return fail(error, body, draftAtSend);
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -270,6 +350,12 @@ function OrderView({ order, details, mobile, listVersion, search, today, onClose
     });
 
   const cancel = async (reason: string) => {
+    // Orada boshqa menejer yopib qo'ygan (oyna ochiq paytda yangilanmaydi, lekin oldin kelgan javob bo'lishi mumkin)
+    if (!canCancel) {
+      setCancelOpen(false);
+      setNotice({ kind: 'conflict', status: order.status });
+      return null;
+    }
     const units = deductedUnits(order);
     const fields = await save({ status: 'CANCELLED', cancelReason: reason }, (updated) =>
       units > 0
@@ -282,7 +368,7 @@ function OrderView({ order, details, mobile, listVersion, search, today, onClose
   };
 
   const saveDesktop = () => {
-    if (statusDraft === 'CANCELLED') {
+    if (statusDirty && statusDraft === 'CANCELLED') {
       setCancelOpen(true);
       return;
     }
@@ -301,7 +387,7 @@ function OrderView({ order, details, mobile, listVersion, search, today, onClose
   const conflict = notice?.kind === 'conflict' || changedByOther || (stale && dirty);
   const conflictStatus = changedByOther ? order.status : notice?.kind === 'conflict' ? notice.status : undefined;
 
-  const noticeView = conflict ? (
+  const conflictView = conflict ? (
     <Alert
       type="warning"
       showIcon
@@ -315,7 +401,6 @@ function OrderView({ order, details, mobile, listVersion, search, today, onClose
       action={
         stale && dirty ? (
           <Button
-            size="small"
             onClick={() => {
               setStatusDraft(order.status);
               details.reload();
@@ -324,23 +409,33 @@ function OrderView({ order, details, mobile, listVersion, search, today, onClose
             Yangilash
           </Button>
         ) : (
-          <Button size="small" type="text" aria-label="Xabarni yopish" onClick={dismissConflict}>
+          <Button type="text" aria-label="Xabarni yopish" className="adm-od-notice__close" onClick={dismissConflict}>
             <CloseIcon size={14} />
           </Button>
         )
       }
     />
-  ) : notice?.kind === 'error' ? (
-    <Alert
-      type="error"
-      showIcon
-      className="adm-od-notice"
-      title={notice.title}
-      description={notice.text}
-      closable={{ 'aria-label': 'Xabarni yopish' }}
-      onClose={() => setNotice(null)}
-    />
   ) : null;
+  // Saqlash xatosi to'qnashuv xabari ostida yo'qolib qolmasin — ikkalasi ham ko'rinadi
+  const messageView =
+    notice?.kind === 'error' || notice?.kind === 'info' ? (
+      <Alert
+        type={notice.kind === 'error' ? 'error' : 'success'}
+        showIcon
+        className="adm-od-notice"
+        title={notice.title}
+        description={notice.text}
+        closable={{ 'aria-label': 'Xabarni yopish' }}
+        onClose={() => setNotice(null)}
+      />
+    ) : null;
+  const noticeView =
+    conflictView || messageView ? (
+      <div ref={noticeRef} tabIndex={-1} className="adm-od-notices">
+        {messageView}
+        {conflictView}
+      </div>
+    ) : null;
 
   const customer = (
     <section className={mobile ? 'adm-od-box adm-od-customer' : 'adm-od-customer'} aria-label="Mijoz">
@@ -425,7 +520,13 @@ function OrderView({ order, details, mobile, listVersion, search, today, onClose
               </span>
               <span className="adm-od-line__meta">
                 {item.sku} · {formatMoney(item.unitPrice)}
-                {item.basePrice > item.unitPrice ? <s> {formatMoney(item.basePrice)}</s> : null}
+                {item.basePrice > item.unitPrice ? (
+                  <>
+                    {' '}
+                    <span className="sr-only">chegirmasiz narx: </span>
+                    <s>{formatMoney(item.basePrice)}</s>
+                  </>
+                ) : null}
                 {item.productId === null ? <span className="adm-od-line__deleted"> · mahsulot oʻchirilgan</span> : null}
               </span>
             </span>
@@ -481,7 +582,8 @@ function OrderView({ order, details, mobile, listVersion, search, today, onClose
         id={`adm-od-note-${order.id}`}
         value={noteDraft}
         onChange={(event) => {
-          setNoteDraft(event.target.value);
+          // API qator ko'chishini bo'shliqsiz o'chiradi — so'zlar yopishmasin
+          setNoteDraft(singleLine(event.target.value));
           setNoteError(null);
         }}
         autoSize={{ minRows: 2, maxRows: 8 }}
@@ -535,7 +637,7 @@ function OrderView({ order, details, mobile, listVersion, search, today, onClose
       ) : (
         <>
           <p className="adm-od-final">Buyurtma yopilgan — holati boshqa oʻzgarmaydi.</p>
-          <Button type="primary" disabled={!noteDirty} loading={saving} onClick={saveDesktop}>
+          <Button type="primary" disabled={!noteDirty} loading={saving} onClick={saveNote}>
             Saqlash
           </Button>
         </>
@@ -549,7 +651,16 @@ function OrderView({ order, details, mobile, listVersion, search, today, onClose
       <ul>
         {order.samePhoneOrders.map((other) => (
           <li key={other.number}>
-            <Link to={orderPath(other.number, search)} replace={!mobile} preventScrollReset={!mobile}>
+            {/* Tarixda o'rnini egallaydi: telefonda «Orqaga» ro'yxatning o'sha joyiga qaytadi */}
+            <Link
+              to={orderPath(other.number, search)}
+              replace
+              state={location.state}
+              preventScrollReset={!mobile}
+              onClick={() => {
+                if (!mobile) focusNextRef.current = true;
+              }}
+            >
               #{other.number}
             </Link>
             <span className="adm-od-related__meta">
@@ -575,7 +686,7 @@ function OrderView({ order, details, mobile, listVersion, search, today, onClose
             </div>
             <div className="adm-od-history__meta">
               {entry.actor}
-              {entry.summary ? ` · ${entry.summary}` : ''}
+              {entry.summary ? ` · ${historySummary(entry.summary)}` : ''}
             </div>
           </li>
         ))}
@@ -606,6 +717,7 @@ function OrderView({ order, details, mobile, listVersion, search, today, onClose
           setCancelOpen(false);
           if (statusDraft === 'CANCELLED') setStatusDraft(order.status);
         }}
+        onAfterClose={refocusIfLost}
       />
       {mobile ? (
         <ConfirmSheet
@@ -617,9 +729,16 @@ function OrderView({ order, details, mobile, listVersion, search, today, onClose
           onConfirm={() => {
             const status = confirm.next;
             if (!status) return;
+            // Orada boshqa menejer shu qadamni qilib qo'ygan — yuborilmaydi, xabar ko'rsatiladi
+            if (!allowed.includes(status)) {
+              setConfirm((value) => ({ ...value, open: false }));
+              setNotice({ kind: 'conflict', status: order.status });
+              return;
+            }
             void changeStatus(status).then(() => setConfirm((value) => ({ ...value, open: false })));
           }}
           onClose={() => setConfirm((value) => ({ ...value, open: false }))}
+          onAfterClose={refocusIfLost}
         />
       ) : null}
     </>
