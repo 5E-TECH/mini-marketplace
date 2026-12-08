@@ -144,17 +144,12 @@ export default function CategoriesPage() {
 
   // `open` so'rov javobidan keyin ham chaqiriladi (qo'shish, o'chirish) — shu paytdagi holatni ko'rsin, eski chizishni
   // emas: ko'rinish (panel ↔ oyna) orada almashgan bo'lishi mumkin. Sahifa yopilgan bo'lsa — `search: null`
-  const latest = useRef({ sheet, sheetEntry, search: location.search as string | null });
-  useLayoutEffect(() => {
-    latest.current = { sheet, sheetEntry, search: location.search };
-    return () => {
-      latest.current = { ...latest.current, search: null };
-    };
-  }, [sheet, sheetEntry, location.search]);
+  // (qiymatlar pastda, oyna ochiq-yopiqligi hisoblangach yoziladi)
+  const latest = useRef({ sheet, sheetEntry, sheetShown: false, search: location.search as string | null });
 
   const open = useCallback(
     (target: number | null | { newIn: number | null }, { focus = false, ifStill }: OpenOptions = {}) => {
-      const { sheet, sheetEntry, search: current } = latest.current;
+      const { sheet, sheetEntry, sheetShown, search: current } = latest.current;
       // Javob kutilganda foydalanuvchi boshqa kategoriyaga yoki bo'limga o'tgan — uni qaytarib olib kelinmaydi
       if (ifStill !== undefined && current !== ifStill) return;
       if (target === null && sheetEntry) {
@@ -168,8 +163,10 @@ export default function CategoriesPage() {
             ? `?id=${target}`
             : `?new=${target.newIn === null ? 'root' : target.newIn}`;
       const state: SheetState = focus ? { focusEditor: true } : {};
-      // Oynada birinchi ochilish — tarixga yozuv («Orqaga» panelni yopadi), qolgani o'rnini almashtiradi
-      if (sheet && target !== null && !sheetEntry) {
+      // Yopiq oyna ochilganda — tarixga yozuv («Orqaga» oynani yopadi). Oyna ochiq bo'lsa — o'rnini almashtiradi:
+      // yozuvsiz ochilgan bo'lsa ham (oyna kengligi o'zgarib panel oynaga ko'chgan) — aks holda yopilganda oldingi
+      // tanlov (masalan, saqlangan yangi kategoriyaning bo'sh formasi) qaytib ochilardi
+      if (sheet && target !== null && !sheetShown) {
         navigate({ search }, { state: { ...state, categorySheet: true } satisfies SheetState });
       } else {
         if (sheetEntry && target !== null) state.categorySheet = true;
@@ -362,6 +359,12 @@ export default function CategoriesPage() {
 
   // Oyna yopilayotganda (animatsiya) ichi bo'shab, qisqarib qolmasin — oxirgi panel ko'rinib turadi
   const sheetOpen = sheet && editor !== null && !autoSelected;
+  useLayoutEffect(() => {
+    latest.current = { sheet, sheetEntry, sheetShown: sheetOpen, search: location.search };
+    return () => {
+      latest.current = { ...latest.current, search: null };
+    };
+  }, [sheet, sheetEntry, sheetOpen, location.search]);
   const [shown, setShown] = useState<{
     key: string;
     tree: AdminCategory[];

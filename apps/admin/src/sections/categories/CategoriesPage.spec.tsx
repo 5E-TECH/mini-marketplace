@@ -870,8 +870,29 @@ describe('chekka holatlar (mustaqil review)', () => {
       return row!.id;
     });
     await waitFor(() => expect(location()).toBe(`/categories?id=${id}`));
-    expect(await screen.findByRole('dialog', { name: 'Sport' })).toBeInTheDocument();
+    const sheet = await screen.findByRole('dialog', { name: 'Sport' });
     expect(fake.calls.filter((call) => call.startsWith('POST'))).toHaveLength(1);
+    // Yopilganda — ro'yxatga; saqlangan yangi kategoriyaning bo'sh formasi qaytib ochilmaydi
+    await user.click(within(sheet).getByRole('button', { name: 'Yopish' }));
+    await waitFor(() => expect(location()).toBe('/categories'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('panel oynaga ko‘chgach boshqa kategoriya tanlansa — yopilganda oldingisi qaytib ochilmaydi', async () => {
+    const { fake } = setup();
+    const user = userEvent.setup();
+    const { location } = await openPage('/categories?id=5');
+    await within(panel()).findByRole('heading', { level: 2, name: 'Uy uchun' });
+    setViewportWidth(1024);
+    // Sahifa qayta chiziladi (testdagi matchMedia `change` chiqarmaydi — tartib o'zgarishi bilan)
+    await user.click(stepButton('Tuflilar', 'Yuqoriga'));
+    await waitFor(() => expect(fake.calls).toContain('PUT /admin/categories/order {"parentId":2,"ids":[13,12]}'));
+    expect(await screen.findByRole('dialog', { name: 'Uy uchun' })).toBeInTheDocument();
+    await user.click(pick('Shimlar'));
+    const sheet = await screen.findByRole('dialog', { name: 'Shimlar' });
+    await user.click(within(sheet).getByRole('button', { name: 'Yopish' }));
+    await waitFor(() => expect(location()).toBe('/categories'));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('panel qayta yaratilganda fokus yo‘qolmaydi: yangisida — nomga, qo‘shilgach, bekor qilinganda, o‘chirilganda — sarlavhaga', async () => {
