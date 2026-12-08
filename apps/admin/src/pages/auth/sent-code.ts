@@ -1,17 +1,29 @@
 /**
  * Tiklash kodi qaysi loginga yuborilgani — shu varaqning sessionStorage'ida, kod amal qilguncha.
- * Telefon brauzeri varaqni (Telegram'ga o'tilganda) yopib qayta yuklasa ham 1-qadamda «Kod yuborish» 429 bersa
- * yuborilgan kodni kiritishga o'tiladi — yangi kod so'ralib, Telegram'dagisi bekor bo'lmaydi.
+ * Telefon brauzeri varaqni (Telegram'ga o'tilganda) yopib qayta yuklasa, sahifa shu login uchun kod kiritish
+ * qadamida ochiladi; 1-qadamda «Kod yuborish» 429 bersa ham yuborilgan kodga qaytiladi — yangi kod so'ralib,
+ * Telegram'dagisi bekor bo'lmaydi.
  */
 const KEY = 'nafis.admin.reset-code';
 
-/** Kod yuborilgan login (normallashgan) yoki `null` (yo'q, muddati o'tgan, xotira ishlamaydi) */
-export function readSentFor(): string | null {
+export interface SentCode {
+  /** Normallashgan login */
+  login: string;
+  /** Kod amal qiladigan vaqt (ms) */
+  until: number;
+  /** «Qayta yuborish» shu vaqtdan keyin (ms) */
+  resendUntil: number;
+}
+
+/** Yuborilgan va hali amal qiladigan kod yoki `null` (yo'q, muddati o'tgan, xotira ishlamaydi) */
+export function readSentCode(now = Date.now()): SentCode | null {
   try {
     const parsed: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? 'null');
     if (parsed && typeof parsed === 'object') {
-      const { login, until } = parsed as { login?: unknown; until?: unknown };
-      if (typeof login === 'string' && typeof until === 'number' && until > Date.now()) return login;
+      const { login, until, resendUntil } = parsed as Partial<Record<keyof SentCode, unknown>>;
+      if (typeof login === 'string' && typeof until === 'number' && until > now) {
+        return { login, until, resendUntil: typeof resendUntil === 'number' ? resendUntil : 0 };
+      }
     }
   } catch {
     // Buzilgan yozuv yoki xotira yopiq — eslanmaydi
@@ -19,12 +31,16 @@ export function readSentFor(): string | null {
   return null;
 }
 
-/** Kod yuborildi (`ttlSeconds` amal qiladi) yoki `null` — kod ishlatildi */
-export function rememberSentFor(login: string | null, ttlSeconds = 0): void {
+/** Kod yuborildi yoki `null` — kod ishlatildi / endi ishlamaydi */
+export function rememberSentCode(sent: SentCode | null): void {
   try {
-    if (login) sessionStorage.setItem(KEY, JSON.stringify({ login, until: Date.now() + ttlSeconds * 1000 }));
+    if (sent) sessionStorage.setItem(KEY, JSON.stringify(sent));
     else sessionStorage.removeItem(KEY);
   } catch {
     // Xotira yopiq (maxfiy rejim) — faqat qayta yuklanganda eslanmaydi
   }
 }
+
+/** Shu login uchun kod yuborilgan va hali amal qiladimi (`login` — yozilganicha) */
+export const isCodeSentFor = (sent: SentCode | null, normalizedLogin: string, now = Date.now()) =>
+  sent !== null && sent.login === normalizedLogin && sent.until > now;

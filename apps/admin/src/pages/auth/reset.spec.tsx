@@ -147,6 +147,94 @@ describe('parolni tiklash (ADM-02)', { timeout: 30_000 }, () => {
     expect(button(/Davom etish$/)).toBeDisabled();
   });
 
+  it('C: xato koddan keyin yana bosish yoki Enter — o‘sha kod qayta yuborilmaydi (urinishlar yeyilmaydi)', async () => {
+    const user = userEvent.setup({ delay: null });
+    const fake = installFakeAuthApi({ me: null });
+    renderApp('/login/reset');
+    await requestCode(user);
+
+    await typeCode(user, '111111');
+    await user.tripleClick(button(/Davom etish$/));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Yana 4 ta urinish qoldi');
+    await user.click(button(/Davom etish$/));
+    await user.keyboard('{Enter}');
+    expect(countCalls(fake, VERIFY)).toBe(1);
+    expect(button(/Davom etish$/)).toBeDisabled();
+
+    // O'sha raqamlar qayta yozilsa ham — rad etilgan kod, xabar joyida
+    await typeCode(user, '111111');
+    expect(button(/Davom etish$/)).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Yana 4 ta urinish qoldi');
+    // Raqam o'zgardi — yuborish mumkin
+    await typeCode(user, TEST_RESET_CODE);
+    expect(button(/Davom etish$/)).toBeEnabled();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('heading', { name: 'Yangi parol', level: 1 })).toBeInTheDocument();
+    expect(countCalls(fake, VERIFY)).toBe(2);
+  });
+
+  it('kod tekshirilayotganda qayta yuborib bo‘lmaydi, qayta yuborilayotganda — tekshirib', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime });
+    const fake = installFakeAuthApi({ me: null });
+    renderApp('/login/reset');
+    await requestCode(user);
+    passSeconds(45);
+    fake.cooldown.clear();
+
+    await typeCode(user, '111111');
+    const verifying = holdNextRequest((url) => url.pathname === VERIFY);
+    await user.click(button(/Davom etish$/));
+    await waitFor(() => expect(verifying.isHeld()).toBe(true));
+    expect(button('Kodni qayta yuborish')).toBeDisabled();
+    await act(async () => {
+      await verifying.release();
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kod notoʻgʻri');
+
+    const resending = holdNextRequest((url) => url.pathname === REQUEST);
+    await user.click(button('Kodni qayta yuborish'));
+    await waitFor(() => expect(resending.isHeld()).toBe(true));
+    // Eski kod kataklardan olib tashlandi, «Davom etish» javobgacha yopiq
+    expect(codeValue()).toBe('');
+    expect(button(/Davom etish$/)).toBeDisabled();
+    await act(async () => {
+      await resending.release();
+    });
+    expect(await screen.findByText('Yangi kod yuborildi. U 10 daqiqa amal qiladi.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(boxes()[0]).toHaveFocus();
+  });
+
+  it('kod eskirgan, «Kodni qayta yuborish» 429 — sababi ko‘rinadi, kataklar yopiqligicha qoladi', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime });
+    const fake = installFakeAuthApi({ me: null });
+    renderApp('/login/reset');
+    await requestCode(user);
+    fake.codes.set('admin', { attempts: 1 });
+    await typeCode(user, '000000');
+    await user.click(button(/Davom etish$/));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Bu kod endi ishlamaydi');
+    passSeconds(45);
+
+    // IP bo'yicha cheklov (fake: login hali «yaqinda so'ralgan») — 429
+    await user.click(button('Kodni qayta yuborish'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Juda koʻp soʻrov boʻldi');
+    expect(screen.getByRole('alert')).toHaveTextContent('Bu kod endi ishlamaydi');
+    expect(button(/Qayta yuborish/)).toHaveTextContent('0:30');
+    expect(boxes()[0]).toBeDisabled();
+    expect(button(/Davom etish$/)).toBeDisabled();
+
+    // Vaqt tugagach yangi kod — kataklar ochiladi
+    passSeconds(30);
+    fake.cooldown.clear();
+    await user.click(button('Kodni qayta yuborish'));
+    expect(await screen.findByText('Yangi kod yuborildi. U 10 daqiqa amal qiladi.')).toBeInTheDocument();
+    expect(boxes()[0]).toBeEnabled();
+    expect(boxes()[0]).toHaveFocus();
+  });
+
   it('TC5: «Qayta yuborish» 0:45 dan keyin faol, bosilsa yangi kod va sanoq qaytadan', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime });
@@ -221,7 +309,11 @@ describe('parolni tiklash (ADM-02)', { timeout: 30_000 }, () => {
     await user.type(repeatField(), 'nafis');
     expect(screen.queryByText('Parollar mos emas')).not.toBeInTheDocument();
     await user.type(repeatField(), '2027');
-    expect(await screen.findByText('Parollar mos emas')).toBeInTheDocument();
+    // Ekran o'quvchi eshitadi, maydon xato, talablar tavsifda qoladi
+    expect(await screen.findByRole('alert')).toHaveTextContent('Parollar mos emas');
+    expect(repeatField()).toHaveAttribute('aria-invalid', 'true');
+    const rulesId = screen.getByRole('list', { name: 'Parol talablari' }).id;
+    expect(repeatField().getAttribute('aria-describedby')?.split(' ')).toContain(rulesId);
     expect(rule('Ikkala parol bir xil')).not.toHaveClass('adm-rules__item--met');
     expect(saveButton()).toBeDisabled();
   });
@@ -354,23 +446,67 @@ describe('parolni tiklash (ADM-02)', { timeout: 30_000 }, () => {
     expect(await screen.findByRole('heading', { name: 'Yangi parol', level: 1 })).toBeInTheDocument();
   });
 
-  it('sahifa qayta ochilsa (kod yuborilganiga 45 s boʻlmagan) — «Kod yuborish» oʻsha kodni kiritishga oʻtadi', async () => {
-    const user = userEvent.setup({ delay: null });
+  it('sahifa qayta yuklansa (Telegram’dan qaytganda) — o‘sha login uchun kod kiritishdan davom etadi, yangi kod so‘ralmaydi', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime });
     const fake = installFakeAuthApi({ me: null });
     const first = renderApp('/login/reset');
-    await requestCode(user, 'admin');
-    // Telefon brauzeri varaqni yopib qayta yukladi
+    await requestCode(user, 'Admin');
+    passSeconds(10);
+    // Telefon brauzeri varaqni yopib qayta yukladi (45 s ichida)
     first.unmount();
     resetApiStateForTests();
-    renderApp('/login/reset');
-    await user.type(await screen.findByLabelText('Login'), 'Admin');
-    await user.click(button(/Kod yuborish$/));
+    const second = renderApp('/login/reset');
     expect(await screen.findByRole('heading', { name: 'Kodni kiriting', level: 1 })).toBeInTheDocument();
-    expect(button(/Qayta yuborish/)).toHaveTextContent('0:30');
-    expect(countCalls(fake, REQUEST)).toBe(2);
-    // Kiritilgan kod ishlatildi — endi 429 da unga qaytilmaydi
+    expect(currentStep()).toBe('2. Kod');
+    expect(boxes()[0]).toHaveFocus();
+    // Qayta yuborish sanog'i davom etadi
+    expect(button(/Qayta yuborish/)).toHaveTextContent('0:35');
+
+    // 45 s dan keyin qayta yuklansa ham — kod kiritish, «Qayta yuborish» darhol faol, yangi so'rov ketmagan
+    passSeconds(60);
+    second.unmount();
+    resetApiStateForTests();
+    renderApp('/login/reset');
+    expect(await screen.findByRole('heading', { name: 'Kodni kiriting', level: 1 })).toBeInTheDocument();
+    expect(button('Kodni qayta yuborish')).toBeEnabled();
+    expect(screen.getByText(/Kod 9 daqiqa amal qiladi/)).toBeInTheDocument();
+    expect(countCalls(fake, REQUEST)).toBe(1);
+
+    // Telegram'dagi kod ishlaydi; ishlatilgach yozuv o'chadi
     await enterValidCode(user);
     expect(sessionStorage.length).toBe(0);
+  });
+
+  it('sahifa qayta yuklansa, lekin kirish sahifasidan boshqa login bilan kelinsa — 1-qadamdan', async () => {
+    const user = userEvent.setup({ delay: null });
+    installFakeAuthApi({ me: null });
+    const first = renderApp('/login/reset');
+    await requestCode(user, 'admin');
+    first.unmount();
+    resetApiStateForTests();
+    renderApp('/login');
+    await user.type(await screen.findByLabelText('Login'), 'menejer');
+    await user.click(screen.getByRole('link', { name: 'Parolni unutdingizmi?' }));
+    expect(await screen.findByRole('heading', { name: 'Parolni tiklash', level: 1 })).toBeInTheDocument();
+    expect(screen.getByLabelText('Login')).toHaveValue('menejer');
+  });
+
+  it('kod endi ishlamasa (urinishlar tugadi) — 1-qadamda 429 unga qaytarmaydi, kutish xabari chiqadi', async () => {
+    const user = userEvent.setup({ delay: null });
+    const fake = installFakeAuthApi({ me: null });
+    renderApp('/login/reset');
+    await requestCode(user, 'admin');
+    fake.codes.set('admin', { attempts: 1 });
+    await typeCode(user, '000000');
+    await user.click(button(/Davom etish$/));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Bu kod endi ishlamaydi');
+    expect(sessionStorage.length).toBe(0);
+
+    await user.click(button('Loginni oʻzgartirish'));
+    await user.click(await screen.findByRole('button', { name: /Kod yuborish$/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kodni qayta soʻrash uchun biroz kuting.');
+    expect(screen.getByRole('heading', { name: 'Parolni tiklash', level: 1 })).toBeInTheDocument();
   });
 
   it('kod qayerdan so‘ralgani noma’lum (429) — «Kod kelgan boʻlsa, kiriting» bilan 2-qadamga', async () => {
@@ -416,6 +552,25 @@ describe('parolni tiklash (ADM-02)', { timeout: 30_000 }, () => {
     await user.clear(screen.getByLabelText('Login'));
     await user.type(screen.getByLabelText('Login'), 'admin');
     expect(button(/Kod yuborish$/)).toBeEnabled();
+    // Kutish xabari ham faqat o'sha login uchun
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.clear(screen.getByLabelText('Login'));
+    await user.type(screen.getByLabelText('Login'), 'menejer');
+    expect(screen.getByRole('alert')).toHaveTextContent('Kodni qayta soʻrash uchun biroz kuting.');
+  });
+
+  it('1-qadamdagi kutish vaqti tugasa — xabar yo‘qoladi, tugma faol', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime });
+    const fake = installFakeAuthApi({ me: null });
+    fake.cooldown.add('menejer');
+    renderApp('/login/reset');
+    await user.type(await screen.findByLabelText('Login'), 'menejer');
+    await user.click(button(/Kod yuborish$/));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kodni qayta soʻrash uchun biroz kuting.');
+    passSeconds(30);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(button(/Kod yuborish$/)).toBeEnabled();
   });
 
   it('token eskirgan bo‘lsa — xabar va «Qaytadan boshlash»', async () => {
@@ -441,7 +596,7 @@ describe('parolni tiklash (ADM-02)', { timeout: 30_000 }, () => {
 
   it('yangi parol eskisi bilan bir xil → maydon ostida API xabari', async () => {
     const user = userEvent.setup({ delay: null });
-    installFakeAuthApi({ me: null });
+    const fake = installFakeAuthApi({ me: null });
     renderApp('/login/reset');
     await requestCode(user);
     await enterValidCode(user);
@@ -456,6 +611,10 @@ describe('parolni tiklash (ADM-02)', { timeout: 30_000 }, () => {
     expect(newPasswordField()).toHaveFocus();
     const rulesId = screen.getByRole('list', { name: 'Parol talablari' }).id;
     expect(newPasswordField().getAttribute('aria-describedby')?.split(' ')).toContain(rulesId);
+    // Rad etilgan parol o'zgarmaguncha qayta yuborilmaydi
+    expect(saveButton()).toBeDisabled();
+    await user.click(saveButton());
+    expect(countCalls(fake, CONFIRM)).toBe(1);
     await user.type(newPasswordField(), 'x');
     expect(item).not.toHaveClass('ant-form-item-has-error');
     expect(newPasswordField()).not.toHaveAttribute('aria-invalid');

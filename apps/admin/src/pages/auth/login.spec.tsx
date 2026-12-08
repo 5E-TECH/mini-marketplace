@@ -130,6 +130,18 @@ describe('kirish sahifasi (ADM-02)', { timeout: 30_000 }, () => {
     expect(fake.bodies.at(-1)?.body).toMatchObject({ login: 'admin', remember: false });
   });
 
+  it('bo‘sh maydon bilan yuborilsa — xato va fokus o‘sha maydonga', async () => {
+    const user = userEvent.setup({ delay: null });
+    const fake = installFakeAuthApi({ me: null });
+    renderApp('/login');
+    await user.type(await loginField(), 'admin');
+    await user.click(submit());
+    expect(await screen.findByText('Parolni kiriting')).toBeInTheDocument();
+    await waitFor(() => expect(passwordField()).toHaveFocus());
+    expect(passwordField()).toHaveAttribute('aria-invalid', 'true');
+    expect(countCalls(fake, LOGIN)).toBe(0);
+  });
+
   it('C: Enter bilan yuboriladi', async () => {
     const user = userEvent.setup({ delay: null });
     const fake = installFakeAuthApi({ me: null });

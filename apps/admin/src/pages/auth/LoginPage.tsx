@@ -167,6 +167,8 @@ export function LoginPage() {
           className="adm-auth__form"
           layout="vertical"
           requiredMark={false}
+          // Bo'sh maydon bilan yuborilsa — fokus o'sha maydonga (ekran o'quvchi xatoni eshitadi)
+          scrollToFirstError={{ focus: true }}
           initialValues={{ login: nav.login ?? '', password: '', remember: true }}
           onFinish={onFinish}
         >

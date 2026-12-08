@@ -10,8 +10,13 @@ interface Clock {
  * (0 — tugagan yoki boshlanmagan). Vaqt `Date.now()` bo'yicha: fon oynada taymer sekinlashsa ham to'g'ri qoladi.
  * Sahifa soniya almashganda bir marta yangilanadi.
  */
-export function useCountdown() {
-  const [clock, setClock] = useState<Clock | null>(null);
+export function useCountdown(initialSeconds = 0) {
+  // `initialSeconds` — faqat birinchi chizishda (masalan, sahifa qayta yuklanganda qolgan vaqt)
+  const [clock, setClock] = useState<Clock | null>(() => {
+    if (initialSeconds <= 0) return null;
+    const now = Date.now();
+    return { until: now + initialSeconds * 1000, now };
+  });
 
   useEffect(() => {
     if (!clock || clock.now >= clock.until) return;

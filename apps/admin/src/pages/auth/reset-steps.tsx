@@ -1,5 +1,6 @@
-import { Alert, Button, Checkbox, Form, Input, type InputRef } from 'antd';
+import { Alert, Button, Checkbox, Form, Input, type InputProps, type InputRef } from 'antd';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { authApi, detailNumber, ResetErrorCode } from '@/api/auth';
 import { ApiError, errorMessage } from '@/api/client';
 import { ErrorCode } from '@/api/types';
@@ -45,6 +46,15 @@ function ErrorText({ id, children }: { id?: string; children: ReactNode }) {
   );
 }
 
+/**
+ * «Takrorlang» maydoni: parol talablari (`describedBy`) Form.Item xato matni chiqqanda ham tavsifda qoladi
+ * (Form.Item `aria-describedby` ni o'zining `_help` id siga almashtiradi).
+ */
+function RepeatInput({ describedBy, ...props }: InputProps & { describedBy?: string }) {
+  const ariaDescribedBy = [props['aria-describedby'], describedBy].filter(Boolean).join(' ') || undefined;
+  return <Input {...props} aria-describedby={ariaDescribedBy} />;
+}
+
 const retryAfter = (error: unknown) =>
   error instanceof ApiError && error.status === 429 ? detailNumber(error, 'retryAfterSeconds') : undefined;
 
@@ -52,8 +62,8 @@ const retryAfter = (error: unknown) =>
 
 interface RequestStepProps {
   initialLogin: string;
-  /** Kod qaysi login uchun so'ralgan edi (normallashgan) */
-  sentFor: string | null;
+  /** Shu login (yozilganicha) uchun kod yaqinda yuborilgan va hali amal qiladimi */
+  hasCode(login: string): boolean;
   submitRef: RefObject<HTMLButtonElement | null>;
   /** Kod so'raydi va 2-qadamga o'tadi; xato bo'lsa tashlaydi */
   onSend(login: string): Promise<void>;
@@ -61,7 +71,7 @@ interface RequestStepProps {
   onResume(login: string, waitSeconds: number): void;
 }
 
-export function RequestStep({ initialLogin, sentFor, submitRef, onSend, onResume }: RequestStepProps) {
+export function RequestStep({ initialLogin, hasCode, submitRef, onSend, onResume }: RequestStepProps) {
   const [form] = Form.useForm<{ login: string }>();
   const typed = Form.useWatch('login', form) ?? initialLogin;
   /** `login` — kutish shu login uchun (normallashgan), `value` — u qanday yozilgan */
@@ -81,7 +91,7 @@ export function RequestStep({ initialLogin, sentFor, submitRef, onSend, onResume
       } catch (caught) {
         const seconds = retryAfter(caught);
         if (seconds !== undefined) {
-          if (sentFor === normalizeLogin(value)) return onResume(value, seconds);
+          if (hasCode(value)) return onResume(value, seconds);
           wait.start(seconds);
           setError({ message: 'Kodni qayta soʻrash uchun biroz kuting.', login: normalizeLogin(value), value });
           return;
@@ -100,6 +110,8 @@ export function RequestStep({ initialLogin, sentFor, submitRef, onSend, onResume
       className="adm-auth__form"
       layout="vertical"
       requiredMark={false}
+      // Bo'sh maydon bilan yuborilsa — fokus o'sha maydonga (ekran o'quvchi xatoni eshitadi)
+      scrollToFirstError={{ focus: true }}
       initialValues={{ login: initialLogin }}
       onFinish={onFinish}
     >
@@ -138,7 +150,8 @@ export function RequestStep({ initialLogin, sentFor, submitRef, onSend, onResume
           Sozlamalar › Adminlar boʻlimidan yangilaydi.
         </span>
       </div>
-      {error ? (
+      {/* Kutish xabari faqat o'sha login yozilgan va vaqt tugamagan paytda (aks holda tugma faol — xabar chalg'itadi) */}
+      {error && (error.login === undefined || waiting) ? (
         <ErrorText>
           {error.message}
           {waiting ? (
@@ -181,8 +194,12 @@ interface CodeStepProps {
   /** Qayta yuborish rad etildi (429) — shuncha kutish */
   onCooldown(seconds: number): void;
   onChangeLogin(): void;
+  /** Kod endi ishlamaydi (urinishlar tugadi yoki muddat o'tdi) — API uni o'chirgan */
+  onCodeDead(): void;
   onVerified(resetToken: string): void;
 }
+
+const DEAD_CODE = 'Bu kod endi ishlamaydi: muddati tugagan yoki urinishlar tugagan. Yangi kod soʻrang.';
 
 interface CodeError {
   message: string;
@@ -193,9 +210,25 @@ interface CodeError {
 }
 
 export function CodeStep(props: CodeStepProps) {
-  const { login, codeTtlSeconds, resendSeconds, submitRef, onResend, onCooldown, onChangeLogin, onVerified } = props;
+  const {
+    login,
+    codeTtlSeconds,
+    resendSeconds,
+    submitRef,
+    onResend,
+    onCooldown,
+    onChangeLogin,
+    onCodeDead,
+    onVerified,
+  } = props;
   const [code, setCode] = useState(emptyCode);
   const [error, setError] = useState<CodeError | null>(null);
+  /**
+   * Server rad etgan kod: raqam o'zgarmaguncha qayta yuborilmaydi (tez javobdan keyingi 2-3-bosish yoki Enter
+   * har safar API'dagi 5 urinishdan birini yeb qo'yardi). Ref — bosish qayta chizishdan oldin kelsa ham.
+   */
+  const [rejected, setRejected] = useState<string | null>(null);
+  const rejectedRef = useRef<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const codeRef = useRef<CodeInputHandle>(null);
   const verify = useSingleFlight();
@@ -208,17 +241,26 @@ export function CodeStep(props: CodeStepProps) {
     codeRef.current?.focus(0);
   }, []);
 
+  const reject = (value: string | null) => {
+    rejectedRef.current = value;
+    setRejected(value);
+  };
+
   const onCodeChange = (next: string[]) => {
     setCode(next);
-    // Qayta kiritilmoqda — qizil holat olib tashlanadi (eskirgan kod bundan mustasno)
-    if (error && !error.expired) setError(null);
+    // Qayta kiritilmoqda — qizil holat olib tashlanadi (eskirgan yoki o'sha rad etilgan kod bundan mustasno)
+    if (error && !error.expired && next.join('') !== rejectedRef.current) setError(null);
   };
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     void verify.run(async () => {
-      if (error?.expired) return;
+      if (error?.expired || resend.pending) return;
       const value = code.join('');
+      if (value === rejectedRef.current) {
+        codeRef.current?.focus(0);
+        return;
+      }
       if (value.length < CODE_LENGTH) {
         setError({ message: `Kodning ${CODE_LENGTH} ta raqamini kiriting.`, invalid: false });
         codeRef.current?.focus();
@@ -233,6 +275,7 @@ export function CodeStep(props: CodeStepProps) {
         if (caught instanceof ApiError && caught.code === ResetErrorCode.InvalidCode) {
           const remaining = detailNumber(caught, 'remainingAttempts') ?? 0;
           if (remaining > 0) {
+            reject(value);
             setError({
               message: `Kod notoʻgʻri. Yana ${remaining} ta urinish qoldi — keyin yangi kod soʻraladi.`,
               invalid: true,
@@ -240,11 +283,8 @@ export function CodeStep(props: CodeStepProps) {
             // Qayta kiritish: birinchi katakdan, yozilgani almashadi
             codeRef.current?.focus(0);
           } else {
-            setError({
-              message: 'Bu kod endi ishlamaydi: muddati tugagan yoki urinishlar tugagan. Yangi kod soʻrang.',
-              invalid: true,
-              expired: true,
-            });
+            setError({ message: DEAD_CODE, invalid: true, expired: true });
+            onCodeDead();
           }
           return;
         }
@@ -255,17 +295,31 @@ export function CodeStep(props: CodeStepProps) {
 
   const onResendClick = () =>
     void resend.run(async () => {
-      setError(null);
+      if (verify.pending) return;
+      // Eski kod yangisi bilan birga yuborilmasin; xato (eskirgan kod) esa javob kelguncha qoladi
       setStatus(null);
+      setCode(emptyCode());
+      reject(null);
       try {
         await onResend();
-        setCode(emptyCode());
+        // Kataklar yoqilsin (eskirgan kod holati olib tashlanadi) — keyin fokus
+        flushSync(() => setError(null));
         setStatus(`Yangi kod yuborildi. U ${minutes} daqiqa amal qiladi.`);
         codeRef.current?.focus(0);
       } catch (caught) {
         const seconds = retryAfter(caught);
         if (seconds !== undefined) onCooldown(seconds || RESEND_FALLBACK_SECONDS);
-        else setError({ message: errorMessage(caught), invalid: false });
+        // Sabab ko'rinsin (IP bo'yicha cheklovda kutish 15 daqiqagacha); eskirgan kod eskirganligicha qoladi
+        setError((prev) => ({
+          message:
+            seconds === undefined
+              ? errorMessage(caught)
+              : prev?.expired
+                ? 'Bu kod endi ishlamaydi. Juda koʻp soʻrov boʻldi — yangi kodni vaqt tugagach soʻrang.'
+                : 'Juda koʻp soʻrov boʻldi — yangi kodni vaqt tugagach soʻrang. Telegramga kelgan kodni kiritishingiz mumkin.',
+          invalid: prev?.expired ?? false,
+          expired: prev?.expired,
+        }));
       }
     });
 
@@ -292,7 +346,7 @@ export function CodeStep(props: CodeStepProps) {
         <button
           type="button"
           className="adm-auth__textbtn"
-          disabled={resendSeconds > 0 || resend.pending}
+          disabled={resendSeconds > 0 || resend.pending || verify.pending}
           onClick={onResendClick}
         >
           {resendSeconds > 0 ? (
@@ -320,7 +374,7 @@ export function CodeStep(props: CodeStepProps) {
         size="large"
         block
         loading={verify.pending}
-        disabled={expired}
+        disabled={expired || resend.pending || (rejected !== null && code.join('') === rejected)}
       >
         Davom etish
       </Button>
@@ -371,7 +425,7 @@ export function PasswordStep({ login, resetToken, submitRef, onDone, onRestart }
 
   const onFinish = (values: PasswordValues) =>
     run(async () => {
-      if (!passwordAccepted(values.newPassword, values.repeat) || failure?.expired) return;
+      if (!passwordAccepted(values.newPassword, values.repeat) || failure?.expired || fieldError) return;
       setFailure(null);
       try {
         await authApi.passwordReset.confirm({
@@ -432,13 +486,15 @@ export function PasswordStep({ login, resetToken, submitRef, onDone, onRestart }
         label="Takrorlang"
         name="repeat"
         validateStatus={mismatch ? 'error' : undefined}
-        help={mismatch ? 'Parollar mos emas' : undefined}
+        // Ekran o'quvchi ham eshitsin (Ant Design xato matnida jonli hudud yo'q)
+        help={mismatch ? <span role="alert">Parollar mos emas</span> : undefined}
       >
-        <Input
+        <RepeatInput
           size="large"
           type="password"
           autoComplete="new-password"
-          aria-describedby={rulesId}
+          describedBy={rulesId}
+          aria-invalid={mismatch || undefined}
           onBlur={() => setRepeatSettled(true)}
         />
       </Form.Item>
@@ -461,7 +517,8 @@ export function PasswordStep({ login, resetToken, submitRef, onDone, onRestart }
         size="large"
         block
         loading={pending}
-        disabled={!accepted || failure?.expired}
+        // Server shu parolni rad etdi — o'zgartirilmaguncha qayta yuborilmaydi
+        disabled={!accepted || failure?.expired || fieldError !== null}
       >
         Parolni saqlash
       </Button>

@@ -9,7 +9,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { AuthLayout } from './AuthLayout';
 import { normalizeLogin, readAuthNavState, withNext } from './paths';
 import { CodeStep, DoneStep, PasswordStep, RequestStep } from './reset-steps';
-import { readSentFor, rememberSentFor } from './sent-code';
+import { isCodeSentFor, readSentCode, rememberSentCode, type SentCode } from './sent-code';
 import { useCountdown } from './useCountdown';
 import { useKeepSubmitVisible } from './useKeepSubmitVisible';
 
@@ -23,6 +23,27 @@ const STEPS: { step: Step; label: string }[] = [
 
 /** Kod amal qilish muddati — API javobi kelguncha (apps/api: RESET_CODE_TTL_SECONDS) */
 const DEFAULT_CODE_TTL = 600;
+
+const secondsUntil = (time: number, now: number) => Math.max(0, Math.ceil((time - now) / 1000));
+
+/**
+ * Sahifa ochilganda: shu varaqda yaqinda kod yuborilgan bo'lsa (telefon varaqni Telegram'dan qaytganda qayta yuklagan) —
+ * o'sha login uchun kod kiritishdan davom etiladi, yangi kod so'ralmaydi (Telegram'dagisi bekor bo'lmasin).
+ * Kirish sahifasidan boshqa login bilan kelinsa — 1-qadamdan.
+ */
+function restore(navLogin: string | undefined) {
+  const now = Date.now();
+  const sent = readSentCode(now);
+  if (!sent || (navLogin && normalizeLogin(navLogin) !== sent.login)) return { sent, resume: null };
+  return {
+    sent,
+    resume: {
+      login: navLogin ?? sent.login,
+      ttl: Math.max(1, secondsUntil(sent.until, now)),
+      resendSeconds: secondsUntil(sent.resendUntil, now),
+    },
+  };
+}
 
 function StepIndicator({ current }: { current: Step }) {
   const currentIndex = STEPS.findIndex((item) => item.step === current);
@@ -61,13 +82,15 @@ export default function ResetPasswordPage() {
   const [params] = useSearchParams();
   const next = safeNextPath(params.get('next'));
   const [nav] = useState(() => readAuthNavState(location.state));
+  const [initial] = useState(() => restore(nav.login));
+  const resumed = initial.resume !== null;
 
-  const [step, setStep] = useState<Step>('login');
-  const [login, setLogin] = useState(nav.login ?? '');
-  /** Kod qaysi login uchun so'ralgan (normallashgan); sahifa qayta yuklansa ham — kod amal qilguncha */
-  const [sentFor, setSentFor] = useState(readSentFor);
-  const [codeTtl, setCodeTtl] = useState(DEFAULT_CODE_TTL);
-  const resend = useCountdown();
+  const [step, setStep] = useState<Step>(resumed ? 'code' : 'login');
+  const [login, setLogin] = useState(initial.resume?.login ?? nav.login ?? '');
+  /** Kod qaysi login uchun so'ralgan; sahifa qayta yuklansa ham — kod amal qilguncha */
+  const [sent, setSent] = useState<SentCode | null>(initial.sent);
+  const [codeTtl, setCodeTtl] = useState(initial.resume?.ttl ?? DEFAULT_CODE_TTL);
+  const resend = useCountdown(initial.resume?.resendSeconds ?? 0);
   const [resetToken, setResetToken] = useState('');
   const [loggedOutOthers, setLoggedOutOthers] = useState(true);
 
@@ -75,20 +98,30 @@ export default function ResetPasswordPage() {
   const submitRef = useRef<HTMLButtonElement>(null);
   useKeepSubmitVisible(panel, submitRef);
 
-  // Birinchi qadamda: sessiya tekshiruvi tugasin; kirgan odam — dashboard (yoki `next`)
-  if (step === 'login') {
+  // Sahifa ochilgan qadamda (1-qadam yoki qayta yuklangandagi kod): sessiya tekshiruvi tugasin; kirgan odam — dashboard
+  // (yoki `next`). Oqim o'rtasida (kod tasdiqlangach) sahifa almashmaydi.
+  if (step === 'login' || (resumed && step === 'code')) {
     if (state.status === 'loading') return <FullPageSpinner />;
     if (state.status === 'unavailable') return <ApiUnavailablePage error={state.error} onRetry={retry} />;
     if (state.status === 'authenticated' && !state.lost) return <Navigate to={next} replace />;
   }
 
+  const updateSent = (next: SentCode | null) => {
+    setSent(next);
+    rememberSentCode(next);
+  };
+
   /** Kod so'rash (1-qadam va «Qayta yuborish»). Xatoni chaqiruvchi ko'rsatadi. */
   const sendCode = async (value: string) => {
     const response = await authApi.passwordReset.request(value);
     const ttl = response.codeTtlSeconds || DEFAULT_CODE_TTL;
+    const now = Date.now();
     setLogin(value);
-    setSentFor(normalizeLogin(value));
-    rememberSentFor(normalizeLogin(value), ttl);
+    updateSent({
+      login: normalizeLogin(value),
+      until: now + ttl * 1000,
+      resendUntil: now + response.resendAfterSeconds * 1000,
+    });
     setCodeTtl(ttl);
     resend.start(response.resendAfterSeconds);
   };
@@ -130,7 +163,7 @@ export default function ResetPasswordPage() {
         {step === 'login' ? (
           <RequestStep
             initialLogin={login}
-            sentFor={sentFor}
+            hasCode={(value) => isCodeSentFor(sent, normalizeLogin(value))}
             submitRef={submitRef}
             onSend={async (value) => {
               await sendCode(value);
@@ -148,10 +181,11 @@ export default function ResetPasswordPage() {
             onResend={() => sendCode(login)}
             onCooldown={(seconds) => resend.start(seconds)}
             onChangeLogin={() => setStep('login')}
+            // Urinishlar tugadi yoki muddat o'tdi (API kodni o'chirgan) — 429 da unga qaytilmaydi
+            onCodeDead={() => updateSent(null)}
             onVerified={(token) => {
               // Kod ishlatildi (API uni o'chiradi) — endi 429 da unga qaytilmaydi
-              setSentFor(null);
-              rememberSentFor(null);
+              updateSent(null);
               setResetToken(token);
               setStep('password');
             }}

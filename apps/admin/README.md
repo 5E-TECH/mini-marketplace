@@ -108,7 +108,9 @@ await api.patch(`/admin/orders/${id}`, { status: 'CONFIRMED' });
   yangi parol (talablar ko'rinib turadi, bajarilmaguncha tugma faol emas) → «Parol yangilandi» → kirish sahifasi.
   Kod faqat Telegram'ga keladi: lokalda bot tokeni bo'sh bo'lsa, kod kelmaydi — oqim testlarda soxta API bilan.
   Kod yuborilgan login varaqning `sessionStorage`'ida (kod amal qilguncha, `pages/auth/sent-code.ts`): sahifa qayta
-  yuklansa va «Kod yuborish» 429 bersa — yangi kod so'ralmaydi, yuborilgan kodni kiritishga o'tiladi.
+  yuklansa — o'sha login uchun kod kiritish qadamida ochiladi, 1-qadamda «Kod yuborish» 429 bersa ham yuborilgan kodga
+  qaytiladi (yangi kod so'ralib, Telegram'dagisi bekor bo'lmaydi). Kod ishlatilsa yoki endi ishlamasa — yozuv o'chadi.
+  Server rad etgan kod (yoki parol) o'zgartirilmaguncha qayta yuborilmaydi — har yuborish API'dagi urinishni yeydi.
 - Tugmani bir necha marta bosish yoki Enter — bitta so'rov (`useSingleFlight`). Telefonda maydon bosilganda tugma
   klaviatura ostida qolmaydi (`useKeepSubmitVisible`).
 
