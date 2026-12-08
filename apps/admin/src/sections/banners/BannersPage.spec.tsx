@@ -406,7 +406,7 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
       makeRow(2, { titleUz: 'Ikkinchi', position: 1 }),
       makeRow(3, { titleUz: 'Uchinchi', position: 2 }),
     ];
-    setup('/banners', { rows });
+    const { fake } = setup('/banners', { rows });
     await openList();
     mockRowRects();
     const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
@@ -423,6 +423,9 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
     fireEvent.click(step('Birinchi', 'Pastga'), { detail: 0 });
     expect(rowTitles()).toEqual(['Ikkinchi', 'Uchinchi', 'Birinchi']);
     expect(scrollBy).not.toHaveBeenCalled();
+    // Navbatdagi oxirgi tartib saqlanadi (javoblar test ichida kutiladi)
+    await waitFor(() => expect(lastCall(fake, 'PUT')).toBe('PUT /admin/banners/order {"ids":[2,3,1]}'));
+    expect(await screen.findByText('Tartib saqlandi')).toBeInTheDocument();
   });
 
   it('TC4: bloklar ↑ ↓ tugmalari bilan → «Saqlash» → bosh sahifada', async () => {
