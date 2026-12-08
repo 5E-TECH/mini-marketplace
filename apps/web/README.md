@@ -457,3 +457,35 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   (Pixel + `/track/meta`). Qabul qilingan urinish `localStorage` da yakunlangan deb belgilanadi — tab nusxasi keyingi
   buyurtmasi uchun yangi urinish (va yangi `InitiateCheckout`) oladi. `Purchase` — rahmat sahifasi birinchi ochilganda (API `alreadySent: false`), faqat Pixel,
   buyurtmaning `eventId` si bilan (server nusxasini API yuboradi); qayta ochilsa yuborilmaydi (`localStorage` belgisi ham).
+
+## Bir klikda buyurtma va ulashish (FE-09)
+
+Mahsulot sahifasida (`ProductActions` ning `quickOrder` va `share` joylari) — savatga o'tmasdan buyurtma va mahsulotni
+ulashish. Ikkala oyna bitta asosda: `components/quick-order/SheetDialog.tsx` (brauzerning `<dialog>` + `showModal()`).
+
+- **Oyna:** telefonda pastdan chiqadi, ≥ 900 px da markazdagi modal (520 px buyurtma, 760 px ulashish). Orqadagi sahifa
+  `inert` va qotirilgan (iOS'da ham), yopilganda o'sha joyga qaytadi. Yopish — ×, Esc, qoraytirilgan fon; fokus oynani
+  ochgan tugmaga qaytadi. Ochilganda tarixga shu sahifaning o'zi qo'shiladi (`historyKey` belgisi bilan) — telefonning
+  «Orqaga» tugmasi oynani yopadi, sahifani emas (katalog filtri bilan bir xil usul). Klaviatura ochilganda oyna
+  `visualViewport` ning ko'rinadigan qismiga sig'adi, faol maydon (va ostidagi xato) ko'rinadigan joyga suriladi
+  (`lib/quick-order/viewport.ts`). Telefonda maydon shrifti 16 px — iOS kattalashtirmaydi.
+- **Bir klikda buyurtma** (`QuickOrder`, `QuickOrderForm`): ism, telefon (`PhoneField`) va miqdor (qoldiqqacha), tugmada
+  jami. Forma birinchi bosilganda chiziladi (server HTML ida yashirin forma yo'q), yopilsa ham holati saqlanadi —
+  yuborilayotgan buyurtma oyna yopilsa ham tugaydi. `POST /orders` (`source: 'ONE_CLICK'`, umumiy klient
+  `lib/api/orders.ts`), tekshiruv va xatolar FE-08 formasinikidek (`lib/order-page/form.ts`). `Idempotency-Key` mazmunga
+  bog'liq (`lib/quick-order/form.ts`, `sessionStorage`): ikki marta tez bosish, internet uzilib qayta yuborish — bitta
+  buyurtma; ism, telefon yoki miqdor o'zgarsa — yangi kalit. Narx — API buyurtmada oladigani (`salePrice ?? price`),
+  `onPriceChange: 'ask'`. 409: sotuvdan olingan — «Hozircha sotuvda yoʻq» va Telegram, qoldiq kam — miqdor tushiriladi,
+  takroriy — «Yana buyurtma berasizmi?», narx o'zgargan — yangi narx so'raladi; 429 — necha soniyadan keyin. Oyna ochiq
+  paytda mahsulot holati o'zgarsa sahifa oyna yopilgach yangilanadi (`router.refresh`). Tasdiq oynaning o'zida: raqam,
+  mahsulot × miqdor — jami, «Xaridni davom ettirish», Telegram (buyurtma raqami bilan xabar). Meta: `InitiateCheckout` —
+  oyna ochilganda, urinishga bir marta; `Purchase` — tasdiqda bir marta (`PurchaseTracker`, buyurtmaning `eventId` si).
+- **Ulashish** (`components/share/*`, `lib/share/*`): telefonda «Ulashish» tugmasi va oyna (havola ko'rinishi, havola va
+  «Havolani nusxalash», Telegram, WhatsApp, brauzer bilsa — «Boshqa ilovalar» `navigator.share`). Desktopda maketdagi
+  qator: «Havolani nusxalash» shu yerning o'zida («Nusxalandi» 3 s), Telegram, WhatsApp va «QR-kod» — oyna (Facebook va
+  QR). Havola — kanonik manzil (`productUrl`, utm'siz). Nusxalash: `navigator.clipboard`, ruxsat bo'lmasa
+  `execCommand('copy')`, u ham ishlamasa havola maydonda belgilanadi va izoh chiqadi (`lib/share/clipboard.ts`).
+- **QR-kod** (faqat desktop, `QrPanel` dinamik yuklanadi — kodlovchi mahsulot sahifasining JS'iga qo'shilmaydi):
+  `qr` paketi (bog'liqliksiz), xatoni tuzatish `medium`, 4 katak oq hoshiya. Ekranda SVG, yuklab olinadigani PNG
+  (≥ 1024 px, `nafis-<slug>-qr.png`), canvas bo'lmasa SVG. QR qismi ishlamay qolsa (`QrBoundary`) faqat shu bo'lim
+  yo'qoladi.
