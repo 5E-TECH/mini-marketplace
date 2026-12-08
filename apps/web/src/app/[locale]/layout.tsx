@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { FeedbackLayer } from '@/components/feedback/FeedbackLayer';
 import { AttributionCapture } from '@/components/layout/AttributionCapture';
 import { getMessages, getT, isLocale } from '@/i18n';
 import { I18nProvider } from '@/i18n/provider';
@@ -43,6 +44,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
       <body className="flex min-h-dvh flex-col">
         <I18nProvider locale={locale} messages={getMessages(locale)}>
           {children}
+          <FeedbackLayer />
         </I18nProvider>
         <AttributionCapture />
       </body>

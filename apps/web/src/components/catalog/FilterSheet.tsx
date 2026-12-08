@@ -271,7 +271,11 @@ export function FilterSheet({ types, priceBounds, total, className }: FilterShee
               </div>
             </div>
 
-            <div className="grid grid-cols-[1fr_2fr] gap-2.5 border-t border-line-soft px-4 pt-3 pb-[calc(24px+env(safe-area-inset-bottom))]">
+            {/* `data-toast-avoid` — bildirishnoma (oflayn xabari) oyna ichida shu tugmalar ustida turadi */}
+            <div
+              data-toast-avoid
+              className="grid grid-cols-[1fr_2fr] gap-2.5 border-t border-line-soft px-4 pt-3 pb-[calc(24px+env(safe-area-inset-bottom))]"
+            >
               <button
                 type="button"
                 onClick={() => setDraft({ type: null, filters: clearFilters(draft.filters) })}

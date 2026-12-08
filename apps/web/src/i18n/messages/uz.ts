@@ -660,4 +660,14 @@ export const uz = {
     step3Text: 'Naqd yoki karta orqali — mahsulot qoʻlingizga yetganda.',
     continue: 'Xaridni davom ettirish',
   },
+  /** Holatlar va bildirishnomalar (FE-13) */
+  feedback: {
+    region: 'Bildirishnomalar',
+    backOnline: 'Internet aloqasi tiklandi',
+    retrying: 'Yuklanmoqda…',
+    checking: 'Tekshirilmoqda…',
+    viewed: 'Siz koʻrgan mahsulotlar',
+    /** UI-kit: jonli navbat namunasi */
+    toastDemo: '5 ta bildirishnoma ketma-ket',
+  },
 } as const;

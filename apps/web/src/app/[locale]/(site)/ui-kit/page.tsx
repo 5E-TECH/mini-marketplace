@@ -7,7 +7,7 @@ import { AvailabilityStatus } from '@/components/ui/AvailabilityStatus';
 import { Badge } from '@/components/ui/Badge';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { FormAlert, Toast } from '@/components/ui/Notice';
+import { FormAlert, Toast, toastActionClass, ToastRetryButton } from '@/components/ui/Notice';
 import { Price } from '@/components/ui/Price';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { ProductCardSkeleton, Skeleton } from '@/components/ui/Skeleton';
@@ -16,6 +16,7 @@ import type { ProductCardData } from '@/lib/api/types';
 import { formatDiscount } from '@/lib/format';
 import { localeAlternates } from '@/lib/site-url';
 import { FieldsDemo } from './FieldsDemo';
+import { ToastDemo } from './ToastDemo';
 import { TokenValue } from './TokenValue';
 
 type Params = Promise<{ locale: string }>;
@@ -230,34 +231,28 @@ export default async function UiKitPage({ params }: { params: Params }) {
 
         <Section title={t('uiKit.notifications')}>
           <div className="flex flex-col gap-3 rounded-panel bg-surface p-4">
+            {/* Namuna (e'lon qilinmaydi); jonli navbat — pastdagi tugma */}
             <Toast
+              live={false}
               title={t('toast.addedToCart')}
               description={products[0]?.name}
               action={
-                <Link
-                  href={localePath(locale, '/cart')}
-                  className="hit-area flex h-9 items-center rounded-[10px] bg-white px-3 text-[13px] font-semibold whitespace-nowrap text-ink no-underline hover:text-ink"
-                >
+                <Link href={localePath(locale, '/cart')} className={toastActionClass}>
                   {t('toast.goToCart')}
                 </Link>
               }
             />
-            <Toast kind="info" icon="copy" title={t('toast.linkCopied')} />
+            <Toast live={false} kind="info" icon="copy" title={t('toast.linkCopied')} />
             <Toast
+              live={false}
               kind="error"
               title={t('error.offline')}
-              action={
-                <button
-                  type="button"
-                  className="hit-area h-9 rounded-[10px] border border-sale bg-white px-3 [--hit-border:1px] text-[13px] font-semibold text-sale"
-                >
-                  {t('common.retry')}
-                </button>
-              }
+              action={<ToastRetryButton>{t('common.retry')}</ToastRetryButton>}
             />
             <FormAlert>
               <b>{t('form.nameRequired')}</b>
             </FormAlert>
+            <ToastDemo productName={products[0]?.name} />
           </div>
         </Section>
       </div>
