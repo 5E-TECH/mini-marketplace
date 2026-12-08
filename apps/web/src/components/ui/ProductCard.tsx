@@ -18,6 +18,9 @@ interface ProductCardProps {
   className?: string;
 }
 
+/** Tor kartochka (< 162 px): narx joyi 2 qator — `ProductCardSkeleton` dagi narx qatori bilan bir xil shart */
+export const NARROW_CARD_PRICE = '@max-[162px]:min-h-10 @max-[162px]:content-start';
+
 // Desktop maketida belgi kattaroq: 28 px, 13 px matn
 const badgeClass = 'md:h-7 md:px-2.5 md:text-[13px]';
 
@@ -67,7 +70,11 @@ export function ProductCard({ product, locale, priority, sizes, className }: Pro
   return (
     <Link
       href={localePath(locale, `/product/${product.slug}`)}
-      className={cn('group flex min-w-0 flex-col gap-2 text-ink no-underline hover:text-ink md:gap-2.5', className)}
+      // `@container` — narx qatori kartochka eniga qarab (pastda)
+      className={cn(
+        'group @container flex min-w-0 flex-col gap-2 text-ink no-underline hover:text-ink md:gap-2.5',
+        className,
+      )}
     >
       <ProductImage
         image={product.image}
@@ -85,7 +92,17 @@ export function ProductCard({ product, locale, priority, sizes, className }: Pro
       <span className="line-clamp-2 min-h-10 text-sm leading-5 font-medium group-hover:underline md:min-h-11 md:text-[15px] md:leading-[22px]">
         {product.name}
       </span>
-      <Price locale={locale} price={product.price} salePrice={onSale ? product.salePrice : null} size="card" />
+      {/*
+       * Tor kartochkada (mobil qator 156 px, 360 px dagi to'r) chegirmali narx 2 qatorga o'tadi — narx joyi u yerda doim
+       * 2 qator (40 px): kartochka balandligi narxga bog'liq emas, skeleton bilan bir xil (`ProductCardSkeleton`)
+       */}
+      <Price
+        locale={locale}
+        price={product.price}
+        salePrice={onSale ? product.salePrice : null}
+        size="card"
+        className={NARROW_CARD_PRICE}
+      />
     </Link>
   );
 }

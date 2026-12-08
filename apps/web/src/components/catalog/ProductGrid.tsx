@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { RefreshOnExpiry } from '@/components/home/RefreshOnExpiry';
 import { Button } from '@/components/ui/Button';
-import { Toast } from '@/components/ui/Notice';
+import { Toast, ToastRetryButton } from '@/components/ui/Notice';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { useLocale, useT } from '@/i18n/provider';
 import type { CatalogQuery, ProductCardData } from '@/lib/api/types';
@@ -18,6 +18,7 @@ import {
   type CatalogFilters,
 } from '@/lib/catalog/params';
 import { formatNumber } from '@/lib/format';
+import { useRetryOnReconnect } from '@/lib/network/retry';
 import { nextExpiry } from '@/lib/sale';
 import { useCatalog } from './CatalogContext';
 
@@ -275,6 +276,9 @@ export function ProductGrid({
     );
   };
 
+  // Internet qaytsa (yoki oflayn xabaridagi «Qayta urinish») — xato bergan sahifa o'zi qayta so'raladi
+  useRetryOnReconnect(load.status === 'error', loadMore);
+
   const shown = items.length;
   const hasMore = !exhausted && pages * CATALOG_PAGE_SIZE < total && shown < total;
   const progress = total > 0 ? Math.min(100, (shown / total) * 100) : 0;
@@ -312,15 +316,7 @@ export function ProductGrid({
             icon={load.offline ? 'offline' : 'alert'}
             title={load.offline ? t('error.offline') : t('catalog.loadError')}
             className="mt-1.5 w-full md:max-w-[420px]"
-            action={
-              <button
-                type="button"
-                onClick={loadMore}
-                className="hit-area h-9 shrink-0 rounded-[10px] border border-sale bg-white [--hit-border:1px] px-3 text-caption font-semibold text-sale hover:bg-sale-soft"
-              >
-                {t('common.retry')}
-              </button>
-            }
+            action={<ToastRetryButton onClick={loadMore}>{t('common.retry')}</ToastRetryButton>}
           />
         )}
         {hasMore && load.status !== 'error' && (
