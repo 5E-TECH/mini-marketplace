@@ -378,18 +378,26 @@ export const patchHasChanges = (patch: ProductPatch) => Object.keys(patch).some(
  * tanlanganda yashirin qolgan alohida matn hisobga olinmaydi.
  */
 export function comparable(values: ProductFormValues): string {
+  return JSON.stringify(comparableFields(values));
+}
+
+/**
+ * Har maydonning solishtiriladigan qiymati (`comparable` bilan bir xil qoida). Birlashtirish ham shunga qaraydi:
+ * forma «toza» deb hisoblagan farq (bo'shliq, bo'sh qator, yashirin matn) boshqa adminning o'zgarishini to'smasin.
+ */
+export function comparableFields(values: ProductFormValues): Record<keyof ProductFormValues, unknown> {
   const custom = values.deliveryMode === 'custom';
   const trimmed = Object.fromEntries(
     Object.entries(values).map(([key, value]) => [key, typeof value === 'string' ? value.trim() : value]),
-  );
-  return JSON.stringify({
+  ) as Record<keyof ProductFormValues, unknown>;
+  return {
     ...trimmed,
     descriptionUz: doc(values.descriptionUz),
     descriptionRu: doc(values.descriptionRu),
     deliveryTermsUz: custom ? doc(values.deliveryTermsUz) : null,
     deliveryTermsRu: custom ? doc(values.deliveryTermsRu) : null,
     attributes: values.attributes.filter((row) => !isEmptyAttribute(row)),
-  });
+  };
 }
 
 // --- ruscha nusxa (TC5) ------------------------------------------------------------

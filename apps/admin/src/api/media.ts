@@ -59,7 +59,7 @@ export function imageFileProblem(file: File): string | null {
     return `Bu fayl turi qabul qilinmaydi. Rasm: ${IMAGE_TYPES_TEXT}`;
   }
   const limit = type === 'image/svg+xml' ? MEDIA_LIMITS.svgBytes : MEDIA_LIMITS.imageBytes;
-  if (file.size > limit) return `Fayl juda katta (${formatFileSize(file.size)}). Ko'pi bilan ${formatFileSize(limit)}`;
+  if (file.size > limit) return `Fayl juda katta (${formatFileSize(file.size)}). Koʻpi bilan ${formatFileSize(limit)}`;
   return null;
 }
 

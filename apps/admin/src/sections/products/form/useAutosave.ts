@@ -12,7 +12,8 @@ const SERVER_DELAY_MS = 2_500;
 export type AutosaveStatus =
   | { kind: 'idle' }
   | { kind: 'saving' }
-  | { kind: 'saved'; at: string; where: 'server' | 'local' }
+  /** `taken` — serverdagi qoralama boshqa adminniki: o'zgarishlar faqat shu qurilmada */
+  | { kind: 'saved'; at: string; where: 'server' | 'local'; taken?: boolean }
   /** Server bilan aloqa yo'q — o'zgarishlar shu qurilmada */
   | { kind: 'offline'; at: string }
   | { kind: 'failed'; message: string };
@@ -29,15 +30,19 @@ interface AutosaveOptions {
   dirty: boolean;
   /** Serverga yozishni to'xtatib turish (saqlanayotganda); qurilmaga baribir yoziladi */
   paused?: boolean;
-  /** Boshqa admin ham tahrirlayapti — o'zgarishlar qaytarilganda serverdagi qoralama o'chirilmaydi (unikidir) */
-  otherEditing?: boolean;
+  /**
+   * Serverdagi qoralama joyi (mahsulotda bitta) boshqa adminniki yoki u hozir tahrirlayapti: serverga yozilmaydi va
+   * u yerdagi qoralama o'chirilmaydi — o'zgarishlar faqat shu qurilmada
+   */
+  serverTaken?: boolean;
 }
 
 const IDLE: AutosaveStatus = { kind: 'idle' };
 
 /**
  * Avtosaqlash (TC9, C: internet uzilsa yozilgani yo'qolmaydi): har o'zgarish shu qurilmaga (localStorage), mavjud
- * mahsulot — serverga ham (`PUT …/draft`, saytga chiqmaydi). Sahifa yopilayotganda (pagehide) darhol yoziladi.
+ * mahsulot — serverga ham (`PUT …/draft`, saytga chiqmaydi). Serverda qoralama joyi bitta: u boshqa adminniki bo'lsa,
+ * ustidan yozilmaydi (`serverTaken`). Sahifa yopilayotganda (pagehide) darhol yoziladi.
  * «Saqlash» muvaffaqiyatli bo'lgach `clear()`: qurilmadagi nusxa o'chadi (serverdagini API o'zi tozalaydi).
  * O'zgarishlar qaytarilib forma saqlangan holatga qaytsa — yozilgan qoralamalar ham o'chiriladi (keyin ochilganda
  * eski o'zgarish «tiklanmasin»).
@@ -50,7 +55,7 @@ export function useAutosave({
   base,
   dirty,
   paused = false,
-  otherEditing = false,
+  serverTaken = false,
 }: AutosaveOptions) {
   const [status, setStatus] = useState<AutosaveStatus>(IDLE);
   const key = localDraftKey(productId, admin.id);
@@ -64,29 +69,31 @@ export function useAutosave({
   const localTimer = useRef<number | undefined>(undefined);
   const inFlight = useRef<AbortController | null>(null);
   // Taymer va hodisalar oxirgi qiymatni o'qisin (effektlar qayta ulanmasin)
-  const latest = useRef({ productId, version, admin, values, base, key, snapshot, otherEditing });
+  const latest = useRef({ productId, version, admin, values, base, key, snapshot, serverTaken });
   useLayoutEffect(() => {
-    latest.current = { productId, version, admin, values, base, key, snapshot, otherEditing };
+    latest.current = { productId, version, admin, values, base, key, snapshot, serverTaken };
   });
 
-  /** Qurilmaga yozish; muvaffaqiyatli bo'lsa — vaqti */
-  const writeLocal = useCallback((): string | null => {
+  /** Qurilmaga yozish: vaqti; yozib bo'lmadi (xotira to'la yoki yopiq) — `null`; yoziladigan yangi narsa yo'q — `undefined` */
+  const writeLocal = useCallback((): string | null | undefined => {
     const current = latest.current;
     const text = JSON.stringify(current.values);
-    if (text === cleared.current) return null;
+    if (text === cleared.current) return undefined;
     // `clear()` dan keyin boshqa qiymat yozildi — keyin shu holatga qaytilsa ham yozilsin
     cleared.current = null;
     const draft = makeDraft(current.values, current.base, current.admin, current.version);
     if (!writeLocalDraft(current.key, draft)) return null;
     wrote.current.local = true;
-    if (current.productId === null) setStatus({ kind: 'saved', at: draft.meta.savedAt, where: 'local' });
+    if (current.productId === null || current.serverTaken) {
+      setStatus({ kind: 'saved', at: draft.meta.savedAt, where: 'local', taken: current.productId !== null });
+    }
     return draft.meta.savedAt;
   }, []);
 
   const sendServer = useCallback(
     async (text: string) => {
       const current = latest.current;
-      if (current.productId === null || text === cleared.current) return;
+      if (current.productId === null || current.serverTaken || text === cleared.current) return;
       inFlight.current?.abort();
       const controller = new AbortController();
       inFlight.current = controller;
@@ -101,7 +108,12 @@ export function useAutosave({
       } catch (error) {
         if (isAbortError(error) || controller.signal.aborted) return;
         if (isUnavailable(error)) {
-          setStatus({ kind: 'offline', at: writeLocal() ?? new Date().toISOString() });
+          const at = writeLocal();
+          setStatus(
+            at === null
+              ? { kind: 'failed', message: 'Internet yoʻq va shu qurilmada ham saqlab boʻlmadi — sahifani yopmang' }
+              : { kind: 'offline', at: at ?? new Date().toISOString() },
+          );
         } else {
           setStatus({
             kind: 'failed',
@@ -123,10 +135,10 @@ export function useAutosave({
   }, [snapshot, writeLocal]);
 
   useEffect(() => {
-    if (snapshot === null || paused || productId === null || snapshot === sent.current) return;
+    if (snapshot === null || paused || serverTaken || productId === null || snapshot === sent.current) return;
     const timer = window.setTimeout(() => void sendServer(snapshot), SERVER_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [snapshot, paused, productId, sendServer]);
+  }, [snapshot, paused, serverTaken, productId, sendServer]);
 
   // O'zgarishlar qaytarildi (forma saqlangan holatda) — shu ochilishda yozilgan qoralamalar ham kerak emas
   useEffect(() => {
@@ -136,7 +148,7 @@ export function useAutosave({
     wrote.current = { local: false, server: false };
     const current = latest.current;
     if (local) removeLocalDraft(current.key);
-    if (server && current.productId !== null && !current.otherEditing) {
+    if (server && current.productId !== null && !current.serverTaken) {
       inFlight.current?.abort();
       sent.current = null;
       void saveProductDraft(current.productId, {}).catch(() => undefined);
@@ -183,5 +195,8 @@ export function useAutosave({
     setStatus(IDLE);
   }, []);
 
-  return { status: dirty ? status : IDLE, clear, saveLocalNow: writeLocal };
+  /** Darhol qurilmaga yozish; `false` — yozib bo'lmadi (xotira to'la yoki brauzer ruxsat bermaydi) */
+  const saveLocalNow = useCallback(() => writeLocal() !== null, [writeLocal]);
+
+  return { status: dirty ? status : IDLE, clear, saveLocalNow };
 }

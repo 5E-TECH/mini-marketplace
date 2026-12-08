@@ -1,5 +1,5 @@
 import { Button, Checkbox, Form, Input, Radio, Select } from 'antd';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { ProductFull, ProductStatus } from '@/api/products';
 import { config } from '@/config';
@@ -91,10 +91,26 @@ export function BasicSection({ lang, onLangChange, onCopyFromUz }: BasicProps) {
   const shortRu = (Form.useWatch('shortDescriptionRu', form) as string | undefined) ?? '';
   const nameUz = (Form.useWatch('nameUz', form) as string | undefined) ?? '';
 
+  const onTabKey = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const index = LANGS.indexOf(lang);
+    const keys: Record<string, Lang | undefined> = {
+      ArrowRight: LANGS[(index + 1) % LANGS.length],
+      ArrowLeft: LANGS[(index - 1 + LANGS.length) % LANGS.length],
+      Home: LANGS[0],
+      End: LANGS.at(-1),
+    };
+    const next = keys[event.key];
+    if (!next) return;
+    event.preventDefault();
+    onLangChange(next);
+    document.getElementById(`adm-pf-tab-${next}`)?.focus();
+  };
+
   return (
     <Card
       title="Asosiy maʼlumot"
       extra={
+        // WAI-ARIA tablar: Tab bilan faqat tanlangani, ← → / Home / End bilan almashtiriladi
         <div role="tablist" aria-label="Til" className="adm-pf-tabs">
           {LANGS.map((item) => (
             <button
@@ -104,12 +120,18 @@ export function BasicSection({ lang, onLangChange, onCopyFromUz }: BasicProps) {
               id={`adm-pf-tab-${item}`}
               aria-selected={lang === item}
               aria-controls="adm-pf-basic"
+              aria-describedby="adm-pf-lang-note"
+              tabIndex={lang === item ? 0 : -1}
               lang={item}
               onClick={() => onLangChange(item)}
+              onKeyDown={onTabKey}
             >
               {LANG_LABEL[item]}
             </button>
           ))}
+          <span id="adm-pf-lang-note" className="sr-only">
+            Til hamma boʻlimda almashadi: tavsif, xususiyatlar, yetkazish va SEO
+          </span>
         </div>
       }
     >
@@ -377,7 +399,14 @@ export function PriceSection({ withCost, product }: PriceProps) {
 
 // --- Kategoriya va qoldiq ------------------------------------------------------------
 
-export function CategorySection({ categories }: { categories: CategoryOption[] }) {
+interface CategoryProps {
+  categories: CategoryOption[];
+  loading: boolean;
+  failed: boolean;
+  onRetry(): void;
+}
+
+export function CategorySection({ categories, loading, failed, onRetry }: CategoryProps) {
   const form = Form.useFormInstance<ProductFormValues>();
   const stock = asNumber((Form.useWatch('stock', form) as NumberValue | undefined) ?? null);
   const madeToOrder = Boolean(Form.useWatch('isMadeToOrder', form));
@@ -386,6 +415,16 @@ export function CategorySection({ categories }: { categories: CategoryOption[] }
       <Form.Item
         name="categoryId"
         label="Kategoriya"
+        extra={
+          failed ? (
+            <span className="adm-pf-cat-failed">
+              Kategoriyalar yuklanmadi.{' '}
+              <button type="button" className="adm-pf-link" onClick={onRetry}>
+                Qayta urinish
+              </button>
+            </span>
+          ) : undefined
+        }
         dependencies={['status']}
         rules={[
           ({ getFieldValue }) => ({
@@ -400,7 +439,8 @@ export function CategorySection({ categories }: { categories: CategoryOption[] }
           allowClear
           placeholder="Tanlang"
           options={categories}
-          notFoundContent="Topilmadi"
+          loading={loading}
+          notFoundContent={loading ? 'Yuklanmoqda…' : failed ? 'Kategoriyalar yuklanmadi' : 'Topilmadi'}
         />
       </Form.Item>
       <div className="adm-pf-two">

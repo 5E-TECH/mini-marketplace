@@ -84,14 +84,15 @@
   color: var(--adm-success);
 }
 
+/* Ro'yxatdagi (ADM-04 `--adm-pl-draft*`, `--adm-pl-warn*`) va maketdagi ranglar bilan bir xil */
 .adm-pf-status--draft {
-  background: #f1efea;
-  color: var(--adm-muted);
+  background: #eceae4;
+  color: #4e535e;
 }
 
 .adm-pf-status--hidden {
-  background: #fbede7;
-  color: var(--adm-danger-ink);
+  background: #fbf1dc;
+  color: #7a4b00;
 }
 
 .adm-pf-header__actions {
@@ -434,6 +435,12 @@
   outline: none;
 }
 
+/* Xatolar ro'yxatidan yoki rasm o'chirilgach fokus shu guruhga o'tadi — klaviaturada ko'rinsin */
+.adm-pf-images:focus-visible {
+  outline: 2px solid var(--adm-primary);
+  outline-offset: 4px;
+}
+
 /* antd forma `input[type=file]` ni block qiladi — yashirin tanlagich ko'rinmasin */
 .adm-pf-images input[type='file'][hidden] {
   display: none;
@@ -650,11 +657,20 @@
   overflow-wrap: anywhere;
 }
 
+/* Xato matni ko'pi bilan 3 qator (to'liq matn — `title` da, ekran o'quvchi hammasini o'qiydi): tugmalar sig'sin */
+.adm-pf-tile__message {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+/* Ikki ikonka tugma yonma-yon: «Qayta urinish» va «Olib tashlash» */
 .adm-pf-tile__buttons {
   margin-top: auto;
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  gap: 6px;
 }
 
 .adm-pf-tile--add {
@@ -834,6 +850,11 @@
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* Kategoriyalar yuklanmadi — maydon ostida */
+.adm-pf-cat-failed {
+  color: var(--adm-danger-ink);
 }
 
 /* --- to'lov va yetkazish --------------------------------------------------------------------- */
@@ -1096,8 +1117,28 @@
   }
 
   .adm-pf-soft-btn.ant-btn,
-  .adm-pf .ant-btn-sm {
+  .adm-pf .ant-btn-sm,
+  .adm-pf-header__actions .ant-btn {
     height: 44px;
+  }
+
+  .adm-pf-icon-btn,
+  .adm-pf .ant-btn-sm.ant-btn-icon-only {
+    width: 44px;
+    height: 44px;
+  }
+
+  .adm-pf-attrs__row {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  /* Matnli havolalar ham: yo'l satridagi «Mahsulotlar» va «Aksiyalar boʻlimida tahrirlash» */
+  .adm-pf-crumbs a,
+  .adm-pf-promo a,
+  .adm-pf-cat-failed .adm-pf-link {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
   }
 }
 

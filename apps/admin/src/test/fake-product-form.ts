@@ -145,6 +145,12 @@ export interface FakeFormState {
   takenSkus: Set<string>;
   /** Berilsa — `POST`/`PATCH` javobi shu tugagach (sekin internet: so'rov paytida yozish) */
   writeGate: Promise<unknown> | null;
+  /** Shuncha `POST`/`PATCH` serverda bajariladi, lekin javobi yo'qoladi (504 — shlyuz javob kutib qoldi) */
+  lostResponses: number;
+  /** Shuncha `GET /admin/categories` 500 bilan tugaydi */
+  failCategories: number;
+  /** Berilsa — keyingi `POST`/`PATCH` shu maydon xatolari bilan 400 qaytaradi (bir marta) */
+  nextFieldErrors: { field: string; message: string }[] | null;
 }
 
 const json = (status: number, body?: unknown) =>
@@ -169,6 +175,9 @@ export function installFakeProductForm(api: FakeApiState, products: ProductFull[
     offline: false,
     takenSkus: new Set(['NF-9999']),
     writeGate: null,
+    lostResponses: 0,
+    failCategories: 0,
+    nextFieldErrors: null,
   };
   const base = globalThis.fetch;
   let nextId = Math.max(100, ...products.map((product) => product.id)) + 1;
@@ -224,7 +233,40 @@ export function installFakeProductForm(api: FakeApiState, products: ProductFull[
 
   const handle = (url: URL, method: string, body: unknown): Response => {
     const path = url.pathname;
-    if (path === '/admin/categories' && method === 'GET') return json(200, { items: CATEGORIES, totals: {} });
+    if (path === '/admin/categories' && method === 'GET') {
+      if (state.failCategories > 0) {
+        state.failCategories -= 1;
+        return apiError(500, 'INTERNAL_ERROR', 'Kutilmagan xato');
+      }
+      return json(200, { items: CATEGORIES, totals: {} });
+    }
+    if ((method === 'POST' || method === 'PATCH') && path.startsWith('/admin/products') && state.nextFieldErrors) {
+      const fields = state.nextFieldErrors;
+      state.nextFieldErrors = null;
+      return apiError(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri to'ldirilgan", { fields });
+    }
+
+    // Ro'yxat (qidiruv) — oxirgi o'zgarganlar birinchi
+    if (path === '/admin/products' && method === 'GET') {
+      const q = (url.searchParams.get('q') ?? '').toLowerCase();
+      const items = state.products
+        .filter((product) => product.nameUz.toLowerCase().includes(q))
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .map((product) => ({ ...clone(product), image: null }));
+      const count = (status: ProductStatus) => items.filter((product) => product.status === status).length;
+      return json(200, {
+        items,
+        total: items.length,
+        page: 1,
+        pageSize: 20,
+        statusCounts: {
+          all: items.length,
+          DRAFT: count('DRAFT'),
+          PUBLISHED: count('PUBLISHED'),
+          HIDDEN: count('HIDDEN'),
+        },
+      });
+    }
 
     const mediaMatch = /^\/admin\/media\/(\d+)$/.exec(path);
     if (mediaMatch && method === 'GET') {
@@ -321,7 +363,16 @@ export function installFakeProductForm(api: FakeApiState, products: ProductFull[
     if ((method === 'POST' || method === 'PATCH') && url.pathname.startsWith('/admin/products') && state.writeGate) {
       await state.writeGate;
     }
-    return handle(url, method, body);
+    const response = handle(url, method, body);
+    if (
+      (method === 'POST' || method === 'PATCH') &&
+      url.pathname.startsWith('/admin/products') &&
+      state.lostResponses > 0
+    ) {
+      state.lostResponses -= 1;
+      return new Response('Gateway Timeout', { status: 504, headers: { 'Content-Type': 'text/plain' } });
+    }
+    return response;
   });
 
   class FakeXhr {

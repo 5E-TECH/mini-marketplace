@@ -36,6 +36,9 @@ interface ImagesFieldProps {
   onChange?(value: FormImage[]): void;
   id?: string;
   onUploadsChange?(summary: UploadsSummary): void;
+  /** Form.Item beradi: maydon xatosi (`…_help`) va holati — guruhga ulanadi */
+  'aria-describedby'?: string;
+  'aria-invalid'?: boolean | 'true' | 'false';
 }
 
 let uploadSeq = 0;
@@ -67,11 +70,19 @@ function uploadError(error: unknown): { message: string; retryable: boolean } {
  * tartibni sudrab yoki tugmalar bilan almashtirish, birinchisi — asosiy. Har fayl alohida yuklanadi: foizi,
  * o'z xatosi (tur, hajm, tarmoq) va «Qayta urinish». Yuklangan rasmlar tanlangan tartibda qo'shiladi.
  */
-export function ImagesField({ value = [], onChange, id, onUploadsChange }: ImagesFieldProps) {
+export function ImagesField({
+  value = [],
+  onChange,
+  id,
+  onUploadsChange,
+  'aria-describedby': describedBy,
+}: ImagesFieldProps) {
   const { message } = App.useApp();
   const touch = useMediaQuery(TOUCH_QUERY);
   const inputRef = useRef<HTMLInputElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLUListElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
   const hintId = useId();
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [dragOver, setDragOver] = useState(false);
@@ -219,6 +230,10 @@ export function ImagesField({ value = [], onChange, id, onUploadsChange }: Image
     }
     const accepted = valid.slice(0, Math.max(0, room));
     const skipped = valid.length - accepted.length;
+    // «Rasm qoʻshish» tugmasi galereya to'lgach yo'qoladi — fokus rasmlar guruhiga o'tadi (yo'qolmasin)
+    if (document.activeElement === addRef.current && room - accepted.length <= 0) {
+      window.requestAnimationFrame(() => boxRef.current?.focus());
+    }
     if (skipped > 0) {
       void message.warning(
         `Koʻpi bilan ${LIMITS.images} ta rasm. ${accepted.length ? `${accepted.length} tasi qoʻshildi, ` : ''}${skipped} tasi qoʻshilmadi`,
@@ -237,19 +252,35 @@ export function ImagesField({ value = [], onChange, id, onUploadsChange }: Image
     if (queued.length) setAnnouncement(`${queued.length} ta rasm yuklanmoqda`);
   };
 
+  /** Katak o'chgach fokus o'rniga kelganiga (yoki «Rasm qoʻshish»ga, hech biri qolmasa — guruhga) */
+  const focusCell = (index: number) =>
+    window.requestAnimationFrame(() => {
+      const cells = gridRef.current?.querySelectorAll<HTMLElement>('.adm-pf-cell');
+      const cell = cells?.length ? cells[Math.min(index, cells.length - 1)] : undefined;
+      (cell?.querySelector<HTMLElement>('button:not(:disabled)') ?? boxRef.current)?.focus();
+    });
+
+  const uploadCell = (upload: Upload) => gridRef.current?.querySelector(`[data-upload-key="${upload.key}"]`);
+
   const retry = (upload: Upload) => {
     if (room <= 0) {
       void message.warning(`Koʻpi bilan ${LIMITS.images} ta rasm. Avval bittasini olib tashlang`);
       return;
     }
     update(upload.key, { state: 'queued', progress: 0, error: undefined });
+    // Xato tugmalari yuklash ko'rinishiga almashadi — fokus o'sha katakdagi «bekor qilish»ga
+    window.requestAnimationFrame(() => uploadCell(upload)?.querySelector<HTMLElement>('button')?.focus());
   };
 
   const dismiss = (upload: Upload) => {
     controllers.current.get(upload.key)?.abort();
     controllers.current.delete(upload.key);
     revoke(upload);
+    const cell = uploadCell(upload);
+    const focused = Boolean(cell?.contains(document.activeElement));
+    const index = cell ? [...(gridRef.current?.children ?? [])].indexOf(cell) : -1;
     apply(uploadsRef.current.filter((item) => item.key !== upload.key));
+    if (focused && index >= 0) focusCell(index);
   };
 
   /** Tugma bilan surilganda fokus o'sha rasmning o'sha tugmasida qoladi (chetga yetsa — rasmning birinchi tugmasi) */
@@ -279,11 +310,7 @@ export function ImagesField({ value = [], onChange, id, onUploadsChange }: Image
       index === 0 && value.length > 1 ? 'Asosiy rasm olib tashlandi, keyingisi asosiy boʻldi' : 'Rasm olib tashlandi',
     );
     // Fokus yo'qolmasin: o'rniga kelgan rasm (yoki «Rasm qo'shish»)
-    window.requestAnimationFrame(() => {
-      const tiles = gridRef.current?.querySelectorAll<HTMLElement>('.adm-pf-cell');
-      const tile = tiles?.[Math.min(index, tiles.length - 1)];
-      tile?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
-    });
+    focusCell(index);
   };
 
   // --- sudrash -------------------------------------------------------------------
@@ -342,16 +369,20 @@ export function ImagesField({ value = [], onChange, id, onUploadsChange }: Image
   };
 
   return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- sudrab tashlash sichqoncha uchun qo'shimcha; klaviatura va ekran o'quvchida xuddi shu ish «Rasm qoʻshish» tugmasi bilan
     <div
+      ref={boxRef}
       id={id}
       tabIndex={-1}
+      role="group"
+      aria-label="Rasmlar"
       className={`adm-pf-images${dragOver ? ' adm-pf-images--over' : ''}${touch ? ' adm-pf-images--touch' : ''}`}
       onDragOver={onZoneDragOver}
       onDragLeave={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragOver(false);
       }}
       onDrop={onZoneDrop}
-      aria-describedby={hintId}
+      aria-describedby={describedBy ? `${describedBy} ${hintId}` : hintId}
     >
       <ul ref={gridRef} className="adm-pf-images__grid" aria-label="Rasmlar tartibi">
         {value.map((image, index) => (
@@ -460,27 +491,34 @@ export function ImagesField({ value = [], onChange, id, onUploadsChange }: Image
         ))}
 
         {uploads.map((upload) => (
-          <li key={upload.key} className="adm-pf-cell">
+          <li key={upload.key} className="adm-pf-cell" data-upload-key={upload.key}>
             <div className={`adm-pf-tile adm-pf-tile--upload${upload.state === 'error' ? ' adm-pf-tile--error' : ''}`}>
               {upload.preview ? <img className="adm-pf-tile__img" src={upload.preview} alt="" /> : null}
               {upload.state === 'error' ? (
                 <span className="adm-pf-tile__problem" role="alert">
                   <span className="adm-pf-tile__name">{upload.file.name}</span>
-                  <span>{upload.error}</span>
+                  <span className="adm-pf-tile__message" title={upload.error}>
+                    {upload.error}
+                  </span>
+                  {/* Ikonka tugmalar yonma-yon — 150 px katakka sig'adi (matnli ikki tugma ichki aylantirishni talab qilardi) */}
                   <span className="adm-pf-tile__buttons">
                     {upload.retryable ? (
-                      <Button size="small" icon={<RetryIcon size={14} />} onClick={() => retry(upload)}>
-                        Qayta urinish
-                      </Button>
+                      <Button
+                        size="small"
+                        icon={<RetryIcon size={16} />}
+                        title="Qayta urinish"
+                        aria-label={`${upload.file.name} — qayta urinish`}
+                        onClick={() => retry(upload)}
+                      />
                     ) : null}
                     <Button
                       size="small"
                       type="text"
-                      onClick={() => dismiss(upload)}
+                      icon={<TrashIcon size={16} />}
+                      title="Olib tashlash"
                       aria-label={`${upload.file.name} — olib tashlash`}
-                    >
-                      Olib tashlash
-                    </Button>
+                      onClick={() => dismiss(upload)}
+                    />
                   </span>
                 </span>
               ) : (
@@ -516,7 +554,12 @@ export function ImagesField({ value = [], onChange, id, onUploadsChange }: Image
 
         {room > 0 ? (
           <li className="adm-pf-cell">
-            <button type="button" className="adm-pf-tile adm-pf-tile--add" onClick={() => inputRef.current?.click()}>
+            <button
+              ref={addRef}
+              type="button"
+              className="adm-pf-tile adm-pf-tile--add"
+              onClick={() => inputRef.current?.click()}
+            >
               <UploadIcon size={20} />
               <span>Rasm qoʻshish</span>
             </button>

@@ -13,6 +13,10 @@ export interface DescriptionFieldProps {
   lang: 'uz' | 'ru';
   placeholder?: string;
   rows?: number;
+  /** Form.Item beradi: maydon xatosi (`…_help`) va holati — ekran o'quvchi xatoni maydon bilan birga aytadi */
+  'aria-describedby'?: string;
+  'aria-invalid'?: boolean | 'true' | 'false';
+  'aria-required'?: boolean | 'true' | 'false';
 }
 
 /**
@@ -25,7 +29,16 @@ export interface DescriptionFieldProps {
  * Formatlangan matn (sarlavha, ro'yxat, rasm…) oddiy maydonda buzilmasin: u ko'rsatiladi, lekin tahrirlash uchun
  * avval «Oddiy matn sifatida tahrirlash» bosiladi (formatlash yo'qolishi aytiladi). Tegilmasa — qiymat o'zgarmaydi.
  */
-export function DescriptionField({ value, onChange, id, label, lang, placeholder, rows = 8 }: DescriptionFieldProps) {
+export function DescriptionField({
+  value,
+  onChange,
+  id,
+  label,
+  lang,
+  placeholder,
+  rows = 8,
+  ...aria
+}: DescriptionFieldProps) {
   const [unlocked, setUnlocked] = useState(false);
   // Oxirgi yozilgan matn: qiymat tashqaridan o'zgarmagan bo'lsa, bo'sh qatorlar kabi kichik farqlar saqlanadi
   const [draft, setDraft] = useState<{ text: string; doc: EditorDoc | null } | null>(null);
@@ -34,7 +47,14 @@ export function DescriptionField({ value, onChange, id, label, lang, placeholder
 
   if (!plain && !unlocked) {
     return (
-      <div className="adm-pf-desc adm-pf-desc--rich" id={id} lang={lang}>
+      <div
+        className="adm-pf-desc adm-pf-desc--rich"
+        id={id}
+        lang={lang}
+        role="group"
+        aria-label={label}
+        aria-describedby={aria['aria-describedby']}
+      >
         <Alert
           type="info"
           showIcon
@@ -55,6 +75,7 @@ export function DescriptionField({ value, onChange, id, label, lang, placeholder
 
   return (
     <Input.TextArea
+      {...aria}
       id={id}
       lang={lang}
       aria-label={label}

@@ -276,6 +276,26 @@ describe('qoralama (TC9, C: ikki admin)', () => {
     expect(applyDraft(draft, theirs)).toEqual({ ...from, nameUz: 'Yangi nom', price: 199_000, stock: 2 });
   });
 
+  it('birlashtirish forma qoidasi bilan: bo‘shliq, bo‘sh qator va yashirin matn — o‘zgarish emas (boshqa admin qiymati olinadi)', () => {
+    const row = { nameUz: 'Material', nameRu: '', valueUz: 'Paxta', valueRu: '' };
+    const from = values({ nameUz: 'Futbolka', attributes: [row] });
+    const empty = { nameUz: '', nameRu: '', valueUz: '', valueRu: '' };
+    const hidden = {
+      type: 'doc' as const,
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Ertaga' }] }],
+    };
+    // Forma «toza»: nom oxirida bo'shliq, bo'sh qator, «Umumiy matn» tanlangan holda yozilgan alohida matn
+    const ours = { ...from, nameUz: 'Futbolka ', attributes: [row, empty], deliveryTermsUz: hidden };
+    const theirs = { ...from, nameUz: 'Oq futbolka', attributes: [{ ...row, valueUz: 'Zigʻir' }] };
+    expect(comparable(ours)).toBe(comparable(from));
+    expect(mergeChanges(from, ours, theirs)).toEqual(theirs);
+    expect(conflictingFields(from, ours, theirs)).toEqual([]);
+    // Haqiqiy o'zgarish baribir qoladi va ro'yxatga tushadi
+    const edited = { ...ours, nameUz: 'Qora futbolka' };
+    expect(mergeChanges(from, edited, theirs).nameUz).toBe('Qora futbolka');
+    expect(conflictingFields(from, edited, theirs)).toEqual(['nameUz']);
+  });
+
   it('boshqa admin hozir tahrirlayapti (15 daqiqa ichida avtosaqlagan)', () => {
     const now = Date.parse('2026-12-08T10:00:00.000Z');
     const json = (savedAt: string, admin: Admin) =>

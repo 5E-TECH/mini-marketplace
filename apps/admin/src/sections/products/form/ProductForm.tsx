@@ -10,11 +10,12 @@ import {
   type ReactNode,
 } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ApiError, errorMessage, isUnavailable } from '@/api/client';
+import { ApiError, errorMessage, isUnavailable, NetworkError } from '@/api/client';
 import { fetchMedia } from '@/api/media';
 import {
   createProduct,
   fetchProductFull,
+  fetchProducts,
   ProductErrorCode,
   saveProductDraft,
   updateProduct,
@@ -27,7 +28,6 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { TOUCH_QUERY, useIsMobile, useMediaQuery } from '@/hooks/useMediaQuery';
 import { apiFieldName, useScrollToField } from '@/hooks/useScrollToField';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
-import { useCategoryOptions } from '../controls';
 import { STATUS_LABEL } from '../format';
 import { productPath, productsListPath } from '../list-query';
 import { AdLinkBlock } from './AdLinkBlock';
@@ -62,6 +62,7 @@ import {
 import { AlertIcon, CheckIcon, CloudOffIcon, EyeIcon } from './icons';
 import type { UploadsSummary } from './ImagesField';
 import { useAutosave, type AutosaveStatus } from './useAutosave';
+import { useCategoryChoices } from './useCategoryChoices';
 import {
   comparable,
   copyUzToRu,
@@ -100,7 +101,11 @@ type DraftNotice =
   | { kind: 'offer'; draft: DraftData; source: DraftSource; reason: 'other-admin' | 'outdated' };
 
 type Problem =
-  | { kind: 'offline' }
+  /**
+   * Server bilan aloqa yo'q (`unknown` — javob kelmadi: saqlangan-saqlanmagani noma'lum). `local` — yozilgani shu
+   * qurilmada saqlandi; `create` — yangi mahsulot (qayta saqlashda avval qo'shilgan-qo'shilmagani tekshiriladi)
+   */
+  | { kind: 'offline'; unknown: boolean; local: boolean; create: boolean }
   | { kind: 'conflict'; at: string; fields: (keyof ProductFormValues)[] }
   | { kind: 'deleted' }
   | { kind: 'error'; message: string };
@@ -159,7 +164,11 @@ function AutosaveText({ status, dirty, savedAt }: { status: AutosaveStatus; dirt
       content = (
         <>
           <CheckIcon size={16} />
-          {status.where === 'server' ? 'Avtosaqlandi' : 'Qoralama saqlandi'} · {savedAtLabel(status.at)}
+          {status.where === 'server'
+            ? 'Avtosaqlandi'
+            : status.taken
+              ? 'Shu qurilmada saqlandi'
+              : 'Qoralama saqlandi'} · {savedAtLabel(status.at)}
         </>
       );
       break;
@@ -198,7 +207,9 @@ function AutosaveText({ status, dirty, savedAt }: { status: AutosaveStatus; dirt
       role="status"
       title={
         status.kind === 'saved' && status.where === 'local'
-          ? 'Shu qurilmada — «Saqlash» bosilgach serverga yoziladi'
+          ? status.taken
+            ? 'Serverdagi qoralama boshqa adminniki — uning ustidan yozilmaydi. «Saqlash» bosilgach serverga yoziladi'
+            : 'Shu qurilmada — «Saqlash» bosilgach serverga yoziladi'
           : undefined
       }
     >
@@ -278,7 +289,8 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
   const touch = useMediaQuery(TOUCH_QUERY);
   const [form] = Form.useForm<ProductFormValues>();
   const scrollToField = useScrollToField(form);
-  const categoryOptions = useCategoryOptions();
+  const categoryChoices = useCategoryChoices();
+  const categoryOptions = categoryChoices.options;
 
   const [start] = useState(() => initialState(product, admin));
   const [saved, setSaved] = useState<ProductFull | null>(product);
@@ -297,8 +309,20 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
   const [saving, setSaving] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const pendingField = useRef<FieldName | null>(null);
+  /** Saqlash boshlangan (tasdiq oynasi ochiq yoki so'rov ketyapti) — ikkinchi chaqiruv kutmaydi, qaytadi */
+  const saveBusy = useRef(false);
+  /** Forma sahifada (kech kelgan javob foydalanuvchi tanlagan boshqa sahifadan qaytarib olib kelmasin) */
+  const mounted = useRef(false);
+  /**
+   * Qo'shish so'rovi javobsiz qoldi — server uni bajargan bo'lishi mumkin (qayta saqlashda avval tekshiriladi).
+   * Birinchi urinish vaqti va yuborilgan nomlar (orada nom o'zgartirilishi mumkin).
+   */
+  const unsureCreate = useRef<{ startedAt: number; names: string[] } | null>(null);
 
   const dirty = comparable(values) !== comparable(base);
+  // Serverda qoralama joyi bitta: boshqa adminniki bo'lsa (yoki u hozir tahrirlayapti) — uning ustidan yozilmaydi
+  const draftOwner = parseDraft(saved?.draft)?.meta.adminId ?? null;
+  const serverTaken = editor !== null || (draftOwner !== null && draftOwner !== admin.id);
   const { allowLeave } = useUnsavedChangesGuard(dirty || uploads.pending > 0);
   const autosave = useAutosave({
     productId: saved?.id ?? null,
@@ -308,9 +332,16 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
     base,
     dirty,
     paused: saving,
-    otherEditing: editor !== null,
+    serverTaken,
   });
   useDocumentTitle(saved ? saved.nameUz : 'Yangi mahsulot');
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   // Taymer va so'rov javoblari oxirgi holatni o'qisin
   const latest = useRef({ saved, base, dirty, saving, editor });
@@ -600,9 +631,15 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
     }
     if (isUnavailable(error)) {
       // Yozilganlar yo'qolmaydi: darhol shu qurilmaga (C: internet uzilsa)
-      autosave.saveLocalNow();
-      setProblem({ kind: 'offline' });
-      void message.error('Saqlanmadi: internet yoʻq. Yozganlaringiz shu qurilmada saqlandi');
+      const local = autosave.saveLocalNow();
+      // Javob kelmadi (vaqt tugadi yoki 502/503/504) — so'rov serverda bajarilgan bo'lishi mumkin
+      const unknown = !(error instanceof NetworkError) || error.timedOut;
+      const create = latest.current.saved === null;
+      setProblem({ kind: 'offline', unknown, local, create });
+      const where = local
+        ? 'Yozganlaringiz shu qurilmada saqlandi'
+        : 'Shu qurilmada ham saqlab boʻlmadi — sahifani yopmang';
+      void message.error(`${unknown ? 'Server javob bermadi' : 'Saqlanmadi: internet yoʻq'}. ${where}`);
       return;
     }
     const text = errorMessage(error);
@@ -610,8 +647,53 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
     void message.error(text);
   };
 
+  /** Yangi mahsulot qo'shildi: forma shu joyda tahrirlash formasiga aylanadi */
+  const finishCreate = (created: ProductFull, sent: ProductFormValues) => {
+    unsureCreate.current = null;
+    if (!mounted.current) {
+      // Foydalanuvchi so'rov paytida boshqa sahifaga o'tib ketdi — o'sha yerda qoladi; qurilmadagi «yangi mahsulot»
+      // qoralamasi endi kerak emas (keyin ochilganda takror qo'shishni taklif qilmasin)
+      autosave.clear(sent);
+      void message.success(`«${created.nameUz}» qoʻshildi`);
+      return;
+    }
+    // Sahifa formani almashtirmaydi (`onCreated`): saqlash paytida yozilgani va yuklanayotgan rasmlar qoladi,
+    // keyingi «Saqlash» — PATCH
+    applySaved(created, sent, null);
+    allowLeave();
+    onCreated?.(created);
+    navigate(productPath(created.id), { replace: true });
+  };
+
+  /**
+   * Oldingi qo'shish so'rovi javobsiz qolgan: server uni bajargan bo'lsa — shu mahsulot (admin tasdiqlasa), aks holda
+   * `null` (yangisi qo'shiladi). Tekshirib bo'lmasa — xato (takror qo'shilmasin).
+   */
+  const findUnsureCreate = async (): Promise<ProductFull | null> => {
+    const attempt = unsureCreate.current;
+    if (!attempt) return null;
+    // Server soati biroz farq qilishi mumkin
+    const since = attempt.startedAt - 5 * 60_000;
+    for (const name of attempt.names) {
+      const list = await fetchProducts({ q: name, sort: 'updated', page: 1, pageSize: 10 });
+      for (const item of list.items) {
+        if (item.nameUz.trim() !== name || Date.parse(item.updatedAt) < since) continue;
+        const full = await fetchProductFull(item.id);
+        if (Date.parse(full.createdAt) < since) continue;
+        const use = await modal.confirm({
+          title: 'Mahsulot oldingi urinishda qoʻshilgan',
+          content: `«${full.nameUz}» ${savedAtLabel(full.createdAt)} da qoʻshilgan (server javobi kelmagan edi). Oʻzgarishlar shu mahsulotga saqlansinmi?`,
+          okText: 'Shunga saqlash',
+          cancelText: 'Yangisini qoʻshish',
+        });
+        return use ? full : null;
+      }
+    }
+    return null;
+  };
+
   const save = async () => {
-    if (latest.current.saving) return;
+    if (latest.current.saving || saveBusy.current) return;
     const uploads = uploadsRef.current;
     if (uploads.pending > 0) {
       // C: rasm yuklanayotganda saqlash — tugashini kutadi, keyin o'zi saqlaydi
@@ -620,6 +702,16 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
       setWaiting(true);
       return;
     }
+    // Tasdiq oynasi ochiq turganda Ctrl+S yoki kutilgan saqlash ikkinchi marta qo'shmasin
+    saveBusy.current = true;
+    try {
+      await saveNow(uploads);
+    } finally {
+      saveBusy.current = false;
+    }
+  };
+
+  const saveNow = async (uploads: UploadsSummary) => {
     if (uploads.failed > 0) {
       const confirmed = await modal.confirm({
         title: 'Baʼzi rasmlar yuklanmadi',
@@ -636,13 +728,26 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
     setErrors(null);
     try {
       if (!before) {
-        const created = await createProduct(toInput(sent, { withCost }));
-        // Forma shu joyda tahrirlash formasiga aylanadi (sahifa uni almashtirmaydi — `onCreated`): saqlash paytida
-        // yozilgani va yuklanayotgan rasmlar qoladi, keyingi «Saqlash» — PATCH
-        applySaved(created, sent, null);
-        allowLeave();
-        onCreated?.(created);
-        navigate(productPath(created.id), { replace: true });
+        const found = await findUnsureCreate();
+        if (found) {
+          const patch = toPatch(fromProduct(found), sent, found.version, { withCost });
+          finishCreate(patchHasChanges(patch) ? await updateProduct(found.id, patch) : found, sent);
+          return;
+        }
+        const startedAt = Date.now();
+        try {
+          finishCreate(await createProduct(toInput(sent, { withCost })), sent);
+        } catch (error) {
+          if (isUnavailable(error)) {
+            const name = sent.nameUz.trim();
+            const prev = unsureCreate.current;
+            unsureCreate.current = {
+              startedAt: prev?.startedAt ?? startedAt,
+              names: [...(prev?.names.filter((item) => item !== name) ?? []), name],
+            };
+          }
+          throw error;
+        }
         return;
       }
       const patch = toPatch(latest.current.base, sent, before.version, { withCost });
@@ -678,7 +783,8 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       // `code` — ruscha (kirill) tartibda ham: u yerda `key` — «ы»
-      const s = event.code === 'KeyS' || event.key.toLowerCase() === 's';
+      // Brauzerning avtoto'ldirishi `key` siz keydown yuboradi
+      const s = event.code === 'KeyS' || (typeof event.key === 'string' && event.key.toLowerCase() === 's');
       if ((event.ctrlKey || event.metaKey) && !event.altKey && s) {
         event.preventDefault();
         form.submit();
@@ -717,13 +823,20 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
       />,
     );
   } else if (problem?.kind === 'offline') {
+    const stored = problem.local
+      ? 'Yozganlaringiz shu qurilmada saqlandi: sahifa yopilsa ham yoʻqolmaydi.'
+      : 'Shu qurilmada ham saqlab boʻlmadi (brauzer xotirasi toʻla yoki yopiq) — sahifani yopmang.';
+    const next =
+      problem.unknown && problem.create
+        ? 'Mahsulot qoʻshilgan boʻlishi mumkin: «Saqlash» ni qayta bossangiz, avval tekshiriladi — ikki marta qoʻshilmaydi.'
+        : 'Aloqa tiklangach «Saqlash» ni qayta bosing.';
     alerts.push(
       <Alert
         key="offline"
-        type="warning"
+        type={problem.local ? 'warning' : 'error'}
         showIcon
-        title="Internet yoʻq — saqlanmadi"
-        description="Yozganlaringiz shu qurilmada saqlandi: sahifa yopilsa ham yoʻqolmaydi. Aloqa tiklangach «Saqlash» ni qayta bosing."
+        title={problem.unknown ? 'Server javob bermadi — saqlangani nomaʼlum' : 'Internet yoʻq — saqlanmadi'}
+        description={`${stored} ${next}`}
       />,
     );
   } else if (problem?.kind === 'conflict') {
@@ -911,7 +1024,12 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
             <div className="adm-pf-col adm-pf-col--side">
               <StatusSection />
               <PriceSection withCost={withCost} product={saved} />
-              <CategorySection categories={categories} />
+              <CategorySection
+                categories={categories}
+                loading={categoryChoices.loading}
+                failed={categoryChoices.failed}
+                onRetry={categoryChoices.retry}
+              />
               <DeliverySection lang={lang} />
               <Card title="Reklama havolasi">
                 <ConfigProvider theme={touch ? undefined : COMPACT_THEME}>

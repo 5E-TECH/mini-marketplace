@@ -1,4 +1,5 @@
 import { Button, Form, Input } from 'antd';
+import { useRef } from 'react';
 import { CloseIcon, PlusIcon } from './icons';
 import { isEmptyAttribute, LIMITS, type FormAttribute, type Lang } from './values';
 
@@ -12,6 +13,17 @@ export function AttributesField({ lang }: { lang: Lang }) {
   const rows = (Form.useWatch('attributes', form) as FormAttribute[] | undefined) ?? [];
   const suffix = lang === 'uz' ? 'Uz' : 'Ru';
   const ru = lang === 'ru';
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  /** Qator o'chirilgach fokus yo'qolmasin: o'rniga kelgan qatorning nomi, qator qolmasa — «Qator qoʻshish» */
+  const focusAfterRemove = (index: number) =>
+    window.requestAnimationFrame(() => {
+      const row = boxRef.current?.querySelectorAll('.adm-pf-attrs__row')[index];
+      const target =
+        row?.querySelector<HTMLElement>('.adm-pf-attrs__pair:not([hidden]) input') ??
+        boxRef.current?.querySelector<HTMLElement>('.adm-pf-attrs__add');
+      target?.focus();
+    });
 
   /** Qatorda biror narsa yozilgan bo'lsa, o'zbekcha nomi va qiymati majburiy (API) */
   const requiredWhenFilled = (index: number, message: string) => ({
@@ -25,7 +37,7 @@ export function AttributesField({ lang }: { lang: Lang }) {
   return (
     <Form.List name="attributes">
       {(fields, { add, remove }) => (
-        <div className="adm-pf-attrs">
+        <div className="adm-pf-attrs" ref={boxRef}>
           {fields.length ? (
             <div className="adm-pf-attrs__rows" role="list">
               {fields.map((field) => (
@@ -71,7 +83,10 @@ export function AttributesField({ lang }: { lang: Lang }) {
                     className="adm-pf-icon-btn"
                     aria-label={`${field.name + 1}-qatorni oʻchirish`}
                     title="Qatorni oʻchirish"
-                    onClick={() => remove(field.name)}
+                    onClick={() => {
+                      remove(field.name);
+                      focusAfterRemove(field.name);
+                    }}
                   >
                     <CloseIcon size={18} />
                   </button>
@@ -88,7 +103,7 @@ export function AttributesField({ lang }: { lang: Lang }) {
           ) : null}
           {fields.length < LIMITS.attributes ? (
             <Button
-              className="adm-pf-soft-btn"
+              className="adm-pf-soft-btn adm-pf-attrs__add"
               icon={<PlusIcon size={16} />}
               onClick={() => add({ nameUz: '', nameRu: '', valueUz: '', valueRu: '' } satisfies FormAttribute)}
             >

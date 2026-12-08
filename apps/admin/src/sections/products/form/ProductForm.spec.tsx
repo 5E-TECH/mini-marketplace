@@ -30,6 +30,16 @@ const fileInput = () => document.querySelector<HTMLInputElement>('.adm-pf-images
 const setValue = (element: HTMLElement, value: string) => fireEvent.change(element, { target: { value } });
 const patches = (fake: { bodies: { method: string; body: unknown }[] }) =>
   fake.bodies.filter((item) => item.method === 'PATCH').map((item) => item.body as ProductPatch);
+const creates = (fake: { bodies: { method: string; path: string }[] }) =>
+  fake.bodies.filter((item) => item.method === 'POST' && item.path === '/admin/products');
+const ctrlS = () =>
+  act(
+    () =>
+      void window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 's', code: 'KeyS', ctrlKey: true, cancelable: true }),
+      ),
+  );
+const sleep = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
 
 /** Ant Design Select: ochish va variantni tanlash */
 async function pick(label: string, option: string) {
@@ -167,6 +177,92 @@ describe('xatolar (TC2, C)', () => {
     await waitFor(() => expect(screen.getByText('Saqlanmadi: 2 ta maydonni toʻgʻrilang')).toBeInTheDocument());
   });
 
+  it('TC2: roʻyxatdagi ruscha maydon bosilsa — «Русский» tab ochiladi va oʻsha maydonga oʻtadi', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup();
+    renderApp('/products/5');
+    await waitForm();
+    fake.nextFieldErrors = [{ field: 'seoTitleRu', message: 'Sarlavha juda uzun' }];
+    setValue(textbox('Mahsulot nomi'), 'Paxta futbolka 2');
+    await user.click(saveButton());
+    const summary = (await screen.findByText('Saqlanmadi: 1 ta maydonni toʻgʻrilang')).closest(
+      '.ant-alert',
+    ) as HTMLElement;
+    const ru = screen.getByRole('tab', { name: 'Русский' });
+    const seoRu = document.getElementById('product_seoTitleRu')!;
+    await waitFor(() => expect(seoRu).toHaveFocus());
+    expect(ru).toHaveAttribute('aria-selected', 'true');
+
+    // O'zbekchaga qaytib, ro'yxatdan yana bosiladi
+    await user.click(screen.getByRole('tab', { name: 'Oʻzbekcha' }));
+    expect(seoRu.closest('[hidden]')).not.toBeNull();
+    await user.click(within(summary).getByRole('button', { name: 'SEO sarlavha (ruscha)' }));
+    await waitFor(() => expect(ru).toHaveAttribute('aria-selected', 'true'));
+    await waitFor(() => expect(seoRu).toHaveFocus());
+  });
+
+  it('server xatosi tavsif va rasmlar maydoniga bogʻlanadi (aria-invalid, aria-describedby)', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup();
+    renderApp('/products/5');
+    await waitForm();
+    fake.nextFieldErrors = [
+      { field: 'descriptionUz', message: 'Tavsif juda uzun' },
+      { field: 'images.0', message: 'Rasm topilmadi' },
+    ];
+    setValue(textbox('Mahsulot nomi'), 'Paxta futbolka 2');
+    await user.click(saveButton());
+    const description = textbox('Toʻliq tavsif');
+    await waitFor(() => expect(description).toHaveAttribute('aria-invalid', 'true'));
+    expect(description).toHaveAccessibleDescription(/Tavsif juda uzun/);
+    // Guruh (`role="group"`) aria-invalid'ni qo'llamaydi — xato tavsif orqali o'qiladi
+    expect(screen.getByRole('group', { name: 'Rasmlar' })).toHaveAccessibleDescription(/1-rasm: Rasm topilmadi/);
+  });
+
+  it('kategoriyalar yuklanmasa — «Topilmadi» emas, xabar va «Qayta urinish»', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup([]);
+    fake.failCategories = 1;
+    renderApp('/products/new');
+    await waitForm();
+    expect(await screen.findByText(/^Kategoriyalar yuklanmadi\./)).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kategoriya' }));
+    expect(await screen.findAllByText('Kategoriyalar yuklanmadi')).not.toHaveLength(0);
+
+    await user.click(screen.getByRole('button', { name: 'Qayta urinish' }));
+    await waitFor(() => expect(screen.queryByText(/^Kategoriyalar yuklanmadi\./)).not.toBeInTheDocument());
+    await pick('Kategoriya', 'Kiyim › Futbolkalar');
+    expect(screen.getByRole('combobox', { name: 'Kategoriya' }).closest('.ant-select')).toHaveTextContent(
+      'Kiyim › Futbolkalar',
+    );
+  });
+
+  it('til tablari: Tab bilan faqat tanlangani, ← → / Home / End bilan almashadi; hamma boʻlimga taʼsiri aytiladi', async () => {
+    const user = userEvent.setup();
+    setup();
+    renderApp('/products/5');
+    await waitForm();
+    const uz = screen.getByRole('tab', { name: 'Oʻzbekcha' });
+    const ru = screen.getByRole('tab', { name: 'Русский' });
+    expect(uz).toHaveAttribute('tabindex', '0');
+    expect(ru).toHaveAttribute('tabindex', '-1');
+    expect(uz).toHaveAccessibleDescription('Til hamma boʻlimda almashadi: tavsif, xususiyatlar, yetkazish va SEO');
+
+    act(() => uz.focus());
+    await user.keyboard('{ArrowRight}');
+    expect(ru).toHaveAttribute('aria-selected', 'true');
+    expect(ru).toHaveFocus();
+    expect(ru).toHaveAttribute('tabindex', '0');
+    expect(uz).toHaveAttribute('tabindex', '-1');
+    await user.keyboard('{Home}');
+    expect(uz).toHaveAttribute('aria-selected', 'true');
+    expect(uz).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(ru).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(uz).toHaveFocus();
+  });
+
   it('C: narxga harf, manfiy, 0 → maydon ostida xabar', async () => {
     setup();
     renderApp('/products/5');
@@ -237,12 +333,17 @@ describe('matnlar (TC4, TC5)', () => {
 
 describe('narx va aksiya (TC6, TC7, TC10)', () => {
   it('TC6: narx tannarxdan past — ogohlantirish (saqlash mumkin)', async () => {
-    setup([makeFullProduct(5, { costPrice: 120_000 })]);
+    const user = userEvent.setup();
+    const { fake } = setup([makeFullProduct(5, { costPrice: 120_000 })]);
     renderApp('/products/5');
     await waitForm();
     expect(textbox('Tannarx, soʻm')).toHaveValue('120 000');
     setValue(textbox('Narx, soʻm'), '100000');
     expect(await screen.findByText(/Narx tannarxdan past/)).toHaveTextContent('100 000 soʻm < 120 000 soʻm');
+    // Ogohlantirish saqlashni to'smaydi
+    await user.click(saveButton());
+    await waitFor(() => expect(patches(fake)).toEqual([{ version: 1, price: 100_000 }]));
+    expect(fake.products[0]).toMatchObject({ price: 100_000, version: 2 });
   });
 
   it('menejer: tannarx koʻrinmaydi va yuborilmaydi', async () => {
@@ -443,6 +544,57 @@ describe('qoralama (TC9, C: internet uzilsa)', () => {
     expect(event.defaultPrevented).toBe(true);
     await waitFor(() => expect(patches(fake)).toEqual([{ version: 1, nameUz: 'Paxta futbolka 3' }]));
   });
+
+  it('keydown `key` siz (brauzer avtotoʻldirishi) — xato tashlamaydi', async () => {
+    setup();
+    renderApp('/products/5');
+    await waitForm();
+    const thrown: unknown[] = [];
+    const onError = (event: ErrorEvent) => {
+      thrown.push(event.error);
+      event.preventDefault();
+    };
+    window.addEventListener('error', onError);
+    act(() => void window.dispatchEvent(new Event('keydown')));
+    window.removeEventListener('error', onError);
+    expect(thrown).toEqual([]);
+  });
+
+  it('C: internet yoʻq va shu qurilmaga ham yozib boʻlmadi — «saqlandi» deyilmaydi, sahifani yopmaslik aytiladi', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup();
+    renderApp('/products/5');
+    await user.type(await waitForm(), ' 2');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Joy tugadi', 'QuotaExceededError');
+    });
+    fake.offline = true;
+    await user.click(saveButton());
+    expect(await screen.findByText('Internet yoʻq — saqlanmadi')).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Shu qurilmada ham saqlab boʻlmadi \(brauzer xotirasi toʻla yoki yopiq\) — sahifani yopmang/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Yozganlaringiz shu qurilmada saqlandi/)).not.toBeInTheDocument();
+  });
+
+  it('C: avtosaqlashda internet yoʻq va shu qurilmaga ham yozib boʻlmadi — holatda «saqlandi» deyilmaydi', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup();
+    renderApp('/products/5');
+    const name = await waitForm();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Joy tugadi', 'QuotaExceededError');
+    });
+    fake.offline = true;
+    await user.type(name, ' 2');
+    // Serverga avtosaqlash 2,5 s dan keyin
+    expect(
+      await screen.findByText('Internet yoʻq va shu qurilmada ham saqlab boʻlmadi — sahifani yopmang', undefined, {
+        timeout: 6000,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/shu qurilmada saqlandi/)).not.toBeInTheDocument();
+  });
 });
 
 describe('ikki admin (C)', () => {
@@ -464,6 +616,51 @@ describe('ikki admin (C)', () => {
     expect(fake.products[0]).toMatchObject({ price: 199_000, stock: 3, version: 3 });
   });
 
+  it('forma «toza» (faqat bo‘shliq va bo‘sh qator) — boshqa adminning o‘zgarishi olinadi, keyingi saqlash uni qaytarmaydi', async () => {
+    const user = userEvent.setup();
+    const material = { nameUz: 'Material', nameRu: null, valueUz: 'Paxta', valueRu: null };
+    const { fake } = setup([makeFullProduct(5, { nameUz: 'Paxta futbolka', attributes: [material] })]);
+    renderApp('/products/5');
+    await user.type(await waitForm(), ' ');
+    await user.click(screen.getByRole('button', { name: 'Qator qoʻshish' }));
+    expect(screen.getAllByRole('textbox', { name: /^\d-xususiyat nomi$/ })).toHaveLength(2);
+
+    // Boshqa admin nomini va xususiyatini o'zgartirib saqladi; fon yangilanishi (oynaga qaytish)
+    Object.assign(fake.products[0]!, {
+      nameUz: 'Oq futbolka',
+      attributes: [{ ...material, valueUz: 'Zigʻir' }],
+      version: 2,
+      updatedAt: '2026-12-08T09:30:00.000Z',
+    });
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await waitFor(() => expect(textbox('Mahsulot nomi')).toHaveValue('Oq futbolka'));
+    expect(textbox('1-xususiyat qiymati')).toHaveValue('Zigʻir');
+
+    setValue(textbox('Narx, soʻm'), '199000');
+    await user.click(saveButton());
+    await waitFor(() => expect(patches(fake)).toEqual([{ version: 2, price: 199_000 }]));
+    expect(fake.products[0]).toMatchObject({ nameUz: 'Oq futbolka', price: 199_000 });
+  });
+
+  it('serverdagi qoralama boshqa adminniki — avtosaqlash uning ustidan yozmaydi, shu qurilmada saqlaydi', async () => {
+    const user = userEvent.setup();
+    // Bir soat oldingi qoralama: «hozir tahrirlayapti» emas, lekin serverdagi yagona joy unikidir
+    const savedAt = new Date(Date.now() - 60 * 60_000).toISOString();
+    const theirs = {
+      nameUz: 'Boshqa nom',
+      _draft: { v: 1, base: null, meta: { adminId: 2, adminName: 'Aziz Karimov', version: 1, savedAt } },
+    };
+    const { fake } = setup([makeFullProduct(5, { draft: theirs })]);
+    renderApp('/products/5');
+    await user.type(await waitForm(), ' 2');
+    expect(await screen.findByText(/^Shu qurilmada saqlandi · \d\d:\d\d$/)).toBeInTheDocument();
+    // Serverga avtosaqlash 2,5 s dan keyin bo'lardi
+    await sleep(3200);
+    expect(fake.bodies.filter((item) => item.method === 'PUT')).toEqual([]);
+    expect(fake.products[0]!.draft).toEqual(theirs);
+    expect(localStorage.getItem('nafis-admin:product-draft:5:1')).toContain('Mahsulot 5 2');
+  });
+
   it('boshqa admin hozir tahrirlayapti — ogohlantirish', async () => {
     const savedAt = new Date(Date.now() - 5 * 60_000).toISOString();
     setup([
@@ -479,6 +676,88 @@ describe('ikki admin (C)', () => {
     expect(screen.getByText('Aziz Karimov ham bu mahsulotni tahrirlayapti')).toBeInTheDocument();
     // Uning qoralamasi bu formaga tushmaydi
     expect(textbox('Mahsulot nomi')).toHaveValue('Mahsulot 5');
+  });
+});
+
+describe('saqlash: chekka holatlar', () => {
+  it('«Ularsiz saqlash» oynasi ochiq turganda Ctrl+S — ikkinchi oyna ochilmaydi, mahsulot bir marta qoʻshiladi', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup([]);
+    fake.autoUpload = false;
+    const { location } = renderApp('/products/new');
+    await user.type(await waitForm(), 'Paxta futbolka');
+    setValue(textbox('Narx, soʻm'), '239 000');
+    addFiles([imageFile('a.jpg')]);
+    await waitFor(() => expect(fake.uploads).toHaveLength(1));
+    act(() => fake.uploads[0]!.networkError());
+    await screen.findByRole('button', { name: 'a.jpg — qayta urinish' });
+
+    await user.click(saveButton());
+    const dialog = await screen.findByRole('dialog', { name: 'Baʼzi rasmlar yuklanmadi' });
+    ctrlS();
+    await sleep(300);
+    expect(screen.getAllByRole('dialog', { name: 'Baʼzi rasmlar yuklanmadi' })).toHaveLength(1);
+    await user.click(within(dialog).getByRole('button', { name: 'Ularsiz saqlash' }));
+    await waitFor(() => expect(location()).toBe('/products/101'));
+    await sleep(300);
+    expect(creates(fake)).toHaveLength(1);
+  });
+
+  it('qoʻshish paytida boshqa sahifaga oʻtilsa — kech kelgan javob formaga qaytarib olib kelmaydi', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup([]);
+    let release = () => {};
+    fake.writeGate = new Promise((resolve) => {
+      release = () => resolve(undefined);
+    });
+    const { location } = renderApp('/products/new');
+    await user.type(await waitForm(), 'Paxta futbolka');
+    setValue(textbox('Narx, soʻm'), '239 000');
+    await user.click(saveButton());
+    await waitFor(() => expect(creates(fake)).toHaveLength(1));
+
+    const crumbs = screen.getByRole('navigation', { name: 'Joylashuv' });
+    await user.click(within(crumbs).getByRole('link', { name: 'Mahsulotlar' }));
+    const leave = await screen.findByRole('dialog', { name: 'Saqlanmagan oʻzgarishlar bor' });
+    await user.click(within(leave).getByRole('button', { name: 'Chiqish' }));
+    await waitFor(() => expect(location()).toBe('/products'));
+    // Forma sahifadan chiqib bo'lgach javob keladi
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Mahsulot nomi' })).not.toBeInTheDocument());
+
+    act(() => release());
+    expect(await screen.findByText('«Paxta futbolka» qoʻshildi')).toBeInTheDocument();
+    await sleep(300);
+    expect(location()).toBe('/products');
+    expect(localStorage.getItem('nafis-admin:product-draft:new:1')).toBeNull();
+  });
+
+  it('server javob bermadi (504) — qayta saqlashda avval tekshiriladi, mahsulot ikki marta qoʻshilmaydi', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup([]);
+    fake.lostResponses = 1;
+    const { location } = renderApp('/products/new');
+    await user.type(await waitForm(), 'Paxta futbolka');
+    setValue(textbox('Narx, soʻm'), '239 000');
+    await user.click(saveButton());
+    expect(await screen.findByText('Server javob bermadi — saqlangani nomaʼlum')).toBeInTheDocument();
+    expect(
+      screen.getByText(/«Saqlash» ni qayta bossangiz, avval tekshiriladi — ikki marta qoʻshilmaydi/),
+    ).toBeInTheDocument();
+    expect(fake.products).toHaveLength(1);
+
+    // Qayta saqlashdan oldin nom ham o'zgardi — tekshiruv yuborilgan nom bilan qidiradi
+    setValue(textbox('Mahsulot nomi'), 'Paxta futbolka L');
+    setValue(textbox('Qisqa tavsif'), 'Har kuni kiyish uchun');
+    await user.click(saveButton());
+    const found = await screen.findByRole('dialog', { name: 'Mahsulot oldingi urinishda qoʻshilgan' });
+    expect(found).toHaveTextContent('«Paxta futbolka»');
+    await user.click(within(found).getByRole('button', { name: 'Shunga saqlash' }));
+    await waitFor(() => expect(location()).toBe('/products/101'));
+    expect(creates(fake)).toHaveLength(1);
+    expect(patches(fake)).toEqual([
+      { version: 1, nameUz: 'Paxta futbolka L', shortDescriptionUz: 'Har kuni kiyish uchun' },
+    ]);
+    expect(fake.products).toHaveLength(1);
   });
 });
 
@@ -520,14 +799,14 @@ describe('rasm yuklash (TC3, C)', () => {
       /JPG, PNG, WebP, AVIF yoki SVG/,
     );
     expect(problems.find((item) => item.textContent?.includes('katta.jpg'))).toHaveTextContent(
-      'Fayl juda katta (16 MB)',
+      'Fayl juda katta (16 MB). Koʻpi bilan 15 MB',
     );
     await waitFor(() => expect(fake.uploads).toHaveLength(1));
     act(() => fake.uploads[0]!.networkError());
     const failed = (await screen.findByText('yaxshi.jpg', { selector: '.adm-pf-tile__problem *' })).closest(
       '.adm-pf-tile__problem',
     ) as HTMLElement;
-    await user.click(within(failed).getByRole('button', { name: 'Qayta urinish' }));
+    await user.click(within(failed).getByRole('button', { name: 'yaxshi.jpg — qayta urinish' }));
     await waitFor(() => expect(fake.uploads).toHaveLength(2));
     act(() => void fake.uploads[1]!.succeed());
     expect(await screen.findByRole('img', { name: 'Asosiy rasm' })).toHaveAttribute(
@@ -576,10 +855,79 @@ describe('tartib (TC3)', () => {
     left.focus();
     await user.keyboard('{Alt>}{ArrowLeft}{/Alt}');
     expect(screen.getByRole('img', { name: '2-rasm' })).toHaveAttribute('src', 'https://cdn.test/media/501.jpg');
+    // Fokus ko'chirilgan rasmning o'sha tugmasida qoladi (yana bosilsa — yana chapga)
+    await waitFor(() => expect(screen.getByRole('button', { name: '2-rasmni chapga surish' })).toHaveFocus());
+    // «Asosiy qilish» (klaviatura): bosilgan tugma yo'qoladi, «chapga» o'chadi — fokus shu rasmning boshqa tugmasiga
+    screen.getByRole('button', { name: '3-rasmni asosiy qilish' }).focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('img', { name: 'Asosiy rasm' })).toHaveAttribute('src', 'https://cdn.test/media/500.jpg');
+    await waitFor(() => expect(screen.getByRole('button', { name: '1-rasmni oʻngga surish' })).toHaveFocus());
 
     await user.click(saveButton());
     await waitFor(() => expect(patches(fake)).toHaveLength(1));
-    expect(patches(fake)[0]!.images!.map((image) => image.mediaId)).toEqual([502, 501, 500]);
+    expect(patches(fake)[0]!.images!.map((image) => image.mediaId)).toEqual([500, 502, 501]);
+  });
+});
+
+describe('rasmlar: sudrab yuklash va fokus (TC3, a11y)', () => {
+  it('TC3: fayllarni rasmlar maydoniga sudrab tashlash — tanlangan tartibda yuklanadi, birinchisi asosiy', async () => {
+    const { fake } = setup();
+    renderApp('/products/5');
+    await waitForm();
+    const zone = screen.getByRole('group', { name: 'Rasmlar' });
+    const files = [imageFile('a.jpg'), imageFile('b.jpg'), imageFile('c.jpg')];
+    const dataTransfer = { types: ['Files'], files, dropEffect: 'none', effectAllowed: 'all', getData: () => '' };
+    fireEvent.dragOver(zone, { dataTransfer });
+    expect(zone).toHaveClass('adm-pf-images--over');
+    expect(dataTransfer.dropEffect).toBe('copy');
+    fireEvent.drop(zone, { dataTransfer });
+    expect(zone).not.toHaveClass('adm-pf-images--over');
+
+    await waitFor(() => expect(screen.getByRole('img', { name: '3-rasm' })).toBeInTheDocument());
+    expect(fake.uploads.flatMap((upload) => upload.files.map((file) => file.name))).toEqual([
+      'a.jpg',
+      'b.jpg',
+      'c.jpg',
+    ]);
+    expect(screen.getByRole('img', { name: 'Asosiy rasm' })).toHaveAttribute('src', 'https://cdn.test/media/500.jpg');
+    expect(screen.getByRole('img', { name: '3-rasm' })).toHaveAttribute('src', 'https://cdn.test/media/502.jpg');
+  });
+
+  it('fokus yoʻqolmaydi: xato rasmni qayta urinish va olib tashlash, xususiyat qatorini oʻchirish', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup();
+    fake.autoUpload = false;
+    renderApp('/products/5');
+    await waitForm();
+    addFiles([imageFile('a.jpg')]);
+    await waitFor(() => expect(fake.uploads).toHaveLength(1));
+    act(() => fake.uploads[0]!.networkError());
+    await user.click(await screen.findByRole('button', { name: 'a.jpg — qayta urinish' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'a.jpg — yuklashni bekor qilish' })).toHaveFocus());
+    await waitFor(() => expect(fake.uploads).toHaveLength(2));
+    act(() => fake.uploads[1]!.networkError());
+    await user.click(await screen.findByRole('button', { name: 'a.jpg — olib tashlash' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Rasm qoʻshish' })).toHaveFocus());
+
+    await user.click(screen.getByRole('button', { name: 'Qator qoʻshish' }));
+    await user.click(screen.getByRole('button', { name: 'Qator qoʻshish' }));
+    await user.type(textbox('2-xususiyat nomi'), 'Rang');
+    await user.click(screen.getByRole('button', { name: '1-qatorni oʻchirish' }));
+    await waitFor(() => expect(textbox('1-xususiyat nomi')).toHaveFocus());
+    expect(textbox('1-xususiyat nomi')).toHaveValue('Rang');
+    await user.click(screen.getByRole('button', { name: '1-qatorni oʻchirish' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Qator qoʻshish' })).toHaveFocus());
+  });
+
+  it('«Rasm qoʻshish» dan tanlangan fayllar galereyani toʻldirsa — fokus rasmlar guruhiga oʻtadi', async () => {
+    const user = userEvent.setup();
+    setup();
+    renderApp('/products/5');
+    await waitForm();
+    await user.click(screen.getByRole('button', { name: 'Rasm qoʻshish' }));
+    addFiles(Array.from({ length: 10 }, (_, index) => imageFile(`r${index}.jpg`)));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Rasm qoʻshish' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Rasmlar' })).toHaveFocus());
   });
 });
 

@@ -1,5 +1,5 @@
 import type { Admin } from '@/api/types';
-import { withDefaults, type ProductFormValues } from './values';
+import { comparableFields, withDefaults, type ProductFormValues } from './values';
 
 /**
  * Avtosaqlangan qoralama (TC9, C: «Internet uzilsa → yozilgani yo'qolmaydi»):
@@ -41,6 +41,16 @@ export function makeDraft(
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
+ * Maydon o'zgarganmi — forma «saqlanmagan o'zgarish» deb hisoblaydigan qoida bilan (`comparableFields`): faqat
+ * bo'shliq, bo'sh xususiyat qatori yoki «Umumiy matn» tanlanganda yashirin qolgan matn — o'zgarish emas.
+ */
+function changedFields(a: ProductFormValues, b: ProductFormValues) {
+  const left = comparableFields(a);
+  const right = comparableFields(b);
+  return (key: keyof ProductFormValues) => !same(left[key], right[key]);
+}
+
+/**
  * Uch tomonlama birlashtirish (maydon darajasida): `ours` da `from` ga nisbatan o'zgargan maydonlar — `ours` dan,
  * qolganlari — `onto` dan. Boshqa admin orada saqlagan bo'lsa, uning o'zgarishlari bosib ketilmaydi, bu formada
  * yozilganlar esa yo'qolmaydi.
@@ -50,9 +60,10 @@ export function mergeChanges(
   ours: ProductFormValues,
   onto: ProductFormValues,
 ): ProductFormValues {
+  const changed = changedFields(ours, from);
   const merged = { ...onto } as Record<keyof ProductFormValues, unknown>;
   for (const key of Object.keys(onto) as (keyof ProductFormValues)[]) {
-    if (!same(ours[key], from[key])) merged[key] = ours[key];
+    if (changed(key)) merged[key] = ours[key];
   }
   return merged as unknown as ProductFormValues;
 }
@@ -168,8 +179,11 @@ export function conflictingFields(
   ours: ProductFormValues,
   theirs: ProductFormValues,
 ): (keyof ProductFormValues)[] {
+  const oursChanged = changedFields(ours, from);
+  const theirsChanged = changedFields(theirs, from);
+  const differ = changedFields(ours, theirs);
   return (Object.keys(from) as (keyof ProductFormValues)[]).filter(
-    (key) => !same(ours[key], from[key]) && !same(theirs[key], from[key]) && !same(ours[key], theirs[key]),
+    (key) => oursChanged(key) && theirsChanged(key) && differ(key),
   );
 }
 
