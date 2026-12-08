@@ -6,8 +6,7 @@ import { resetApiStateForTests } from '@/api/client';
 import { ADMIN, holdNextRequest, installFakeApi, MANAGER } from '@/test/fake-api';
 import { installFakeProducts, makeProduct, makeProducts } from '@/test/fake-products';
 import { renderApp } from '@/test/render-app';
-import { REDUCED_MOTION_QUERY } from '@/hooks/useMediaQuery';
-import { setViewportWidth } from '@/test/viewport';
+import { setReducedMotion, setViewportWidth } from '@/test/viewport';
 
 // jsdom'da Ant Design jadvali brauzerdan bir necha baravar sekin — uzun ssenariylar uchun
 vi.setConfig({ testTimeout: 30_000 });
@@ -186,10 +185,7 @@ describe('ommaviy amallar', () => {
 
   it('amaldan keyin tanlov paneli yopilsa — fokus body’ga emas, ro‘yxatga', async () => {
     // jsdom'da antd animatsiyasi tugamaydi (oyna `afterClose` chaqirilmaydi) — harakatsiz rejim
-    const realMatchMedia = window.matchMedia;
-    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
-      query === REDUCED_MOTION_QUERY ? { ...realMatchMedia(query), matches: true } : realMatchMedia(query),
-    );
+    setReducedMotion(true);
     const user = userEvent.setup();
     setup(makeProducts(3));
     renderApp('/products');
