@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { cloneElement, createElement, Fragment, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 import ProductPage, { generateMetadata } from '@/app/[locale]/(site)/product/[slug]/page';
+import { FeedbackLayer } from '@/components/feedback/FeedbackLayer';
+import { resetToasts } from '@/components/feedback/toast';
 import { resetRefreshOnExpiry } from '@/components/home/RefreshOnExpiry';
 import { ProductRichText } from '@/components/product/ProductRichText';
 import { hasRichContent } from '@/components/rich-text/RichText';
@@ -11,6 +13,7 @@ import { I18nProvider } from '@/i18n/provider';
 import type { EditorDoc, EditorNode, ProductCardData, ProductDetail, ProductPhoto, SiteConfig } from '@/lib/api/types';
 import { GALLERY_MAIN_SIZES } from '@/lib/product';
 import { addToCart, CART_MAX_ITEMS, clearCart, getCart } from '@/lib/cart/store';
+import { getViewed, VIEWED_STORAGE_KEY } from '@/lib/viewed/store';
 
 const navigation = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 vi.mock('next/navigation', () => ({
@@ -170,6 +173,8 @@ async function pageTree(slug = 'paxta-futbolka', locale: Locale = 'uz') {
   return (
     <I18nProvider locale={locale} messages={getMessages(locale)}>
       {tree}
+      {/* Ildiz layout'dagi bildirishnomalar qatlami (FE-13) */}
+      <FeedbackLayer />
     </I18nProvider>
   );
 }
@@ -192,6 +197,7 @@ const counter = () =>
     .queryAllByText(/^\d+ \/ \d+$/)
     .map((element) => element.textContent);
 const addButton = (name = 'Savatga qoʻshish') => screen.getByRole('button', { name });
+const toasts = () => screen.getByRole('region', { name: 'Bildirishnomalar' });
 
 /* ---------- Brauzer API'lari ---------- */
 
@@ -226,6 +232,7 @@ beforeEach(() => {
   scrollTo.mockClear();
   navigation.refresh.mockClear();
   resetRefreshOnExpiry();
+  resetToasts();
   clearCart();
   sessionStorage.clear();
   fetchMock.mockReset();
@@ -742,6 +749,22 @@ describe('Mahsulot sahifasi: narx va mavjudlik', () => {
 });
 
 describe('Mahsulot sahifasi: savat va hodisalar', () => {
+  it('FE-13: sahifa ochilganda «Siz koʻrgan mahsulotlar» ga yoziladi (nom, slug, kichik rasm, narx, aksiya)', async () => {
+    localStorage.removeItem(VIEWED_STORAGE_KEY);
+    await renderProduct(detail({ salePrice: 151_000, discountPercent: 20, saleEndsAt: iso(2 * 24 * 60 * MINUTE) }));
+    expect(getViewed()[0]).toMatchObject({
+      productId: 7,
+      slug: 'paxta-futbolka',
+      name: NAME,
+      // Nom sahifa tilida — boshqa tilda (bo'sh savat /ru) aralash chiqmasin
+      names: { uz: NAME },
+      price: 189_000,
+      salePrice: 151_000,
+      saleEndsAt: iso(2 * 24 * 60 * MINUTE),
+      image: 'http://media.test/p1/w400.avif',
+    });
+  });
+
   it('TC5: miqdor 2 → savatga +2, bildirishnoma, Meta AddToCart', async () => {
     await renderProduct();
     fireEvent.click(screen.getByRole('button', { name: 'Koʻpaytirish' }));
@@ -756,16 +779,18 @@ describe('Mahsulot sahifasi: savat va hodisalar', () => {
       image: 'http://media.test/p1/w400.avif',
       basePrice: 189_000,
     });
-    const toast = screen.getByRole('status');
+    // FE-13: umumiy navbat — kartochka «Bildirishnomalar» hududida, e'lon bitta `status` hududi orqali
+    const toast = toasts();
     expect(toast).toHaveTextContent('Savatga qoʻshildi');
     expect(within(toast).getByRole('link', { name: 'Savatga oʻtish' })).toHaveAttribute('href', '/uz/cart');
+    expect(screen.getByRole('status')).toHaveTextContent('Savatga qoʻshildi. Paxta futbolka oversize, oq');
     expect(tracked('/track/meta')).toContainEqual(
       expect.objectContaining({ event: 'AddToCart', contentIds: ['7'], value: 378_000, numItems: 2 }),
     );
     // Miqdor 1 ga qaytadi, bildirishnoma 4 soniyada yopiladi
     expect(within(screen.getByRole('group', { name: 'Miqdor' })).getByText('1')).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(4_000));
-    expect(screen.queryByText('Savatga qoʻshildi')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Bildirishnomalar' })).not.toBeInTheDocument();
   });
 
   it('C: qoldiq 1 — «+» faol emas, qo‘shilgandan keyin tugma ham', async () => {
@@ -789,8 +814,9 @@ describe('Mahsulot sahifasi: savat va hodisalar', () => {
     vi.useFakeTimers({ now: NOW, toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     fireEvent.click(addButton());
     expect(getCart().some((item) => item.productId === 7)).toBe(false);
-    const alert = screen.getByRole('alert');
+    const alert = toasts();
     expect(alert).toHaveTextContent('Savat toʻla — avval savatdagi mahsulotlardan birini oʻchiring');
+    expect(screen.getByRole('alert')).toHaveTextContent('Savat toʻla');
     expect(within(alert).getByRole('link', { name: 'Savatga oʻtish' })).toHaveAttribute('href', '/uz/cart');
     expect(screen.queryByText('Savatga qoʻshildi')).not.toBeInTheDocument();
     expect(tracked('/track/meta').map((event) => event.event)).not.toContain('AddToCart');
@@ -798,9 +824,9 @@ describe('Mahsulot sahifasi: savat va hodisalar', () => {
     expect(within(screen.getByRole('group', { name: 'Miqdor' })).getByText('2')).toBeInTheDocument();
     // SiteStates: xato xabari o'zi yopilmaydi — «Yopish» bosilguncha
     act(() => vi.advanceTimersByTime(10_000));
-    expect(screen.getByRole('alert')).toBeInTheDocument();
-    fireEvent.click(within(alert).getByRole('button', { name: 'Yopish' }));
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(toasts()).toHaveTextContent('Savat toʻla');
+    fireEvent.click(within(toasts()).getByRole('button', { name: 'Yopish' }));
+    expect(screen.queryByRole('region', { name: 'Bildirishnomalar' })).not.toBeInTheDocument();
   });
 
   it('brauzer xotirasiga yozib bo‘lmasa — «savat to‘la» emas, Telegram yoki telefon taklif qilinadi', async () => {
@@ -810,7 +836,7 @@ describe('Mahsulot sahifasi: savat va hodisalar', () => {
     });
     fireEvent.click(addButton());
     expect(getCart()).toEqual([]);
-    const alert = screen.getByRole('alert');
+    const alert = toasts();
     expect(alert).toHaveTextContent('Savatga qoʻshib boʻlmadi — Telegram yoki telefon orqali buyurtma bering');
     expect(within(alert).queryByRole('link')).not.toBeInTheDocument();
     expect(tracked('/track/meta').map((event) => event.event)).not.toContain('AddToCart');

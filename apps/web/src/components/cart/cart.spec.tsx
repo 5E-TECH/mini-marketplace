@@ -10,6 +10,7 @@ import { captureAttribution, resetAttributionMemory } from '@/lib/cart/attributi
 import { clearCheckout } from '@/lib/cart/checkout';
 import { addToCart, CART_STORAGE_KEY, clearCart, getCart } from '@/lib/cart/store';
 import { resetMetaSentMemory } from '@/lib/meta/checkout';
+import { pendingRetries, retryAll } from '@/lib/network/retry';
 import { CartView, normalizeComment, validateCheckout, type CartViewProps } from './CartView';
 
 const navigation = vi.hoisted(() => ({ replace: vi.fn(), back: vi.fn(), push: vi.fn(), refresh: vi.fn() }));
@@ -505,6 +506,30 @@ describe('Savat: mahsulotlar va summa', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Qayta urinish' }));
     await quoted();
     expect(screen.queryByText(/Narxlarni yangilab boʻlmadi/)).not.toBeInTheDocument();
+  });
+
+  it('TC3: internet qaytganda narx o‘zi qayta so‘raladi, kiritilgan ism joyida qoladi', async () => {
+    seed();
+    let fail = true;
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      fail && new URL(String(input)).pathname === '/cart/quote'
+        ? Promise.reject(new TypeError('offline'))
+        : base(input, init),
+    );
+    renderCart();
+    expect(await screen.findByText(/Narxlarni yangilab boʻlmadi/)).toBeInTheDocument();
+    const name = nameInput();
+    fireEvent.change(name, { target: { value: 'Test Mijoz' } });
+    expect(pendingRetries()).toBe(1);
+    fail = false;
+    act(() => {
+      retryAll();
+    });
+    await quoted();
+    expect(screen.queryByText(/Narxlarni yangilab boʻlmadi/)).not.toBeInTheDocument();
+    expect(name).toHaveValue('Test Mijoz');
+    expect(pendingRetries()).toBe(0);
   });
 });
 

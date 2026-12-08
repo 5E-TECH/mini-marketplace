@@ -14,10 +14,13 @@ import { SimilarProducts, SimilarProductsSkeleton } from '@/components/product/S
 import { hasRichContent } from '@/components/rich-text/RichText';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { Badge } from '@/components/ui/Badge';
+import { RememberViewed } from '@/components/viewed/RememberViewed';
 import { getT, isLocale } from '@/i18n';
+import type { Locale } from '@/i18n/config';
 import { getProduct } from '@/lib/api/product';
 import { getSiteConfig } from '@/lib/api/site';
-import type { ProductPhoto } from '@/lib/api/types';
+import type { ProductDetail, ProductPhoto } from '@/lib/api/types';
+import { cartThumbnail } from '@/lib/cart/thumbnail';
 import { cn } from '@/lib/cn';
 import { formatDiscount } from '@/lib/format';
 import { currentPrice, GALLERY_MAIN_SIZES, parseVideo, productPath, productUrl, toQueryString } from '@/lib/product';
@@ -26,6 +29,7 @@ import { canonicalLocale } from '@/lib/seo/alternates';
 import { productJsonLd } from '@/lib/seo/json-ld';
 import { notFoundMetadata, pageMetadata } from '@/lib/seo/metadata';
 import { productDescription, productOgImage, productPageLanguages, productShareTitle } from '@/lib/seo/product';
+import type { ViewedInput } from '@/lib/viewed/store';
 
 type Params = Promise<{ locale: string; slug: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -195,6 +199,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
       </Suspense>
 
       <ProductViewTracker productId={product.id} value={price} />
+      <RememberViewed product={viewedEntry(product, locale)} />
       <RefreshOnExpiry at={nextExpiry([product.saleEndsAt, product.promotion?.endsAt], now)} renderedAt={now} />
     </main>
   );
@@ -225,4 +230,18 @@ function preloadMainImage(image: ProductPhoto | undefined) {
   } else {
     preload(image.url, { as: 'image', fetchPriority: 'high' });
   }
+}
+
+/** «Siz koʻrgan mahsulotlar» yozuvi (bo'sh savatda ko'rinadi, FE-13) */
+function viewedEntry(product: ProductDetail, locale: Locale): ViewedInput {
+  return {
+    productId: product.id,
+    slug: product.slug,
+    name: product.name,
+    locale,
+    price: product.price,
+    salePrice: product.salePrice ?? undefined,
+    saleEndsAt: product.saleEndsAt ?? undefined,
+    image: cartThumbnail(product.image),
+  };
 }

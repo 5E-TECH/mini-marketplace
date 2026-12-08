@@ -4,7 +4,8 @@ import { AvailabilityStatus } from './AvailabilityStatus';
 import { Badge } from './Badge';
 import { Button } from './Button';
 import { Price } from './Price';
-import { ProductCard } from './ProductCard';
+import { NARROW_CARD_PRICE, ProductCard } from './ProductCard';
+import { ProductCardSkeleton } from './Skeleton';
 
 vi.mock('next/image', () => ({
   // eslint-disable-next-line @next/next/no-img-element
@@ -96,6 +97,21 @@ describe('ProductCard', () => {
     expect(screen.getByText('Новинка')).toBeTruthy();
     rerender(<ProductCard product={product({ salePrice: null, discountPercent: null, isHit: true })} locale="uz" />);
     expect(screen.getByText('Xit')).toBeTruthy();
+  });
+  it('S2/TC2: tor kartochkada (< 162 px — mobil qator, 360 px to‘r) narx joyi 2 qator — skeleton bilan bir xil shart', () => {
+    // Narx joyi kartochka eniga bog'liq (`@container`), narxga emas: chegirmali narx 156 px da 2 qatorga o'tadi
+    const { container, rerender } = render(<ProductCard product={product()} locale="uz" />);
+    const card = container.querySelector('a')!;
+    expect(card).toHaveClass('@container');
+    const price = card.lastElementChild!;
+    expect(price.className).toContain(NARROW_CARD_PRICE);
+    rerender(<ProductCard product={product({ salePrice: null, discountPercent: null })} locale="uz" />);
+    expect(container.querySelector('a')!.lastElementChild!.className).toContain('@max-[162px]:min-h-10');
+
+    const skeleton = render(<ProductCardSkeleton />).container.firstElementChild!;
+    expect(skeleton).toHaveClass('@container');
+    // Narx qatori: mobil 24 px, tor kartochkada 40 px (2 qator), desktop 28 px
+    expect(skeleton.lastElementChild).toHaveClass('h-6', '@max-[162px]:h-10', 'md:h-7');
   });
 });
 

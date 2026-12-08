@@ -84,6 +84,7 @@ export function OrderStickyBar({ formId, focusId, price, oldPrice }: OrderSticky
   return (
     <div
       ref={barRef}
+      data-toast-avoid
       inert={visible === false}
       aria-hidden={visible === false || undefined}
       className={cn(
