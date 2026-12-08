@@ -1,0 +1,1277 @@
+/* Buyurtmalar (ADM-09). Maketlar: docs/design/AdminOrders.dc.html (kompyuter), AdminMobile.dc.html (telefon) */
+
+/* Oynalar (Drawer, Modal) portal orqali sahifadan tashqarida chiziladi — ranglar ularda ham bo'lsin */
+.adm-od,
+.adm-od-sheet,
+.adm-od-modal {
+  --adm-od-new-bg: #fbede7;
+  --adm-od-new-ink: #8f2a0b;
+  --adm-od-confirmed-bg: #e7eef8;
+  --adm-od-confirmed-ink: #24477a;
+  --adm-od-shipped-bg: #fbf1dc;
+  --adm-od-shipped-ink: #7a4b00;
+  --adm-od-delivered-bg: #e6f2eb;
+  --adm-od-delivered-ink: #1a6942;
+  --adm-od-cancelled-bg: #eceae4;
+  --adm-od-cancelled-ink: #4e535e;
+  --adm-od-soft: #f4f3ef;
+  --adm-od-body-ink: #2c3038;
+  --adm-od-selected: #f3f7f4;
+  --adm-od-thumb: #ede7df;
+}
+
+.adm-od {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* --- sarlavha, qidiruv --- */
+
+.adm-od .adm-page-actions .adm-od-search {
+  width: 260px;
+  max-width: 100%;
+  height: 42px;
+}
+
+.adm-od .adm-page-actions > .ant-btn {
+  height: 42px;
+}
+
+.adm-od-search .ant-input-prefix {
+  color: var(--adm-muted);
+  margin-inline-end: 8px;
+}
+
+/* type="search" — brauzerning o'z «×» belgisi kerak emas (Ant Design'niki bor) */
+.adm-od-search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+/* --- holat tablari (kompyuter: chiziqli) --- */
+
+.adm-od-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--adm-border);
+}
+
+.adm-od-tab {
+  height: 40px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--adm-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.adm-od-tab:hover {
+  color: var(--adm-ink);
+}
+
+.adm-od-tab[aria-selected='true'] {
+  border-bottom-color: var(--adm-primary);
+  color: var(--adm-ink);
+  font-weight: 600;
+}
+
+.adm-od-tab__count {
+  color: var(--adm-muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* «Yangi 3» — qizil doira (maket) */
+.adm-od-tab__badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--adm-danger);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-od-tab:focus-visible,
+.adm-od-chip:focus-visible,
+.adm-od-card:focus-visible,
+.adm-od-back:focus-visible,
+.adm-od-close:focus-visible,
+.adm-od-contact:focus-visible,
+.adm-od-number:focus-visible {
+  outline: 2px solid var(--adm-primary);
+  outline-offset: 2px;
+}
+
+/* --- filtrlar --- */
+
+.adm-od-filters {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.adm-od-filters .adm-od-filter {
+  height: 42px;
+}
+
+.adm-od-filter--dates {
+  width: 270px;
+}
+
+.adm-od-filter--source {
+  width: 180px;
+}
+
+.adm-od-filter--utm {
+  width: 190px;
+}
+
+.adm-od-reset.ant-btn {
+  padding-inline: 8px;
+}
+
+.adm-od-summary {
+  margin: 0 0 0 auto;
+  color: var(--adm-muted);
+  font-size: 14px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-od-summary__sum {
+  color: var(--adm-ink);
+  font-weight: 600;
+}
+
+.adm-od-alert {
+  border-radius: 12px;
+}
+
+/* --- ro'yxat + tafsilot (maket: jadval chapda, panel o'ngda; tor ekranda panel pastga tushadi) --- */
+
+.adm-od-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.adm-od-main {
+  flex: 999 1 520px;
+  min-width: 0;
+}
+
+.adm-od-side {
+  flex: 1 1 360px;
+  min-width: 0;
+  position: sticky;
+  top: 24px;
+}
+
+.adm-od-list {
+  transition: opacity 0.15s;
+}
+
+/* Yangi filtr yuklanmoqda yoki yuklanmadi — eski ro'yxat joriy filtrniki emasligi ko'rinsin */
+.adm-od-list--stale {
+  opacity: 0.55;
+}
+
+.adm-od-list:focus {
+  outline: none;
+}
+
+.adm-od-list:focus-visible {
+  outline: 2px solid var(--adm-primary);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+/* --- jadval --- */
+
+.adm-od-table .ant-table {
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.adm-od-table .ant-table-thead > tr > th {
+  background: #fbfaf8;
+  color: var(--adm-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.adm-od-table .ant-table-tbody > tr > td {
+  border-bottom-color: var(--adm-divider);
+  padding-block: 10px;
+}
+
+.adm-od-row {
+  cursor: pointer;
+}
+
+/* Tanlangan qator (maket: och yashil fon, chapda to'q chiziq) */
+.adm-od-table .ant-table-tbody > tr.adm-od-row--selected > td {
+  background: var(--adm-od-selected);
+}
+
+.adm-od-table .ant-table-tbody > tr.adm-od-row--selected > td:first-child {
+  box-shadow: inset 3px 0 0 var(--adm-primary);
+}
+
+.adm-od-table .ant-table-tbody > tr.adm-od-row--arrived > td {
+  animation: adm-od-arrived 8s ease-out;
+}
+
+@keyframes adm-od-arrived {
+  from {
+    background: #fff4d6;
+  }
+
+  to {
+    background: transparent;
+  }
+}
+
+.adm-od-col-number {
+  width: 96px;
+}
+
+.adm-od-number {
+  min-height: 40px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+  color: var(--adm-primary);
+  font-weight: 700;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+.adm-od-number:hover {
+  color: var(--adm-ink);
+}
+
+.adm-od-name {
+  font-weight: 600;
+}
+
+.adm-od-phone {
+  font-size: 12px;
+  color: var(--adm-muted);
+  white-space: nowrap;
+}
+
+.adm-od-sum {
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-od-source {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  color: var(--adm-od-body-ink);
+  font-size: 13px;
+}
+
+.adm-od-utm {
+  overflow-wrap: anywhere;
+}
+
+.adm-od-time {
+  color: var(--adm-muted);
+  white-space: nowrap;
+}
+
+/* --- holat va manba yorliqlari --- */
+
+.adm-od-status {
+  height: 24px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.adm-od-status--NEW {
+  background: var(--adm-od-new-bg);
+  color: var(--adm-od-new-ink);
+}
+
+.adm-od-status--CONFIRMED {
+  background: var(--adm-od-confirmed-bg);
+  color: var(--adm-od-confirmed-ink);
+}
+
+.adm-od-status--SHIPPED {
+  background: var(--adm-od-shipped-bg);
+  color: var(--adm-od-shipped-ink);
+}
+
+.adm-od-status--DELIVERED {
+  background: var(--adm-od-delivered-bg);
+  color: var(--adm-od-delivered-ink);
+}
+
+.adm-od-status--CANCELLED {
+  background: var(--adm-od-cancelled-bg);
+  color: var(--adm-od-cancelled-ink);
+}
+
+.adm-od-badge {
+  height: 22px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  background: var(--adm-od-soft);
+  color: var(--adm-od-body-ink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* «Buyurtma sahifasi» — reklamadan kelgan buyurtma, ajralib tursin */
+.adm-od-badge--page {
+  background: var(--adm-primary-soft);
+  color: var(--adm-primary);
+}
+
+.adm-od-badge--warn {
+  background: var(--adm-od-shipped-bg);
+  color: var(--adm-od-shipped-ink);
+}
+
+/* --- tafsilot paneli (kompyuter) --- */
+
+.adm-od-panel {
+  min-width: 0;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+}
+
+.adm-od-panel__body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.adm-od-panel__loading {
+  min-height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.adm-od-panel--placeholder {
+  padding: 32px 24px;
+  text-align: center;
+}
+
+.adm-od-placeholder__title {
+  margin: 0 0 4px;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.adm-od-panel > .adm-od-head,
+.adm-od-panel > .ant-result {
+  padding: 20px;
+}
+
+.adm-od-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.adm-od-head__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.adm-od-head__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.adm-od-head__number {
+  margin: 0;
+  font-family: var(--adm-font-display);
+  font-weight: 800;
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.adm-od-head__number:focus {
+  outline: none;
+}
+
+.adm-od-head__time {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--adm-muted);
+}
+
+.adm-od-close {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--adm-muted);
+  cursor: pointer;
+}
+
+.adm-od-close:hover {
+  background: var(--adm-od-soft);
+  color: var(--adm-ink);
+}
+
+.adm-od-notice {
+  border-radius: 12px;
+}
+
+.adm-od-customer {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--adm-od-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.adm-od-customer__name {
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.adm-od-customer__phone {
+  font-size: 14px;
+  color: var(--adm-od-body-ink);
+  white-space: nowrap;
+}
+
+.adm-od-contacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.adm-od-contact {
+  height: 38px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--adm-border-strong);
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.adm-od-contact:hover {
+  border-color: var(--adm-primary);
+  color: var(--adm-primary);
+}
+
+.adm-od-contact--primary {
+  border-color: var(--adm-primary);
+  background: var(--adm-primary);
+  color: #ffffff;
+}
+
+.adm-od-contact--primary:hover {
+  background: #16291f;
+  color: #ffffff;
+}
+
+.adm-od-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 8px 12px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Kompyuterda qatorlar to'r ichida: dt | dd */
+.adm-od-facts > div {
+  display: contents;
+}
+
+.adm-od-facts dt {
+  color: var(--adm-muted);
+}
+
+.adm-od-facts dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.adm-od-facts__extra {
+  color: var(--adm-muted);
+}
+
+/* Mijoz izohi va manzil: 1000 belgi ham sig'adi, qator ko'chishlari saqlanadi */
+.adm-od-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.adm-od-utm-full {
+  display: flex;
+  flex-direction: column;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.adm-od-utm-extra {
+  color: var(--adm-muted);
+}
+
+.adm-od-items {
+  border-top: 1px solid #eceae4;
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.adm-od-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.adm-od-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.adm-od-line__thumb {
+  width: 36px;
+  height: 44px;
+  flex: 0 0 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--adm-od-thumb);
+  color: #8a8478;
+}
+
+.adm-od-line__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.adm-od-line__name {
+  overflow-wrap: anywhere;
+}
+
+.adm-od-line__name a {
+  color: inherit;
+}
+
+.adm-od-line__name a:hover {
+  color: var(--adm-primary);
+}
+
+.adm-od-line__qty {
+  color: var(--adm-muted);
+  white-space: nowrap;
+}
+
+.adm-od-line__meta {
+  font-size: 12px;
+  color: var(--adm-muted);
+}
+
+.adm-od-line__meta s {
+  color: var(--adm-subtle);
+}
+
+.adm-od-line__deleted {
+  color: var(--adm-od-shipped-ink);
+}
+
+.adm-od-line__sum {
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-od-totals {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--adm-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.adm-od-totals > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--adm-muted);
+}
+
+.adm-od-totals dd {
+  margin: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-od-totals__grand {
+  color: var(--adm-ink) !important;
+}
+
+.adm-od-totals__grand dt {
+  font-weight: 600;
+}
+
+.adm-od-totals__grand dd {
+  font-family: var(--adm-font-display);
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.adm-od-statusform {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.adm-od-statusform__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-od-statusform .ant-select,
+.adm-od-statusform .ant-btn {
+  height: 42px;
+}
+
+.adm-od-final {
+  margin: 0;
+  align-self: center;
+  color: var(--adm-muted);
+  font-size: 13px;
+}
+
+.adm-od-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adm-od-note__label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-od-note__hint {
+  font-weight: 400;
+  color: var(--adm-muted);
+}
+
+.adm-od-note__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.adm-od-field-error {
+  color: var(--adm-danger);
+  font-size: 13px;
+}
+
+.adm-od-subtitle {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.adm-od-related ul,
+.adm-od-history ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.adm-od-related li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 13px;
+}
+
+.adm-od-related a {
+  font-weight: 700;
+}
+
+.adm-od-related__meta {
+  color: var(--adm-muted);
+}
+
+.adm-od-history li {
+  padding-left: 12px;
+  border-left: 2px solid var(--adm-border);
+  font-size: 13px;
+}
+
+.adm-od-history__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.adm-od-history__action {
+  font-weight: 600;
+}
+
+.adm-od-history__head time {
+  color: var(--adm-muted);
+  white-space: nowrap;
+}
+
+.adm-od-history__meta {
+  color: var(--adm-muted);
+  overflow-wrap: anywhere;
+}
+
+.adm-od-empty {
+  padding: 24px 12px;
+}
+
+.adm-od-empty__title {
+  display: block;
+  color: var(--adm-ink);
+  font-size: 15px;
+}
+
+/* --- oynalar --- */
+
+.adm-od-dialog-text {
+  margin: 0 0 12px;
+}
+
+.adm-od-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.adm-od-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.adm-od-chip {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--adm-border-strong);
+  border-radius: 999px;
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.adm-od-chip:hover {
+  border-color: var(--adm-primary);
+}
+
+.adm-od-chip[aria-pressed='true'] {
+  border-color: var(--adm-primary);
+  background: var(--adm-primary);
+  color: #ffffff;
+}
+
+.adm-od-sheet .ant-drawer-content {
+  border-radius: 20px 20px 0 0;
+}
+
+.adm-od-sheet .ant-drawer-footer {
+  padding: 12px 16px calc(16px + var(--adm-safe-bottom));
+}
+
+.adm-od-sheet .adm-od-dialog-actions .ant-btn {
+  flex: 1 1 0;
+  height: 48px;
+}
+
+.adm-od-mfilters {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.adm-od-mfilters__group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.adm-od-mfilters__group legend,
+.adm-od-mfilters__label {
+  margin-bottom: 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-od-mfilters__dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.adm-od-mfilters .ant-select,
+.adm-od-mfilters .ant-picker {
+  width: 100%;
+}
+
+/* --- telefon (≤ 899 px; maket: AdminMobile) --- */
+
+.adm-od--mobile {
+  gap: 0;
+}
+
+.adm-od-mlist {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.adm-od-mlist[hidden] {
+  display: none;
+}
+
+.adm-od--mobile .adm-page-header {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.adm-od--mobile .adm-page-actions {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.adm-od-icon-btn.ant-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+}
+
+.adm-od-filter-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+}
+
+.adm-od--mobile .adm-od-search {
+  height: 44px;
+}
+
+.adm-od--mobile .adm-od-summary {
+  margin: 0;
+}
+
+/* Holat segmenti: suriladi, tanlangani oq */
+.adm-od-tabs--segment {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 4px;
+  border: 0;
+  border-radius: 12px;
+  background: #eceae4;
+  scrollbar-width: none;
+}
+
+.adm-od-tabs--segment::-webkit-scrollbar {
+  display: none;
+}
+
+.adm-od-tabs--segment .adm-od-tab {
+  flex: 1 0 auto;
+  height: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 10px;
+  justify-content: center;
+  border: 0;
+  border-radius: 9px;
+  color: var(--adm-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-od-tabs--segment .adm-od-tab[aria-selected='true'] {
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  box-shadow: 0 1px 3px rgb(22 24 29 / 0.15);
+}
+
+.adm-od-tabs--segment .adm-od-tab__count {
+  font-weight: 600;
+}
+
+.adm-od-tab__count--hot {
+  color: var(--adm-danger);
+}
+
+/* Kartochkalar: karta — havolaning o'zi (ResponsiveTable li ramkasi olib tashlanadi) */
+.adm-od-list .adm-cards > li {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.adm-od-card {
+  width: 100%;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  text-decoration: none;
+}
+
+.adm-od-card:hover {
+  color: var(--adm-ink);
+  border-color: var(--adm-border-strong);
+}
+
+.adm-od-card--arrived {
+  animation: adm-od-arrived 8s ease-out;
+}
+
+.adm-od-card__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.adm-od-card__row--main {
+  align-items: baseline;
+}
+
+.adm-od-card__number {
+  font-family: var(--adm-font-display);
+  font-weight: 800;
+  font-size: 16px;
+}
+
+.adm-od-card__name {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.adm-od-card__sum {
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.adm-od-card__row--meta {
+  font-size: 13px;
+  color: var(--adm-muted);
+}
+
+.adm-od-card__row--meta time {
+  white-space: nowrap;
+}
+
+.adm-od-card__source {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.adm-od-chip-source {
+  max-width: 100%;
+  height: 22px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--adm-od-soft);
+  color: var(--adm-od-body-ink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.adm-od-list .adm-cards-pagination {
+  margin-top: 4px;
+}
+
+/* Telefon: tafsilot alohida ekran */
+.adm-od-detail {
+  /* Pastki tugmalar qatori kontent ustiga tushmasin (qobiqdagi pastki joy ham hisobda) */
+  padding-bottom: 8px;
+}
+
+.adm-od-detail__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.adm-od-detail .adm-od-head {
+  justify-content: flex-start;
+  gap: 6px;
+  margin-left: -8px;
+}
+
+.adm-od-detail .adm-od-head__number {
+  font-size: 22px;
+}
+
+.adm-od-back {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--adm-ink);
+  cursor: pointer;
+}
+
+.adm-od-box {
+  padding: 14px;
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+  background: var(--adm-surface);
+}
+
+.adm-od-detail .adm-od-customer {
+  gap: 12px;
+}
+
+.adm-od-detail .adm-od-customer__name {
+  font-size: 16px;
+}
+
+.adm-od-detail .adm-od-customer__phone {
+  font-size: 15px;
+}
+
+.adm-od-detail .adm-od-contact {
+  height: 48px;
+  gap: 8px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+
+.adm-od-detail .adm-od-items {
+  border-top: 1px solid var(--adm-border);
+}
+
+.adm-od-detail .adm-od-line__thumb {
+  width: 40px;
+  height: 48px;
+  flex-basis: 40px;
+}
+
+.adm-od-facts--stacked {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.adm-od-facts--stacked > div {
+  display: block;
+}
+
+.adm-od-facts--stacked dt {
+  font-size: 12px;
+}
+
+.adm-od-detail .adm-od-note__actions .ant-btn {
+  flex: 1 1 0;
+}
+
+/*
+ * Pastki tugmalar (maket: «Bekor qilish» | «Tasdiqlash»): bir qo'l bilan, bosh barmoq yetadigan joyda. Tafsilotda
+ * pastki menyu yashiriladi (maketdagidek) — tasdiqlash tugmasi menyu tugmalari bilan yonma-yon bo'lmaydi.
+ */
+.adm-od-actionbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 101;
+  padding: 12px calc(16px + var(--adm-safe-right)) calc(16px + var(--adm-safe-bottom)) calc(16px + var(--adm-safe-left));
+  display: flex;
+  gap: 8px;
+  background: var(--adm-surface);
+  border-top: 1px solid var(--adm-border);
+}
+
+.adm-od-actionbar .ant-btn {
+  height: 50px;
+  border-radius: 14px;
+  font-size: 15px;
+}
+
+.adm-od-actionbar__cancel.ant-btn {
+  flex: 1 1 0;
+  color: var(--adm-od-new-ink);
+}
+
+.adm-od-actionbar__next.ant-btn {
+  flex: 1.4 1 0;
+}
+
+.adm-od-actionbar__final {
+  flex: 1;
+  min-height: 50px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 14px;
+  color: var(--adm-muted);
+}
+
+.adm-shell--mobile:has(.adm-od-actionbar) .adm-tabbar {
+  display: none;
+}
+
+/* `:has()` yo'q brauzerda pastki menyu ko'rinib qoladi — tugmalar uning ustida, kontent ikkalasi ostida qolmaydi */
+@supports not selector(:has(*)) {
+  .adm-od-actionbar {
+    bottom: calc(var(--adm-tabbar-h) + var(--adm-safe-bottom));
+    padding-bottom: 12px;
+  }
+
+  .adm-od-detail {
+    padding-bottom: 80px;
+  }
+}
+
+/* Sensorli ekran: bosiladigan joylar 44 px */
+@media (pointer: coarse) {
+  .adm-od-chip {
+    min-height: 44px;
+    padding: 0 14px;
+  }
+
+  .adm-od-contact,
+  .adm-od-close {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .adm-od-number {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 899px) {
+  .adm-od-sheet .ant-drawer-body {
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-od-list {
+    transition: none;
+  }
+
+  .adm-od-table .ant-table-tbody > tr.adm-od-row--arrived > td,
+  .adm-od-card--arrived {
+    animation: none;
+    outline: 2px solid #f0c674;
+    outline-offset: -2px;
+  }
+}

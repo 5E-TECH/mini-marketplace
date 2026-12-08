@@ -1,16 +1,476 @@
-import { SectionPlaceholder } from '@/components/SectionPlaceholder';
+import { Alert, Button, Drawer, Empty, Result } from 'antd';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { errorMessage } from '@/api/client';
+import type { OrderDetails } from '@/api/orders';
+import { CountBadge } from '@/components/CountBadge';
+import { PageHeader } from '@/components/PageHeader';
+import { useIsMobile } from '@/hooks/useMediaQuery';
+import { ExportButton, FilterControls, SearchBox, StatusTabs } from './controls';
+import { formatMoney, formatNumber, ordersCount } from './format';
+import { FilterIcon, SearchIcon } from './icons';
+import {
+  extraFilterCount,
+  hasFilters,
+  listPath,
+  orderPath,
+  parseListState,
+  toApiFilter,
+  toSearchParams,
+  type ListState,
+} from './list-query';
+import { OrderPanel } from './OrderPanel';
+import { OrdersList } from './OrdersList';
+import { useOrderList, type ListData } from './useOrderList';
+import { useToday } from './useToday';
+import './orders.css';
 
-/** Vaqtinchalik sahifa — bo'limning o'z kartasida almashtiriladi. */
-export default function OrdersPage() {
+/** Yangi kelgan buyurtma ro'yxatda shuncha vaqt ajralib turadi */
+const ARRIVED_HIGHLIGHT_MS = 8_000;
+
+interface UpdateOptions {
+  /** Tarixga yangi yozuv qo'shmasin (qidiruv yozilayotganda) */
+  replace?: boolean;
+}
+
+/** `/orders/1048` → 1048; `/orders` → null; `/orders/abc` → 0 (topilmadi) */
+function parseOrderId(value: string | undefined): number | null {
+  if (value === undefined) return null;
+  return /^\d{1,9}$/.test(value) && Number(value) > 0 ? Number(value) : 0;
+}
+
+interface LocationState {
+  /** Tafsilot ro'yxatdan ochilgan: «Orqaga» — tarixda orqaga (ro'yxat o'sha joyida) */
+  fromList?: boolean;
+}
+
+function EmptyState({ state, onReset }: { state: ListState; onReset(): void }) {
+  if (hasFilters(state)) {
+    const q = state.q.trim();
+    return (
+      <Empty
+        className="adm-od-empty"
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+        description={
+          <>
+            <strong className="adm-od-empty__title">Hech narsa topilmadi</strong>
+            <span>
+              {q
+                ? `«${q}» boʻyicha buyurtma yoʻq. Raqamni, ismni yoki telefonning oxirgi 4 raqamini tekshiring.`
+                : 'Tanlangan filtrlarga mos buyurtma yoʻq.'}
+            </span>
+          </>
+        }
+      >
+        <Button onClick={onReset}>Filtrlarni tozalash</Button>
+      </Empty>
+    );
+  }
   return (
-    <SectionPlaceholder
-      section="orders"
-      features={[
-        'Roʻyxat va filtr: holat, sana, manba',
-        'Holatlar: Yangi → Tasdiqlandi → Yuborildi → Yetkazildi / Bekor qilindi',
-        'Mijoz maʼlumoti, izoh va reklama manbasi',
-        'Excelʼga eksport',
-      ]}
+    <Empty
+      className="adm-od-empty"
+      image={Empty.PRESENTED_IMAGE_SIMPLE}
+      description={
+        <strong className="adm-od-empty__title">
+          {state.status ? 'Bu holatda buyurtma yoʻq' : 'Hali buyurtma yoʻq'}
+        </strong>
+      }
     />
+  );
+}
+
+/** Hozirgina kelgan buyurtmalar: oldingi ro'yxatda yo'q va undagi eng yangisidan keyin yaratilgan */
+function arrivedIds(previous: ListData, next: ListData): number[] {
+  if (previous.key !== next.key || previous.page !== 1) return [];
+  const known = new Set(previous.items.map((item) => item.id));
+  const newest = previous.items.reduce((max, item) => Math.max(max, Date.parse(item.createdAt)), -Infinity);
+  return next.items.filter((item) => !known.has(item.id) && Date.parse(item.createdAt) > newest).map((item) => item.id);
+}
+
+/**
+ * Buyurtmalar (ADM-09; maket: AdminOrders, AdminMobile). Filtr, sahifa va ochiq buyurtma URL'da:
+ * `/orders?status=NEW` — ro'yxat, `/orders/1048?status=NEW` — tafsilot (ro'yxat filtri saqlanadi).
+ * Kompyuterda tafsilot o'ngdagi panelda, telefonda alohida ekranda (ro'yxat joyida qoladi — orqaga qaytganda
+ * o'sha joyda).
+ */
+export default function OrdersPage() {
+  const [params, setParams] = useSearchParams();
+  const state = useMemo(() => parseListState(params), [params]);
+  const { id: idParam } = useParams();
+  const orderId = parseOrderId(idParam);
+  const mobile = useIsMobile();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { search } = location;
+  const fromList = Boolean((location.state as LocationState | null)?.fromList);
+  const list = useOrderList(state);
+  const listId = useId();
+  const today = useToday();
+
+  const update = useCallback(
+    (patch: Partial<ListState>, options: UpdateOptions = {}) => {
+      setParams(
+        (previous) => {
+          const next = { ...parseListState(previous), ...patch };
+          // Filtr o'zgarsa — birinchi sahifa
+          if (!('page' in patch)) next.page = 1;
+          return toSearchParams(next);
+        },
+        { replace: options.replace, preventScrollReset: true, state: location.state },
+      );
+    },
+    [setParams, location.state],
+  );
+  const resetFilters = () => update({ q: '', from: undefined, to: undefined, source: undefined, utmSource: undefined });
+
+  const data = list.data;
+  const fresh = data !== null && data.key === list.key;
+  const items = data?.items ?? [];
+  const total = data?.total ?? 0;
+
+  // URL'dagi sahifa oxirgisidan katta (filtr torayib qoldi yoki qo'lda yozilgan) — mavjud oxirgisiga
+  useEffect(() => {
+    if (!fresh || list.loading || items.length || !total || state.page <= 1) return;
+    update({ page: Math.max(1, Math.ceil(total / state.pageSize)) }, { replace: true });
+  }, [fresh, list.loading, items.length, total, state.page, state.pageSize, update]);
+
+  // Yangi kelgan buyurtmalar (avtomatik yangilanishda): bir necha soniya ajralib turadi va ekran o'quvchiga aytiladi
+  const [arrived, setArrived] = useState<{ ids: ReadonlySet<number>; text: string }>({ ids: new Set(), text: '' });
+  const previousData = useRef<ListData | null>(null);
+  useEffect(() => {
+    const previous = previousData.current;
+    previousData.current = data;
+    if (!previous || !data || previous === data) return;
+    const ids = arrivedIds(previous, data);
+    if (!ids.length) return;
+    setArrived({ ids: new Set(ids), text: `${formatNumber(ids.length)} ta yangi buyurtma keldi` });
+    const timer = window.setTimeout(() => setArrived({ ids: new Set(), text: '' }), ARRIVED_HIGHLIGHT_MS);
+    return () => window.clearTimeout(timer);
+  }, [data]);
+
+  // --- tafsilot ochish / yopish ------------------------------------------------------
+  /** Oxirgi ochilgan buyurtma: yopilganda fokus uning qatoriga (kartasiga) qaytadi */
+  const lastOpened = useRef<number | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  const open = (id: number) => {
+    if (id === orderId) return;
+    lastOpened.current = id;
+    // Kompyuterda: panel almashsa tarix to'lmasin; sahifa joyida qoladi
+    navigate(orderPath(id, search), {
+      replace: !mobile && orderId !== null,
+      preventScrollReset: !mobile,
+      state: { fromList: orderId === null ? true : fromList } satisfies LocationState,
+    });
+  };
+
+  const close = () => {
+    if (orderId) lastOpened.current = orderId;
+    // Telefonda ro'yxatdan ochilgan bo'lsa — tarixda orqaga: ro'yxat o'sha joyida (ScrollRestoration)
+    if (mobile && fromList) navigate(-1);
+    else navigate(listPath(search), { replace: mobile, preventScrollReset: !mobile });
+  };
+
+  // Panel yopildi — fokus ochgan qatorga (kartaga), u ro'yxatda bo'lmasa — ro'yxatga
+  const previousOrder = useRef(orderId);
+  useLayoutEffect(() => {
+    const was = previousOrder.current;
+    previousOrder.current = orderId;
+    if (was === null || orderId !== null) return;
+    const id = lastOpened.current ?? was;
+    const target = document.querySelector<HTMLElement>(`[data-order-link="${id}"]`) ?? document.getElementById(listId);
+    target?.focus({ preventScroll: true });
+  }, [orderId, listId]);
+
+  // Kompyuterda panel jadval ostiga tushgan bo'lsa (tor ekran) — ochilganda ko'rinsin
+  useEffect(() => {
+    if (mobile || !orderId) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const rect = panel.getBoundingClientRect();
+    if (rect.top > window.innerHeight * 0.75) panel.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  }, [mobile, orderId]);
+
+  const { patchItem, reload } = list;
+  const onChanged = useCallback(
+    (order: OrderDetails) => {
+      patchItem(order.id, {
+        status: order.status,
+        statusLabel: order.statusLabel,
+        version: order.version,
+        total: order.total,
+      });
+      // Tab sonlari va holat filtri yangilansin
+      reload(true);
+    },
+    [patchItem, reload],
+  );
+
+  // --- ko'rinish ---------------------------------------------------------------------
+  const filtered = hasFilters(state);
+  const stale = data !== null && !fresh && !list.loading;
+  const counts = data && !stale ? data.statusCounts : undefined;
+  const summary = data && fresh ? { total: data.total, totalSum: data.totalSum } : undefined;
+  const listVersion = orderId ? items.find((item) => item.id === orderId)?.version : undefined;
+
+  const announcement =
+    fresh && !list.loading && (filtered || state.status)
+      ? total
+        ? `Roʻyxatda ${ordersCount(total)}`
+        : 'Roʻyxat boʻsh: mos buyurtma yoʻq'
+      : '';
+
+  const loadError =
+    list.error && !list.loading ? (
+      data ? (
+        <Alert
+          type="error"
+          showIcon
+          className="adm-od-alert"
+          title={errorMessage(list.error)}
+          action={
+            <Button size="small" onClick={() => list.reload()}>
+              Qayta urinish
+            </Button>
+          }
+        />
+      ) : (
+        <Result
+          status="warning"
+          title={<h2 className="adm-result-title">Buyurtmalarni yuklab boʻlmadi</h2>}
+          subTitle={errorMessage(list.error)}
+          extra={
+            <Button type="primary" onClick={() => list.reload()}>
+              Qayta urinish
+            </Button>
+          }
+        />
+      )
+    ) : null;
+
+  const summaryLine = summary ? (
+    <p className="adm-od-summary" aria-live="off">
+      {ordersCount(summary.total)} · <span className="adm-od-summary__sum">{formatMoney(summary.totalSum)}</span>
+    </p>
+  ) : null;
+
+  const empty = <EmptyState state={state} onReset={resetFilters} />;
+  const listView =
+    !data && loadError ? (
+      loadError
+    ) : (
+      <div
+        id={listId}
+        role="tabpanel"
+        aria-label="Buyurtmalar roʻyxati"
+        aria-busy={list.loading}
+        tabIndex={-1}
+        className={stale || (list.loading && !fresh) ? 'adm-od-list adm-od-list--stale' : 'adm-od-list'}
+      >
+        <OrdersList
+          items={items}
+          total={total}
+          page={state.page}
+          pageSize={state.pageSize}
+          loading={list.loading && !data}
+          selectedId={orderId}
+          arrived={arrived.ids}
+          search={search}
+          today={today}
+          onOpen={open}
+          onPage={(page, pageSize) =>
+            update(pageSize === state.pageSize ? { page } : { page: 1, pageSize }, { replace: false })
+          }
+          // Birinchi yuklanish (yoki yangi filtr) tugamaguncha «Hech narsa topilmadi» chiqmasin
+          empty={list.loading && !fresh ? null : empty}
+        />
+      </div>
+    );
+
+  const statusTabs = (
+    <StatusTabs
+      value={state.status}
+      counts={counts}
+      onChange={(status) => update({ status })}
+      controls={listId}
+      mobile={mobile}
+    />
+  );
+
+  const live = (
+    <>
+      <div role="status" className="sr-only">
+        {announcement}
+      </div>
+      <div role="status" className="sr-only">
+        {arrived.text}
+      </div>
+    </>
+  );
+
+  if (mobile) {
+    const detail = orderId !== null;
+    return (
+      <div className="adm-od adm-od--mobile">
+        {detail ? (
+          <OrderPanel
+            key={orderId}
+            id={orderId}
+            mobile
+            listVersion={listVersion}
+            search={search}
+            today={today}
+            onClose={close}
+            onChanged={onChanged}
+          />
+        ) : null}
+        {/* Tafsilot ochiq — ro'yxat yashirin, lekin joyida (orqaga qaytganda o'sha joy) */}
+        <div className="adm-od-mlist" hidden={detail}>
+          {detail ? null : (
+            <MobileListHeader
+              state={state}
+              today={today}
+              filtersSummary={summary}
+              onUpdate={update}
+              onReset={resetFilters}
+            />
+          )}
+          {statusTabs}
+          {live}
+          {data ? loadError : null}
+          {listView}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="adm-od">
+      <PageHeader
+        title="Buyurtmalar"
+        description="Yangi buyurtma kelganda Telegram guruhga ham xabar boradi"
+        actions={
+          <>
+            <SearchBox value={state.q} onSearch={(q) => update({ q }, { replace: true })} mobile={false} />
+            <ExportButton filter={toApiFilter(state)} summary={summary} />
+          </>
+        }
+      />
+      {statusTabs}
+      <div className="adm-od-filters">
+        <FilterControls state={state} today={today} onChange={(patch) => update(patch)} />
+        {filtered ? (
+          <Button type="link" className="adm-od-reset" onClick={resetFilters}>
+            Tozalash
+          </Button>
+        ) : null}
+        {summaryLine}
+      </div>
+      {live}
+      {data ? loadError : null}
+      <div className="adm-od-layout">
+        <section className="adm-od-main" aria-label="Roʻyxat">
+          {listView}
+        </section>
+        <div ref={panelRef} className="adm-od-side">
+          {orderId !== null ? (
+            <OrderPanel
+              id={orderId}
+              mobile={false}
+              listVersion={listVersion}
+              search={search}
+              today={today}
+              onClose={close}
+              onChanged={onChanged}
+            />
+          ) : (
+            <aside className="adm-od-panel adm-od-panel--placeholder" aria-label="Buyurtma tafsilotlari">
+              <p className="adm-od-placeholder__title">Buyurtmani tanlang</p>
+              <p className="adm-muted">
+                Roʻyxatdagi buyurtma bosilsa, mijoz, mahsulotlar va reklama manbasi shu yerda ochiladi.
+              </p>
+            </aside>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface MobileListHeaderProps {
+  state: ListState;
+  today: string;
+  filtersSummary: { total: number; totalSum: number } | undefined;
+  onUpdate(patch: Partial<ListState>, options?: UpdateOptions): void;
+  onReset(): void;
+}
+
+/** Telefon: sarlavha, qidiruv tugmasi (bosilsa maydon ochiladi), filtr varag'i (maket: AdminMobile) */
+function MobileListHeader({ state, today, filtersSummary, onUpdate, onReset }: MobileListHeaderProps) {
+  const [searchOpen, setSearchOpen] = useState(Boolean(state.q));
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const extra = extraFilterCount(state);
+  const showSearch = searchOpen || Boolean(state.q);
+  return (
+    <>
+      <PageHeader
+        title="Buyurtmalar"
+        actions={
+          <>
+            <Button
+              className="adm-od-icon-btn"
+              aria-label="Buyurtma qidirish"
+              aria-expanded={showSearch}
+              onClick={() => setSearchOpen((value) => !value)}
+              icon={<SearchIcon size={18} />}
+            />
+            <Button
+              className="adm-od-icon-btn"
+              aria-label={extra ? `Filtr, ${extra} ta tanlangan` : 'Filtr'}
+              aria-haspopup="dialog"
+              onClick={() => setFiltersOpen(true)}
+              icon={<FilterIcon size={18} />}
+            >
+              <CountBadge count={extra} label={(n) => `${n} ta filtr`} className="adm-od-filter-count" />
+            </Button>
+          </>
+        }
+      />
+      {showSearch ? (
+        <SearchBox
+          value={state.q}
+          onSearch={(q) => onUpdate({ q }, { replace: true })}
+          mobile
+          focusOnMount={searchOpen && !state.q}
+        />
+      ) : null}
+      {filtersSummary && (extra || state.q) ? (
+        <p className="adm-od-summary">
+          {ordersCount(filtersSummary.total)} ·{' '}
+          <span className="adm-od-summary__sum">{formatMoney(filtersSummary.totalSum)}</span>
+        </p>
+      ) : null}
+      <Drawer
+        open={filtersOpen}
+        placement="bottom"
+        size="auto"
+        title="Filtr"
+        onClose={() => setFiltersOpen(false)}
+        rootClassName="adm-od-sheet"
+        closable={{ placement: 'end', 'aria-label': 'Yopish' }}
+        footer={
+          <div className="adm-od-dialog-actions">
+            <Button onClick={onReset} disabled={!extra && !state.q}>
+              Tozalash
+            </Button>
+            <Button type="primary" onClick={() => setFiltersOpen(false)}>
+              {filtersSummary ? `${ordersCount(filtersSummary.total)}ni koʻrsatish` : 'Koʻrsatish'}
+            </Button>
+          </div>
+        }
+      >
+        <FilterControls state={state} today={today} onChange={(patch) => onUpdate(patch)} stacked />
+      </Drawer>
+    </>
   );
 }
