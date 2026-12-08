@@ -1,0 +1,93 @@
+import type { Metadata } from 'next';
+import { notFound, permanentRedirect } from 'next/navigation';
+import { OrderLanding } from '@/components/order-page/OrderLanding';
+import { OrderSoldOut } from '@/components/order-page/OrderSoldOut';
+import { getT, isLocale } from '@/i18n';
+import { formatPrice } from '@/lib/format';
+import { getOrderPage } from '@/lib/order-page/load';
+import { orderPath } from '@/lib/order-page/paths';
+import { currentPrice, toQueryString } from '@/lib/product';
+import { isSaleActive } from '@/lib/sale';
+import { localeAlternates } from '@/lib/site-url';
+
+type Params = Promise<{ locale: string; slug: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+/**
+ * Ulashish ko'rinishi (TC8): rasm, nom va narx; og:url — shu buyurtma sahifasi (reklama havolasi), kanonik — mahsulot
+ * sahifasi (bir mahsulot ikki manzilda indekslanmasin). Sotuvdan olingan mahsulot — `noindex`.
+ */
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { locale, slug } = await params;
+  if (!isLocale(locale)) return {};
+  // API xatosi — sahifaning o'zi xato sahifasini ko'rsatadi
+  const data = await getOrderPage(locale, slug).catch(() => null);
+  if (!data) return {};
+  const t = getT(locale);
+  const siteName = t('meta.siteName');
+  const ogLocale = locale === 'ru' ? 'ru_RU' : 'uz_UZ';
+
+  if (data.status === 'UNAVAILABLE') {
+    return {
+      title: data.seo.title,
+      robots: { index: false, follow: true },
+      // Ildiz layout'dagi kanonik (bosh sahifa) va hreflang meros qolmasin
+      alternates: {},
+      openGraph: { type: 'website', siteName, locale: ogLocale, url: orderPath(locale, data.product.slug) },
+    };
+  }
+
+  const { product } = data;
+  const now = Date.now();
+  const onSale = isSaleActive(product, now);
+  const price = currentPrice(product, now);
+  const priceText = onSale
+    ? t('orderPage.ogSalePrice', { price: formatPrice(price, locale), old: formatPrice(product.price, locale) })
+    : t('orderPage.ogPrice', { price: formatPrice(price, locale) });
+  const about = data.seo.description ?? product.shortDescription ?? t('meta.description');
+  const description = `${priceText} · ${about}`;
+  const ogTitle = `${product.name} — ${formatPrice(price, locale)}`;
+  const photo = product.images[0];
+  const image = product.seo.ogImage ?? (photo ? { url: photo.url, width: photo.width, height: photo.height } : null);
+  const images = image
+    ? [{ url: image.url, width: image.width ?? undefined, height: image.height ?? undefined, alt: product.name }]
+    : undefined;
+
+  return {
+    title: data.seo.title,
+    description,
+    alternates: { ...localeAlternates(locale, `/product/${product.slug}`), canonical: data.seo.canonicalPath },
+    openGraph: {
+      type: 'website',
+      siteName,
+      locale: ogLocale,
+      url: orderPath(locale, product.slug),
+      title: ogTitle,
+      description,
+      images,
+    },
+    twitter: { card: images ? 'summary_large_image' : 'summary', title: ogTitle, description },
+    other: { 'product:price:amount': String(price), 'product:price:currency': 'UZS' },
+  };
+}
+
+/**
+ * Reklama buyurtma sahifasi (FE-08, TZ 4.1): `/uz/order/<slug>` — do'kon menyusi, qidiruv va savatsiz, bitta mahsulot
+ * va forma. Do'kon sarlavhasi (`(site)` guruhi) yo'q — o'z sarlavhasi va footeri.
+ *
+ * - Eski slug: API 301 beradi, `fetch` yangisiga o'tadi → bu yerda 308 bilan yangi manzilga, utm va fbclid saqlanadi.
+ * - Hech qachon bo'lmagan slug → 404. Tugagan yoki sotuvdan olingan mahsulot 404 emas: «Tugadi», Telegram va boshqa
+ *   mahsulotlar (reklama havolasi o'lik sahifaga olib bormasin).
+ */
+export default async function OrderPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+  const { locale, slug } = await params;
+  if (!isLocale(locale)) notFound();
+
+  const data = await getOrderPage(locale, slug);
+  if (!data) notFound();
+  if (data.product.slug !== slug)
+    permanentRedirect(`${orderPath(locale, data.product.slug)}${toQueryString(await searchParams)}`);
+
+  if (data.status === 'AVAILABLE') return <OrderLanding data={data} locale={locale} now={Date.now()} />;
+  return <OrderSoldOut data={data} locale={locale} />;
+}
