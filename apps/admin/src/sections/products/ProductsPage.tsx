@@ -101,29 +101,35 @@ export default function ProductsPage() {
   );
   // Tanlov (kompyuter): sahifalar orasida saqlanadi, filtr o'zgarsa tozalanadi
   const [selection, setSelection] = useState({ key: '', items: NO_SELECTION });
-  const selectionRef = useRef(selection);
+  /** Amal javobi kech keladi (oyna ochilgan paytdagi render yopilmasi eskirgan) — eng so'nggi tanlov va ro'yxat */
+  const latest = useRef({ selection, key: list.key });
   useEffect(() => {
-    selectionRef.current = selection;
+    latest.current = { selection, key: list.key };
   });
   const { reload } = list;
   const onActionsChanged = useCallback(
-    (uncertain?: boolean) => {
-      const loaded = reload();
-      if (!uncertain) return;
-      // Natija noma'lum (tarmoq/5xx): server o'chirgan/o'tkazgan mahsulotlar tanlovda «arvoh» bo'lib qolmasin (soni
-      // tasdiq matniga kirib, qayta amalda «Mahsulot topilmadi» bo'lardi) — yangi ro'yxatda yo'qlari olib tashlanadi
-      void loaded.then((reloaded) => {
-        const current = selectionRef.current;
-        if (!reloaded || current.key !== reloaded.key || !current.items.size) return;
-        const present = new Map(reloaded.items.map((item) => [item.id, item]));
-        const kept = [...current.items].filter(([id]) => present.has(id));
-        if (kept.length === current.items.size) return;
-        setSelection({ key: current.key, items: new Map(kept.map(([id, target]) => [id, present.get(id) ?? target])) });
-        void message.info(
-          `Tanlovdan roʻyxatda yoʻq ${formatNumber(current.items.size - kept.length)} ta mahsulot olib tashlandi`,
-          6,
-        );
-      });
+    (uncertain?: readonly ActionTarget[]) => {
+      reload();
+      // Natija noma'lum (tarmoq/vaqt/5xx): server so'rovdagi mahsulotlarning bir qismini o'zgartirgan yoki o'chirgan
+      // bo'lishi mumkin — tanlovda «arvoh» qolmasin (soni tasdiq matniga kirib, qayta amalda «Mahsulot topilmadi»
+      // bo'lardi). Tanlovdan aynan so'rovdagilar olinadi: so'rovga kirmagan tanlanganlarga (boshqa sahifalar, «⋯»
+      // qator amalida qolgan qatorlar) amal tegmagan. Ro'yxat bilan solishtirilmaydi — u faqat joriy sahifa, sahifalar
+      // siljigan bo'lishi ham mumkin. Qaysi biri o'zgargani noma'lum — xabar shuni aytadi.
+      if (!uncertain?.length) return;
+      const { selection: current, key } = latest.current;
+      const affected = uncertain.filter((target) => current.items.has(target.id));
+      if (!affected.length) return;
+      const gone = new Set(affected.map((target) => target.id));
+      setSelection({ key: current.key, items: new Map([...current.items].filter(([id]) => !gone.has(id))) });
+      // Boshqa filtrdagi (ko'rinmayotgan) tanlov jimgina tozalanadi
+      if (current.key !== key) return;
+      const [single] = affected;
+      const what =
+        affected.length === 1 && single ? `«${single.nameUz}»` : `${formatNumber(affected.length)} ta mahsulot`;
+      void message.info(
+        `Amal natijasi nomaʼlum — ${what} tanlovdan olindi. Roʻyxatni tekshirib, keragini qayta tanlang.`,
+        6,
+      );
     },
     [reload, message],
   );
@@ -242,7 +248,7 @@ export default function ProductsPage() {
       version: product.version,
     });
     // Tab sonlari va holat filtri yangilansin
-    void list.reload();
+    list.reload();
     const current = editingId.current === product.id;
     // Ogohlantirish varaqda ko'rinib turibdi
     if (keepOpen && current) return;
@@ -290,7 +296,7 @@ export default function ProductsPage() {
           className="adm-pl-alert"
           title={errorMessage(list.error)}
           action={
-            <Button size="small" onClick={() => void list.reload()}>
+            <Button size="small" onClick={list.reload}>
               Qayta urinish
             </Button>
           }
@@ -301,7 +307,7 @@ export default function ProductsPage() {
           title={<h2 className="adm-result-title">Mahsulotlarni yuklab boʻlmadi</h2>}
           subTitle={errorMessage(list.error)}
           extra={
-            <Button type="primary" onClick={() => void list.reload()}>
+            <Button type="primary" onClick={list.reload}>
               Qayta urinish
             </Button>
           }

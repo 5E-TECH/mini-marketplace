@@ -39,6 +39,9 @@ const serverError = () =>
     headers: { 'Content-Type': 'application/json' },
   });
 const panel = () => screen.getByRole('tabpanel', { name: 'Mahsulotlar roʻyxati' });
+/** Ommaviy amal natijasi noma'lum (tarmoq/5xx) — so'rovdagi tanlanganlar olingani haqidagi xabar */
+const unknownOutcome = (what: string) =>
+  `Amal natijasi nomaʼlum — ${what} tanlovdan olindi. Roʻyxatni tekshirib, keragini qayta tanlang.`;
 const pagesOf = (fake: { calls: string[] }) =>
   listCalls(fake).map((call) => Number(new URL(call.split(' ')[1]!, 'http://x').searchParams.get('page')));
 
@@ -323,12 +326,14 @@ describe('ommaviy amallar', () => {
     act(() => held.respond(serverError()));
 
     expect(
-      await screen.findByText(/Ayrim mahsulotlar oʻzgargan boʻlishi mumkin — roʻyxat yangilandi/),
+      await screen.findByText(
+        'Kutilmagan xato yuz berdi. Birozdan keyin qayta urinib koʻring. Ayrim mahsulotlar oʻzgargan boʻlishi mumkin — roʻyxat yangilandi.',
+      ),
     ).toBeInTheDocument();
     await waitFor(() => expect(listCalls(fake).length).toBeGreaterThan(before));
   });
 
-  it('natija noma’lum (5xx), server bir qismini o‘chirgan — o‘chganlari tanlovdan olinadi, qayta amal faqat qolganiga', async () => {
+  it('natija noma’lum (5xx), server bir qismini o‘chirgan — so‘rovdagilar tanlovdan olinadi (rost xabar bilan)', async () => {
     const user = userEvent.setup();
     const { fake } = setup(makeProducts(5));
     renderApp('/products');
@@ -346,17 +351,136 @@ describe('ommaviy amallar', () => {
     fake.products.splice(0, fake.products.length, ...fake.products.filter((product) => product.id > 2));
     act(() => held.respond(serverError()));
 
+    // Qaysilari o'zgargani noma'lum — «arvoh» qolmasin, lekin «ro'yxatda yo'q» deb da'vo qilinmaydi
+    expect(await screen.findByText(unknownOutcome('3 ta mahsulot'))).toBeInTheDocument();
+    expect(screen.queryByText(/roʻyxatda yoʻq/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Tanlangan mahsulotlar bilan amallar' })).not.toBeInTheDocument();
     await waitRows(3);
-    await waitFor(() => expect(within(bulkBar()).getByText('1 ta tanlandi')).toBeInTheDocument());
-    expect(screen.getByRole('checkbox', { name: 'Tanlash: Mahsulot 3' })).toBeChecked();
-    expect(screen.getByText('Tanlovdan roʻyxatda yoʻq 2 ta mahsulot olib tashlandi')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Tanlash: Mahsulot 3' })).not.toBeChecked();
 
+    // Ro'yxatga qarab qayta tanlangan amal — faqat bor mahsulotga
+    await user.click(screen.getByRole('checkbox', { name: 'Tanlash: Mahsulot 3' }));
     await user.click(within(bulkBar()).getByRole('button', { name: 'Boshqa amallar' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Oʻchirish' }));
     const again = await openDialog('«Mahsulot 3»ni oʻchirasizmi?');
     await user.click(within(again).getByRole('button', { name: 'Oʻchirish' }));
     expect(await screen.findByText('«Mahsulot 3» oʻchirildi')).toBeInTheDocument();
     expect(fake.calls).toContain('POST /admin/products/bulk {"ids":[3],"action":"delete"}');
+  });
+
+  it('ikki sahifali tanlov, «Yashirish» 500 bilan tugasa — ikkala sahifadagi tanlangan ham olinadi, xabar rost', async () => {
+    const user = userEvent.setup();
+    // Yangilangan vaqti bo'yicha: 1-sahifa — 45…26, 2-sahifa — 25…6
+    const { fake } = setup(makeProducts(45));
+    renderApp('/products');
+    await waitRows(20);
+    await user.click(screen.getByRole('checkbox', { name: 'Tanlash: Mahsulot 45' }));
+    await user.click(screen.getByRole('button', { name: 'Sahifa 2' }));
+    await waitFor(() => expect(screen.getByText('45 tadan 21–40')).toBeInTheDocument());
+    await user.click(screen.getByRole('checkbox', { name: 'Tanlash: Mahsulot 25' }));
+    expect(within(bulkBar()).getByText('2 ta tanlandi')).toBeInTheDocument();
+
+    await user.click(within(bulkBar()).getByRole('button', { name: 'Yashirish' }));
+    const dialog = await openDialog('2 ta mahsulotni yashirasizmi?');
+    const held = holdNextRequest((url) => url.pathname === '/admin/products/bulk');
+    await user.click(within(dialog).getByRole('button', { name: 'Yashirish' }));
+    await waitFor(() => expect(held.isHeld()).toBe(true));
+    // Server hech narsani o'zgartirmagan — lekin brauzer buni bilmaydi
+    act(() => held.respond(serverError()));
+
+    expect(await screen.findByText(unknownOutcome('2 ta mahsulot'))).toBeInTheDocument();
+    expect(screen.queryByText(/roʻyxatda yoʻq/)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Tanlangan mahsulotlar bilan amallar' })).not.toBeInTheDocument(),
+    );
+    expect(fake.products.some((product) => product.status === 'HIDDEN')).toBe(false);
+    await waitFor(() => expect(screen.getByText('45 tadan 21–40')).toBeInTheDocument());
+    expect(screen.getByRole('checkbox', { name: 'Tanlash: Mahsulot 25' })).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Sahifa 1' }));
+    await waitFor(() => expect(screen.getByText('45 tadan 1–20')).toBeInTheDocument());
+    expect(screen.getByRole('checkbox', { name: 'Tanlash: Mahsulot 45' })).not.toBeChecked();
+  });
+
+  it('ikki sahifali tanlov, «⋯» qator amali 500 bilan tugasa — tanlovdan faqat o‘sha qator olinadi', async () => {
+    setReducedMotion(true);
+    const user = userEvent.setup();
+    const { fake } = setup(makeProducts(45));
+    renderApp('/products');
+    await waitRows(20);
+    await user.click(screen.getByRole('checkbox', { name: 'Tanlash: Mahsulot 45' }));
+    await user.click(screen.getByRole('button', { name: 'Sahifa 2' }));
+    await waitFor(() => expect(screen.getByText('45 tadan 21–40')).toBeInTheDocument());
+    await user.click(screen.getByRole('checkbox', { name: 'Tanlash: Mahsulot 25' }));
+    expect(within(bulkBar()).getByText('2 ta tanlandi')).toBeInTheDocument();
+
+    const failRowAction = async (name: string) => {
+      const before = listCalls(fake).length;
+      await user.click(screen.getByRole('button', { name: `Boshqa amallar: ${name}` }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Yashirish' }));
+      const dialog = await openDialog(`«${name}»ni yashirasizmi?`);
+      const held = holdNextRequest((url) => url.pathname === '/admin/products/bulk');
+      await user.click(within(dialog).getByRole('button', { name: 'Yashirish' }));
+      await waitFor(() => expect(held.isHeld()).toBe(true));
+      act(() => held.respond(serverError()));
+      // Ro'yxat qayta so'raldi va keldi
+      await waitFor(() => expect(listCalls(fake).length).toBeGreaterThan(before));
+      await waitFor(() => expect(screen.getByText('45 tadan 21–40')).toBeInTheDocument());
+      await waitRows(20);
+    };
+
+    // Tanlanmagan qator — tanlovga tegmaydi, xabar ham yo'q
+    await failRowAction('Mahsulot 24');
+    expect(within(bulkBar()).getByText('2 ta tanlandi')).toBeInTheDocument();
+    expect(screen.queryByText(/tanlovdan olindi|roʻyxatda yoʻq/)).not.toBeInTheDocument();
+
+    // Tanlangan qator — faqat u olinadi, 1-sahifadagi tanlov qoladi
+    await failRowAction('Mahsulot 25');
+    expect(await screen.findByText(unknownOutcome('«Mahsulot 25»'))).toBeInTheDocument();
+    expect(screen.queryByText(/roʻyxatda yoʻq/)).not.toBeInTheDocument();
+    await waitFor(() => expect(within(bulkBar()).getByText('1 ta tanlandi')).toBeInTheDocument());
+    expect(screen.getByRole('checkbox', { name: 'Tanlash: Mahsulot 25' })).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Sahifa 1' }));
+    await waitFor(() => expect(screen.getByText('45 tadan 1–20')).toBeInTheDocument());
+    expect(screen.getByRole('checkbox', { name: 'Tanlash: Mahsulot 45' })).toBeChecked();
+    expect(within(bulkBar()).getByText('1 ta tanlandi')).toBeInTheDocument();
+  });
+
+  it('qisman o‘chirishdan keyin sahifalar siljisa — bor mahsulot «roʻyxatda yoʻq» deyilmaydi', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup(makeProducts(45));
+    renderApp('/products');
+    await waitRows(20);
+    for (const id of [30, 29]) {
+      await user.click(screen.getByRole('checkbox', { name: `Tanlash: Mahsulot ${id}` }));
+    }
+    await user.click(screen.getByRole('button', { name: 'Sahifa 2' }));
+    await waitFor(() => expect(screen.getByText('45 tadan 21–40')).toBeInTheDocument());
+    for (const id of [25, 24, 10]) {
+      await user.click(screen.getByRole('checkbox', { name: `Tanlash: Mahsulot ${id}` }));
+    }
+    expect(within(bulkBar()).getByText('5 ta tanlandi')).toBeInTheDocument();
+
+    await user.click(within(bulkBar()).getByRole('button', { name: 'Boshqa amallar' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Oʻchirish' }));
+    const dialog = await openDialog('5 ta mahsulotni oʻchirasizmi?');
+    const held = holdNextRequest((url) => url.pathname === '/admin/products/bulk');
+    await user.click(within(dialog).getByRole('button', { name: 'Oʻchirish' }));
+    await waitFor(() => expect(held.isHeld()).toBe(true));
+    // Server 1-sahifadagi 30 va 29 ni o'chirdi, keyin 500: 25 va 24 1-sahifaga siljiydi (2-sahifada yo'q, lekin bor),
+    // 10 esa 2-sahifada qoladi — natija hammasiga noma'lum, sahifaga qarab ajratilmaydi
+    fake.products = fake.products.filter((product) => product.id !== 30 && product.id !== 29);
+    act(() => held.respond(serverError()));
+
+    expect(await screen.findByText(unknownOutcome('5 ta mahsulot'))).toBeInTheDocument();
+    expect(screen.queryByText(/roʻyxatda yoʻq/)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('43 tadan 21–40')).toBeInTheDocument());
+    expect(screen.queryByRole('region', { name: 'Tanlangan mahsulotlar bilan amallar' })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Tanlash: Mahsulot 10' })).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Sahifa 1' }));
+    await waitFor(() => expect(screen.getByText('43 tadan 1–20')).toBeInTheDocument());
+    for (const id of [25, 24]) {
+      expect(screen.getByRole('checkbox', { name: `Tanlash: Mahsulot ${id}` })).not.toBeChecked();
+    }
   });
 
   it('«Tanlovni bekor qilish» va «Tozalash» o‘zini yashirsa — fokus body’ga emas, ro‘yxatga', async () => {
