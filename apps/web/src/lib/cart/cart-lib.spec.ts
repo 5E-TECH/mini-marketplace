@@ -198,6 +198,27 @@ describe('buyurtma urinishi (sessionStorage)', () => {
     window.sessionStorage.setItem('nafis:checkout:v1', copy!);
     expect(idempotencyKeyFor(orderFingerprint(order('Ali', 4)))).not.toBe(keyA);
   });
+  it('nusxalangan tab: boshqa tabda buyurtma qabul qilingach — yangi urinish, forma qoladi', () => {
+    saveCheckoutDraft({ ...EMPTY_DRAFT, name: 'Vali', phone: '901234567' });
+    const first = loadCheckout();
+    const sentKey = idempotencyKeyFor('fp-a');
+    // «Duplicate tab»: A tabning sessiyasi (yuborilgan kalit bilan) nusxalandi
+    const copy = window.sessionStorage.getItem('nafis:checkout:v1')!;
+    // Nusxa A hali buyurtma bermaguncha — o'sha urinish
+    expect(loadCheckout().attemptKey).toBe(first.attemptKey);
+
+    // A tabda buyurtma qabul qilindi
+    clearCheckout();
+    // B tab (nusxa): urinish yakunlangan — yangi kalit (InitiateCheckout yana ketadi), forma joyida, `sent` yo'q
+    window.sessionStorage.setItem('nafis:checkout:v1', copy);
+    const next = loadCheckout();
+    expect(next.attemptKey).not.toBe(first.attemptKey);
+    expect(next.draft).toEqual({ ...EMPTY_DRAFT, name: 'Vali', phone: '901234567' });
+    expect(next.sent).toBeUndefined();
+    expect(idempotencyKeyFor('fp-a')).not.toBe(sentKey);
+    // Yangi urinish barqaror
+    expect(loadCheckout().attemptKey).toBe(next.attemptKey);
+  });
 });
 
 describe('savatdagi kichik rasm', () => {

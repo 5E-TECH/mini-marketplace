@@ -264,8 +264,7 @@ function CartCheckout({ items, delivery, shop, offerPath, onPlaced, onAnnounce }
   const t = useT();
   const locale = useLocale();
   const router = useRouter();
-  const [session] = useState(loadCheckout);
-  const [draft, setDraft] = useState<CheckoutDraft>(session.draft);
+  const [draft, setDraft] = useState<CheckoutDraft>(() => loadCheckout().draft);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
   const [duplicate, setDuplicate] = useState(false);
@@ -342,8 +341,13 @@ function CartCheckout({ items, delivery, shop, offerPath, onPlaced, onAnnounce }
   const initiateCheckout = useCallback(() => {
     const { totals: current, ids } = checkoutData.current;
     if (!ids.length) return;
-    trackInitiateCheckout(session.attemptKey, { contentIds: ids, value: current.subtotal, numItems: current.count });
-  }, [session.attemptKey]);
+    // Kalit shu paytdagisi: tab nusxasida urinish boshqa tabda yakunlangan bo'lsa — yangisi (yangi hodisa)
+    trackInitiateCheckout(loadCheckout().attemptKey, {
+      contentIds: ids,
+      value: current.subtotal,
+      numItems: current.count,
+    });
+  }, []);
   useEffect(() => {
     const element = formRef.current;
     if (!element) return;

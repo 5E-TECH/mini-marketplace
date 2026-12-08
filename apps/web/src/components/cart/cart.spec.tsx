@@ -879,6 +879,22 @@ describe('Savat: buyurtma formasi', () => {
     expect(metaEvents('InitiateCheckout')).toHaveLength(1);
   });
 
+  it('nusxalangan tab: boshqa tabda buyurtma qabul qilingach — InitiateCheckout yangi urinish uchun yana bir marta', async () => {
+    seed();
+    renderCart();
+    await quoted();
+    act(() => nameInput().focus());
+    expect(metaEvents('InitiateCheckout')).toHaveLength(1);
+    // Shu sessiyaning nusxasi (boshqa tab) buyurtma berdi: urinish yakunlandi, bu tabda sessiya o'sha holicha
+    const copy = window.sessionStorage.getItem('nafis:checkout:v1')!;
+    clearCheckout();
+    window.sessionStorage.setItem('nafis:checkout:v1', copy);
+    act(() => phoneInput().focus());
+    expect(metaEvents('InitiateCheckout')).toHaveLength(2);
+    act(() => nameInput().focus());
+    expect(metaEvents('InitiateCheckout')).toHaveLength(2);
+  });
+
   it('ru: sarlavha, summa va xatolar ruscha', async () => {
     seed();
     renderCart('ru');

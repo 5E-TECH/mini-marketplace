@@ -273,5 +273,6 @@ admin aksiyani o'chirsa yoki to'xtatsa, keyingi ochilishda yo'q (TC3).
   usul (`?delivery=`), keyingi 3 qadam, «Xaridni davom ettirish» va Telegram. `noindex`. Buyurtma metadata va sahifa
   uchun bir marta so'raladi (`cache`, birinchi ochilish `alreadySent` ni o'zgartiradi); token topilmasa sarlavha ham 404.
 - **Meta (`lib/meta/checkout.ts`):** `InitiateCheckout` — forma ekranga chiqqanda yoki birinchi fokusda, urinishga bir marta
-  (Pixel + `/track/meta`). `Purchase` — rahmat sahifasi birinchi ochilganda (API `alreadySent: false`), faqat Pixel,
+  (Pixel + `/track/meta`). Qabul qilingan urinish `localStorage` da yakunlangan deb belgilanadi — tab nusxasi keyingi
+  buyurtmasi uchun yangi urinish (va yangi `InitiateCheckout`) oladi. `Purchase` — rahmat sahifasi birinchi ochilganda (API `alreadySent: false`), faqat Pixel,
   buyurtmaning `eventId` si bilan (server nusxasini API yuboradi); qayta ochilsa yuborilmaydi (`localStorage` belgisi ham).

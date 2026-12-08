@@ -4,7 +4,9 @@ import { newEventId } from '@/lib/meta/track';
 /**
  * Buyurtma urinishi (savat sahifasi) — tab ichida (`sessionStorage`) saqlanadi:
  *
- * - `attemptKey` — InitiateCheckout'ning bir martalik kaliti. Buyurtma qabul qilingach o'chiriladi.
+ * - `attemptKey` — InitiateCheckout'ning bir martalik kaliti. Buyurtma qabul qilingach o'chiriladi va `localStorage` da
+ *   «yakunlangan» deb belgilanadi: tab nusxasi (`sessionStorage` ko'chgan) o'sha kalitni meros oladi, boshqa tabda
+ *   buyurtma qabul qilingach esa unda yangi urinish boshlanadi — keyingi buyurtmasi ham o'z InitiateCheckout'ini oladi.
  * - `sent` — oxirgi yuborilgan buyurtma mazmuni (`orderFingerprint`) va uning Idempotency-Key'i. Mazmun o'zgarmasa
  *   kalit ham o'zgarmaydi: 3 marta tez bosish, internet uzilib qayta yuborish, sahifani yangilab qayta yuborish —
  *   bitta buyurtma. Yangi mazmun — har doim yangi kalit: API ma'lum kalitga eski buyurtmani qaytaradi (tanasini
@@ -16,6 +18,9 @@ import { newEventId } from '@/lib/meta/track';
  */
 
 const STORAGE_KEY = 'nafis:checkout:v1';
+/** Qabul qilingan buyurtmalarning urinish kalitlari (hamma tablar uchun umumiy) — oxirgilari */
+const DONE_KEY = 'nafis:checkout-done:v1';
+const DONE_MAX = 20;
 
 export interface CheckoutDraft {
   name: string;
@@ -98,11 +103,34 @@ function write(value: Stored) {
   }
 }
 
-/** Joriy urinish (yo'q bo'lsa — yangisi yaratiladi va saqlanadi) */
+function doneAttempts(): string[] {
+  try {
+    const list: unknown = JSON.parse(window.localStorage.getItem(DONE_KEY) ?? '[]');
+    return Array.isArray(list) ? list.filter((key): key is string => typeof key === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function markDone(attemptKey: string) {
+  try {
+    const list = doneAttempts().filter((key) => key !== attemptKey);
+    list.push(attemptKey);
+    window.localStorage.setItem(DONE_KEY, JSON.stringify(list.slice(-DONE_MAX)));
+  } catch {
+    // Maxfiy rejim — tab nusxasi eski kalit bilan qoladi (faqat InitiateCheckout takrorlanmaydi)
+  }
+}
+
+/**
+ * Joriy urinish (yo'q bo'lsa — yangisi yaratiladi va saqlanadi). Urinish boshqa tabda (nusxada) yakunlangan bo'lsa —
+ * forma qoladi, kalitlar yangi: oldingi buyurtmaning `sent` i ham tashlanadi (bir xil buyurtma keyin yana berilsa,
+ * eski buyurtma qaytib, yangisi jim yo'qolmasin).
+ */
 export function loadCheckout(): Stored {
   const stored = read() ?? memory;
-  if (stored) return stored;
-  const created: Stored = { attemptKey: newEventId(), draft: { ...EMPTY_DRAFT } };
+  if (stored && !doneAttempts().includes(stored.attemptKey)) return stored;
+  const created: Stored = { attemptKey: newEventId(), draft: stored?.draft ?? { ...EMPTY_DRAFT } };
   write(created);
   return created;
 }
@@ -139,8 +167,10 @@ export function idempotencyKeyFor(fingerprint: string): string {
   return key;
 }
 
-/** Buyurtma qabul qilindi — keyingisi yangi kalit va bo'sh forma bilan */
+/** Buyurtma qabul qilindi — keyingisi yangi kalit va bo'sh forma bilan; tab nusxalari ham yangi urinishga o'tadi */
 export function clearCheckout() {
+  const current = read() ?? memory;
+  if (current) markDone(current.attemptKey);
   memory = null;
   try {
     window.sessionStorage.removeItem(STORAGE_KEY);
