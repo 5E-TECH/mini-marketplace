@@ -1,5 +1,5 @@
 import { config } from '@/config';
-import type { ErrorBody, FieldError } from './types';
+import { ErrorCode, type ErrorBody, type FieldError } from './types';
 
 /** API xato javob berdi (4xx/5xx). `code` — API kodi (`SESSION_EXPIRED`, `VALIDATION_ERROR`, ...). */
 export class ApiError extends Error {
@@ -90,10 +90,13 @@ function createSignal<T>() {
 /**
  * Har bir so'rov natijasidan kelib chiqadigan umumiy hodisalar:
  * - `unauthorized` — sessiya tugagan (401), sessiya qatlami «qayta kiring» oynasini ochadi;
+ * - `forbidden` — rolga ruxsat yo'q (403 `FORBIDDEN`): rol o'zgargan bo'lishi mumkin, sessiya qatlami
+ *   rolni qayta o'qiydi (menyu va sahifa ruxsatlari yangilanadi). Xato baribir chaqiruvchiga qaytadi;
  * - `reachability` — server bilan aloqa bor/yo'q (faqat o'zgarganda), qobiq tepasida xabar chiqadi.
  */
 export const apiEvents = {
   unauthorized: createSignal<ApiError>(),
+  forbidden: createSignal<ApiError>(),
   reachability: createSignal<boolean>(),
 };
 
@@ -129,11 +132,17 @@ export interface RequestOptions {
   responseType?: 'json' | 'blob' | 'text';
   /** 401 bo'lsa «sessiya tugadi» oynasi ochilmasin (kirish so'rovlari xatoni o'zi ko'rsatadi) */
   ignoreUnauthorized?: boolean;
-  /** Javob sarlavhalari kelishini kutish vaqti, ms (standart 30 s) */
+  /**
+   * So'rov yuborilgandan javob sarlavhalari kelguncha kutish vaqti, ms. Standart 30 s; fayl yuklash
+   * (`FormData`/`Blob`) va fayl yuklab olish (`responseType: 'blob'`) uchun 10 daqiqa — vaqtga fayl
+   * yuborilishi ham kiradi. Kerak bo'lsa o'zingiz bering.
+   */
   timeoutMs?: number;
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+/** Fayl yuklash/yuklab olish: sekin mobil internetda 50 MB video ham sig'adi */
+const TRANSFER_TIMEOUT_MS = 10 * 60_000;
 
 export function buildUrl(path: string, query?: Query): string {
   const url = new URL(`${config.apiUrl}${path.startsWith('/') ? path : `/${path}`}`);
@@ -173,13 +182,19 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     payload = JSON.stringify(body);
   }
 
+  // Fayl yuborilayotgan yoki yuklab olinayotgan so'rov: sekin internetda uzoq davom etishi tabiiy
+  const transfer = payload instanceof FormData || payload instanceof Blob || responseType === 'blob';
+
   // Foydalanuvchi bekor qilishi (signal) va vaqt chegarasi bitta controller orqali
   const controller = new AbortController();
   let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const timer = setTimeout(
+    () => {
+      timedOut = true;
+      controller.abort();
+    },
+    options.timeoutMs ?? (transfer ? TRANSFER_TIMEOUT_MS : DEFAULT_TIMEOUT_MS),
+  );
   const forwardAbort = () => controller.abort(signal?.reason);
   if (signal?.aborted) forwardAbort();
   else signal?.addEventListener('abort', forwardAbort, { once: true });
@@ -195,7 +210,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     });
   } catch (error) {
     if (signal?.aborted) throw error;
-    setReachable(false);
+    // Fayl so'rovi vaqti tugashi server o'chiqligini bildirmaydi — umumiy «aloqa yoʻq» xabari chiqmaydi
+    if (!(timedOut && transfer)) setReachable(false);
     throw new NetworkError({ timedOut, cause: error });
   } finally {
     clearTimeout(timer);
@@ -207,6 +223,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   if (!response.ok) {
     const error = new ApiError(response.status, await readErrorBody(response));
     if (response.status === 401 && !ignoreUnauthorized) apiEvents.unauthorized.emit(error);
+    // CSRF_ORIGIN ham 403, lekin u rolga bog'liq emas
+    if (response.status === 403 && error.code === ErrorCode.Forbidden) apiEvents.forbidden.emit(error);
     throw error;
   }
 

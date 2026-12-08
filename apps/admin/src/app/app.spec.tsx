@@ -1,10 +1,10 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetApiStateForTests } from '@/api/client';
+import { request, resetApiStateForTests } from '@/api/client';
 import { ADMIN, holdNextRequest, installFakeApi, MANAGER, meResponse, TEST_PASSWORD } from '@/test/fake-api';
 import { renderApp } from '@/test/render-app';
-import { setViewportWidth } from '@/test/viewport';
+import { setReducedMotion, setViewportWidth } from '@/test/viewport';
 
 const ADMIN_MENU = [
   'Dashboard',
@@ -25,6 +25,14 @@ const linkTitle = (link: HTMLElement) =>
   link.querySelector('.adm-nav__label, .adm-tabbar__link > span:not(.adm-count)')?.textContent;
 
 const isMe = (url: URL) => url.pathname === '/admin/auth/me';
+const meCalls = (api: { calls: string[] }) => api.calls.filter((call) => call === 'GET /admin/auth/me').length;
+
+/** API xato javobi (apps/api shaklida) */
+const apiError = (status: number, code: string, message: string) =>
+  new Response(JSON.stringify({ statusCode: status, code, message }), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
 
 /** Boshqa oynadan kirish/chiqish xabari */
 function broadcastFromOtherTab(type: 'login' | 'logout') {
@@ -59,6 +67,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('kirish (TC1)', () => {
@@ -74,6 +83,14 @@ describe('kirish (TC1)', () => {
 
     expect(await screen.findByRole('heading', { name: 'Buyurtmalar', level: 1 })).toBeInTheDocument();
     expect(location()).toBe('/orders');
+  });
+
+  it('ochilganda sessiya muddati tugagan (SESSION_EXPIRED) → kirish sahifasida «Sessiya tugagan»', async () => {
+    installFakeApi({ me: null, expired: true });
+    const { location } = renderApp('/orders');
+    expect(await screen.findByRole('heading', { name: 'Kirish' })).toBeInTheDocument();
+    expect(location()).toBe('/login?next=%2Forders&reason=expired');
+    expect(screen.getByText('Sessiya tugagan. Davom etish uchun qaytadan kiring.')).toBeInTheDocument();
   });
 
   it('xato parol → «Login yoki parol xato», login maydoni tozalanmaydi', async () => {
@@ -196,6 +213,58 @@ describe('menyu va rollar', () => {
     expect(window.location.hash).toBe('');
     expect(router.state.location.pathname).toBe('/promotions');
   });
+
+  it('saqlanmagan forma oynasi: «Qolish» — fokus havolaga qaytadi; «Chiqish» — yangi sahifada qoladi', async () => {
+    const user = userEvent.setup();
+    // jsdom'da animatsiya tugamaydi — oyna yopilishi (va fokus qaytishi) animatsiyasiz tekshiriladi
+    setReducedMotion(true);
+    installFakeApi({ me: ADMIN });
+    renderApp('/ui-kit');
+    await user.type(await screen.findByLabelText('Nomi'), 'Sinov');
+    const link = within(sidebar()).getByRole('link', { name: 'Aksiyalar' });
+
+    await user.click(link);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Qolish' })).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Qolish' }));
+    await waitFor(() => expect(link).toHaveFocus());
+
+    await user.click(link);
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Chiqish' }));
+    expect(await screen.findByRole('heading', { name: 'Aksiyalar', level: 1 })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+  });
+
+  it('API 403 → rol qayta o‘qiladi: Menejer qilingan admin — menyu qisqaradi, sahifa «Ruxsat yoʻq»', async () => {
+    const api = installFakeApi({ me: ADMIN });
+    renderApp('/banners');
+    await screen.findByRole('heading', { name: 'Bannerlar', level: 1 });
+    expect(menuLinks()).toHaveLength(9);
+    const forbidden = async () => {
+      const held = holdNextRequest((url) => url.pathname === '/admin/banners');
+      const pending = request('/admin/banners').catch((error: unknown) => error);
+      await waitFor(() => expect(held.isHeld()).toBe(true));
+      held.respond(apiError(403, 'FORBIDDEN', "Bu bo'lim uchun ruxsat yo'q"));
+      return pending;
+    };
+
+    // Boshqa oynada Administrator bu adminni Menejer qildi (sessiya yopilmaydi)
+    api.me = { ...ADMIN, role: 'MANAGER' };
+    // Rol hozirgina o'qilgan — darhol kelgan 403 qayta so'ramaydi
+    const before = meCalls(api);
+    await act(async () => {
+      expect(await forbidden()).toMatchObject({ status: 403 });
+    });
+    expect(meCalls(api)).toBe(before);
+
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
+    await act(async () => {
+      await forbidden();
+    });
+    expect(await screen.findByRole('heading', { name: 'Ruxsat yoʻq' })).toBeInTheDocument();
+    expect(meCalls(api)).toBe(before + 1);
+    expect(menuLinks().map(linkTitle)).toEqual(['Dashboard', 'Mahsulotlar', 'Aksiyalar', 'Buyurtmalar']);
+  });
 });
 
 describe('yangi buyurtmalar soni (TC4)', () => {
@@ -299,6 +368,41 @@ describe('sessiya (TC6)', () => {
     otherTab.close();
     await waitFor(() => expect(screen.queryByText('Siz tizimdan chiqdingiz')).not.toBeInTheDocument());
     expect(screen.getByRole('heading', { name: 'Mahsulotlar', level: 1 })).toBeInTheDocument();
+  });
+
+  it('boshqa admin kirsa — avvalgi adminning sahifasi uning nomidan «tiklanmaydi»', async () => {
+    const user = userEvent.setup();
+    const api = installFakeApi({ me: ADMIN });
+    const { location } = renderApp('/products');
+    await screen.findByRole('heading', { name: 'Mahsulotlar', level: 1 });
+
+    api.me = null;
+    broadcastFromOtherTab('logout');
+    expect(await screen.findByText('Siz tizimdan chiqdingiz')).toBeInTheDocument();
+
+    // Shu brauzerda boshqa odam (Menejer) kirdi
+    api.me = MANAGER;
+    const before = meCalls(api);
+    broadcastFromOtherTab('login');
+    await waitFor(() => expect(meCalls(api)).toBe(before + 1));
+    await settle(() => undefined);
+    expect(screen.getByText('Siz tizimdan chiqdingiz')).toBeInTheDocument();
+
+    await user.click(within(sidebar()).getByRole('link', { name: 'Aksiyalar' }));
+    expect(await screen.findByRole('heading', { name: 'Kirish' })).toBeInTheDocument();
+    expect(location()).toBe('/login?next=%2Fpromotions&reason=signed-out');
+  });
+
+  it('ochiq sahifada sessiya boshqa adminniki bo‘lib qolsa — «Siz tizimdan chiqdingiz»', async () => {
+    const api = installFakeApi({ me: ADMIN });
+    renderApp('/products');
+    await screen.findByRole('heading', { name: 'Mahsulotlar', level: 1 });
+
+    api.me = MANAGER;
+    broadcastFromOtherTab('login');
+    expect(await screen.findByText('Siz tizimdan chiqdingiz')).toBeInTheDocument();
+    // Menyu avvalgi adminniki qoladi (sahifa ham) — Menejerning ruxsatlari bilan aralashmaydi
+    expect(menuLinks()).toHaveLength(9);
   });
 
   it('«Chiqish» → kirish sahifasi (next siz), API logout chaqiriladi', async () => {
@@ -500,7 +604,7 @@ describe('telefon (390 px)', () => {
 
   it('«Yana»: Administrator — qolgan bo‘limlar, jurnal va «Chiqish»', async () => {
     const user = userEvent.setup();
-    installFakeApi({ me: ADMIN, activePromotions: 2 });
+    const api = installFakeApi({ me: ADMIN, activePromotions: 2 });
     renderApp('/');
     await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
     await user.click(screen.getByRole('link', { name: 'Yana' }));
@@ -518,6 +622,9 @@ describe('telefon (390 px)', () => {
       'Harakatlar jurnali',
     ]);
     expect(await screen.findByText('2 faol')).toBeInTheDocument();
+    // Son uchun eng yengil ro'yxat: faol aksiyalar uchun API narx tahlilini hisoblaydi
+    expect(api.calls).toContain('GET /admin/promotions?status=DISABLED');
+    expect(api.calls).not.toContain('GET /admin/promotions?status=ACTIVE');
     expect(screen.getByRole('button', { name: /Chiqish/ })).toBeInTheDocument();
 
     // «Yana» ichidagi bo'limda turganda ham «Yana» ajralgan

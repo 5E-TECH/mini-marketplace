@@ -1,7 +1,7 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { authApi, type LoginInput } from '@/api/auth';
 import { ApiError, apiEvents } from '@/api/client';
-import type { Admin } from '@/api/types';
+import { ErrorCode, type Admin } from '@/api/types';
 import { postAuthMessage, subscribeAuthMessages } from './broadcast';
 
 /** Sessiya ish paytida yo'qoldi: muddati tugadi (401) yoki boshqa oynada chiqildi */
@@ -11,11 +11,15 @@ export type SessionState =
   | { status: 'loading' }
   /** Ilova ochilganda API'ga yetib bo'lmadi — kirgan-kirmaganini bilmaymiz */
   | { status: 'unavailable'; error: unknown }
-  /** `reason: 'logout'` — shu oynada «Chiqish» bosildi (kirgach dashboard ochiladi) */
-  | { status: 'anonymous'; reason?: 'logout' }
+  /**
+   * `reason: 'logout'` — shu oynada «Chiqish» bosildi (kirgach dashboard ochiladi);
+   * `reason: 'expired'` — ochilganda cookie bor edi, lekin sessiya muddati tugagan (kirish sahifasida «Sessiya tugagan»).
+   */
+  | { status: 'anonymous'; reason?: 'logout' | 'expired' }
   /**
    * `lost` bo'lsa sahifa ochiq qoladi (saqlanmagan ma'lumot ko'rinib turadi), lekin
-   * keyingi o'tishda kirish sahifasi ochiladi. Boshqa oynada qayta kirilsa — o'zi tiklanadi.
+   * keyingi o'tishda kirish sahifasi ochiladi. Boshqa oynada o'sha admin qayta kirsa — o'zi tiklanadi;
+   * boshqa admin kirsa — tiklanmaydi (sahifadagi ma'lumot avvalgi adminniki).
    */
   | { status: 'authenticated'; admin: Admin; lost: SessionLoss | null };
 
@@ -36,6 +40,8 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 const REVALIDATE_MIN_INTERVAL_MS = 15_000;
 /** Server ishlamayotganda qayta urinish oralig'i */
 const UNAVAILABLE_RETRY_MS = 15_000;
+/** API 403 dan keyin rolni qayta o'qish oralig'i (bir sahifadagi bir nechta 403 — bitta so'rov) */
+const FORBIDDEN_RECHECK_MS = 5_000;
 
 const isUnauthorized = (error: unknown) => error instanceof ApiError && error.status === 401;
 
@@ -86,7 +92,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       lastCheckRef.current = Date.now();
       return { status: 'authenticated', admin, lost: null };
     } catch (error) {
-      return isUnauthorized(error) ? { status: 'anonymous' } : { status: 'unavailable', error };
+      if (!isUnauthorized(error)) return { status: 'unavailable', error };
+      // UNAUTHORIZED — cookie yo'q; SESSION_EXPIRED — cookie bor edi, sessiya tugagan (API cookie'ni o'chiradi)
+      return (error as ApiError).code === ErrorCode.SessionExpired
+        ? { status: 'anonymous', reason: 'expired' }
+        : { status: 'anonymous' };
     }
   }, []);
 
@@ -118,11 +128,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       try {
         const { admin } = await authApi.me({ ignoreUnauthorized: true });
         if (!order.accept(id)) return;
-        setState((prev) =>
-          prev.status === 'authenticated' && !prev.lost && sameAdmin(prev.admin, admin)
-            ? prev
-            : { status: 'authenticated', admin, lost: null },
-        );
+        setState((prev) => {
+          if (prev.status !== 'authenticated') return { status: 'authenticated', admin, lost: null };
+          // Bu brauzerda boshqa admin kirdi: sahifadagi forma avvalgi adminniki — jimgina uning nomidan davom
+          // ettirilmaydi, avvalgi adminning sessiyasi tugagan deb ko'rsatiladi (keyingi o'tishda kirish sahifasi)
+          if (prev.admin.id !== admin.id) return prev.lost ? prev : { ...prev, lost: 'signed-out' };
+          // O'sha admin (rol yoki ism o'zgargan bo'lishi mumkin) — yangilanadi, yo'qolgan sessiya tiklanadi
+          return !prev.lost && sameAdmin(prev.admin, admin) ? prev : { status: 'authenticated', admin, lost: null };
+        });
       } catch (error) {
         // Tarmoq xatosi sessiya holatini o'zgartirmaydi — aloqa haqidagi xabar alohida chiqadi
         if (isUnauthorized(error) && order.accept(id)) setState(markLost('expired'));
@@ -171,6 +184,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   // Istalgan so'rov 401 qaytarsa — sessiya tugagan
   useEffect(() => apiEvents.unauthorized.subscribe(() => setState(markLost('expired'))), []);
+
+  // API 403 (rolga ruxsat yo'q) — rol o'zgargan bo'lishi mumkin (Administrator boshqa rol berdi):
+  // rol qayta o'qiladi, menyu va sahifa ruxsatlari yangilanadi
+  useEffect(
+    () =>
+      apiEvents.forbidden.subscribe(() => {
+        if (Date.now() - lastCheckRef.current >= FORBIDDEN_RECHECK_MS) void revalidate({ force: true });
+      }),
+    [revalidate],
+  );
 
   // Boshqa oynada chiqish/kirish
   useEffect(

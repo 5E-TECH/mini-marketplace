@@ -4,6 +4,7 @@ import {
   ApiError,
   apiEvents,
   buildUrl,
+  isReachable,
   isUnavailable,
   NetworkError,
   request,
@@ -144,5 +145,65 @@ describe('request', () => {
     const error = await request('/admin/orders', { timeoutMs: 10 }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(NetworkError);
     expect((error as NetworkError).timedOut).toBe(true);
+  });
+
+  describe('fayl yuklash va yuklab olish', () => {
+    const hangUntilAbort = (_url: string, init: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('oddiy so‘rov 30 s da to‘xtaydi va «aloqa yo‘q» deydi', async () => {
+      vi.useFakeTimers();
+      fetchMock.mockImplementation(hangUntilAbort);
+      const pending = api.get('/admin/orders').catch((caught: unknown) => caught);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await pending).toMatchObject({ name: 'NetworkError', timedOut: true });
+      expect(isReachable()).toBe(false);
+    });
+
+    it('FormData va blob so‘rovi 30 s da to‘xtamaydi (yuklash vaqti ham kiradi), 10 daqiqada to‘xtaydi', async () => {
+      vi.useFakeTimers();
+      fetchMock.mockImplementation(hangUntilAbort);
+      const form = new FormData();
+      form.append('file', new Blob(['x']), 'a.png');
+      let upload: unknown = 'kutilmoqda';
+      void api.post('/admin/media', form).catch((caught: unknown) => (upload = caught));
+      let exported: unknown = 'kutilmoqda';
+      void api.get('/admin/orders/export', { responseType: 'blob' }).catch((caught: unknown) => (exported = caught));
+
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(upload).toBe('kutilmoqda');
+      expect(exported).toBe('kutilmoqda');
+
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(upload).toMatchObject({ name: 'NetworkError', timedOut: true });
+      expect(exported).toMatchObject({ name: 'NetworkError', timedOut: true });
+      // Fayl so'rovi vaqti tugashi server o'chiqligini bildirmaydi
+      expect(isReachable()).toBe(true);
+    });
+
+    it('fayl yuklashda internet uzilsa — «aloqa yo‘q»', async () => {
+      fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      await api.post('/admin/media', new FormData()).catch(() => undefined);
+      expect(isReachable()).toBe(false);
+    });
+  });
+
+  it('403 FORBIDDEN → «ruxsat yo‘q» hodisasi (rolni qayta o‘qish uchun); CSRF_ORIGIN — yo‘q', async () => {
+    const listener = vi.fn();
+    const unsubscribe = apiEvents.forbidden.subscribe(listener);
+    fetchMock.mockResolvedValueOnce(json(403, { code: 'FORBIDDEN', message: "Bu bo'lim uchun ruxsat yo'q" }));
+    await expect(api.get('/admin/banners')).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    fetchMock.mockResolvedValueOnce(json(403, { code: 'CSRF_ORIGIN', message: 'Ruxsat etilmagan manzil' }));
+    await expect(api.post('/admin/banners', {})).rejects.toMatchObject({ status: 403, code: 'CSRF_ORIGIN' });
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
   });
 });
