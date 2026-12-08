@@ -111,7 +111,7 @@ const stepButton =
  * - JS yuklanmaguncha tugma yubormaydi: brauzerning oddiy GET yuborishi sahifani utm/fbclid siz qayta ochardi.
  * - Internet uzilsa — xabar va «Qayta urinish», kiritilgan ma'lumot qoladi (sessiya qoralamasida ham).
  * - Sahifa ochiq turganda narx o'zgarsa (aksiya tugadi) — yuborishda yangi narx ko'rsatilib tasdiq so'raladi.
- * - Shu raqamdan hozirgina buyurtma bo'lsa — «Yana bittasini berasizmi?».
+ * - Shu raqamdan hozirgina buyurtma bo'lsa — «Yana bitta buyurtma berasizmi?».
  * - Meta: forma to'ldirila boshlaganda (tahrirsiz yuborilsa — yuborishda) `InitiateCheckout` — urinish uchun bir marta
  *   (qayta yuklansa, oferta sahifasidan qaytilsa ham); Purchase — rahmat sahifasida.
  * - JS yuklanguncha yozilgan yoki avtomatik to'ldirilgan qiymatlar gidratsiyada yo'qolmaydi.
@@ -202,8 +202,8 @@ export function OrderForm({
    *   tavsiya qiladi; konteynerga ataylab beriladi: tasdiqlash tugmasida turgan fokusni tasodifiy Enter yoki bo'shliq
    *   takroriy buyurtma / yangi narx bilan yuborardi. Ekran o'quvchi nom va tavsifni (sarlavha va matn) o'qiydi.
    * - Xato maydondan yuborilganda (telefonda klaviatura ochiq: ixcham «Buyurtma berish» yoki Enter) — xabar
-   *   klaviatura va ixcham tugma ostida qolmasin: fokus xabardagi birinchi tugmaga («Qayta urinish»), u bo'lmasa
-   *   xabarning o'ziga; klaviatura yopiladi. Asl tugma bosilganda fokus tugmada qoladi — xabar uning ustida.
+   *   klaviatura va ixcham tugma ostida qolmasin: fokus xabardagi birinchi tugma yoki havolaga («Qayta urinish»;
+   *   tugaganda — «Telegramda yozish»), ular bo'lmasa xabarning o'ziga; klaviatura yopiladi. Asl tugma bosilganda fokus tugmada qoladi — xabar uning ustida.
    * - «Qayta urinish» yoki savol tugmasidan yuborilgan bo'lsa (fokus shu paytda asosiy tugmada) — yangi xabarga.
    */
   useEffect(() => {

@@ -363,7 +363,7 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   tugab, yangi narxga rozi bo'lib qayta yuborilsa ham API kalit bo'yicha o'sha buyurtmani qaytaradi. Gidratsiyagacha
   tugma yubormaydi (brauzerning GET yuborishi utm/fbclid ni o'chirardi), lekin shu paytda yozilgan yoki avtomatik
   to'ldirilgan ism, telefon va manzil gidratsiya commit'ida DOM dan olinadi (React 19 ularni qayta o'ynatmaydi —
-  aks holda bo'sh holat ustidan yozilardi). Ism maydonida «Keyingi» — telefonga o'tadi. Javoblar: 400 — maydon ostida; 409 `DUPLICATE_ORDER` — «Yana bittasini berasizmi?» → `confirmDuplicate`;
+  aks holda bo'sh holat ustidan yozilardi). Ism maydonida «Keyingi» — telefonga o'tadi. Javoblar: 400 — maydon ostida; 409 `DUPLICATE_ORDER` — «Yana bitta buyurtma berasizmi?» → `confirmDuplicate`;
   409 `PRICE_CHANGED` — yangi narx va jami, tasdiqlansa yangi narx bilan; 409 `CART_PROBLEMS` — miqdor qoldiqqa
   tushiriladi yoki «tugadi»; 429 — necha soniyadan keyin; tarmoq — «Qayta urinish», ma'lumot qoladi. Aksiya sahifa
   ochiqligida tugasa (`RefreshOnExpiry`) narx yangilanadi va yuborishda tasdiq so'raladi. Formadagi narx (jami va
@@ -384,9 +384,9 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   ~340 px) ko'rinadigan qism pastida ixcham «Buyurtma berish» chiqadi — asl tugmani bosadi, fokus maydonda qoladi,
   maydon va xato matni undan yuqorida. Faqat klaviatura ochiq paytda (har kenglik uchun to'liq balandlik eslab
   qolinadi — klaviatura ochiq holda burilsa ham); u ko'ringanda pastki panel yashirinadi.
-  Javob kelganda fokus faqat yuborilgan joy hali fokusda va qiymati o'zgarmagan bo'lsa ko'chiriladi — so'rov
+  Xato yoki savol kelganda fokus faqat yuborilgan joy hali fokusda va qiymati o'zgarmagan bo'lsa ko'chiriladi — so'rov
   ketayotganda yozilayotgan maydondan fokus tortib olinmaydi (belgilar tugmaga ketib, yarim ma'lumot bilan qayta
-  yuborilmasin):
+  yuborilmasin). Istisno — 400 maydon xatosi: fokus birinchi xato maydonga o'tadi (xato o'sha yerda ko'rsatiladi):
   - yuborish xatosi — fokus xabardagi «Qayta urinish» ga (klaviatura yopiladi, xabar ko'rinadi); asl tugma bosilgan
     bo'lsa fokus tugmada qoladi;
   - savol: takroriy buyurtma («Ha, yana buyurtma berish» / «Yoʻq») yoki yangi narx («Yangi narx bilan…» /
@@ -410,6 +410,7 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
 
   Desktopda forma o'ng ustunda yopishib turadi (`StickyAside`): ustun
   ekrandan baland bo'lsa `top` manfiy — tugma doim ko'rinadi.
+
 - **Rahmat sahifasi:** `/uz/order/<slug>/success?t=<publicToken>` — `GET /orders/thank-you/:token` so'rovda bir marta
   (API birinchi ochilishni belgilaydi). Pixel `Purchase` faqat `purchase.alreadySent === false` bo'lsa, server Conversions
   API bilan bir xil `eventID` da; `trackPurchase` belgisi Orqaga/Oldinga takrorini to'xtatadi; Pixel kech yuklansa

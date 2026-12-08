@@ -909,7 +909,7 @@ describe('Buyurtma formasi', () => {
     expect(navigation.replace).toHaveBeenCalledTimes(1);
   });
 
-  it('shu raqamdan hozirgina buyurtma — «Yana bittasini berasizmi?», tasdiqlansa confirmDuplicate', async () => {
+  it('shu raqamdan hozirgina buyurtma — «Yana bitta buyurtma berasizmi?», tasdiqlansa confirmDuplicate', async () => {
     await renderOrder();
     fill('FE08 Test', '900000807');
     api.order = (body, key) => (body.confirmDuplicate ? createOk(body, key) : apiError(409, 'DUPLICATE_ORDER'));
