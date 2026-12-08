@@ -37,11 +37,6 @@ const MIDNIGHT_SLACK_MS = 30_000;
 /** Javobdagi kun hali eski bo'lsa (so'rov xato yoki soat oldinda) — 1, 2, 4… daqiqada yana, ko'pi bilan 30 daqiqada */
 const DAY_RETRY_MS = 60_000;
 const DAY_RETRY_MAX_MS = 30 * 60_000;
-/**
- * Oyna qaytganda yoki internet ulanganda menyudagi son ham qayta so'raladi — shu vaqt ichida son o'zgarsa,
- * o'sha hodisa bilan yuborilgan so'rov yetadi (ikkinchi marta yuborilmaydi)
- */
-const SAME_EVENT_MS = 5_000;
 
 /**
  * Dashboard (ADM-03): bugungi ish va reklama natijasi. Raqamlar — `GET /admin/dashboard` (BE-14),
@@ -64,7 +59,16 @@ export default function DashboardPage() {
     refetchAwaiting();
   }, [refetchDashboard, refetchAwaiting]);
 
-  useAutoRefresh(refreshAll, dashboard.loadedAt, dashboard.data?.period?.to ?? null);
+  useAutoRefresh({
+    refreshAll,
+    refetchDashboard,
+    refetchAwaiting,
+    loadedAt: dashboard.loadedAt,
+    dataDay: dashboard.data?.period?.to ?? null,
+    // Ikkala javobda ham «Yangi» buyurtmalar soni bor — menyudagi son bilan bir manba (BE-14, `status=NEW`)
+    dashboardCount: dashboard.data?.awaiting?.count ?? null,
+    awaitingCount: awaiting.data?.count ?? null,
+  });
 
   const matchesPeriod = (data: DashboardSummary) => data.period?.key === period;
   const today = blockState(dashboard, pickToday);
@@ -195,40 +199,55 @@ export default function DashboardPage() {
   );
 }
 
+interface AutoRefreshOptions {
+  refreshAll(): void;
+  refetchDashboard(): void;
+  refetchAwaiting(): void;
+  loadedAt: { readonly current: number };
+  /** Javobdagi kun (`period.to`, server sanasi) */
+  dataDay: string | null;
+  /** Shu javoblar ko'rgan «Yangi» buyurtmalar soni */
+  dashboardCount: number | null;
+  awaitingCount: number | null;
+}
+
 /**
  * Yangi buyurtma kelganda raqamlar o'zi yangilanadi (TC6): menyudagi «yangi buyurtmalar» soni (har 30 s
- * tekshiriladi) o'zgarsa, oyna qaytganda (raqamlar 30 s dan eski bo'lsa) va internet qaytganda — bir hodisaga
- * bitta so'rov. Toshkent yarim tunida ham: javobdagi kun (server sanasi) bugundan orqada qolsa — kun
- * almashmaguncha qayta so'raladi, ochiq turgan dashboard'da kechagi raqamlar «Bugun» bo'lib qolmasin.
+ * tekshiriladi) o'zgarsa — shu son ko'rinmagan javob qayta so'raladi. Javob allaqachon shu sonni ko'rgan
+ * bo'lsa (oyna qaytganda yoki internet tiklanganda menyu bilan birga so'ralgan) — ikkinchi marta so'ralmaydi;
+ * so'rov hali ketayotgan bo'lsa — unga qo'shiladi. Oyna qaytganda (raqamlar 30 s dan eski bo'lsa) va internet
+ * qaytganda ham. Toshkent yarim tunida: javobdagi kun bugundan orqada qolsa — kun almashmaguncha qayta
+ * so'raladi, ochiq turgan dashboard'da kechagi raqamlar «Bugun» bo'lib qolmasin.
  */
-function useAutoRefresh(refresh: () => void, loadedAt: { readonly current: number }, dataDay: string | null) {
+function useAutoRefresh({
+  refreshAll: refresh,
+  refetchDashboard,
+  refetchAwaiting,
+  loadedAt,
+  dataDay,
+  dashboardCount,
+  awaitingCount,
+}: AutoRefreshOptions) {
   const { count } = useNewOrders();
   const previousCount = useRef(count);
-  /** Oxirgi marta oyna qaytishi/internet tufayli yangilangan vaqt */
-  const eventRefreshAt = useRef(0);
   useEffect(() => {
     const previous = previousCount.current;
     previousCount.current = count;
     if (previous === null || count === null || previous === count) return;
-    // Son o'sha hodisa bilan qayta so'ralgan — dashboard ham o'sha hodisada so'ralgan
-    if (Date.now() - eventRefreshAt.current < SAME_EVENT_MS) return;
-    refresh();
-  }, [count, refresh]);
+    if (dashboardCount !== count) refetchDashboard();
+    if (awaitingCount !== count) refetchAwaiting();
+  }, [count, dashboardCount, awaitingCount, refetchDashboard, refetchAwaiting]);
 
   useEffect(() => {
-    const refreshNow = () => {
-      eventRefreshAt.current = Date.now();
-      refresh();
-    };
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
-      if (Date.now() - loadedAt.current >= STALE_AFTER_MS) refreshNow();
+      if (Date.now() - loadedAt.current >= STALE_AFTER_MS) refresh();
     };
     document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('online', refreshNow);
+    window.addEventListener('online', refresh);
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('online', refreshNow);
+      window.removeEventListener('online', refresh);
     };
   }, [refresh, loadedAt]);
 
