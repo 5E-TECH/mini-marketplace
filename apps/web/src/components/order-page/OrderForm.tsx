@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -40,6 +41,7 @@ import {
   type OrderFormValues,
 } from '@/lib/order-page/form';
 import { orderSuccessPath } from '@/lib/order-page/paths';
+import { phoneDigits } from '@/lib/phone';
 import { clampQuantity } from '@/lib/product';
 import { useKeepSubmitVisible } from './useKeepSubmitVisible';
 
@@ -88,6 +90,12 @@ function draftSnapshot(productId: number) {
 function forgetDraftSnapshot(productId: number) {
   draftCache.delete(productId);
 }
+/** Gidratsiyagacha yozilgan qiymatlar — qoralama ustidan (keyingi chizish snapshot'ni o'qiydi) va sessiyaga */
+function adoptTyped(productId: number, typed: Partial<OrderFormValues>) {
+  const merged = { ...EMPTY, ...draftSnapshot(productId), ...typed };
+  draftCache.set(productId, merged);
+  saveDraft(productId, merged);
+}
 
 const stepButton =
   'flex size-11 items-center justify-center text-ink disabled:cursor-not-allowed disabled:text-placeholder-ink';
@@ -104,8 +112,9 @@ const stepButton =
  * - Internet uzilsa — xabar va «Qayta urinish», kiritilgan ma'lumot qoladi (sessiya qoralamasida ham).
  * - Sahifa ochiq turganda narx o'zgarsa (aksiya tugadi) — yuborishda yangi narx ko'rsatilib tasdiq so'raladi.
  * - Shu raqamdan hozirgina buyurtma bo'lsa — «Yana bittasini berasizmi?».
- * - Meta: forma to'ldirila boshlaganda `InitiateCheckout` — urinish uchun bir marta (qayta yuklansa, oferta sahifasidan
- *   qaytilsa ham); Purchase — rahmat sahifasida.
+ * - Meta: forma to'ldirila boshlaganda (tahrirsiz yuborilsa — yuborishda) `InitiateCheckout` — urinish uchun bir marta
+ *   (qayta yuklansa, oferta sahifasidan qaytilsa ham); Purchase — rahmat sahifasida.
+ * - JS yuklanguncha yozilgan yoki avtomatik to'ldirilgan qiymatlar gidratsiyada yo'qolmaydi.
  * - Muvaffaqiyat — rahmat sahifasi alohida manzilda (`/success`), `replace` bilan: «Orqaga» to'ldirilgan formaga
  *   qaytarmaydi.
  */
@@ -125,6 +134,7 @@ export function OrderForm({
   const formRef = useRef<HTMLFormElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const pinnedRef = useRef<HTMLDivElement>(null);
 
   // Shu tabda avval kiritilgan ma'lumot (qoralama): server HTML va gidratsiya — bo'sh forma (HTML farqi yo'q), keyin
   // o'sha maydonlarga qo'yiladi. Forma qayta yaratilmaydi: yangi DOM tugunlari LCP ni JS tugaguncha surardi.
@@ -149,7 +159,7 @@ export function OrderForm({
   const total = unitPrice * quantity;
   const busy = status.kind === 'submitting' || status.kind === 'done';
 
-  useKeepSubmitVisible(formRef, submitRef);
+  useKeepSubmitVisible(formRef, submitRef, pinnedRef);
 
   // Reklama manbasi (utm, fbclid) — sahifa ochilganda, sessiyada saqlanadi
   useEffect(() => {
@@ -196,6 +206,28 @@ export function OrderForm({
       numItems: nextQuantity,
     });
   };
+
+  /*
+   * JS yuklanguncha yozilgan yoki brauzer avtomatik to'ldirgan qiymatlar. Server HTML idagi forma sekin internetda
+   * bir necha soniya JS siz turadi. React bu qiymatlarni bilmaydi: gidratsiyadan keyingi birinchi chizishda (qoralama,
+   * `hydrated`) maydonlarga bo'sh holat yozardi — React 19 gidratsiyagacha kiritilgan matnni qayta o'ynatmaydi.
+   * Gidratsiya commit'ida, o'sha chizishdan oldin, DOM dagi qiymatlar qoralamaga qo'shiladi — keyingi chizish ularni
+   * qoralama sifatida o'sha maydonlarga qo'yadi. Oddiy (client) mount da `hydrated` — true, hech narsa qilinmaydi.
+   */
+  useLayoutEffect(() => {
+    const form = formRef.current;
+    if (hydrated || !form) return;
+    const domValue = (field: OrderField) =>
+      form.querySelector<HTMLInputElement>(`#${orderFieldId(field)}`)?.value ?? '';
+    const typed: Partial<OrderFormValues> = {};
+    const name = domValue('name');
+    const phone = phoneDigits(domValue('phone'));
+    const address = domValue('address');
+    if (name) typed.name = name;
+    if (phone) typed.phone = phone;
+    if (address) typed.address = address;
+    if (Object.keys(typed).length > 0) adoptTyped(productId, typed);
+  }, [hydrated, productId]);
 
   const update = (patch: Partial<OrderFormValues>, field?: OrderField) => {
     setEdited((prev) => ({ ...(prev ?? values), ...patch }));
@@ -288,6 +320,8 @@ export function OrderForm({
       focusField(first);
       return;
     }
+    // Forma tahrir qilinmay yuborilsa ham (gidratsiyagacha yozilgan, avtoto'ldirish) — urinish uchun bir marta
+    begin(quantity);
     const price = options.price ?? agreedPrice;
     // Sahifa ochiq turganda narx yangilangan (aksiya tugadi) — avval mijozdan so'raladi
     if (options.price === undefined && price !== unitPrice) {
@@ -508,6 +542,31 @@ export function OrderForm({
       <p className="text-center text-xs leading-[18px] text-muted">
         <Consent template={t('orderPage.form.consent')} offerHref={offerHref} privacyHref={privacyHref} />
       </p>
+
+      {/*
+        Kichik telefonda klaviatura «Buyurtma berish» ni yopsa — ko'rinadigan qism pastida ixcham nusxasi
+        (`useKeepSubmitVisible` ko'rsatadi va joylaydi). Asl tugmani bosadi; bosilganda fokus maydonda qoladi
+        (klaviatura yopilib-ochilmaydi). Ekran o'quvchi va Tab uchun asl tugma bor — nusxa ulardan yashirin.
+      */}
+      <div
+        ref={pinnedRef}
+        aria-hidden
+        className="fixed inset-x-0 top-0 z-40 hidden border-t border-line bg-white px-4 py-2 data-pinned:block"
+      >
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-disabled={busy || undefined}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => submitRef.current?.click()}
+          className={buttonClass(
+            { block: true },
+            'h-12 aria-disabled:cursor-progress aria-disabled:bg-brand aria-disabled:text-white aria-disabled:opacity-80',
+          )}
+        >
+          {busy ? t('orderPage.form.submitting') : t('orderPage.form.submit')}
+        </button>
+      </div>
     </form>
   );
 }

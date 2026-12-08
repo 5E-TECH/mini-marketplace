@@ -260,9 +260,12 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
 - **Forma (`OrderForm`):** miqdor, ism, telefon (majburiy), manzil (ixtiyoriy), jami. Bo'sh yoki chala yuborish — har
   maydon ostida xato, fokus birinchi xatoga, so'rov ketmaydi. `POST /orders`: `source: ORDER_PAGE`, `lang`, utm, fbclid,
   `landingPath`, `referrer`, Meta `fbp`/`fbc`/`pageUrl`, narx bilan `onPriceChange: 'ask'`. `Idempotency-Key` ma'lumot
-  (ism, telefon, manzil, mahsulot, miqdor, narx) o'zgarmaguncha bir xil — tez bosish, internet uzilib qayta yuborish va
-  javob yo'qolib sahifa qayta yuklangach yuborish ham bitta buyurtma. Gidratsiyagacha tugma yubormaydi (brauzerning
-  GET yuborishi utm/fbclid ni o'chirardi). Ism maydonida «Keyingi» — telefonga o'tadi. Javoblar: 400 — maydon ostida; 409 `DUPLICATE_ORDER` — «Yana bittasini berasizmi?» → `confirmDuplicate`;
+  (ism, telefon, manzil, mahsulot, miqdor) o'zgarmaguncha bir xil — tez bosish, internet uzilib qayta yuborish va
+  javob yo'qolib sahifa qayta yuklangach yuborish ham bitta buyurtma. Narx kalitga kirmaydi: javob yo'qolgach aksiya
+  tugab, yangi narxga rozi bo'lib qayta yuborilsa ham API kalit bo'yicha o'sha buyurtmani qaytaradi. Gidratsiyagacha
+  tugma yubormaydi (brauzerning GET yuborishi utm/fbclid ni o'chirardi), lekin shu paytda yozilgan yoki avtomatik
+  to'ldirilgan ism, telefon va manzil gidratsiya commit'ida DOM dan olinadi (React 19 ularni qayta o'ynatmaydi —
+  aks holda bo'sh holat ustidan yozilardi). Ism maydonida «Keyingi» — telefonga o'tadi. Javoblar: 400 — maydon ostida; 409 `DUPLICATE_ORDER` — «Yana bittasini berasizmi?» → `confirmDuplicate`;
   409 `PRICE_CHANGED` — yangi narx va jami, tasdiqlansa yangi narx bilan; 409 `CART_PROBLEMS` — miqdor qoldiqqa
   tushiriladi yoki «tugadi»; 429 — necha soniyadan keyin; tarmoq — «Qayta urinish», ma'lumot qoladi. Aksiya sahifa
   ochiqligida tugasa (`RefreshOnExpiry`) narx yangilanadi va yuborishda tasdiq so'raladi. Formadagi narx (jami va
@@ -277,8 +280,10 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   qaytilsa ham yo'qolmaydi, yangi reklama havolasi eskisining ustidan yoziladi.
 - **Telefonda:** pastda doimiy «Buyurtma berish» (`OrderStickyBar`) — forma ekranda bo'lsa yashirin (`inert`; JS
   yuklanmaguncha faqat CSS bilan, JS o'chiq bo'lsa oddiy `#buyurtma` havolasi), bosilsa
-  formaga va ism maydoniga fokus; safe area hisobga olinadi. Klaviatura ochilganda faol maydon ham, yuborish tugmasi ham
-  ko'rinsin (`useKeepSubmitVisible`, `visualViewport`). Desktopda forma o'ng ustunda yopishib turadi (`StickyAside`): ustun
+  formaga va ism maydoniga fokus; safe area hisobga olinadi; `scroll-padding-bottom` panel balandligicha — klaviatura
+  bilan fokuslangan element panel ostida qolmaydi (WCAG 2.4.11). Klaviatura ochilganda faol maydon ham, yuborish
+  tugmasi ham ko'rinsin (`useKeepSubmitVisible`, `visualViewport`): sig'sa sahifa suriladi, sig'masa (iPhone SE da
+  ~340 px) ko'rinadigan qism pastida ixcham «Buyurtma berish» chiqadi — asl tugmani bosadi, fokus maydonda qoladi. Desktopda forma o'ng ustunda yopishib turadi (`StickyAside`): ustun
   ekrandan baland bo'lsa `top` manfiy — tugma doim ko'rinadi.
 - **Rahmat sahifasi:** `/uz/order/<slug>/success?t=<publicToken>` — `GET /orders/thank-you/:token` so'rovda bir marta
   (API birinchi ochilishni belgilaydi). Pixel `Purchase` faqat `purchase.alreadySent === false` bo'lsa, server Conversions

@@ -108,9 +108,14 @@ export function buildOrderBody({
 }
 
 /**
- * Buyurtmani belgilaydigan qism (ism, telefon, manzil, mahsulot, miqdor, narx). Kalit shu o'zgarmaguncha bir xil
+ * Buyurtmani belgilaydigan qism (ism, telefon, manzil, mahsulot, miqdor). Kalit shu o'zgarmaguncha bir xil
  * qoladi: tez bosish yoki internet uzilib qayta yuborish — bitta buyurtma; mijoz ma'lumotni o'zgartirsa — yangi kalit.
+ *
+ * Narx kirmaydi: javob yo'qolgandan keyin aksiya tugab, mijoz yangi narxga rozi bo'lib qayta yuborsa ham o'sha kalit —
+ * API kalit bo'yicha avvalgi buyurtmani qaytaradi (narxga qaramaydi). 409 PRICE_CHANGED da buyurtma yaratilmaydi,
+ * shuning uchun o'sha kalit bilan tasdiqlangan narxni yuborish ham xavfsiz. Narx body'da qoladi (`onPriceChange`).
  */
 export function orderSignature(body: CreateOrderBody): string {
-  return JSON.stringify([body.customerName, body.phone, body.address ?? '', body.items]);
+  const items = body.items.map(({ productId, quantity }) => [productId, quantity]);
+  return JSON.stringify([body.customerName, body.phone, body.address ?? '', items]);
 }

@@ -22,6 +22,7 @@ interface OrderStickyBarProps {
  * ustiga tushmaydi, klaviatura ochilganda ham chiqmaydi. Desktopda yo'q (forma o'ng ustunda doim ko'rinadi).
  *
  * Sahifa oxirida `sticky` — footer ustiga tushmaydi, iPhone pastki chizig'i (safe area) uchun joy qoldiriladi.
+ * Klaviatura bilan fokuslangan element panel ostida qolmaydi (`scroll-padding-bottom` panel balandligicha).
  * JS yuklanmaguncha yashirin (forma ekranda bo'lsa birdan chiqib-yo'qolmasin) — faqat CSS bilan (`visibility`), `inert`
  * server HTML ida yo'q: JS o'chiq bo'lsa panel doim ko'rinadi va oddiy `#buyurtma` havolasi bo'lib ishlaydi.
  */
@@ -45,6 +46,30 @@ export function OrderStickyBar({ formId, focusId, price, oldPrice }: OrderSticky
     observer.observe(form);
     return () => observer.disconnect();
   }, [formId]);
+
+  /*
+   * Panel klaviatura bilan fokuslangan elementni yopmasin (WCAG 2.4.11): fokus va `scrollIntoView` elementni panel
+   * balandligicha yuqoriroqqa olib chiqadi. Panel yashirin turganda ham qo'yiladi — Tab bilan formadan pastga
+   * o'tilganda panel fokusdan keyin chiqadi (kuzatuvchi kechikadi). Desktopda panel yo'q (balandlik 0) — qo'yilmaydi.
+   */
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const root = document.documentElement;
+    const apply = () => {
+      const height = bar.offsetHeight;
+      if (height > 0) root.style.scrollPaddingBottom = `${height}px`;
+      else root.style.removeProperty('scroll-padding-bottom');
+    };
+    apply();
+    // Burilish, shrift yoki md chegarasi — balandlik o'zgaradi
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(apply);
+    observer?.observe(bar);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty('scroll-padding-bottom');
+    };
+  }, []);
 
   const toForm = (event: MouseEvent<HTMLAnchorElement>) => {
     const form = document.getElementById(formId);

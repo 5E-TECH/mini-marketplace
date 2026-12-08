@@ -658,6 +658,37 @@ describe('Buyurtma formasi', () => {
     expect(sessionStorage.getItem('nafis:order-attempt:v1:7')).toBeNull();
   });
 
+  it('C: javob yo‘qoldi, keyin aksiya tugadi — yangi narxga rozi bo‘lib qayta yuborish o‘sha kalit bilan, bitta buyurtma', async () => {
+    const view = await renderOrder(
+      orderPage(product({ salePrice: 151_000, discountPercent: 20, saleEndsAt: iso(5 * HOUR) })),
+    );
+    fill('FE08 Test', '900000812');
+    api.order = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    await submit();
+    // Server buyurtmani 151 000 da yaratgan edi, javob yo'qoldi
+    const [lost] = orderPosts();
+    api.created.set(lost?.key ?? '', TOKEN);
+    api.order = createOk;
+    // Aksiya tugadi — sahifa yangi narx bilan qayta chizildi (RefreshOnExpiry), forma holati saqlanadi
+    api.pages[SLUG] = orderPage(product());
+    view.rerender(await pageTree());
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Qayta urinish' }));
+    });
+    expect(orderPosts()).toHaveLength(1);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Yangi narx bilan buyurtma berish' }));
+    });
+    const posts = orderPosts();
+    expect(posts.map((post) => (post.body.items as { price: number }[])[0]?.price)).toEqual([151_000, 189_000]);
+    // Narx kalitga kirmaydi — server o'sha (yo'qolgan javobdagi) buyurtmani qaytaradi, ikkinchisi yaratilmaydi
+    expect(posts[1]?.key).toBe(posts[0]?.key);
+    expect(api.created.size).toBe(1);
+    expect(navigation.replace).toHaveBeenCalledWith(`/uz/order/paxta-futbolka/success?t=${TOKEN}`);
+  });
+
   it('C: brauzer oflayn — «Internet aloqasi yo‘q»', async () => {
     await renderOrder();
     fill();
@@ -854,6 +885,79 @@ describe('Buyurtma formasi', () => {
     expect(orderPosts()).toHaveLength(0);
   });
 
+  it('S: kichik telefon (klaviatura bilan 340 px) — ism va tugma sig‘maydi: pastda ixcham «Buyurtma berish», maydon ochiq', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(pointer: coarse)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const viewport = Object.assign(new EventTarget(), { offsetTop: 0, height: 340 });
+    vi.stubGlobal('visualViewport', viewport);
+    let scrolled = 0;
+    const scrollBy = vi.fn(({ top = 0 }: ScrollToOptions) => {
+      scrolled += top;
+    });
+    vi.stubGlobal('scrollBy', scrollBy);
+    await renderOrder();
+    fill('FE08 Test', '900000813');
+    vi.useFakeTimers({
+      now: NOW,
+      toFake: ['Date', 'setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'],
+    });
+    // Sahifadagi joylashuv (360 px kenglik): ism maydoni tepasidan tugma pastigacha 324 px > 340 − 2×12
+    const place = (element: Element, top: number, height: number) =>
+      vi
+        .spyOn(element, 'getBoundingClientRect')
+        .mockImplementation(() => ({ top: top - scrolled, bottom: top + height - scrolled }) as DOMRect);
+    place(nameInput(), 230, 50);
+    place(phoneInput(), 316, 50);
+    place(submitButton(), 498, 56);
+    // Ekran o'quvchi va Tab uchun bitta «Buyurtma berish»; ixcham nusxa — yashirin
+    expect(within(form()).getAllByRole('button', { name: 'Buyurtma berish' })).toEqual([submitButton()]);
+    const pinnedButton = within(form())
+      .getAllByRole('button', { name: 'Buyurtma berish', hidden: true })
+      .find((button) => button !== submitButton())!;
+    const pinned = pinnedButton.parentElement!;
+    Object.defineProperty(pinned, 'offsetHeight', { configurable: true, get: () => 64 });
+    const settle = () => act(() => vi.advanceTimersByTime(200));
+
+    act(() => nameInput().focus());
+    await settle();
+    expect(pinned).toHaveAttribute('data-pinned');
+    // Ko'rinadigan qism pastida (klaviatura ustida)
+    expect(pinned.style.transform).toBe('translateY(276px)');
+    // Ixcham tugma maydonni yopmasin: maydon 16 px yuqoriga
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    expect(scrollBy).toHaveBeenCalledWith({ top: 16 });
+
+    // Maydondan chiqildi — yashirinadi
+    act(() => nameInput().blur());
+    await settle();
+    expect(pinned).not.toHaveAttribute('data-pinned');
+
+    // Sig'adigan holat (telefon maydoni, 420 px) — sahifa suriladi, ixcham tugma kerak emas
+    viewport.height = 420;
+    act(() => phoneInput().focus());
+    await settle();
+    expect(scrollBy).toHaveBeenLastCalledWith({ top: 130 });
+    expect(submitButton().getBoundingClientRect().bottom).toBeLessThanOrEqual(420);
+    expect(pinned).not.toHaveAttribute('data-pinned');
+
+    // Yana 340 px, ism — ixcham tugma bosilsa forma yuboriladi, fokus maydonda qoladi (klaviatura yopilmaydi)
+    viewport.height = 340;
+    act(() => nameInput().focus());
+    await settle();
+    expect(pinned).toHaveAttribute('data-pinned');
+    expect(fireEvent.mouseDown(pinnedButton)).toBe(false);
+    vi.useRealTimers();
+    await act(async () => {
+      fireEvent.click(pinnedButton);
+    });
+    expect(document.activeElement).toBe(nameInput());
+    expect(orderPosts()).toHaveLength(1);
+  });
+
   it('S: telefon — raqamli klaviatura, ism — avtoto‘ldirish', async () => {
     await renderOrder();
     expect(phoneInput()).toHaveAttribute('inputmode', 'numeric');
@@ -921,6 +1025,69 @@ describe('Buyurtma formasi', () => {
     act(() => root?.unmount());
     container.remove();
   });
+
+  it('JS yuklanguncha yozilgan (yoki avtoto‘ldirilgan) ism va telefon gidratsiyada o‘chmaydi va yuboriladi', async () => {
+    const tree = withI18n(
+      <orderFormModule.OrderForm
+        productId={7}
+        slug={SLUG}
+        unitPrice={189_000}
+        maxQuantity={15}
+        telegramHref={null}
+        offerHref={null}
+        privacyHref={null}
+      />,
+      'uz',
+    );
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(tree);
+    document.body.append(container);
+    const name = container.querySelector<HTMLInputElement>('#order-name')!;
+    const phone = container.querySelector<HTMLInputElement>('#order-phone')!;
+    const address = container.querySelector<HTMLInputElement>('#order-address')!;
+    // Sekin internet: server HTML idagi forma ko'rinib turibdi, JS hali yuklanmagan — mijoz yozdi (avtoto'ldirish ham)
+    name.value = 'Ali Valiyev';
+    phone.value = '901234567';
+    // Shu tabdagi avvalgi qoralama: manzil va miqdor qoladi, yozilgan maydonlar ustun
+    sessionStorage.setItem(
+      'nafis:order-draft:v1:7',
+      JSON.stringify({ name: 'Eski Ism', address: 'Chilonzor 5', quantity: 2 }),
+    );
+    const errors = vi.spyOn(console, 'error');
+    let root: Root | undefined;
+    await act(async () => {
+      root = hydrateRoot(container, tree);
+    });
+    expect(container.querySelector('#order-name')).toBe(name);
+    expect(name.value).toBe('Ali Valiyev');
+    expect(phone.value).toBe('90 123 45 67');
+    expect(address.value).toBe('Chilonzor 5');
+    expect(errors).not.toHaveBeenCalled();
+    expect(JSON.parse(sessionStorage.getItem('nafis:order-draft:v1:7') ?? '{}')).toMatchObject({
+      name: 'Ali Valiyev',
+      phone: '901234567',
+      address: 'Chilonzor 5',
+      quantity: 2,
+    });
+    // Tahrirsiz darhol yuborildi — xato yo'q, yozilgani ketadi; InitiateCheckout ham (urinish uchun bir marta)
+    const send = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Buyurtma berish');
+    await act(async () => {
+      fireEvent.click(send!);
+    });
+    expect(container.querySelector('[aria-invalid="true"]')).toBeNull();
+    expect(tracked().filter((event) => event.event === 'InitiateCheckout')).toEqual([
+      expect.objectContaining({ contentIds: ['7'], value: 378_000, numItems: 2 }),
+    ]);
+    const [post] = orderPosts();
+    expect(post?.body).toMatchObject({
+      customerName: 'Ali Valiyev',
+      phone: '+998901234567',
+      address: 'Chilonzor 5',
+      items: [{ productId: 7, quantity: 2, price: 189_000 }],
+    });
+    act(() => root?.unmount());
+    container.remove();
+  });
 });
 
 describe('Pastdagi doimiy tugma (telefon)', () => {
@@ -945,6 +1112,22 @@ describe('Pastdagi doimiy tugma (telefon)', () => {
     expect(bar).toHaveAttribute('inert');
     // Panel balandligicha pastdan chegara: forma panel ostida qolsa ham «ko'rinmaydi» deb hisoblanadi
     expect(observers.at(-1)?.options?.rootMargin).toMatch(/^0px 0px -\d+px 0px$/);
+  });
+
+  it('WCAG 2.4.11: panel klaviatura fokusidagi elementni yopmaydi — sahifada panel balandligicha scroll-padding', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('sticky') ? 81 : 0;
+    });
+    const view = await renderOrder();
+    // Panel hali yashirin bo'lsa ham (Tab bilan formadan pastga o'tilganda panel fokusdan keyin chiqadi)
+    expect(document.documentElement.style.scrollPaddingBottom).toBe('81px');
+    view.unmount();
+    expect(document.documentElement.style.scrollPaddingBottom).toBe('');
+  });
+
+  it('desktopda panel yo‘q — scroll-padding qo‘yilmaydi', async () => {
+    await renderOrder();
+    expect(document.documentElement.style.scrollPaddingBottom).toBe('');
   });
 });
 

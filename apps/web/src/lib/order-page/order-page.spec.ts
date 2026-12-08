@@ -68,13 +68,14 @@ describe('Buyurtma body va kalit', () => {
     });
   });
 
-  it('bir xil ma’lumot — bir xil kalit; ism, miqdor yoki narx o‘zgarsa — boshqa; tasdiq belgisi kalitni o‘zgartirmaydi', () => {
+  it('bir xil ma’lumot — bir xil kalit; ism yoki miqdor o‘zgarsa — boshqa; narx va tasdiq belgisi kalitni o‘zgartirmaydi', () => {
     const base = { productId: 7, price: 189_000, locale: 'uz' as const };
     const a = orderSignature(buildOrderBody({ ...base, values: values() }));
     expect(orderSignature(buildOrderBody({ ...base, values: values(), confirmDuplicate: true }))).toBe(a);
     expect(orderSignature(buildOrderBody({ ...base, values: values({ name: 'Boshqa' }) }))).not.toBe(a);
     expect(orderSignature(buildOrderBody({ ...base, values: values({ quantity: 2 }) }))).not.toBe(a);
-    expect(orderSignature(buildOrderBody({ ...base, price: 151_000, values: values() }))).not.toBe(a);
+    // Narx kirmaydi: javob yo'qolib, aksiya tugagach yangi narx bilan qayta yuborish — o'sha buyurtma (API replay)
+    expect(orderSignature(buildOrderBody({ ...base, price: 151_000, values: values() }))).toBe(a);
   });
 });
 
