@@ -413,7 +413,7 @@ export function BannerEditor({ target, banner, mobile, onSaved, onDeleted, slide
           />
         ) : null}
 
-        <div className="adm-bnr-grid2">
+        <div className="adm-bnr-grid2 adm-bnr-grid2--target">
           <Form.Item name="targetType" label="Qayerga olib boradi" rules={[{ required: true }]}>
             <Select
               options={TARGET_TYPES}

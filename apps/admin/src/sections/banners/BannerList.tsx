@@ -5,6 +5,7 @@ import type { Banner, BannerWarning } from '@/api/banners';
 import { TARGET_LABEL } from './banner-form';
 import { BannerPreview } from './BannerPreview';
 import { bannerEditPath } from './paths';
+import { SortSteps } from './SortSteps';
 import { StateBadge } from './StateBadge';
 import { bannerStateOf, formatPeriod } from './time';
 import { useSortable } from './useSortable';
@@ -54,7 +55,7 @@ export function BannerList({ banners, selectedId, onReorder, orderStatus, now }:
   const hintId = useId();
   const ids = banners.map((banner) => banner.id);
   const titleOf = (id: number) => banners.find((banner) => banner.id === id)?.titleUz ?? '';
-  const { drag, announcement, rowRef, handleProps, showLineBefore } = useSortable({
+  const { drag, announcement, rowRef, handleProps, stepProps, showLineBefore } = useSortable({
     ids,
     onReorder: (next) => onReorder(next),
     labelOf: titleOf,
@@ -64,7 +65,8 @@ export function BannerList({ banners, selectedId, onReorder, orderStatus, now }:
   return (
     <>
       <p id={hintId} className="sr-only">
-        Tartibni oʻzgartirish: tutqichni sudrang yoki unga oʻtib ↑ ↓ tugmalarini bosing. Tartib darhol saqlanadi.
+        Tartibni oʻzgartirish: «Yuqoriga» / «Pastga» tugmalari, tutqichni sudrash yoki tutqichda klaviaturaning ↑ ↓
+        tugmalari. Tartib darhol saqlanadi.
       </p>
       <ol
         className={`adm-bnr-list${drag ? ' adm-bnr-list--dragging' : ''}`}
@@ -101,6 +103,15 @@ export function BannerList({ banners, selectedId, onReorder, orderStatus, now }:
                 >
                   <HolderOutlined aria-hidden="true" />
                 </button>
+              ) : null}
+              {sortable ? (
+                <SortSteps
+                  label={banner.titleUz}
+                  index={index}
+                  count={banners.length}
+                  up={stepProps(banner.id, 'up')}
+                  down={stepProps(banner.id, 'down')}
+                />
               ) : null}
               <BannerPreview
                 title={banner.titleUz}

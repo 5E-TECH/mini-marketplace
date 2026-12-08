@@ -153,6 +153,8 @@ export function BannerImageField({
             <Button
               ref={mainRef}
               id={id}
+              // Form.Item yorlig'i («Desktop») tugma nomini almashtirmasin — ko'rinadigan matn nomda (WCAG 2.5.3)
+              aria-label={`${label} rasmni almashtirish`}
               onClick={pick}
               disabled={disabled || uploading !== null}
               aria-describedby={describedBy}
@@ -171,6 +173,7 @@ export function BannerImageField({
           ref={mainRef}
           type="button"
           id={id}
+          aria-label={`${label} rasm yuklash`}
           className={`adm-bnr-image__drop${aria['aria-invalid'] ? ' adm-bnr-image__drop--invalid' : ''}`}
           onClick={pick}
           disabled={disabled || uploading !== null}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { BANNER_LIMITS, fetchHomeBlocks, saveHomeBlocks, type HomeBlock, type HomeBlockType } from '@/api/banners';
 import { errorMessage, isAbortError } from '@/api/client';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
+import { SortSteps } from './SortSteps';
 import { useSortable } from './useSortable';
 
 /** Saytdagi standart sarlavha (admin bo'sh qoldirsa) — apps/web i18n `home.*` */
@@ -99,7 +100,7 @@ export function HomeBlocksCard({ activeBanners, onSliderVisible }: HomeBlocksCar
   };
 
   const types = draft?.map((block) => block.type) ?? [];
-  const { drag, announcement, rowRef, handleProps, showLineBefore } = useSortable<HomeBlockType>({
+  const { drag, announcement, rowRef, handleProps, stepProps, showLineBefore } = useSortable<HomeBlockType>({
     ids: types,
     onReorder: (next) => setDraft((blocks) => next.map((type) => blocks!.find((block) => block.type === type)!)),
     labelOf: (type) => draft?.find((block) => block.type === type)?.label ?? type,
@@ -162,7 +163,8 @@ export function HomeBlocksCard({ activeBanners, onSliderVisible }: HomeBlocksCar
       ) : (
         <>
           <p id={hintId} className="sr-only">
-            Tartibni oʻzgartirish: tutqichni sudrang yoki unga oʻtib ↑ ↓ tugmalarini bosing, keyin «Saqlash».
+            Tartibni oʻzgartirish: «Yuqoriga» / «Pastga» tugmalari, tutqichni sudrash yoki tutqichda klaviaturaning ↑ ↓
+            tugmalari, keyin «Saqlash».
           </p>
           <ol
             className={`adm-bnr-blocks${drag ? ' adm-bnr-list--dragging' : ''}`}
@@ -197,6 +199,14 @@ export function HomeBlocksCard({ activeBanners, onSliderVisible }: HomeBlocksCar
                     >
                       <HolderOutlined aria-hidden="true" />
                     </button>
+                    <SortSteps
+                      label={block.label}
+                      index={index}
+                      count={draft.length}
+                      disabled={saving}
+                      up={stepProps(block.type, 'up')}
+                      down={stepProps(block.type, 'down')}
+                    />
                     <span className="adm-bnr-block__index" aria-hidden="true">
                       {index + 1}
                     </span>

@@ -225,6 +225,32 @@
   opacity: 0.5;
 }
 
+.adm-bnr-steps {
+  flex: 0 0 auto;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Sichqoncha: 28×24 (WCAG 2.5.8 — kamida 24); teginishda pastda 44×44 */
+.adm-bnr-page .adm-bnr-steps .ant-btn {
+  width: 28px;
+  min-width: 28px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  color: #8a8f99;
+  font-size: 13px;
+}
+
+.adm-bnr-page .adm-bnr-steps .ant-btn:not(:disabled):hover {
+  color: var(--adm-ink);
+}
+
+.adm-bnr-page .adm-bnr-steps .ant-btn:disabled {
+  color: #c9ccd2;
+}
+
 .adm-bnr-row__info {
   flex: 1 1 200px;
   min-width: 0;
@@ -552,9 +578,12 @@
   container-type: inline-size;
 }
 
+/* Tor panel (1200 px+ da yon panel ~360 px): manzil tanlagichi ham bitta ustun — mahsulot nomi, artikul va
+   «Qoralama»/«Yashirin» belgisi kesilmasin */
 @container (max-width: 460px) {
   .adm-bnr-editor .adm-bnr-images,
-  .adm-bnr-editor .adm-bnr-grid2--dates {
+  .adm-bnr-editor .adm-bnr-grid2--dates,
+  .adm-bnr-editor .adm-bnr-grid2--target {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -919,6 +948,13 @@
     line-height: 44px;
   }
 
+  .adm-bnr-page .adm-bnr-steps .ant-btn {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    font-size: 15px;
+  }
+
   /* Kichik tugmalar (yuklashni bekor qilish, «Qayta urinish») ham 44 px */
   .adm-bnr-page .ant-btn-sm {
     min-height: 44px;
@@ -951,8 +987,8 @@
     grid-template-columns: 44px minmax(0, 1fr) 44px;
     grid-template-areas:
       'handle preview edit'
-      'handle info info'
-      'handle state state';
+      'steps info info'
+      'steps state state';
     align-items: start;
     gap: 8px 10px;
     padding: 12px 0;
@@ -962,6 +998,11 @@
     grid-area: handle;
     align-self: center;
     width: 44px;
+    margin-left: -6px;
+  }
+
+  .adm-bnr-row > .adm-bnr-steps {
+    grid-area: steps;
     margin-left: -6px;
   }
 
@@ -1001,8 +1042,14 @@
     gap: 4px 8px;
   }
 
+  /* Bloklarda ↑ ↓ yonma-yon: tutqich 44 + tugmalar 88 + raqam 24 + oraliqlar */
+  .adm-bnr-block__row .adm-bnr-steps {
+    flex-direction: row;
+    gap: 0;
+  }
+
   .adm-bnr-block__name {
-    flex-basis: calc(100% - 140px);
+    flex-basis: calc(100% - 196px);
   }
 
   .adm-bnr-block__switch {

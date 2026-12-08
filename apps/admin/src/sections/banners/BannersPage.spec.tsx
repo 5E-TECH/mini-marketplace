@@ -158,7 +158,10 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
     await paste(/^Tugma matni \(RU\)/, 'Смотреть');
     await pickOption(user, 'Qayerga olib boradi', 'Boshqa havola');
     await user.type(await within(form).findByLabelText('Havola'), '/catalog/kiyim');
+    // Tugma nomi — ko'rinadigan matn (WCAG 2.5.3), Form.Item yorlig'i («Desktop») emas
+    expect(within(form).getByRole('button', { name: 'Desktop rasm yuklash' })).toBeInTheDocument();
     await upload(user, 'desktop', 'qish-desktop.jpg');
+    expect(within(form).getByRole('button', { name: 'Desktop rasmni almashtirish' })).toBeInTheDocument();
     fake.nextUpload = { width: 750, height: 560 };
     await upload(user, 'mobile', 'qish-mobil.jpg');
     await typeDate(user, 'Boshlanishi', '01.01.2020 00:00');
@@ -364,6 +367,89 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
     expect(siteHome(fake, 'uz').banners.map((banner) => banner.id)).toEqual([1, 2, 3]);
   });
 
+  it('TC3: ↑ ↓ tugmalari — bir bosishda bir joy, fokus tugmada; chetda — qarama-qarshisiga; aytiladi', async () => {
+    const rows = [
+      makeRow(1, { titleUz: 'Birinchi', position: 0 }),
+      makeRow(2, { titleUz: 'Ikkinchi', position: 1 }),
+      makeRow(3, { titleUz: 'Uchinchi', position: 2 }),
+    ];
+    const { fake, user } = setup('/banners', { rows });
+    await openList();
+    const step = (title: string, direction: 'Yuqoriga' | 'Pastga') =>
+      within(rowOf(title)).getByRole('button', { name: `${direction}: ${title}` });
+    expect(step('Birinchi', 'Yuqoriga')).toBeDisabled();
+    expect(step('Uchinchi', 'Pastga')).toBeDisabled();
+    expect(
+      screen.getByText(/«Yuqoriga» \/ «Pastga» tugmalari, tutqichni sudrash.*Tartib darhol saqlanadi/),
+    ).toBeInTheDocument();
+
+    step('Birinchi', 'Pastga').focus();
+    await user.keyboard('{Enter}');
+    expect(rowTitles()).toEqual(['Ikkinchi', 'Birinchi', 'Uchinchi']);
+    expect(step('Birinchi', 'Pastga')).toHaveFocus();
+    expect(screen.getByText(/«Birinchi» — 2-oʻrin, jami 3 ta/)).toBeInTheDocument();
+    await waitFor(() => expect(lastCall(fake, 'PUT')).toBe('PUT /admin/banners/order {"ids":[2,1,3]}'));
+    expect(await screen.findByText('Tartib saqlandi')).toBeInTheDocument();
+
+    // Oxiriga yetdi — «Pastga» o'chadi, fokus «Yuqoriga» ga
+    await user.click(step('Birinchi', 'Pastga'));
+    expect(rowTitles()).toEqual(['Ikkinchi', 'Uchinchi', 'Birinchi']);
+    expect(step('Birinchi', 'Pastga')).toBeDisabled();
+    expect(step('Birinchi', 'Yuqoriga')).toHaveFocus();
+    await waitFor(() => expect(lastCall(fake, 'PUT')).toBe('PUT /admin/banners/order {"ids":[2,3,1]}'));
+    await waitFor(() => expect(siteHome(fake, 'uz').banners.map((banner) => banner.id)).toEqual([2, 3, 1]));
+  });
+
+  it('TC3: ↑ ↓ sichqoncha yoki barmoq bilan — sahifa qator bilan suriladi; klaviaturada — surilmaydi', async () => {
+    const rows = [
+      makeRow(1, { titleUz: 'Birinchi', position: 0 }),
+      makeRow(2, { titleUz: 'Ikkinchi', position: 1 }),
+      makeRow(3, { titleUz: 'Uchinchi', position: 2 }),
+    ];
+    setup('/banners', { rows });
+    await openList();
+    mockRowRects();
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    const step = (title: string, direction: 'Yuqoriga' | 'Pastga') =>
+      within(rowOf(title)).getByRole('button', { name: `${direction}: ${title}` });
+
+    // Bosish (detail 1): qator 100 px pastga tushdi — sahifa ham, barmoq ostida yana o'sha qator
+    fireEvent.click(step('Birinchi', 'Pastga'), { detail: 1 });
+    expect(rowTitles()).toEqual(['Ikkinchi', 'Birinchi', 'Uchinchi']);
+    expect(scrollBy).toHaveBeenCalledWith({ top: ROW_HEIGHT, behavior: 'instant' });
+
+    // Klaviatura (detail 0): fokus qator bilan ketadi, sahifa o'zi surilmaydi
+    scrollBy.mockClear();
+    fireEvent.click(step('Birinchi', 'Pastga'), { detail: 0 });
+    expect(rowTitles()).toEqual(['Ikkinchi', 'Uchinchi', 'Birinchi']);
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it('TC4: bloklar ↑ ↓ tugmalari bilan → «Saqlash» → bosh sahifada', async () => {
+    const { fake, user } = setup();
+    const card = await screen.findByRole('region', { name: 'Bosh sahifa bloklari' }, FIRST_LOAD);
+    await within(card).findByRole('list', { name: 'Bosh sahifa bloklari tartibi' });
+    const step = (name: string, direction: 'Yuqoriga' | 'Pastga') =>
+      within(card).getByRole('button', { name: `${direction}: ${name}` });
+    expect(step('Slayder (bannerlar)', 'Yuqoriga')).toBeDisabled();
+    expect(step('Xit mahsulotlar', 'Pastga')).toBeDisabled();
+    await user.click(step('Kategoriyalar', 'Yuqoriga'));
+    await user.click(step('Kategoriyalar', 'Yuqoriga'));
+    expect(step('Kategoriyalar', 'Yuqoriga')).toBeDisabled();
+    expect(step('Kategoriyalar', 'Pastga')).toHaveFocus();
+    expect(within(card).getByText(/«Kategoriyalar» — 1-oʻrin, jami 5 ta/)).toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() =>
+      expect(siteHome(fake, 'uz').blocks.map((block) => block.type)).toEqual([
+        'CATEGORIES',
+        'BANNERS',
+        'PROMOTIONS',
+        'NEW_PRODUCTS',
+        'HIT_PRODUCTS',
+      ]),
+    );
+  });
+
   it('TC4: bloklar tartibini almashtirish va yashirish → bosh sahifada', async () => {
     const { fake, user } = setup();
     const card = await screen.findByRole('region', { name: 'Bosh sahifa bloklari' }, FIRST_LOAD);
@@ -540,7 +626,8 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
     fake.hold = { match: (method, path) => method === 'POST' && path === '/admin/media', wait: held.promise };
     // Klaviatura: «Mobil rasm yuklash» → fayl tanlanadi (user.upload fokusni yashirin inputga qaytaradi — brauzerda
     // fokus tugmada qoladi, shuning uchun bu yerda change to'g'ridan-to'g'ri)
-    const drop = () => within(form).getByText('Mobil rasm yuklash').closest('button')!;
+    // Tugma nomi — ko'rinadigan matn (Form.Item yorlig'i «Mobil» emas)
+    const drop = () => within(form).getByRole('button', { name: 'Mobil rasm yuklash' });
     const pickFile = (name: string) =>
       fireEvent.change(screen.getByTestId('mobile-file'), {
         target: { files: [new File(['rasm'], name, { type: 'image/jpeg' })] },
@@ -731,7 +818,7 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
     ).toBeInTheDocument();
     // Yuklash tugadi — aytiladi, fokus yo'qolgan tugma o'rniga «almashtirish» ga
     expect(within(form).getByText('Desktop rasm yuklandi')).toHaveAttribute('role', 'status');
-    expect(within(form).getByText('Desktop rasmni almashtirish').closest('button')).toHaveFocus();
+    expect(within(form).getByRole('button', { name: 'Desktop rasmni almashtirish' })).toHaveFocus();
 
     // To'g'ri o'lcham — ogohlantirish yo'qoladi
     fake.nextUpload = { width: 1440, height: 560 };

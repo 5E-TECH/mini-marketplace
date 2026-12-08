@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
+import type {
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+} from 'react';
 
 /** Sudrash paytida ekran chetiga shuncha yaqinlashsa — sahifa suriladi */
 const EDGE_PX = 72;
@@ -20,6 +24,8 @@ export interface SortableOptions<K> {
   disabled?: boolean;
 }
 
+export type SortableStep = 'up' | 'down';
+
 export interface SortableDrag<K> {
   id: K;
   /** Qo'yiladigan joy: shu indeksdagi element oldiga (`ids.length` — oxiriga); `null` — hali surilmagan */
@@ -31,6 +37,9 @@ export interface SortableDrag<K> {
  * `touch-action: none`), klaviatura (tutqich fokusda: ↑ ↓, Home, End). Sudrash paytida elementlar joyida turadi,
  * qo'yiladigan joy chiziq bilan ko'rsatiladi; qo'yilganda `onReorder`. Esc yoki `pointercancel` — bekor.
  * Klaviatura bilan ko'chirilgandan keyin fokus o'sha tutqichda qoladi, natija `announcement` da (aria-live).
+ * Sudray olmaydiganlar uchun (WCAG 2.5.7) va ekran o'quvchisi strelkalarni o'zi ushlaganda — har qatorda ↑ ↓ tugmalari
+ * (`stepProps`): bir bosishda bir joy; fokus o'sha tugmada qoladi, chetga yetsa — qarama-qarshisiga; sichqoncha yoki
+ * barmoq bilan bosilganda sahifa qator bilan birga suriladi (keyingi bosish ham o'sha qatorni suradi).
  */
 export function useSortable<K extends string | number>({
   ids,
@@ -40,9 +49,11 @@ export function useSortable<K extends string | number>({
 }: SortableOptions<K>) {
   const rows = useRef(new Map<K, HTMLElement>());
   const handles = useRef(new Map<K, HTMLElement>());
+  const steps = useRef(new Map<string, HTMLButtonElement>());
   const idsRef = useRef(ids);
   const callbacks = useRef({ onReorder, labelOf });
-  const focusAfter = useRef<K | null>(null);
+  /** Ko'chgandan keyin: qaysi element fokusda qolsin; `top` — bosilgan paytdagi qator joyi (sichqoncha, barmoq) */
+  const focusAfter = useRef<{ id: K; target: 'handle' | SortableStep; top: number | null } | null>(null);
   const stopDrag = useRef<(() => void) | null>(null);
   const [drag, setDrag] = useState<SortableDrag<K> | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -52,13 +63,25 @@ export function useSortable<K extends string | number>({
     callbacks.current = { onReorder, labelOf };
   });
 
-  // Klaviatura bilan ko'chirilgan element DOM'da joyini almashtirganda brauzer fokusni yo'qotishi mumkin
+  // Ko'chirilgan element DOM'da joyini almashtirganda brauzer fokusni yo'qotishi mumkin
   useLayoutEffect(() => {
-    const id = focusAfter.current;
-    if (id === null) return;
+    const pending = focusAfter.current;
+    if (!pending) return;
     focusAfter.current = null;
-    const handle = handles.current.get(id);
-    if (handle && document.activeElement !== handle) handle.focus();
+    const { id, target, top } = pending;
+    // Sichqoncha yoki barmoq: qator ko'rsatkich ostida qolsin — sahifa qator siljigan masofaga suriladi
+    if (top !== null) {
+      const row = rows.current.get(id);
+      const shift = row ? row.getBoundingClientRect().top - top : 0;
+      if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+    }
+    let element: HTMLElement | undefined =
+      target === 'handle' ? handles.current.get(id) : steps.current.get(`${id}:${target}`);
+    // Chetga yetdi — bu tugma endi o'chiq, fokus qarama-qarshisiga
+    if (element instanceof HTMLButtonElement && element.disabled) {
+      element = steps.current.get(`${id}:${target === 'up' ? 'down' : 'up'}`);
+    }
+    if (element && document.activeElement !== element) element.focus({ preventScroll: top !== null });
   }, [ids]);
 
   useEffect(() => () => stopDrag.current?.(), []);
@@ -160,7 +183,7 @@ export function useSortable<K extends string | number>({
                 : null;
       if (target === null) return;
       event.preventDefault();
-      focusAfter.current = id;
+      focusAfter.current = { id, target: 'handle', top: null };
       if (!move(id, target)) {
         focusAfter.current = null;
         setAnnouncement(
@@ -169,6 +192,31 @@ export function useSortable<K extends string | number>({
       }
     },
     [disabled, move],
+  );
+
+  const step = useCallback(
+    (id: K, direction: SortableStep, pointer: boolean) => {
+      if (disabled) return;
+      const index = idsRef.current.indexOf(id);
+      const row = rows.current.get(id);
+      focusAfter.current = { id, target: direction, top: pointer && row ? row.getBoundingClientRect().top : null };
+      if (!move(id, index + (direction === 'up' ? -1 : 1))) focusAfter.current = null;
+    },
+    [disabled, move],
+  );
+
+  /** Qatordagi ↑ / ↓ tugmasi uchun (`disabled` — chetda, komponent o'zi beradi) */
+  const stepProps = useCallback(
+    (id: K, direction: SortableStep) => ({
+      ref: (element: HTMLButtonElement | null) => {
+        const key = `${id}:${direction}`;
+        if (element) steps.current.set(key, element);
+        else steps.current.delete(key);
+      },
+      // `detail` 0 — klaviatura (Enter, Space): sahifa surilmaydi, fokus o'zi ko'rinadi
+      onClick: (event: ReactMouseEvent<HTMLElement>) => step(id, direction, event.detail > 0),
+    }),
+    [step],
   );
 
   const rowRef = useCallback(
@@ -198,5 +246,5 @@ export function useSortable<K extends string | number>({
     return index !== from && index !== from + 1;
   };
 
-  return { drag, announcement, rowRef, handleProps, showLineBefore };
+  return { drag, announcement, rowRef, handleProps, stepProps, showLineBefore };
 }
