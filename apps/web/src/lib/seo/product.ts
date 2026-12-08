@@ -6,21 +6,26 @@ import type { ProductDetail } from '@/lib/api/types';
 import { formatPrice } from '@/lib/format';
 import { intersectLanguages, productLanguages, siteLanguages, type ProductTexts } from './languages';
 import type { OgImage } from './metadata';
+import { unlessMissing } from './probe-misses';
 
 /** Matnlar keshda turadigan vaqt, s: tarjima kamdan-kam o'zgaradi */
 const TEXT_PROBE_REVALIDATE = 300;
 
 /**
  * Mahsulot matnlari shu tilda (nom, qisqa tavsif, tavsif — tarjima bormi, hreflang uchun). Next ma'lumot keshi
- * bilan (5 daqiqa): har ko'rishda API ga qo'shimcha to'liq so'rov ketmaydi. Xato bo'lsa — null.
+ * bilan (5 daqiqa): har ko'rishda API ga qo'shimcha to'liq so'rov ketmaydi. Yo'q mahsulot (404) 1 daqiqa eslab
+ * qolinadi (`unlessMissing`) — Next keshi uni saqlamaydi. Xato bo'lsa — null.
  */
 async function probeTexts(locale: Locale, slug: string): Promise<ProductTexts | null> {
   try {
-    const data = await apiFetch<{ name?: unknown; shortDescription?: unknown; description?: unknown }>(
-      `/catalog/products/${encodeURIComponent(slug)}`,
-      { locale, next: { revalidate: TEXT_PROBE_REVALIDATE } },
+    const path = `/catalog/products/${encodeURIComponent(slug)}`;
+    const data = await unlessMissing(`${locale}:${path}`, () =>
+      apiFetch<{ name?: unknown; shortDescription?: unknown; description?: unknown }>(path, {
+        locale,
+        next: { revalidate: TEXT_PROBE_REVALIDATE },
+      }),
     );
-    if (typeof data.name !== 'string') return null;
+    if (typeof data?.name !== 'string') return null;
     return {
       name: data.name,
       shortDescription: typeof data.shortDescription === 'string' ? data.shortDescription : null,

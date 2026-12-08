@@ -1,14 +1,7 @@
 import { DEFAULT_LOCALE, LOCALES, type Locale } from '@/i18n/config';
 import { ApiError, apiFetch } from '@/lib/api/client';
 import type { MenuCategory, ProductList, SiteConfig, SitePage } from '@/lib/api/types';
-import {
-  configLanguages,
-  intersectLanguages,
-  productLanguages,
-  sameProductName,
-  type Languages,
-  type ProductTexts,
-} from './languages';
+import { configLanguages, intersectLanguages, sameProductName, type Languages } from './languages';
 import {
   productApiPages,
   productSitemapCount,
@@ -25,27 +18,21 @@ const CONCURRENCY = 4;
 const memo = new Map<string, { at: number; value: Promise<unknown> }>();
 
 /**
- * Natija xotirada 15 daqiqagacha: sitemap har so'ralganda API ga o'nlab so'rov ketmaydi va ro'yxat hech qachon
+ * API javobi xotirada 15 daqiqagacha: sitemap har so'ralganda API ga o'nlab so'rov ketmaydi va ro'yxat hech qachon
  * 15 daqiqadan eski bo'lmaydi. Next ma'lumot keshi (`next.revalidate`) bunday emas — muddati o'tgan javobni beradi
  * va fonda yangilaydi: bot kuniga bir kelsa, har safar oldingi kelganidagi ro'yxatni olardi. Xato keshlanmaydi.
  */
-function remember<T>(key: string, load: () => Promise<T>): Promise<T> {
+function cached<T>(path: string, locale: Locale, query?: Record<string, string | number | boolean>): Promise<T> {
+  const key = JSON.stringify([path, locale, query ?? null]);
   const now = Date.now();
   const hit = memo.get(key);
   if (hit && now - hit.at < SITEMAP_REVALIDATE * 1000) return hit.value as Promise<T>;
-  const value = load();
+  const value = apiFetch<T>(path, { locale, query, cache: 'no-store' });
   memo.set(key, { at: now, value });
   value.catch(() => {
     if (memo.get(key)?.value === value) memo.delete(key);
   });
   return value;
-}
-
-/** API javobi xotirada 15 daqiqagacha (`remember`) */
-function cached<T>(path: string, locale: Locale, query?: Record<string, string | number | boolean>): Promise<T> {
-  return remember(JSON.stringify([path, locale, query ?? null]), () =>
-    apiFetch<T>(path, { locale, query, cache: 'no-store' }),
-  );
 }
 
 /** Testlar uchun: xotiradagi API javoblarini tozalash */
@@ -120,23 +107,15 @@ export async function pageSitemapEntries(): Promise<SitemapEntry[]> {
 }
 
 /**
- * Ikki tilda nomi bir xil mahsulot ruschaga tarjima qilinganmi — sahifadagi qoida (`productLanguages`: nom, qisqa
- * tavsif va tavsif). Ro'yxatda faqat nom bor, shuning uchun faqat shunday mahsulotlarning to'liq matni olinadi (nomi
- * farqli mahsulot baribir tarjimali). Xotirada to'liq javob emas, faqat natija (5 000 mahsulotda ham yengil).
- * Matn olinmasa — ikkala til (sahifa ham shunday qiladi), natija keshlanmaydi.
- */
-function sameNameLanguages(slug: string): Promise<Locale[]> {
-  const detail = (locale: Locale) =>
-    apiFetch<ProductTexts>(`/catalog/products/${encodeURIComponent(slug)}`, { locale, cache: 'no-store' });
-  return remember(JSON.stringify(['product-languages', slug]), async () => {
-    const [uz, ru] = await Promise.all([detail('uz'), detail('ru')]);
-    return productLanguages({ uz, ru });
-  }).catch(() => [...LOCALES]);
-}
-
-/**
  * `/sitemap/products-N.xml`: N-ming mahsulot (yangi → eski). Har mahsulot sahifasi bor tillarda — ruscha matni
- * kiritilmagan mahsulot faqat `/uz/…` bilan (sahifadagi kanonik qoidasi bilan bir xil). `null` — bunday fayl yo'q.
+ * kiritilmagan mahsulot faqat `/uz/…` bilan. `null` — bunday fayl yo'q.
+ *
+ * Faqat ro'yxat ma'lumoti bilan (fayl uchun tilga ~20 so'rov, mahsulot boshiga so'rov yo'q). Ro'yxatda mahsulotning
+ * faqat nomi bor, shuning uchun: nomi ikki tilda farqli — ikkala til; bir xil — faqat `uz`. Sahifaning o'zi nom,
+ * qisqa tavsif va tavsifni solishtiradi (`productLanguages`): nomi bir xil, lekin tavsifi tarjima qilingan mahsulot
+ * (brend, model nomi) sahifada ikkala tilda, sitemap'da esa faqat `/uz/…` bilan — `/ru/…` sahifa o'z kanonigi va
+ * hreflang'i bilan baribir topiladi. Tarjimasiz katalog (nomi bir xil mahsulotlar ko'p) mahsulot boshiga ikki to'liq
+ * so'rovsiz shu qoida bilan tez qoladi.
  */
 export async function productSitemapEntries(part: number): Promise<SitemapEntry[] | null> {
   const [site, total] = await Promise.all([enabledLanguages(), productTotal()]);
@@ -151,17 +130,23 @@ export async function productSitemapEntries(part: number): Promise<SitemapEntry[
     );
   const [uz, ru] = await Promise.all([load('uz'), site.includes('ru') ? load('ru') : Promise.resolve(null)]);
 
-  // Sahifalar orasida mahsulot surilsa (yangisi qo'shildi) — takrorlanmasin
-  const items = new Map<string, string>();
-  for (const list of uz) for (const item of list.items) if (!items.has(item.slug)) items.set(item.slug, item.name);
   const ruNames = new Map<string, string>();
   for (const list of ru ?? []) for (const item of list.items) ruNames.set(item.slug, item.name);
-  const languages = await mapLimit([...items], CONCURRENCY, async ([slug, name]): Promise<Languages> => {
-    if (!ru) return ['uz'];
-    const ruName = ruNames.get(slug);
-    // Nomi farqli (yoki ruscha ro'yxatda hali yo'q) — tarjimali; bir xil — to'liq matn bilan tekshiriladi
-    if (ruName === undefined || !sameProductName(name, ruName)) return intersectLanguages(LOCALES, site);
-    return intersectLanguages(await sameNameLanguages(slug), site);
-  });
-  return [...items.keys()].flatMap((slug, index) => sitemapEntries(`/product/${slug}`, languages[index] ?? ['uz']));
+  const entries: SitemapEntry[] = [];
+  const seen = new Set<string>();
+  for (const list of uz) {
+    for (const item of list.items) {
+      // Sahifalar orasida mahsulot surilsa (yangisi qo'shildi) — takrorlanmasin
+      if (seen.has(item.slug)) continue;
+      seen.add(item.slug);
+      const ruName = ruNames.get(item.slug);
+      // Ruscha ro'yxatda hali yo'q (yuklash orasida qo'shilgan) yoki nomi farqli — tarjimali
+      const languages: Languages =
+        ru && (ruName === undefined || !sameProductName(item.name, ruName))
+          ? intersectLanguages(LOCALES, site)
+          : ['uz'];
+      entries.push(...sitemapEntries(`/product/${item.slug}`, languages));
+    }
+  }
+  return entries;
 }

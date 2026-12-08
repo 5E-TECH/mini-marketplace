@@ -15,6 +15,7 @@ import robots from '@/app/robots';
 import { GET as sitemapIndex } from '@/app/sitemap.xml/route';
 import { GET as sitemapFile } from '@/app/sitemap/[file]/route';
 import type { Locale } from '@/i18n/config';
+import { clearProbeMisses, PROBE_MISS_TTL_MS } from '@/lib/seo/probe-misses';
 import { clearSitemapCache } from '@/lib/seo/sitemap-data';
 import type { CategoryPage, MenuCategory, ProductCardData, ProductDetail, SitePage } from '@/lib/api/types';
 
@@ -147,6 +148,7 @@ const calls = (pathname: string) =>
 
 beforeEach(() => {
   clearSitemapCache();
+  clearProbeMisses();
   Object.assign(api, { available: ['uz', 'ru'], products: {}, list: [], pages: {}, footerPages: [], down: false });
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (input) => {
@@ -499,6 +501,85 @@ describe('C3: tarjimasiz sahifada noto‘g‘ri hreflang yo‘q', () => {
   });
 });
 
+/*
+ * Til tekshiruvi asosiy so'rov bilan bir vaqtda ketadi, shuning uchun yo'q sahifada ham. Next keshi 404 ni saqlamaydi —
+ * yo'q manzil 1 daqiqa eslab qolinadi: bot qayta kelsa API ga faqat asosiy so'rov ketadi.
+ */
+describe('yo‘q sahifada til tekshiruvi arzon', () => {
+  const lang = (urls: URL[], locale: Locale) => urls.filter((url) => url.searchParams.get('lang') === locale).length;
+
+  it('yo‘q mahsulot: 2-tashrifda faqat asosiy so‘rov, 1 daqiqadan keyin tekshiruv qayta', async () => {
+    const visit = async () => {
+      fetchMock.mockClear();
+      expect(await productMetadata(params({ locale: 'uz', slug: 'yoq' }))).toEqual({
+        title: 'Bu sahifa topilmadi',
+        alternates: {},
+      });
+      return calls('/catalog/products/yoq').length;
+    };
+    // Asosiy so'rov + ikki til tekshiruvi
+    expect(await visit()).toBe(3);
+    expect(await visit()).toBe(1);
+    vi.setSystemTime(NOW + PROBE_MISS_TTL_MS + 1);
+    expect(await visit()).toBe(3);
+  });
+
+  it('sotuvdan olingan mahsulotning buyurtma sahifasi (UNAVAILABLE): 2-tashrifda mahsulot so‘ralmaydi', async () => {
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname !== '/catalog/order-page/olib-tashlangan') return base(input, init);
+      const item = product('olib-tashlangan', 'Olib tashlangan');
+      return json({
+        status: 'UNAVAILABLE',
+        statusLabel: 'Sotuvda yo‘q',
+        product: item,
+        suggestions: [],
+        seo: { title: item.name, description: null },
+      });
+    });
+    const visit = async () => {
+      fetchMock.mockClear();
+      expect((await orderMetadata(params({ locale: 'uz', slug: 'olib-tashlangan' }))).robots).toMatchObject({
+        index: false,
+      });
+      return calls('/catalog/products/olib-tashlangan').length;
+    };
+    expect(await visit()).toBe(2);
+    expect(await visit()).toBe(0);
+  });
+
+  it('yo‘q statik sahifa (uz): ruscha tekshiruv bir marta', async () => {
+    const visit = async () => {
+      fetchMock.mockClear();
+      await staticPageMetadata(params({ locale: 'uz', slug: 'yoq' }));
+      const urls = calls('/site/pages/yoq');
+      return [lang(urls, 'uz'), lang(urls, 'ru')];
+    };
+    expect(await visit()).toEqual([1, 1]);
+    expect(await visit()).toEqual([1, 0]);
+  });
+
+  it('bor sahifa va API xatosi eslab qolinmaydi — tekshiruv har safar (Next keshi ishlaydi)', async () => {
+    seedContent();
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/catalog/products/qol-kremi' && url.searchParams.get('lang') === 'ru') {
+        return json({ statusCode: 500, code: 'API_UNAVAILABLE', message: 'x' }, 500);
+      }
+      return base(input, init);
+    });
+    for (let visit = 0; visit < 2; visit++) {
+      fetchMock.mockClear();
+      await productMetadata(params({ locale: 'uz', slug: 'kuzgi-kurtka-qora' }));
+      await productMetadata(params({ locale: 'uz', slug: 'qol-kremi' }));
+      expect(calls('/catalog/products/kuzgi-kurtka-qora')).toHaveLength(3);
+      expect(lang(calls('/catalog/products/qol-kremi'), 'ru')).toBe(1);
+    }
+  });
+});
+
 describe('Open Graph: mahsulot (maket — «nom — narx»)', () => {
   it('og:title «nom — chegirmali narx», og:image 1200×630, tavsif — qisqa tavsif', async () => {
     seedContent();
@@ -589,27 +670,37 @@ describe('sitemap.xml (TC5, C2)', () => {
     expect(locs(xml)).toEqual([
       'https://nafis.uz/uz/product/kuzgi-kurtka-qora',
       'https://nafis.uz/ru/product/kuzgi-kurtka-qora',
-      // C3: ruscha matnsiz (nom, qisqa tavsif, tavsif bir xil) — faqat uz
+      // C3: ruscha nomi kiritilmagan — faqat uz
       'https://nafis.uz/uz/product/qol-kremi',
-      // Nomi bir xil, lekin tavsifi ruscha — ikkala til (sahifadagi qoida bilan bir xil)
+      // Nomi bir xil (brend) — sitemap'da faqat uz: ro'yxatda tavsif yo'q, mahsulot boshiga to'liq so'rov ketmaydi.
+      // Sahifaning o'zi ikkala tilda (`/ru/…` o'z kanonigi va hreflang'i bilan)
       'https://nafis.uz/uz/product/casio-mtp-1302d',
-      'https://nafis.uz/ru/product/casio-mtp-1302d',
     ]);
     expect(xml).toContain('hreflang="ru" href="https://nafis.uz/ru/product/kuzgi-kurtka-qora"');
     expect(xml).not.toContain('/ru/product/qol-kremi');
-    // To'liq matn faqat nomi bir xil mahsulotlar uchun so'raladi (uz va ru)
-    const details = fetchMock.mock.calls
-      .map(([input]) => new URL(String(input)))
-      .filter((url) => url.pathname.startsWith('/catalog/products/'))
-      .map((url) => `${url.pathname.split('/').at(-1)}:${url.searchParams.get('lang')}`)
-      .sort();
-    expect(details).toEqual(['casio-mtp-1302d:ru', 'casio-mtp-1302d:uz', 'qol-kremi:ru', 'qol-kremi:uz']);
+    // Faqat ro'yxat so'rovlari — mahsulot boshiga so'rov yo'q (nomi bir xil mahsulotlar uchun ham)
+    expect(
+      fetchMock.mock.calls
+        .map(([input]) => new URL(String(input)).pathname)
+        .filter((path) => path !== '/catalog/products'),
+    ).toEqual(['/site/config']);
     // Katalog bilan bir xil filtr: `sort=new`, sahifa 50 tadan
     const lists = calls('/catalog/products').filter((url) => url.searchParams.has('page'));
     expect(lists[0]?.searchParams.get('sort')).toBe('new');
     expect(lists[0]?.searchParams.get('pageSize')).toBe('50');
     // 2 ta mahsulot — faqat 1-sahifa (uz va ru), bo'sh sahifalar so'ralmaydi
     expect(lists.map((url) => url.searchParams.get('page'))).toEqual(['1', '1']);
+  });
+
+  it('tarjimasiz katalog (5 000 mahsulot, nomlari bir xil) — faqat ro‘yxat so‘rovlari, hammasi /uz', async () => {
+    api.list = Array.from({ length: 5000 }, (_, n) => ({ slug: `m-${n}`, uz: `Casio ${n}`, ru: `Casio ${n}` }));
+    const urls = locs(await (await file('products-2.xml')).text());
+    expect(urls).toHaveLength(1000);
+    expect(urls.filter((url) => !url?.startsWith('https://nafis.uz/uz/product/'))).toEqual([]);
+    const paths = fetchMock.mock.calls.map(([input]) => new URL(String(input)).pathname);
+    expect(paths.filter((path) => path.startsWith('/catalog/products/'))).toEqual([]);
+    // Soni (pageSize=1) + fayl uchun 20 sahifa × 2 til
+    expect(paths.filter((path) => path === '/catalog/products')).toHaveLength(41);
   });
 
   it('5 000 mahsulot: products-3.xml — 2001–3000-mahsulotlar, 2 000 manzil; yo‘q fayl — 404', async () => {
