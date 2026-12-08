@@ -4,7 +4,9 @@ import type { ReactNode } from 'react';
 import { AttributionCapture } from '@/components/layout/AttributionCapture';
 import { getMessages, getT, isLocale } from '@/i18n';
 import { I18nProvider } from '@/i18n/provider';
-import { localeAlternates, siteUrl } from '@/lib/site-url';
+import { robotsFor } from '@/lib/seo/indexing';
+import { ogLocale } from '@/lib/seo/metadata';
+import { siteUrl } from '@/lib/site-url';
 import { inter, manrope } from '../fonts';
 import '../globals.css';
 
@@ -19,12 +21,16 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { locale } = await params;
   if (!isLocale(locale)) return {};
   const t = getT(locale);
+  const robots = robotsFor();
+  // Kanonik va hreflang bu yerda yo'q: har sahifa o'zinikini beradi (`lib/seo` → `pageMetadata`). Layout'da bo'lsa,
+  // ularni bermagan sahifa (qidiruv, 404, rahmat) bosh sahifaning kanonik/hreflang'ini meros olardi.
   return {
     metadataBase: new URL(siteUrl()),
     title: { default: t('meta.defaultTitle'), template: `%s — ${t('meta.siteName')}` },
     description: t('meta.description'),
-    alternates: localeAlternates(locale),
-    openGraph: { siteName: t('meta.siteName'), locale: locale === 'ru' ? 'ru_RU' : 'uz_UZ', type: 'website' },
+    openGraph: { siteName: t('meta.siteName'), locale: ogLocale(locale), type: 'website' },
+    // Staging va lokal muhit (SITE_INDEXING yoqilmagan) — hamma sahifa, 404 va xato sahifasi ham noindex
+    ...(robots ? { robots } : {}),
   };
 }
 

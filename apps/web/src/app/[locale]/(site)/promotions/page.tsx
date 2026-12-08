@@ -4,7 +4,8 @@ import { Suspense } from 'react';
 import { PromotionsSkeleton } from '@/components/promotions/PromotionsSkeleton';
 import { PromotionsView } from '@/components/promotions/PromotionsView';
 import { getT, isLocale } from '@/i18n';
-import { localeAlternates } from '@/lib/site-url';
+import { siteLanguages } from '@/lib/seo/languages';
+import { pageMetadata } from '@/lib/seo/metadata';
 
 type Params = Promise<{ locale: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -14,11 +15,13 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   if (!isLocale(locale)) return {};
   const t = getT(locale);
   // Kanonik havola filtrsiz: `?promotion=1&page=2` alohida sahifa sifatida indekslanmaydi
-  return {
+  return pageMetadata({
+    locale,
+    path: '/promotions',
     title: t('promotions.title'),
     description: t('promotions.description'),
-    alternates: localeAlternates(locale, '/promotions'),
-  };
+    languages: await siteLanguages(locale),
+  });
 }
 
 /**

@@ -14,7 +14,7 @@ import { ProductCardSkeleton, Skeleton } from '@/components/ui/Skeleton';
 import { getT, isLocale, localePath, type Locale } from '@/i18n';
 import type { ProductCardData } from '@/lib/api/types';
 import { formatDiscount } from '@/lib/format';
-import { localeAlternates } from '@/lib/site-url';
+import { pageMetadata } from '@/lib/seo/metadata';
 import { FieldsDemo } from './FieldsDemo';
 import { TokenValue } from './TokenValue';
 
@@ -23,12 +23,15 @@ type Params = Promise<{ locale: string }>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
-  return {
-    title: getT(locale)('uiKit.title'),
-    // Ichki sahifa: qidiruv tizimlariga ko'rsatilmaydi
-    robots: { index: false, follow: false },
-    alternates: localeAlternates(locale, '/ui-kit'),
-  };
+  const t = getT(locale);
+  // Ichki sahifa: qidiruv tizimlariga ko'rsatilmaydi
+  return pageMetadata({
+    locale,
+    path: '/ui-kit',
+    title: t('uiKit.title'),
+    description: t('meta.description'),
+    robots: 'noindex-nofollow',
+  });
 }
 
 const COLORS: { token: string; uz: string; ru: string; className: string }[] = [

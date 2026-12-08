@@ -8,11 +8,11 @@ import { FloatingContactGuard } from '@/components/product/FloatingContactGuard'
 import { ProductActions } from '@/components/product/ProductActions';
 import { ProductGallery } from '@/components/product/ProductGallery';
 import { ProductInfo } from '@/components/product/ProductInfo';
-import { ProductJsonLd, productJsonLd } from '@/components/product/ProductJsonLd';
 import { ProductRichText } from '@/components/product/ProductRichText';
 import { ProductViewTracker } from '@/components/product/ProductViewTracker';
 import { SimilarProducts, SimilarProductsSkeleton } from '@/components/product/SimilarProducts';
 import { hasRichContent } from '@/components/rich-text/RichText';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { Badge } from '@/components/ui/Badge';
 import { getT, isLocale } from '@/i18n';
 import { getProduct } from '@/lib/api/product';
@@ -20,9 +20,12 @@ import { getSiteConfig } from '@/lib/api/site';
 import type { ProductPhoto } from '@/lib/api/types';
 import { cn } from '@/lib/cn';
 import { formatDiscount } from '@/lib/format';
-import { currentPrice, GALLERY_MAIN_SIZES, parseVideo, productPath, toQueryString } from '@/lib/product';
+import { currentPrice, GALLERY_MAIN_SIZES, parseVideo, productPath, productUrl, toQueryString } from '@/lib/product';
 import { isSaleActive, nextExpiry } from '@/lib/sale';
-import { localeAlternates } from '@/lib/site-url';
+import { canonicalLocale } from '@/lib/seo/alternates';
+import { productJsonLd } from '@/lib/seo/json-ld';
+import { notFoundMetadata, pageMetadata } from '@/lib/seo/metadata';
+import { productDescription, productOgImage, productPageLanguages, productShareTitle } from '@/lib/seo/product';
 
 type Params = Promise<{ locale: string; slug: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -30,32 +33,22 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
-  // API xatosi — sahifaning o'zi xato sahifasini ko'rsatadi
-  const product = await getProduct(locale, slug).catch(() => null);
-  if (!product) return {};
-  const t = getT(locale);
-  const path = `/product/${product.slug}`;
-  const photo = product.images[0];
-  const image = product.seo.ogImage ?? (photo ? { url: photo.url, width: photo.width, height: photo.height } : null);
-  // SEO tavsifi ham, qisqa tavsif ham bo'lmasa — nom va sayt tavsifi (sahifa meta description'siz qolmasin)
-  const description =
-    product.seo.description ?? product.shortDescription ?? `${product.name}. ${t('meta.description')}`;
-  return {
+  // API xatosi — sahifaning o'zi xato sahifasini ko'rsatadi (umumiy sarlavha)
+  const product = await getProduct(locale, slug).catch(() => undefined);
+  if (product === undefined) return {};
+  // Yo'q yoki yashirilgan — sahifa 404: bosh sahifaning kanonik/hreflang'i meros qolmaydi
+  if (product === null) return notFoundMetadata(locale);
+  const price = currentPrice(product, Date.now());
+  // Ulashishda (Telegram, Instagram, Facebook) maket bo'yicha «Nom — narx», rasm va tavsif.
+  // Ruscha nomi kiritilmagan mahsulot faqat uz: `/ru/…` kanonik bilan `/uz/…` ga, hreflang `ru` yo'q
+  return pageMetadata({
+    locale,
+    path: `/product/${product.slug}`,
     title: product.seo.title,
-    description,
-    alternates: localeAlternates(locale, path),
-    openGraph: {
-      type: 'website',
-      siteName: t('meta.siteName'),
-      locale: locale === 'ru' ? 'ru_RU' : 'uz_UZ',
-      url: productPath(locale, product.slug),
-      title: product.seo.title,
-      description,
-      images: image
-        ? [{ url: image.url, width: image.width ?? undefined, height: image.height ?? undefined, alt: product.name }]
-        : undefined,
-    },
-  };
+    description: productDescription(product, locale),
+    languages: await productPageLanguages(product, locale),
+    og: { title: productShareTitle(product, locale, price), image: productOgImage(product) },
+  });
 }
 
 /**
@@ -78,6 +71,8 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
   if (!product) notFound();
   if (product.slug !== slug)
     permanentRedirect(`${productPath(locale, product.slug)}${toQueryString(await searchParams)}`);
+  // schema.org dagi manzil — kanonik (tarjimasiz mahsulotda `/uz/…`); metadata bilan bitta natija (`cache`)
+  const languages = await productPageLanguages(product, locale);
 
   const t = getT(locale);
   const now = Date.now();
@@ -104,7 +99,13 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
 
   return (
     <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-8 pb-10 md:gap-14 md:px-8 md:pt-5 md:pb-16">
-      <ProductJsonLd data={productJsonLd(product, locale, price, onSale)} />
+      <JsonLd
+        data={productJsonLd(product, {
+          price,
+          onSale,
+          url: productUrl(canonicalLocale(locale, languages), product.slug),
+        })}
+      />
       {/*
         Mobil: galereya → non ushoqlari → ma'lumot → tavsif → xususiyatlar → to'lov va yetkazish.
         Desktop (maket): non ushoqlari tepada; chapda galereya, o'ngda ma'lumot va to'lov sharti;

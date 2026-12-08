@@ -457,3 +457,27 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   (Pixel + `/track/meta`). Qabul qilingan urinish `localStorage` da yakunlangan deb belgilanadi — tab nusxasi keyingi
   buyurtmasi uchun yangi urinish (va yangi `InitiateCheckout`) oladi. `Purchase` — rahmat sahifasi birinchi ochilganda (API `alreadySent: false`), faqat Pixel,
   buyurtmaning `eventId` si bilan (server nusxasini API yuboradi); qayta ochilsa yuborilmaydi (`localStorage` belgisi ham).
+
+## SEO va tezlik (FE-14)
+
+- **Bitta yordamchi — `lib/seo/`:** har sahifaning `generateMetadata` i `pageMetadata({ locale, path, title, description,
+languages, robots, canonicalPath, og })` orqali: sarlavha, tavsif, kanonik, hreflang (`uz`, `ru`, `x-default`), `og:*` (url —
+  kanonik yoki `og.url`). Ildiz layout'da kanonik/hreflang yo'q — aks holda sozlamagan sahifa (qidiruv, 404, rahmat) bosh
+  sahifaning kanonikini meros olardi. 404 (`notFoundMetadata`, `(site)/not-found.tsx`) — faqat «Bu sahifa topilmadi»
+  sarlavhasi; shaxsiy sahifalar (`privateMetadata`) — `noindex`, kanoniksiz.
+- **Tillar:** ruscha tarjimasi yo'q sahifa faqat `uz` da — `/ru/…` kanonik bilan `/uz/…` ga, hreflang `ru` berilmaydi.
+  Mahsulot: ruscha nom o'zbekchasi bilan bir xil (API tarjima yo'q maydonni o'zbekchadan oladi) — tarjimasiz; statik sahifa:
+  API `fallback: true`. Admin rus tilini o'chirsa (`site/config` → `languages.available`) — hamma joyda faqat `uz`.
+- **Kanonik qoidalari:** filtr/saralash/sahifa raqamli katalog → asosiy kategoriya; qidiruv → `noindex, follow`;
+  buyurtma sahifasi (`/order/<slug>`) → kanonik mahsulot sahifasiga, `og:url` — buyurtma sahifasining o'zi.
+- **schema.org Product (`productJsonLd`, `components/seo/JsonLd.tsx`):** mahsulot va buyurtma sahifasida — nom, rasm, sku,
+  brend, kategoriya, `Offer` (UZS, joriy narx, mavjudlik, `NewCondition`). Aksiya paytida eski narx
+  `priceSpecification: StrikethroughPrice` va `priceValidUntil`; aksiya tugagach sahifa yangilanadi — narx ham.
+- **sitemap:** `/sitemap.xml` — indeks, `/sitemap/pages.xml` (bosh sahifa, katalog, aksiyalar, kategoriyalar, footer
+  sahifalari) va `/sitemap/products-N.xml` (1 000 tadan mahsulot × 2 til). Faqat API ochiq ro'yxatidagilar (nashr qilingan);
+  tarjimasiz — faqat `/uz/…`. Javob 15 daqiqa keshlanadi, API xatosida 503 (`Retry-After`).
+- **Indekslash — `SITE_INDEXING=true` (runtime env, faqat productionda):** bo'lmasa (staging, lokal) `robots.txt` —
+  `Disallow: /`, har sahifada `noindex, nofollow`. Productionda `robots.txt` savat, qidiruv, ui-kit va rahmat sahifalarini
+  yopadi va sitemap manzilini beradi.
+- **Rasmlar:** kartochka (`ProductImage`) API siqqan AVIF/WebP (`sources`) bo'lsa `<picture>`, bo'lmasa next/image; birinchi
+  ekrandagisi `priority` (lazy emas, `fetchpriority=high`), qolganlari lazy, `sizes` va `width/height` bilan.

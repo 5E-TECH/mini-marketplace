@@ -119,9 +119,15 @@ const config: SiteConfig = {
 };
 
 /** Har test o'zgartiradi: slug → mahsulot (raqam — xato status) */
-const api: { products: Record<string, ProductDetail | number>; similar: ProductCardData[] | number } = {
+const api: {
+  products: Record<string, ProductDetail | number>;
+  similar: ProductCardData[] | number;
+  /** `?lang=ru` dagi nom (tarjima bor). Yo'q bo'lsa API o'zbekcha nomni qaytaradi — mahsulot tarjimasiz (FE-14) */
+  ruNames: Record<string, string>;
+} = {
   products: {},
   similar: [],
+  ruNames: {},
 };
 
 const json = (status: number, body: unknown) =>
@@ -216,6 +222,7 @@ afterAll(() => {
 beforeEach(() => {
   api.products = {};
   api.similar = [card(7), card(11), card(12)];
+  api.ruNames = {};
   scrollTo.mockClear();
   navigation.refresh.mockClear();
   resetRefreshOnExpiry();
@@ -228,7 +235,12 @@ beforeEach(() => {
     const similar = /^\/catalog\/products\/([^/]+)\/similar$/.exec(url.pathname);
     if (similar) return reply(typeof api.similar === 'number' ? api.similar : { items: api.similar });
     const one = /^\/catalog\/products\/([^/]+)$/.exec(url.pathname);
-    if (one) return reply(api.products[decodeURIComponent(one[1] ?? '')] ?? 404);
+    if (one) {
+      const slug = decodeURIComponent(one[1] ?? '');
+      const found = api.products[slug] ?? 404;
+      const ruName = url.searchParams.get('lang') === 'ru' ? api.ruNames[slug] : undefined;
+      return reply(typeof found === 'object' && ruName ? { ...found, name: ruName } : found);
+    }
     if (url.pathname.startsWith('/track/')) return new Response(null, { status: 202 });
     return reply(404);
   });
@@ -263,9 +275,13 @@ describe('Mahsulot sahifasi: SSR va SEO', () => {
     expect(html).toContain('Kundalik kiyish uchun qulay futbolka.');
     expect(html).toContain('href="tel:+998901234567"');
     expect(html).toContain('href="https://t.me/nafis_uz?text=');
-    // Mahsulot so'rovi bitta, kesh yo'q (narx va qoldiq har doim yangi)
-    expect(requests('/catalog/products/paxta-futbolka')).toHaveLength(1);
-    expect(requests('/catalog/products/paxta-futbolka')[0]?.url.searchParams.get('lang')).toBe('uz');
+    // Mahsulot so'rovi bitta, kesh yo'q (narx va qoldiq har doim yangi). Qolgan ikkitasi — ikkala tildagi nom
+    // (tarjima bormi — hreflang, FE-14), Next keshi bilan
+    const [own, ...probes] = requests('/catalog/products/paxta-futbolka');
+    expect(own?.url.searchParams.get('lang')).toBe('uz');
+    expect(own?.init?.cache).toBe('no-store');
+    expect(probes.map((probe) => probe.url.searchParams.get('lang')).sort()).toEqual(['ru', 'uz']);
+    for (const probe of probes) expect(probe.init).toMatchObject({ next: { revalidate: 300 } });
   });
 
   it('JS siz: keyingi slaydlar va tavsif rasmlari <noscript> ichida (JS bilan LCP dan keyin yuklanadi)', async () => {
@@ -284,6 +300,7 @@ describe('Mahsulot sahifasi: SSR va SEO', () => {
   });
 
   it('SEO: sarlavha, tavsif, kanonik/hreflang va og:image', async () => {
+    api.ruNames['paxta-futbolka'] = 'Хлопковая футболка';
     api.products['paxta-futbolka'] = detail({
       seo: {
         title: 'Futbolka — Nafis',
@@ -317,8 +334,11 @@ describe('Mahsulot sahifasi: SSR va SEO', () => {
     expect(bare.openGraph).toMatchObject({
       images: [{ url: 'http://media.test/p1/original.jpg', width: 1200, height: 1300 }],
     });
-    // Yo'q mahsulot — bo'sh metadata (sahifaning o'zi 404)
-    expect(await generateMetadata({ params: Promise.resolve({ locale: 'uz', slug: 'yoq' }) })).toEqual({});
+    // Yo'q mahsulot — sahifa 404: «topilmadi» sarlavhasi, bosh sahifaning kanonik/hreflang'i meros qolmaydi (FE-14)
+    expect(await generateMetadata({ params: Promise.resolve({ locale: 'uz', slug: 'yoq' }) })).toEqual({
+      title: 'Bu sahifa topilmadi',
+      alternates: {},
+    });
   });
 
   it('schema.org Product: narx, valyuta, mavjudlik', async () => {

@@ -5,7 +5,8 @@ import { getT, isLocale, type Locale } from '@/i18n';
 import { ApiError } from '@/lib/api/client';
 import { getSiteConfig, getSitePage, isPageSlug } from '@/lib/api/site';
 import type { SitePage } from '@/lib/api/types';
-import { localeAlternates } from '@/lib/site-url';
+import { notFoundMetadata, pageMetadata } from '@/lib/seo/metadata';
+import { staticPageLanguages } from '@/lib/seo/static-page';
 
 type Params = Promise<{ locale: string; slug: string }>;
 
@@ -27,26 +28,21 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
   const page = await loadPage(locale, slug).catch(() => null);
-  // Sahifa 404 beradi: sarlavha ham shunga mos (robots noindex — Next o'zi qo'yadi)
+  // Sahifa 404 beradi: sarlavha ham shunga mos, kanonik/hreflang yo'q (robots noindex — Next o'zi qo'yadi)
+  if (!page) return notFoundMetadata(locale);
   const t = getT(locale);
-  if (!page) return { title: t('notFound.title') };
   const title = page.seo.title || page.title;
   // Admin SEO tavsifini bo'sh qoldirsa — saytning umumiy tavsifi (`undefined` layout'dagisini ham o'chirardi)
   const description = page.seo.description || t('meta.description');
-  return {
+  // Ruscha matni yo'q sahifa (`fallback`) — faqat uz: `/ru/…` kanonik bilan `/uz/…` ga, hreflang `ru` yo'q
+  return pageMetadata({
+    locale,
+    path: `/page/${page.slug}`,
     title,
     description,
-    alternates: localeAlternates(locale, `/page/${page.slug}`),
-    // Next `openGraph` ni butunlay almashtiradi (layout'dagisi bilan birlashtirmaydi) — umumiy maydonlar qayta
-    openGraph: {
-      title,
-      description,
-      url: `/${locale}/page/${page.slug}`,
-      siteName: t('meta.siteName'),
-      locale: locale === 'ru' ? 'ru_RU' : 'uz_UZ',
-      type: 'website',
-    },
-  };
+    languages: await staticPageLanguages(page, locale),
+    og: { title },
+  });
 }
 
 /** Statik sahifa: `/{til}/page/<slug>` — footer va menyudagi havolalar shu manzilga olib keladi */
