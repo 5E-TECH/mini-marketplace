@@ -9,14 +9,6 @@ import { templatesStore } from './templates/store';
 
 /* Muharrir testlari uchun: komponentni (lazy o'ramsiz) chizish va TipTap obyektini olish */
 
-// jsdom'da matn bo'lagi o'lchami yo'q — ProseMirror kursorni ko'rinadigan joyga surishda so'raydi
-if (!('getClientRects' in Range.prototype)) {
-  Object.assign(Range.prototype, {
-    getClientRects: () => [],
-    getBoundingClientRect: () => new DOMRect(),
-  });
-}
-
 export const MEDIA_BASE = 'http://api.test/files/';
 export const mediaUrl = (name: string, uuid = '0f8fad5b-d9cb-469f-a165-70867728950e') =>
   `${MEDIA_BASE}media/2026/12/${uuid}/${name}`;

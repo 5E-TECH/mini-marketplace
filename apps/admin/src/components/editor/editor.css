@@ -79,6 +79,15 @@
   background: var(--re-surface);
   color: var(--re-ink);
 }
+/* Bosh qator bo'lmasa (forma maydoni) — almashtirgich asboblar paneli oxirida, tugmalar bilan bir o'lchamda */
+.adm-re-toolbar .adm-re-view {
+  flex-shrink: 0;
+  margin-right: 6px;
+}
+.adm-re-toolbar .adm-re-view__btn {
+  width: 32px;
+  height: 32px;
+}
 .adm-re-view__btn:focus-visible,
 .adm-re-tool:focus-visible,
 .adm-re-texttool:focus-visible,
@@ -1232,6 +1241,10 @@
   }
   .adm-re-tool {
     min-width: 40px;
+    height: 40px;
+  }
+  .adm-re-toolbar .adm-re-view__btn {
+    width: 40px;
     height: 40px;
   }
   .adm-re-content {

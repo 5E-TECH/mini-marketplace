@@ -39,7 +39,22 @@ export function sameValue(a: unknown, b: unknown): boolean {
   const emptyA = !a || (isEditorDoc(a) && !docHasContent(a));
   const emptyB = !b || (isEditorDoc(b) && !docHasContent(b));
   if (emptyA && emptyB) return true;
-  return JSON.stringify(a) === JSON.stringify(b);
+  // Server (Postgres JSONB) kalitlar tartibini o'zgartiradi — tartibsiz solishtiriladi, aks holda saqlangandan keyin
+  // qaytgan bir xil hujjat muharrirni qayta yuklardi (kursor boshiga sakraydi)
+  return stableJson(a) === stableJson(b);
+}
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record)
+      .filter((key) => record[key] !== undefined)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableJson(record[key])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
 }
 
 export class EditorController {

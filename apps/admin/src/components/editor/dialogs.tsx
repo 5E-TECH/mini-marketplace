@@ -1,6 +1,7 @@
 import type { Editor } from '@tiptap/core';
 import { Button, Form, Input, Modal, Segmented } from 'antd';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { HIDDEN_INPUT } from './context';
 import type { ImageAttrs } from './convert';
 import type { EditorNode } from './doc';
 import { MEDIA_LIMITS } from './editor-api';
@@ -315,6 +316,7 @@ export function VideoDialog({ editor, pos, onClose, onUpload }: VideoDialogProps
         ref={fileRef}
         type="file"
         hidden
+        style={HIDDEN_INPUT}
         accept="video/mp4,video/webm"
         onChange={(event) => pickFile(event.target.files)}
       />

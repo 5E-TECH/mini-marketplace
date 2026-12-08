@@ -1,7 +1,5 @@
-import { Alert, Button, Input, type GetRef } from 'antd';
-import { useEffect, useRef, useState } from 'react';
 import type { EditorDoc } from '@/api/settings';
-import { docToPlainText, isPlainDoc, plainTextToDoc } from './editor-doc';
+import { RichEditor, type EditorDoc as RichEditorDoc } from '@/components/editor';
 
 export interface RichTextFieldProps {
   /** Muharrir hujjati (TipTap JSON); bo'sh — null */
@@ -17,72 +15,26 @@ export interface RichTextFieldProps {
   'aria-describedby'?: string;
 }
 
+/** API turi (`content` ixtiyoriy) → muharrir turi */
+const asEditorDoc = (doc: EditorDoc | null | undefined): RichEditorDoc | null =>
+  doc ? ({ ...doc, content: doc.content ?? [] } as RichEditorDoc) : null;
+
 /**
- * «To'lov va yetkazish» umumiy matni maydoni — **ADM-06 muharriri uchun joy**. Qiymat API kutgan hujjat
- * (`{ type: 'doc', content: [...] }`), server saqlashda tozalaydi. ADM-06 shu komponentni kengaytirilgan muharrir bilan
- * almashtiradi: props (value/onChange hujjat bilan) o'zgarmaydi, sahifa kodi tegmaydi.
+ * «To'lov va yetkazish» umumiy matni maydoni — ADM-06 kengaytirilgan muharriri. `variant="delivery"`: saytdagi
+ * «To'lov va yetkazish» bloki (mahsulot sahifasining o'ng ustuni) shrifti va kengligi, «Saytda koʻrish» shu blok
+ * ko'rinishida. Umumiy blok (shablon) bu yerda yo'q — u mahsulot matni uchun; oddiy shablonlar matn bo'lib qo'yiladi.
  *
- * Hozircha oddiy matn: xatboshilar bo'sh qator bilan. Formatlangan matn (qalin, ro'yxat, eslatma…) buzilmasin: u
- * ko'rsatiladi, lekin tahrirlash uchun avval «Oddiy matn sifatida tahrirlash» bosiladi. Tegilmasa — qiymat o'zgarmaydi.
+ * Qiymat — API kutgan hujjat (`{ type: 'doc', content: [...] }`), ko'rinadigan narsa qolmasa `null`; server saqlashda
+ * tozalaydi (muharrir hujjati tozalagichdan o'zgarishsiz o'tadi). Props avvalgi oddiy maydon bilan bir xil.
  */
-export function RichTextField({
-  value,
-  onChange,
-  id,
-  label,
-  lang,
-  placeholder,
-  rows = 6,
-  ...aria
-}: RichTextFieldProps) {
-  const [unlocked, setUnlocked] = useState(false);
-  // «Oddiy matn sifatida tahrirlash» bosilgan tugma yo'qoladi — fokus matn maydoniga o'tadi
-  const textareaRef = useRef<GetRef<typeof Input.TextArea>>(null);
-  useEffect(() => {
-    if (unlocked) textareaRef.current?.focus();
-  }, [unlocked]);
-  // Oxirgi yozilgan matn: qiymat tashqaridan o'zgarmagan bo'lsa, ortiqcha bo'sh qatorlar kabi farqlar saqlanadi
-  const [draft, setDraft] = useState<{ text: string; doc: EditorDoc | null } | null>(null);
-  const text = draft && draft.doc === (value ?? null) ? draft.text : docToPlainText(value);
-
-  if (!isPlainDoc(value) && !unlocked) {
-    return (
-      <div className="adm-st-rich adm-st-rich--formatted" id={id} lang={lang}>
-        <Alert
-          type="info"
-          showIcon
-          title="Matnda formatlash bor (qalin matn, roʻyxat yoki boshqa blok)"
-          description="Saqlaganda u oʻzgarmaydi. Bu yerda tahrirlasangiz, formatlash olib tashlanadi va oddiy matn qoladi."
-          action={
-            <Button size="small" onClick={() => setUnlocked(true)}>
-              Oddiy matn sifatida tahrirlash
-            </Button>
-          }
-        />
-        <div className="adm-st-rich__preview" aria-label={`${label}: joriy matn`}>
-          {docToPlainText(value) || '—'}
-        </div>
-      </div>
-    );
-  }
-
+export function RichTextField({ value, onChange, rows = 6, ...rest }: RichTextFieldProps) {
   return (
-    <Input.TextArea
-      id={id}
-      lang={lang}
-      aria-label={label}
-      {...aria}
-      className="adm-st-rich"
-      variant="borderless"
-      autoSize={{ minRows: rows, maxRows: 20 }}
-      placeholder={placeholder}
-      ref={textareaRef}
-      value={text}
-      onChange={(event) => {
-        const next = plainTextToDoc(event.target.value);
-        setDraft({ text: event.target.value, doc: next });
-        onChange?.(next);
-      }}
+    <RichEditor
+      {...rest}
+      variant="delivery"
+      rows={rows}
+      value={asEditorDoc(value)}
+      onChange={(doc) => onChange?.(doc)}
     />
   );
 }

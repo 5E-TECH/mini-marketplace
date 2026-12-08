@@ -4,7 +4,7 @@ import { App, Button } from 'antd';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { errorMessage, isAbortError, isUnavailable } from '@/api/client';
 import { useIsMobile } from '@/hooks/useMediaQuery';
-import { EditorUiContext, type DialogState, type EditorUi, type UploadRequest } from './context';
+import { EditorUiContext, HIDDEN_INPUT, type DialogState, type EditorUi, type UploadRequest } from './context';
 import { EditorController } from './controller';
 import { fromEditorDoc, toEditorNode } from './convert';
 import { ButtonDialog, ImageDialog, LinkDialog, VideoDialog } from './dialogs';
@@ -132,9 +132,12 @@ export function RichEditorImpl({
   copyFrom,
   status,
   disabled = false,
-  invalid = false,
+  invalid: invalidProp = false,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': describedBy,
   allowTemplates = true,
 }: RichEditorImplProps) {
+  const invalid = invalidProp || ariaInvalid === true || ariaInvalid === 'true';
   const { message, modal } = App.useApp();
   const reactId = useId();
   const editorId = id ?? `adm-re-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -383,6 +386,19 @@ export function RichEditorImpl({
     if (editor && !editor.isDestroyed && editor.isEditable === disabled) editor.setEditable(!disabled, false);
   }, [editor, disabled]);
 
+  // Xato holati va izoh (Form.Item tekshiruvi) o'zgarsa — matn maydoni atributlari ham (ekran o'quvchi uchun)
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    const props = editor.options.editorProps;
+    const attributes: Record<string, string> = {
+      ...(props.attributes as Record<string, string>),
+      'aria-invalid': invalid ? 'true' : 'false',
+    };
+    if (describedBy) attributes['aria-describedby'] = describedBy;
+    else delete attributes['aria-describedby'];
+    editor.setOptions({ editorProps: { ...props, attributes } });
+  }, [editor, invalid, describedBy]);
+
   // Yopilganda: oxirgi o'zgarish formaga, kutilayotgan yuklashlar bekor
   useEffect(() => () => ctl.dispose(), [ctl]);
 
@@ -443,6 +459,33 @@ export function RichEditorImpl({
   const statusInfo = statusText(status);
   const floating = keyboardInset > 0 && !disabled;
   const minHeight = Math.max(3, rows) * 24 + 40;
+  // Sarlavha yoki qo'shimcha tugma bo'lmasa (masalan, forma maydonida) bosh qator bo'sh qolmasin —
+  // ko'rinish almashtirgich asboblar panelining oxiriga o'tadi
+  const headRow = Boolean(title || extra || (copyFrom && !disabled) || disabled);
+  const viewToggle = (
+    <div className="adm-re-view" role="group" aria-label="Oldindan koʻrish">
+      <button
+        type="button"
+        className="adm-re-view__btn"
+        aria-label="Kompyuter koʻrinishi"
+        title="Kompyuterda qanday koʻrinadi"
+        aria-pressed={canvas === 'desktop'}
+        onClick={() => setCanvas('desktop')}
+      >
+        <DesktopIcon size={18} />
+      </button>
+      <button
+        type="button"
+        className="adm-re-view__btn"
+        aria-label="Telefon koʻrinishi"
+        title="Telefonda qanday koʻrinadi"
+        aria-pressed={canvas === 'mobile'}
+        onClick={() => setCanvas('mobile')}
+      >
+        <PhoneFrameIcon size={18} />
+      </button>
+    </div>
+  );
 
   return (
     <EditorUiContext.Provider value={ui}>
@@ -450,39 +493,20 @@ export function RichEditorImpl({
         className={`adm-re${focused ? ' is-focused' : ''}${invalid ? ' is-invalid' : ''}${disabled ? ' is-disabled' : ''}`}
         data-variant={variant}
       >
-        <div className="adm-re-head">
-          {title && <h2 className="adm-re-head__title">{title}</h2>}
-          <div className="adm-re-head__tools">
-            {extra}
-            {copyFrom && !disabled && (
-              <Button size="small" type="text" icon={<CopyIcon size={16} />} onClick={copyOther}>
-                {COPY_FROM[copyFrom.lang]}
-              </Button>
-            )}
-            <div className="adm-re-view" role="group" aria-label="Oldindan koʻrish">
-              <button
-                type="button"
-                className="adm-re-view__btn"
-                aria-label="Kompyuter koʻrinishi"
-                title="Kompyuterda qanday koʻrinadi"
-                aria-pressed={canvas === 'desktop'}
-                onClick={() => setCanvas('desktop')}
-              >
-                <DesktopIcon size={18} />
-              </button>
-              <button
-                type="button"
-                className="adm-re-view__btn"
-                aria-label="Telefon koʻrinishi"
-                title="Telefonda qanday koʻrinadi"
-                aria-pressed={canvas === 'mobile'}
-                onClick={() => setCanvas('mobile')}
-              >
-                <PhoneFrameIcon size={18} />
-              </button>
+        {headRow ? (
+          <div className="adm-re-head">
+            {title && <h2 className="adm-re-head__title">{title}</h2>}
+            <div className="adm-re-head__tools">
+              {extra}
+              {copyFrom && !disabled && (
+                <Button size="small" type="text" icon={<CopyIcon size={16} />} onClick={copyOther}>
+                  {COPY_FROM[copyFrom.lang]}
+                </Button>
+              )}
+              {viewToggle}
             </div>
           </div>
-        </div>
+        ) : null}
 
         {!disabled && (
           <Toolbar
@@ -491,6 +515,7 @@ export function RichEditorImpl({
             pickImages={() => pickImages()}
             onTemplates={allowTemplates ? () => setTemplatesOpen(true) : undefined}
             floatingStyle={floating ? { bottom: keyboardInset } : undefined}
+            end={headRow ? undefined : viewToggle}
           />
         )}
 
@@ -527,6 +552,7 @@ export function RichEditorImpl({
           accept={IMAGE_ACCEPT}
           multiple
           hidden
+          style={HIDDEN_INPUT}
           data-testid="rich-editor-image-input"
           onChange={(event) => {
             const files = [...(event.target.files ?? [])];

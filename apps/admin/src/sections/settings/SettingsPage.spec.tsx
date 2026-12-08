@@ -1,7 +1,9 @@
+import type { Editor } from '@tiptap/core';
 import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApiStateForTests } from '@/api/client';
+import { EMIT_DELAY_MS } from '@/components/editor/controller';
 import { ADMIN, holdNextRequest, installFakeApi, MANAGER } from '@/test/fake-api';
 import {
   defaultSettings,
@@ -107,18 +109,26 @@ describe('Sozlamalar (ADM-13)', () => {
     await openSettings();
 
     const terms = card('Toʻlov va yetkazish shartlari · umumiy matn');
-    expect(within(terms).getByRole('textbox', { name: 'Toʻlov va yetkazish matni (oʻzbekcha)' })).toHaveValue(
-      'Toʻlov qabul qilinganda',
-    );
+    // ADM-06 muharriri (alohida bo'lak) yuklanadi
+    expect(
+      await within(terms).findByRole('textbox', { name: 'Toʻlov va yetkazish matni (oʻzbekcha)' }),
+    ).toHaveTextContent('Toʻlov qabul qilinganda');
     await user.click(within(terms).getByText('RU'));
     const ru = await within(terms).findByRole('textbox', { name: 'Toʻlov va yetkazish matni (ruscha)' });
-    await user.type(ru, 'Оплата при получении');
+    act(() => {
+      (ru as HTMLElement & { editor: Editor }).editor.chain().focus().insertContent('Оплата при получении').run();
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, EMIT_DELAY_MS + 50));
+    });
     await user.click(screen.getByRole('button', { name: SAVE }));
 
     await screen.findByText('Saqlandi. Saytda 1 daqiqa ichida yangilanadi');
     expect(fake.settings.deliveryTerms.ru).toEqual({
       type: 'doc',
-      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Оплата при получении' }] }],
+      content: [
+        { type: 'paragraph', attrs: { textAlign: null }, content: [{ type: 'text', text: 'Оплата при получении' }] },
+      ],
     });
     // UZ matni o'zgarmagan — yuborilmaydi
     expect(patches(fake)[0]).not.toContain('"uz"');
@@ -722,7 +732,7 @@ describe('Sozlamalar (ADM-13)', () => {
       });
     });
 
-    it('formatlangan matn: «Oddiy matn sifatida tahrirlash» dan keyin fokus matn maydonida; sensorli ekranda 44 px', async () => {
+    it('formatlangan matn muharrirda formatlash bilan ochiladi (oddiy matnga aylanmaydi), tegilmasa yuborilmaydi; sensorli ekranda ham', async () => {
       const user = userEvent.setup();
       setCoarsePointer(true);
       const settings = defaultSettings();
@@ -730,15 +740,15 @@ describe('Sozlamalar (ADM-13)', () => {
         type: 'doc',
         content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Qalin', marks: [{ type: 'bold' }] }] }],
       };
-      setup(ADMIN, settings);
+      const { fake } = setup(ADMIN, settings);
       await openSettings();
 
-      const unlock = screen.getByRole('button', { name: 'Oddiy matn sifatida tahrirlash' });
-      expect(unlock.closest('.adm-st-form--touch')).not.toBeNull();
-      await user.click(unlock);
-      await waitFor(() =>
-        expect(screen.getByRole('textbox', { name: 'Toʻlov va yetkazish matni (oʻzbekcha)' })).toHaveFocus(),
-      );
+      const uz = await screen.findByRole('textbox', { name: 'Toʻlov va yetkazish matni (oʻzbekcha)' });
+      expect(uz.closest('.adm-st-form--touch')).not.toBeNull();
+      expect(uz.querySelector('strong')).toHaveTextContent('Qalin');
+      await user.click(screen.getByRole('button', { name: SAVE }));
+      await screen.findByText('Oʻzgarish yoʻq — hammasi saqlangan');
+      expect(patches(fake)).toEqual([]);
     });
   });
 });

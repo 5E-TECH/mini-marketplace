@@ -4,7 +4,7 @@ import { closeHistory } from '@tiptap/pm/history';
 import { CellSelection } from '@tiptap/pm/tables';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { App } from 'antd';
+import { App, Form } from 'antd';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EMIT_DELAY_MS } from './controller';
@@ -527,5 +527,105 @@ describe('review tuzatishlari', () => {
     expect(changes.at(-1)?.ru).toBe('<p>Привет</p>');
     expect(changes.at(-1)?.uz).toEqual(doc(para(text('Salom!'))));
     expect(ru!.getText()).toBe('Привет');
+  });
+});
+
+describe('forma bilan ulanish', () => {
+  const wait = (ms: number) =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+    });
+
+  it('Form.Item `aria-invalid`/`aria-describedby` — muharrir ramkasi va matn maydoniga', () => {
+    mockFetch({});
+    const view = (invalid: boolean) => (
+      <App>
+        <RichEditorImpl
+          label="Tavsif"
+          lang="uz"
+          value={doc(p('Matn'))}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? 'tavsif-help' : undefined}
+        />
+      </App>
+    );
+    const { container, rerender } = render(view(true));
+    const content = container.querySelector('.ProseMirror')!;
+    expect(container.querySelector('.adm-re')).toHaveClass('is-invalid');
+    expect(content).toHaveAttribute('aria-invalid', 'true');
+    expect(content).toHaveAttribute('aria-describedby', 'tavsif-help');
+    rerender(view(false));
+    expect(container.querySelector('.adm-re')).not.toHaveClass('is-invalid');
+    expect(content).toHaveAttribute('aria-invalid', 'false');
+    expect(content).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('forma maydonida (sarlavhasiz): boʻsh bosh qator yoʻq, koʻrinish almashtirgich asboblar panelida, fayl maydoni yashirin', async () => {
+    mockFetch({});
+    const user = userEvent.setup();
+    const { container } = render(
+      <App>
+        <Form>
+          <Form.Item name="terms" label="Matn">
+            <RichEditorImpl label="Matn" lang="uz" />
+          </Form.Item>
+        </Form>
+      </App>,
+    );
+    expect(container.querySelector('.adm-re-head')).toBeNull();
+    const toolbar = screen.getByRole('toolbar', { name: 'Matn muharriri asboblari' });
+    const view = within(toolbar).getByRole('group', { name: 'Oldindan koʻrish' });
+    await user.click(within(view).getByRole('button', { name: 'Telefon koʻrinishi' }));
+    expect(container.querySelector('.adm-re-canvas')).toHaveAttribute('data-mode', 'mobile');
+    // antd Form.Item `input[type=file] { display: block }` qoidasi `hidden` ni bosib ketmasin
+    expect(screen.getByTestId('rich-editor-image-input')).toHaveStyle({ display: 'none' });
+  });
+
+  it('sarlavha bilan — almashtirgich bosh qatorda, asboblar panelida emas', () => {
+    mockFetch({});
+    render(
+      <App>
+        <RichEditorImpl label="Tavsif" title="Toʻliq tavsif" lang="uz" />
+      </App>,
+    );
+    const toolbar = screen.getByRole('toolbar', { name: 'Matn muharriri asboblari' });
+    expect(within(toolbar).queryByRole('group', { name: 'Oldindan koʻrish' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Toʻliq tavsif' }).closest('.adm-re-head')).not.toBeNull();
+    expect(screen.getByRole('group', { name: 'Oldindan koʻrish' }).closest('.adm-re-head')).not.toBeNull();
+  });
+
+  it('server kalitlar tartibini oʻzgartirib qaytarsa — muharrir qayta yuklanmaydi (kursor joyida)', async () => {
+    mockFetch({});
+    const onChange = vi.fn<(value: EditorDoc | null) => void>();
+    const view = (value: EditorDoc | null) => (
+      <App>
+        <RichEditorImpl label="Tavsif" lang="uz" value={value} onChange={onChange} />
+      </App>
+    );
+    const { container, rerender } = render(view(null));
+    const editor = editorOf(container);
+    act(() => {
+      editor.chain().focus().insertContent('Salom dunyo').run();
+    });
+    await wait(EMIT_DELAY_MS + 50);
+    const emitted = onChange.mock.calls.at(-1)?.[0];
+    expect(emitted).not.toBeNull();
+    act(() => {
+      editor.commands.setTextSelection(3);
+    });
+    // Postgres JSONB kabi: kalitlar boshqa tartibda
+    const reorder = (value: unknown): unknown =>
+      Array.isArray(value)
+        ? value.map(reorder)
+        : value && typeof value === 'object'
+          ? Object.fromEntries(
+              Object.entries(value)
+                .reverse()
+                .map(([key, item]) => [key, reorder(item)]),
+            )
+          : value;
+    rerender(view(reorder(emitted) as EditorDoc));
+    expect(editor.state.selection.from).toBe(3);
+    expect(editor.getText()).toBe('Salom dunyo');
   });
 });

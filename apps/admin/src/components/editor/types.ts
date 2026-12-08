@@ -44,4 +44,8 @@ export interface RichEditorProps {
   disabled?: boolean;
   /** Xato (forma tekshiruvi): ramka qizil */
   invalid?: boolean;
+  /** Form.Item o'zi qo'yadi: tekshiruv xatosi bo'lsa — `invalid` kabi */
+  'aria-invalid'?: boolean | 'true' | 'false';
+  /** Form.Item o'zi qo'yadi: xato/izoh matni — matn maydoniga bog'lanadi */
+  'aria-describedby'?: string;
 }

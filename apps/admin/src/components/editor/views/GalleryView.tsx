@@ -1,6 +1,6 @@
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import { useRef, useState } from 'react';
-import { useEditorUi } from '../context';
+import { HIDDEN_INPUT, useEditorUi } from '../context';
 import { imageAttrs, type ImageAttrs } from '../convert';
 import { EDITOR_LIMITS } from '../doc';
 import { ArrowLeftIcon, ArrowRightIcon, EditIcon, PlusIcon, TrashIcon } from '../icons';
@@ -155,6 +155,7 @@ export function GalleryView({ node, updateAttributes, deleteNode, selected, edit
         accept="image/jpeg,image/png,image/webp,image/avif,image/svg+xml"
         multiple
         hidden
+        style={HIDDEN_INPUT}
         onChange={(event) => {
           addFiles([...(event.target.files ?? [])]);
           event.target.value = '';

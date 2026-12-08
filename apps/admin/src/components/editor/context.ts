@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/core';
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type CSSProperties } from 'react';
 import type { ImageAttrs } from './convert';
 import type { EditorLang } from './doc';
 import type { EditorMedia, TemplateSummary } from './editor-api';
@@ -40,6 +40,12 @@ export interface EditorUi {
   templates: TemplateSummary[] | null;
   loadTemplates(): void;
 }
+
+/**
+ * Yashirin fayl maydoni. Faqat `hidden` yetmaydi: antd Form.Item ichida `input[type=file] { display: block }`
+ * qoidasi uni ko'rsatib qo'yadi (muharrir forma maydoni bo'lganda «Choose Files» chiqib qoladi).
+ */
+export const HIDDEN_INPUT: CSSProperties = { display: 'none' };
 
 export const EditorUiContext = createContext<EditorUi | null>(null);
 
