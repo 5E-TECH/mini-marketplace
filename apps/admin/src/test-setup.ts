@@ -1,7 +1,10 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 import { matchesQuery, resetViewport } from './test/viewport';
+
+// findBy*/waitFor: band mashinada sovuq ochilish (lazy sahifa) 1 s dan oshishi mumkin
+configure({ asyncUtilTimeout: 3000 });
 
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
