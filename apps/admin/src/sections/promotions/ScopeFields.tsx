@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { fetchProduct, type ProductListItem } from '@/api/products';
 import type { DiscountType, PromotionScope } from '@/api/promotions';
 import { formatNumber, SCOPE_HINT, SCOPE_LABEL, TYPE_LABEL } from './format';
@@ -95,13 +95,14 @@ const MAX_CHIPS = 20;
 const MORE_CHIPS = 100;
 const PARALLEL = 3;
 
-function Chip({ label, onRemove }: { label: string; onRemove(): void }) {
+function Chip({ id, label, onRemove }: { id: number; label: string; onRemove(): void }) {
   return (
     <span className="adm-promo-chip">
       <span className="adm-promo-chip__label">{label}</span>
       <button
         type="button"
         className="adm-promo-chip__remove"
+        data-chip={id}
         aria-label={`Olib tashlash: ${label}`}
         onClick={onRemove}
       >
@@ -110,6 +111,40 @@ function Chip({ label, onRemove }: { label: string; onRemove(): void }) {
     </span>
   );
 }
+
+/**
+ * Bosilgan tugma yo'qolganda (chip ×, «Hammasini olib tashlash», «yana N ta») fokus `<body>` ga tushmasin:
+ * keyingi (yoki oldingi) chip ×, bo'lmasa «qoʻshish» tugmasi.
+ */
+function useChipFocus(): {
+  list: RefObject<HTMLDivElement | null>;
+  add: RefObject<HTMLButtonElement | null>;
+  focusLater(chip: number | undefined): void;
+} {
+  const list = useRef<HTMLDivElement>(null);
+  const add = useRef<HTMLButtonElement>(null);
+  /** Bosilgan tugma qaysi chipga fokus berishni so'radi — o'zgarish chizilgach bajariladi */
+  const target = useRef<{ chip: number | undefined } | null>(null);
+  // Har chizishdan keyin (deps yo'q): chiplar o'zgargan chizishda so'rov bajariladi
+  useEffect(() => {
+    const request = target.current;
+    if (!request) return;
+    target.current = null;
+    const chip =
+      request.chip === undefined ? null : list.current?.querySelector<HTMLElement>(`[data-chip="${request.chip}"]`);
+    (chip ?? add.current)?.focus();
+  });
+  return {
+    list,
+    add,
+    focusLater: (chip) => {
+      target.current = { chip };
+    },
+  };
+}
+
+/** Chip olib tashlangach fokus — keyingisiga, oxirgisi bo'lsa oldingisiga */
+const neighbour = (ids: readonly number[], index: number) => ids[index + 1] ?? ids[index - 1];
 
 const loadProductName = (key: string, signal: AbortSignal) =>
   fetchProduct(Number(key), signal).then((product) => product.nameUz);
@@ -124,6 +159,7 @@ function useProductNames(ids: readonly number[]) {
   return {
     label: (id: number) => {
       const name = known.get(id) ?? fetched.get(String(id));
+      // `null` — server 404 qaytardi; vaqtinchalik xatoda nom qayta so'raladi (shu orada «#15»)
       return name === undefined ? `#${id}` : name === null ? `#${id} (topilmadi)` : name;
     },
     remember: (items: ProductListItem[]) =>
@@ -162,16 +198,21 @@ export function ProductSelection({ id, value = [], onChange, ...aria }: ProductS
   const shown = value.slice(0, limit);
   const names = useProductNames(shown);
   const hidden = value.length - shown.length;
+  const focus = useChipFocus();
   return (
-    <div className="adm-promo-chips">
+    <div className="adm-promo-chips" ref={focus.list}>
       <span className="sr-only" aria-live="polite">
         {value.length ? `Tanlangan: ${formatNumber(value.length)} ta mahsulot` : 'Mahsulot tanlanmagan'}
       </span>
-      {shown.map((productId) => (
+      {shown.map((productId, index) => (
         <Chip
           key={productId}
+          id={productId}
           label={names.label(productId)}
-          onRemove={() => onChange?.(value.filter((item) => item !== productId))}
+          onRemove={() => {
+            onChange?.(value.filter((item) => item !== productId));
+            focus.focusLater(neighbour(shown, index));
+          }}
         />
       ))}
       {hidden > 0 ? (
@@ -180,13 +221,18 @@ export function ProductSelection({ id, value = [], onChange, ...aria }: ProductS
           size="small"
           className="adm-promo-chips__more"
           aria-label={`Yana ${formatNumber(Math.min(hidden, MORE_CHIPS))} tasini koʻrsatish (jami yana ${formatNumber(hidden)} ta)`}
-          onClick={() => setLimit((current) => current + MORE_CHIPS)}
+          onClick={() => {
+            // Fokus — birinchi yangi chipga (tugma hammasi ko'ringach yo'qoladi)
+            focus.focusLater(value[shown.length]);
+            setLimit((current) => current + MORE_CHIPS);
+          }}
         >
           yana {formatNumber(hidden)} ta
         </Button>
       ) : null}
       <button
         id={id}
+        ref={focus.add}
         type="button"
         className="adm-promo-add"
         aria-describedby={aria['aria-describedby']}
@@ -199,7 +245,15 @@ export function ProductSelection({ id, value = [], onChange, ...aria }: ProductS
         Mahsulot qoʻshish
       </button>
       {value.length > 1 ? (
-        <Button type="link" size="small" className="adm-promo-chips__clear" onClick={() => onChange?.([])}>
+        <Button
+          type="link"
+          size="small"
+          className="adm-promo-chips__clear"
+          onClick={() => {
+            onChange?.([]);
+            focus.focusLater(undefined);
+          }}
+        >
           Hammasini olib tashlash
         </Button>
       ) : null}
@@ -232,20 +286,26 @@ export function CategorySelection({ id, value = [], onChange, catalog, ...aria }
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState(0);
   const label = (categoryId: number) => catalog.byId.get(categoryId)?.label ?? `#${categoryId}`;
+  const focus = useChipFocus();
   return (
-    <div className="adm-promo-chips">
+    <div className="adm-promo-chips" ref={focus.list}>
       <span className="sr-only" aria-live="polite">
         {value.length ? `Tanlangan: ${formatNumber(value.length)} ta kategoriya` : 'Kategoriya tanlanmagan'}
       </span>
-      {value.map((categoryId) => (
+      {value.map((categoryId, index) => (
         <Chip
           key={categoryId}
+          id={categoryId}
           label={label(categoryId)}
-          onRemove={() => onChange?.(value.filter((item) => item !== categoryId))}
+          onRemove={() => {
+            onChange?.(value.filter((item) => item !== categoryId));
+            focus.focusLater(neighbour(value, index));
+          }}
         />
       ))}
       <button
         id={id}
+        ref={focus.add}
         type="button"
         className="adm-promo-add"
         aria-describedby={aria['aria-describedby']}

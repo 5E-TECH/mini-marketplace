@@ -129,7 +129,7 @@ function Warnings({ analysis, values }: { analysis: PromotionAnalysis; values: P
         </div>
       ) : null}
       {analysis.belowCostCount > 0 ? (
-        <div className="adm-promo-warn adm-promo-warn--cost" role="status">
+        <div className="adm-promo-warn adm-promo-warn--cost">
           <WarningIcon className="adm-promo-warn__icon" />
           <div>
             <strong>{formatNumber(analysis.belowCostCount)} ta mahsulotda narx tannarxdan past boʻladi:</strong>
@@ -148,7 +148,7 @@ function Warnings({ analysis, values }: { analysis: PromotionAnalysis; values: P
         </div>
       ) : null}
       {analysis.overlaps.length ? (
-        <div className="adm-promo-warn adm-promo-warn--info" role="status">
+        <div className="adm-promo-warn adm-promo-warn--info">
           <InfoIcon className="adm-promo-warn__icon" />
           <div>
             {analysis.overlaps.map((overlap) => (
@@ -163,6 +163,18 @@ function Warnings({ analysis, values }: { analysis: PromotionAnalysis; values: P
       ) : null}
     </>
   );
+}
+
+/**
+ * Ekran o'quvchi uchun qisqa xulosa: «10 ta mahsulotga qoʻllanadi; 2 tasida narx tannarxdan past; 1 ta aksiya bilan
+ * toʻqnashuv». Butun blok live region emas — har qayta hisoblashda narxlar va nomlar qayta o'qilmasin.
+ */
+function summaryOf(analysis: PromotionAnalysis | undefined): string {
+  if (!analysis) return '';
+  const parts = [`${formatNumber(analysis.affectedCount)} ta mahsulotga qoʻllanadi`];
+  if (analysis.belowCostCount > 0) parts.push(`${formatNumber(analysis.belowCostCount)} tasida narx tannarxdan past`);
+  if (analysis.overlaps.length) parts.push(`${formatNumber(analysis.overlaps.length)} ta aksiya bilan toʻqnashuv`);
+  return parts.join('; ');
 }
 
 /**
@@ -181,73 +193,87 @@ export function ResultPanel({ preview, values, image, status, onRetry }: ResultP
       <h2 id="promo-result-title" className="adm-promo-section__title">
         Natija
       </h2>
-      <Spin spinning={preview.status === 'loading'} size="small">
-        <div className="adm-promo-result__body" aria-live="polite" aria-busy={preview.status === 'loading'}>
-          {preview.status === 'idle' ? (
-            <p className="adm-promo-result__hint">
-              Chegirmani kiriting va mahsulotlarni tanlang — nechta mahsulotga qoʻllanishi va saytda qanday koʻrinishi
-              shu yerda chiqadi.
-            </p>
-          ) : preview.status === 'error' ? (
-            <div className="adm-promo-result__hint" role="alert">
-              {fieldMessage ?? `Natijani hisoblab boʻlmadi: ${errorMessage(preview.error)}`}{' '}
-              {fieldMessage ? null : (
-                <Button type="link" size="small" onClick={onRetry}>
-                  Qayta urinish
-                </Button>
-              )}
+      {/* Hisoblanayotganda oldingi xulosa qoladi: natija o'zgarmasa qayta o'qilmaydi */}
+      <p className="sr-only" role="status">
+        {preview.status === 'idle' || preview.status === 'error' ? '' : summaryOf(analysis)}
+      </p>
+      {/*
+        antd Spin kontentni o'rasa, butun blokni `aria-live` qiladi — shuning uchun yuklanish belgisi alohida,
+        kontent ustida (oldingi natija xira bo'lib turadi)
+      */}
+      <div
+        className={
+          preview.status === 'loading'
+            ? 'adm-promo-result__body adm-promo-result__body--loading'
+            : 'adm-promo-result__body'
+        }
+        aria-busy={preview.status === 'loading'}
+      >
+        {preview.status === 'loading' ? <Spin size="small" className="adm-promo-result__spin" /> : null}
+        {preview.status === 'idle' ? (
+          <p className="adm-promo-result__hint">
+            Chegirmani kiriting va mahsulotlarni tanlang — nechta mahsulotga qoʻllanishi va saytda qanday koʻrinishi shu
+            yerda chiqadi.
+          </p>
+        ) : preview.status === 'error' ? (
+          <div className="adm-promo-result__hint" role="alert">
+            {fieldMessage ?? `Natijani hisoblab boʻlmadi: ${errorMessage(preview.error)}`}{' '}
+            {fieldMessage ? null : (
+              <Button type="link" size="small" className="adm-promo-retry" onClick={onRetry}>
+                Qayta urinish
+              </Button>
+            )}
+          </div>
+        ) : analysis ? (
+          <>
+            <div className="adm-promo-result__count">
+              <span className="adm-promo-result__number">{formatNumber(analysis.affectedCount)}</span>{' '}
+              <span>ta mahsulotga qoʻllanadi</span>
             </div>
-          ) : analysis ? (
-            <>
-              <div className="adm-promo-result__count">
-                <span className="adm-promo-result__number">{formatNumber(analysis.affectedCount)}</span>{' '}
-                <span>ta mahsulotga qoʻllanadi</span>
-              </div>
-              {analysis.scopeCount === 0 ? (
-                <p className="adm-promo-result__sub">
-                  Qamrovda saytda koʻrinadigan (nashr etilgan) mahsulot yoʻq. Qoralama va yashirilgan mahsulotlarga
-                  chegirma ular nashr etilganda koʻrinadi.
-                </p>
-              ) : analysis.notDiscountedCount > 0 && values.type !== 'AMOUNT' ? (
-                <p className="adm-promo-result__sub">
-                  Yana {formatNumber(analysis.notDiscountedCount)} ta mahsulotda yangi narx eski narxdan kichik emas —
-                  ularga taʼsir qilmaydi.
-                </p>
-              ) : null}
+            {analysis.scopeCount === 0 ? (
+              <p className="adm-promo-result__sub">
+                Qamrovda saytda koʻrinadigan (nashr etilgan) mahsulot yoʻq. Qoralama va yashirilgan mahsulotlarga
+                chegirma ular nashr etilganda koʻrinadi.
+              </p>
+            ) : analysis.notDiscountedCount > 0 && values.type !== 'AMOUNT' ? (
+              <p className="adm-promo-result__sub">
+                Yana {formatNumber(analysis.notDiscountedCount)} ta mahsulotda yangi narx eski narxdan kichik emas —
+                ularga taʼsir qilmaydi.
+              </p>
+            ) : null}
 
-              {sample ? (
-                <figure className="adm-promo-product">
-                  <div className="adm-promo-product__image" role="img" aria-label={`Rasm: ${sample.nameUz}`}>
-                    {image ? <img src={image} alt="" /> : <ImageIcon size={32} />}
-                    <span className="adm-promo-product__badge">−{sample.discountPercent}%</span>
-                  </div>
-                  <figcaption className="adm-promo-product__text">
-                    <span className="adm-promo-preview-caption">Saytda shunday koʻrinadi</span>
-                    <span className="adm-promo-product__name">{sample.nameUz}</span>
-                    <span className="adm-promo-product__price">{formatMoney(sample.salePrice ?? sample.price)}</span>
-                    <span className="adm-promo-product__old">{formatMoney(sample.price)}</span>
-                  </figcaption>
-                </figure>
-              ) : null}
-              {more.length ? (
-                <ul className="adm-promo-samples" aria-label="Yana narxlar">
-                  {more.map((product) => (
-                    <li key={product.id}>
-                      <span className="adm-promo-samples__name">{product.nameUz}</span>
-                      <span className="adm-promo-samples__prices">
-                        <s>{formatMoney(product.price)}</s> →{' '}
-                        <strong>{formatMoney(product.salePrice ?? product.price)}</strong>{' '}
-                        <span className="adm-promo-samples__pct">−{product.discountPercent}%</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              <Warnings analysis={analysis} values={values} />
-            </>
-          ) : null}
-        </div>
-      </Spin>
+            {sample ? (
+              <figure className="adm-promo-product">
+                <div className="adm-promo-product__image" role="img" aria-label={`Rasm: ${sample.nameUz}`}>
+                  {image ? <img src={image} alt="" /> : <ImageIcon size={32} />}
+                  <span className="adm-promo-product__badge">−{sample.discountPercent}%</span>
+                </div>
+                <figcaption className="adm-promo-product__text">
+                  <span className="adm-promo-preview-caption">Saytda shunday koʻrinadi</span>
+                  <span className="adm-promo-product__name">{sample.nameUz}</span>
+                  <span className="adm-promo-product__price">{formatMoney(sample.salePrice ?? sample.price)}</span>
+                  <span className="adm-promo-product__old">{formatMoney(sample.price)}</span>
+                </figcaption>
+              </figure>
+            ) : null}
+            {more.length ? (
+              <ul className="adm-promo-samples" aria-label="Yana narxlar">
+                {more.map((product) => (
+                  <li key={product.id}>
+                    <span className="adm-promo-samples__name">{product.nameUz}</span>
+                    <span className="adm-promo-samples__prices">
+                      <s>{formatMoney(product.price)}</s> →{' '}
+                      <strong>{formatMoney(product.salePrice ?? product.price)}</strong>{' '}
+                      <span className="adm-promo-samples__pct">−{product.discountPercent}%</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <Warnings analysis={analysis} values={values} />
+          </>
+        ) : null}
+      </div>
       <SiteCard values={values} status={status} />
     </section>
   );

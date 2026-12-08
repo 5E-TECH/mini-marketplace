@@ -16,6 +16,9 @@ import {
   type SavedPromotion,
 } from '@/api/promotions';
 import { ErrorCode } from '@/api/types';
+import { SECTIONS } from '@/app/sections';
+import { canAccess } from '@/auth/roles';
+import { useAdmin } from '@/auth/session';
 import { PageHeader } from '@/components/PageHeader';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { apiFieldName, useScrollToField } from '@/hooks/useScrollToField';
@@ -164,6 +167,9 @@ function PromotionForm({ mode, initial, promotion, copiedFrom }: PromotionFormPr
   const { message } = App.useApp();
   const navigate = useNavigate();
   const mobile = useIsMobile();
+  const admin = useAdmin();
+  // «Bannerlar» bo'limi faqat administratorga: menejer saqlagach «Ruxsat yoʻq» sahifasiga tushmasin
+  const canAddBanner = canAccess(admin.role, SECTIONS.banners.roles);
   // Soniyalik taymer — faqat «Natija» ichida (forma har soniyada qayta chizilmasin)
   const now = useNow();
   const categories = useCategoryCatalog();
@@ -224,7 +230,7 @@ function PromotionForm({ mode, initial, promotion, copiedFrom }: PromotionFormPr
       }
       allowLeave();
       if ('warnings' in saved) message.success(savedMessage(saved));
-      navigate(current.addBanner ? bannerForPromotionPath(saved.id) : promotionsListPath());
+      navigate(current.addBanner && canAddBanner ? bannerForPromotionPath(saved.id) : promotionsListPath());
     } catch (error) {
       if (error instanceof ApiError && error.code === ErrorCode.Validation && applyServerErrors(error)) {
         message.error('Maydonlarni tekshiring');
@@ -509,11 +515,13 @@ function PromotionForm({ mode, initial, promotion, copiedFrom }: PromotionFormPr
                 <Form.Item name="showOnHome" valuePropName="checked" noStyle>
                   <OptionRow>Bosh sahifadagi «Aksiyalar» blokiga chiqarish</OptionRow>
                 </Form.Item>
-                <Form.Item name="addBanner" valuePropName="checked" noStyle>
-                  <OptionRow hint="Saqlangach «Bannerlar» boʻlimi ochiladi — banner rasmini yuklab, shu aksiyaga bogʻlaysiz.">
-                    Bosh sahifaga banner qoʻshish
-                  </OptionRow>
-                </Form.Item>
+                {canAddBanner ? (
+                  <Form.Item name="addBanner" valuePropName="checked" noStyle>
+                    <OptionRow hint="Saqlangach «Bannerlar» boʻlimi ochiladi — banner rasmini yuklab, shu aksiyaga bogʻlaysiz.">
+                      Bosh sahifaga banner qoʻshish
+                    </OptionRow>
+                  </Form.Item>
+                ) : null}
               </div>
             </section>
           </div>

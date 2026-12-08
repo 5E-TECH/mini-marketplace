@@ -2,7 +2,10 @@ import { PROMOTION_STATUSES, type PromotionStatus } from '@/api/promotions';
 
 export const PROMOTIONS_PATH = '/promotions';
 export const STATUS_PARAM = 'status';
+export const PAGE_PARAM = 'page';
 const COPY_PARAM = 'copy';
+/** Qo'lda yozilgan `?page=999999999` sahifani osib qo'ymasin */
+const MAX_PAGE = 10_000;
 const LIST_KEY = 'nafis-admin:promotions-list';
 
 export const promotionPath = (id: number) => `${PROMOTIONS_PATH}/${id}`;
@@ -21,27 +24,39 @@ export function parseStatus(params: URLSearchParams): PromotionStatus | undefine
   return PROMOTION_STATUSES.find((status) => status === raw);
 }
 
-export const listPath = (status: PromotionStatus | undefined) =>
-  status ? `${PROMOTIONS_PATH}?${STATUS_PARAM}=${status}` : PROMOTIONS_PATH;
+/** Ro'yxat sahifasi URL'da: `/promotions?status=ENDED&page=2` (yo'q yoki noto'g'ri — 1) */
+export function parsePage(params: URLSearchParams): number {
+  const raw = params.get(PAGE_PARAM) ?? '';
+  return /^\d{1,9}$/.test(raw) && Number(raw) > 1 ? Math.min(Number(raw), MAX_PAGE) : 1;
+}
 
-/** Ro'yxatning oxirgi tabi — formadan qaytganda shu tab ochiladi */
-export function rememberListStatus(status: PromotionStatus | undefined) {
+export function listPath(status: PromotionStatus | undefined, page = 1): string {
+  const search = new URLSearchParams();
+  if (status) search.set(STATUS_PARAM, status);
+  if (page > 1) search.set(PAGE_PARAM, String(page));
+  const query = search.toString();
+  return query ? `${PROMOTIONS_PATH}?${query}` : PROMOTIONS_PATH;
+}
+
+/** Ro'yxatning oxirgi tabi va sahifasi — formadan qaytganda («Bekor qilish», saqlash, yo'lak) shu joy ochiladi */
+export function rememberListPlace(status: PromotionStatus | undefined, page: number) {
   try {
-    if (status) sessionStorage.setItem(LIST_KEY, status);
-    else sessionStorage.removeItem(LIST_KEY);
+    const path = listPath(status, page);
+    if (path === PROMOTIONS_PATH) sessionStorage.removeItem(LIST_KEY);
+    else sessionStorage.setItem(LIST_KEY, path.slice(PROMOTIONS_PATH.length + 1));
   } catch {
-    // sessionStorage yopiq (maxfiy rejim) — tab eslab qolinmaydi
+    // sessionStorage yopiq (maxfiy rejim) — joy eslab qolinmaydi
   }
 }
 
 export function promotionsListPath(): string {
-  let saved: string | null = null;
+  let saved: URLSearchParams;
   try {
-    saved = sessionStorage.getItem(LIST_KEY);
+    saved = new URLSearchParams(sessionStorage.getItem(LIST_KEY) ?? '');
   } catch {
-    saved = null;
+    saved = new URLSearchParams();
   }
-  return listPath(PROMOTION_STATUSES.find((status) => status === saved));
+  return listPath(parseStatus(saved), parsePage(saved));
 }
 
 /**

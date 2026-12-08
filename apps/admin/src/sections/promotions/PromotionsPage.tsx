@@ -27,7 +27,15 @@ import {
 import { CopyIcon, DeleteIcon, EditIcon, InfoIcon, PlusIcon, WarningIcon } from './icons';
 import { LinkButton } from './LinkButton';
 import { DiscountPill, scopeText, StatusTag, useCategoryCatalog, useNow, type CategoryCatalog } from './parts';
-import { copyPromotionPath, parseStatus, promotionPath, rememberListStatus, STATUS_PARAM } from './paths';
+import {
+  copyPromotionPath,
+  PAGE_PARAM,
+  parsePage,
+  parseStatus,
+  promotionPath,
+  rememberListPlace,
+  STATUS_PARAM,
+} from './paths';
 import { usePromotions, useProductCounts } from './usePromotions';
 import './promotions.css';
 
@@ -62,20 +70,27 @@ function toggleMessage(saved: SavedPromotion, was: PromotionStatus): string {
   }
 }
 
+/**
+ * «Saytda». So'rov paytida `loading` ishlatilmaydi: antd uni `disabled` qiladi va fokus yo'qoladi. O'rniga
+ * `aria-busy`, qayta bosish `onToggle` da e'tiborsiz qoldiriladi.
+ */
 function SiteSwitch({
+  id,
   row,
   pending,
   onToggle,
 }: {
+  id?: string;
   row: PromotionListItem;
   pending: boolean;
   onToggle(row: PromotionListItem, enabled: boolean): void;
 }) {
   return (
     <Switch
+      id={id}
       className="adm-promo-switch"
       checked={row.enabled}
-      loading={pending}
+      aria-busy={pending}
       aria-label={`Saytda: ${row.nameUz}`}
       onChange={(enabled) => onToggle(row, enabled)}
     />
@@ -247,14 +262,7 @@ function PromotionCard({ row, now, count, categories, pending, onToggle, onDelet
         <StatusTag status={row.status} />
         <span className="adm-promo-card__site">
           <label htmlFor={switchId}>Saytda</label>
-          <Switch
-            id={switchId}
-            className="adm-promo-switch"
-            checked={row.enabled}
-            loading={pending}
-            aria-label={`Saytda: ${row.nameUz}`}
-            onChange={(enabled) => onToggle(row, enabled)}
-          />
+          <SiteSwitch id={switchId} row={row} pending={pending} onToggle={onToggle} />
         </span>
       </div>
       <RowActions row={row} onDelete={onDelete} />
@@ -276,11 +284,12 @@ export default function PromotionsPage() {
   const list = usePromotions();
   const categories = useCategoryCatalog();
   const [pending, setPending] = useState<ReadonlySet<number>>(new Set());
-  const [page, setPage] = useState(1);
+  // Sahifa URL'da (tab bilan): tahrirlash yoki nusxadan qaytganda shu sahifa ochiladi
+  const page = parsePage(params);
   const panelRef = useRef<HTMLElement>(null);
   const panelId = useId();
 
-  useEffect(() => rememberListStatus(status), [status]);
+  useEffect(() => rememberListPlace(status, page), [status, page]);
 
   const items = useMemo(() => list.data?.items ?? [], [list.data]);
   const rows = useMemo(() => (status ? items.filter((item) => item.status === status) : items), [items, status]);
@@ -290,17 +299,25 @@ export default function PromotionsPage() {
   const countOf = useProductCounts(visible);
 
   const changeTab = (next: TabKey) => {
-    setPage(1);
     setParams(
       (previous) => {
         const search = new URLSearchParams(previous);
         if (next === 'all') search.delete(STATUS_PARAM);
         else search.set(STATUS_PARAM, next);
+        search.delete(PAGE_PARAM);
         return search;
       },
       { replace: true },
     );
   };
+
+  const setPage = (next: number) =>
+    setParams((previous) => {
+      const search = new URLSearchParams(previous);
+      if (next > 1) search.set(PAGE_PARAM, String(next));
+      else search.delete(PAGE_PARAM);
+      return search;
+    });
 
   const setBusy = (id: number, busy: boolean) =>
     setPending((previous) => {
@@ -315,6 +332,8 @@ export default function PromotionsPage() {
     setBusy(row.id, true);
     try {
       const saved = await setPromotionEnabled(row.id, enabled);
+      // Holat tabida qator boshqa holatga o'tib, ro'yxatdan chiqadi — fokus tugma bilan yo'qolmasin, ro'yxatga
+      if (status && saved.status !== status) panelRef.current?.focus({ preventScroll: true });
       list.patch(saved);
       const text = toggleMessage(saved, row.status);
       if (saved.status === 'ENDED') message.warning(text);

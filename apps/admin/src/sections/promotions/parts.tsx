@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { isAbortError } from '@/api/client';
+import { ApiError, isAbortError } from '@/api/client';
 import { fetchCategoryTree, type CategoryNode } from '@/api/products';
 import type { Promotion, PromotionStatus } from '@/api/promotions';
+import { ErrorCode } from '@/api/types';
 import { STATUS_LABEL } from './format';
 
 /** Holat belgisi (maket ranglari: faol — yashil, rejalashtirilgan — ko'k, tugagan — kulrang, o'chirilgan — qizg'ish) */
@@ -90,10 +91,15 @@ export function scopeText(promotion: Pick<Promotion, 'scope' | 'categoryIds'>, c
   return `${names.length} ta kategoriya`;
 }
 
+/** Vaqtinchalik xatodan keyin qayta so'rash: 1,5 s, 3 s, 4,5 s (keyin — kalitlar o'zgarganda) */
+export const LAZY_RETRY_MS = 1_500;
+const LAZY_RETRIES = 3;
+
 /**
  * Ko'rinib turgan kalitlar uchun qiymatni `parallel` tadan so'raydi va eslab qoladi (`undefined` — hali kelmadi,
- * `null` — olib bo'lmadi). Bitta javob kelishi qolgan so'rovlarni bekor qilmaydi: so'rovlar faqat kalitlar ro'yxati
- * o'zgarganda yoki sahifadan chiqilganda to'xtaydi, bekor bo'lganlari keyingi safar qayta so'raladi.
+ * `null` — yo'q: server 404 qaytardi). Bitta javob kelishi qolgan so'rovlarni bekor qilmaydi: so'rovlar faqat
+ * kalitlar ro'yxati o'zgarganda yoki sahifadan chiqilganda to'xtaydi, bekor bo'lganlari keyingi safar qayta so'raladi.
+ * Vaqtinchalik xato (5xx, tarmoq) «yo'q» deb eslab qolinmaydi — biroz kutib qayta so'raladi.
  * `load` — o'zgarmas (modul darajasidagi) funksiya bo'lsin.
  */
 export function useLazyValues<T>(
@@ -102,6 +108,8 @@ export function useLazyValues<T>(
   parallel = 3,
 ): ReadonlyMap<string, T | null> {
   const [values, setValues] = useState<ReadonlyMap<string, T | null>>(new Map());
+  /** Qayta urinish raqami — vaqtinchalik xatodan keyin oshadi va effektni qayta ishga tushiradi */
+  const [round, setRound] = useState(0);
   /** So'ralayotgan yoki kelgan kalitlar */
   const claimed = useRef(new Set<string>());
   const joined = keys.join(',');
@@ -114,6 +122,8 @@ export function useLazyValues<T>(
     // Shu effekt olgan, hali javobi kelmagan kalitlar — bekor qilinsa qaytariladi
     const owned = new Set(queue);
     for (const key of queue) taken.add(key);
+    let failed = false;
+    let timer: number | undefined;
     const save = (key: string, value: T | null) => {
       owned.delete(key);
       setValues((previous) => new Map(previous).set(key, value));
@@ -124,16 +134,28 @@ export function useLazyValues<T>(
           save(key, await load(key, controller.signal));
         } catch (reason) {
           if (controller.signal.aborted || isAbortError(reason)) return;
-          save(key, null);
+          if (reason instanceof ApiError && reason.code === ErrorCode.NotFound) {
+            save(key, null);
+          } else {
+            // Vaqtinchalik xato — kalit bo'shatiladi, keyingi urinishda yana so'raladi
+            owned.delete(key);
+            taken.delete(key);
+            failed = true;
+          }
         }
       }
     };
-    for (let index = 0; index < parallel; index++) void worker();
+    void Promise.all(Array.from({ length: parallel }, worker)).then(() => {
+      if (failed && !controller.signal.aborted && round < LAZY_RETRIES) {
+        timer = window.setTimeout(() => setRound((value) => value + 1), LAZY_RETRY_MS * (round + 1));
+      }
+    });
     return () => {
       controller.abort();
+      window.clearTimeout(timer);
       for (const key of owned) taken.delete(key);
     };
-  }, [joined, load, parallel]);
+  }, [joined, load, parallel, round]);
 
   return values;
 }

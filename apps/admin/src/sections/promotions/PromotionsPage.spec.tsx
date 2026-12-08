@@ -180,6 +180,61 @@ describe('aksiyalar ro‘yxati', () => {
     expect(promotions.calls).toContain('DELETE /admin/promotions/1');
     await waitRows(3);
     expect(tab(/^Hammasi/)).toHaveTextContent('3');
+    // O'chirilgan qator tugmasi yo'q — fokus ro'yxatga (body'ga tushib qolmaydi)
+    await waitFor(() => expect(screen.getByRole('tabpanel')).toHaveFocus());
+  });
+
+  it('«Saytda»: so‘rov paytida tugma fokusda va bosiladigan (disabled emas); tabdan chiqqan qator — fokus ro‘yxatga', async () => {
+    const user = userEvent.setup();
+    const { promotions } = setup();
+    const real = globalThis.fetch;
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (new URL(String(input)).pathname === '/admin/promotions/1/disable') await gate;
+      return real(input, init);
+    });
+    renderApp('/promotions?status=ACTIVE');
+    await waitRows(1);
+    const toggle = within(rowOf('Kuzgi aksiya')!).getByRole('switch', { name: 'Saytda: Kuzgi aksiya' });
+    await user.click(toggle);
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-busy', 'true'));
+    expect(toggle).toHaveFocus();
+    expect(toggle).toBeEnabled();
+    // Javob kelguncha qayta bosish — ikkinchi so'rov ketmaydi
+    await user.click(toggle);
+    release?.();
+    expect(await screen.findByText('«Kuzgi aksiya» oʻchirildi — mahsulotlar eski narxga qaytdi')).toBeInTheDocument();
+    // «Faol» tabida qator endi yo'q — fokus ro'yxatda
+    await waitFor(() => expect(rows()).toHaveLength(0));
+    expect(screen.getByRole('tabpanel')).toHaveFocus();
+    expect(promotions.calls.filter((call) => call === 'POST /admin/promotions/1/disable')).toHaveLength(1);
+  });
+
+  it('sahifa URL’da: 2-sahifadan tahrirlashga o‘tib «Bekor qilish» — yana 2-sahifa; tab almashsa — 1-sahifa', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 25 }, (_, index) =>
+      makePromotion(index + 1, { nameUz: `Aksiya ${index + 1}`, productIds: [1] }),
+    );
+    setup({ promotions: many });
+    const { location } = renderApp('/promotions');
+    await waitRows(20);
+    await user.click(screen.getByRole('button', { name: 'Sahifa 2' }));
+    await waitRows(5);
+    expect(location()).toBe('/promotions?page=2');
+    const name = rows()[0]!.querySelector('.adm-promo-name__link')!.textContent!;
+    await user.click(screen.getByRole('link', { name: `Tahrirlash: ${name}` }));
+    expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Bekor qilish' }));
+    await waitFor(() => expect(location()).toBe('/promotions?page=2'));
+    await waitRows(5);
+    expect(rowOf(name)).toBeDefined();
+
+    await user.click(tab(/^Faol/));
+    expect(location()).toBe('/promotions?status=ACTIVE');
+    await waitRows(20);
   });
 
   it('Q: tannarxdan past narx — faol va rejalashtirilgan aksiya uchun tepadagi ogohlantirish', async () => {
@@ -241,7 +296,8 @@ describe('aksiyalar ro‘yxati', () => {
 describe('telefon (390 px)', () => {
   beforeEach(() => setViewportWidth(390));
 
-  it('S: kartalar — nom, chegirma, muddat, qamrov, holat, «Saytda» va 44 px amallar', async () => {
+  // 44 px o'lchamlarni jsdom o'lchay olmaydi — ular `promotions.css.spec.ts` da (CSS qoidalari) tekshiriladi
+  it('S: kartalar — nom, chegirma, muddat, qamrov, holat, «Saytda» va amallar', async () => {
     const user = userEvent.setup();
     const { promotions } = setup();
     renderApp('/promotions');

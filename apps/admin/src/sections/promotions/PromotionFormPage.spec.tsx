@@ -1,8 +1,8 @@
-import { configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApiStateForTests } from '@/api/client';
-import { ADMIN, installFakeApi } from '@/test/fake-api';
+import { ADMIN, installFakeApi, MANAGER } from '@/test/fake-api';
 import { installFakeProducts, makeProduct, type FakeProduct } from '@/test/fake-products';
 import { inDays, installFakePromotions, makePromotion, type FakePromotion } from '@/test/fake-promotions';
 import { renderApp } from '@/test/render-app';
@@ -30,8 +30,8 @@ const PRODUCTS = (): FakeProduct[] => [
   }),
 ];
 
-function setup(options: { promotions?: FakePromotion[]; products?: FakeProduct[] } = {}) {
-  const api = installFakeApi({ me: ADMIN });
+function setup(options: { promotions?: FakePromotion[]; products?: FakeProduct[]; me?: typeof ADMIN } = {}) {
+  const api = installFakeApi({ me: options.me ?? ADMIN });
   const products = installFakeProducts(api, options.products ?? PRODUCTS());
   const promotions = installFakePromotions(api, options.promotions ?? [], () => products.products);
   return { api, products, promotions };
@@ -249,6 +249,24 @@ describe('yangi aksiya', () => {
     await waitFor(() => expect(location()).toBe(`/banners?promotion=${promotions.promotions[0]?.id}`));
   });
 
+  it('menejer: «Bosh sahifaga banner qoʻshish» yoʻq (bannerlar — faqat administratorga), saqlagach roʻyxatga qaytadi', async () => {
+    const user = userEvent.setup();
+    const { promotions } = setup({ me: MANAGER });
+    const { location } = renderApp('/promotions/new?products=1');
+    await screen.findByRole('heading', { level: 1, name: 'Yangi aksiya' });
+    expect(screen.getByRole('checkbox', { name: 'Bosh sahifadagi «Aksiyalar» blokiga chiqarish' })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Bosh sahifaga banner qoʻshish' })).not.toBeInTheDocument();
+
+    await user.type(nameInput(), 'Menejer aksiyasi');
+    await user.type(valueInput(), '10');
+    await user.click(screen.getByRole('button', { name: 'Hozirdan' }));
+    await pickDate(user, /^Tugashi/, inDays(5));
+    await user.click(saveButton());
+    expect(await screen.findByText(/«Menejer aksiyasi» saqlandi/)).toBeInTheDocument();
+    expect(posts(promotions.calls)).toHaveLength(1);
+    await waitFor(() => expect(location()).toBe('/promotions'));
+  });
+
   it('C: bo‘sh forma, foiz 0/100, mahsulotsiz — xabarlar, so‘rov ketmaydi', async () => {
     const user = userEvent.setup();
     const { promotions } = setup();
@@ -451,6 +469,167 @@ describe('nusxa va tahrirlash', () => {
     renderApp('/promotions/999');
     expect(await screen.findByRole('heading', { level: 1, name: 'Aksiya topilmadi' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Aksiyalarga qaytish' })).toHaveAttribute('href', '/promotions');
+  });
+});
+
+const serverError = () =>
+  new Response(JSON.stringify({ statusCode: 500, code: 'INTERNAL_ERROR', message: 'Serverda xato' }), {
+    status: 500,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+/** `fetch` ni o'rab: `fail(url, method)` true qaytarsa — 500 */
+function failWhen(fail: (url: URL, method: string) => boolean) {
+  const real = globalThis.fetch;
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+    fail(new URL(String(input)), init?.method ?? 'GET') ? Promise.resolve(serverError()) : real(input, init),
+  );
+}
+
+describe('xatolar, fokus va ekran o‘quvchi', () => {
+  it('chip nomi: 404 — «topilmadi»; vaqtinchalik xato — «topilmadi» deyilmaydi, qayta so‘raladi', async () => {
+    setup();
+    let failures = 1;
+    failWhen((url) => {
+      if (url.pathname !== '/admin/products/2' || failures === 0) return false;
+      failures -= 1;
+      return true;
+    });
+    renderApp('/promotions/new?products=1,2,99');
+    await screen.findByRole('heading', { level: 1, name: 'Yangi aksiya' });
+    expect(await screen.findByRole('button', { name: 'Olib tashlash: #99 (topilmadi)' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Olib tashlash: Kuzgi kurtka, qora' }, { timeout: 6_000 }),
+    ).toBeInTheDocument();
+    expect(failures).toBe(0);
+    expect(screen.queryByRole('button', { name: /#2 \(topilmadi\)/ })).not.toBeInTheDocument();
+  });
+
+  it('fokus yo‘qolmaydi: chip × → keyingi chip; «yana N ta» → birinchi yangi chip; «Hammasini olib tashlash» → «qoʻshish»', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 23 }, (_, index) => makeProduct(index + 1, { price: 100_000 }));
+    setup({ products: many });
+    renderApp(`/promotions/new?products=${many.map((product) => product.id).join(',')}`);
+    await screen.findByRole('heading', { level: 1, name: 'Yangi aksiya' });
+    const remove = (name: string) => screen.getByRole('button', { name: `Olib tashlash: ${name}` });
+
+    await user.click(await screen.findByRole('button', { name: 'Olib tashlash: Mahsulot 2' }));
+    await waitFor(() => expect(remove('Mahsulot 3')).toHaveFocus());
+    // 22 ta qoldi: 20 tasi ko'rinadi, «yana 2 ta» → 22-mahsulot (birinchi yangi chip)
+    await user.click(screen.getByRole('button', { name: /^Yana 2 tasini koʻrsatish/ }));
+    await waitFor(() => expect(remove('Mahsulot 22')).toHaveFocus());
+    // Oxirgi chip → oldingisiga
+    await user.click(remove('Mahsulot 23'));
+    await waitFor(() => expect(remove('Mahsulot 22')).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Hammasini olib tashlash' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Mahsulot qoʻshish' })).toHaveFocus());
+
+    // Kategoriyalar: yagona chip olib tashlansa — «Kategoriya qoʻshish»
+    await user.click(screen.getByRole('radio', { name: /^Kategoriyalar/ }));
+    await user.click(screen.getByRole('button', { name: 'Kategoriya qoʻshish' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Kategoriyalar' });
+    await user.click(within(dialog).getByRole('checkbox', { name: /^Poyabzal/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Tanlash' }));
+    await user.click(await screen.findByRole('button', { name: 'Olib tashlash: Poyabzal' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Kategoriya qoʻshish' })).toHaveFocus());
+  });
+
+  it('xato matni ekran o‘quvchiga: «Mahsulot qoʻshish» va sana maydonlari aria-describedby bilan', async () => {
+    const user = userEvent.setup();
+    setup();
+    renderApp('/promotions/new');
+    await screen.findByRole('heading', { level: 1, name: 'Yangi aksiya' });
+    await user.click(saveButton());
+    expect(await screen.findByText('Kamida bitta mahsulot tanlang')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mahsulot qoʻshish' })).toHaveAccessibleDescription(
+      'Kamida bitta mahsulot tanlang',
+    );
+    const start = screen.getByLabelText(/^Boshlanishi/, { selector: 'input' });
+    expect(start).toHaveAccessibleDescription(/Boshlanish vaqtini tanlang/);
+    // Doimiy izoh ham (Toshkent vaqti) — Form.Item xatosi bilan birga
+    expect(start).toHaveAccessibleDescription(/Toshkent vaqti \(UTC\+5\)/);
+    expect(start).toHaveAttribute('aria-invalid', 'true');
+    const end = screen.getByLabelText(/^Tugashi/, { selector: 'input' });
+    expect(end).toHaveAccessibleDescription(/Tugash vaqtini tanlang/);
+  });
+
+  it('sana tanlagich: kalendarda tanlangan kun forma taymeri yangilanganda yo‘qolmaydi (OK bosilguncha)', async () => {
+    // Faqat setInterval soxta: forma `useNow` (30 s) va karta taymeri (1 s) — qolgani (animatsiya, userEvent) haqiqiy
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      const user = userEvent.setup();
+      const start = inDays(20);
+      setup({
+        promotions: [
+          makePromotion(1, {
+            nameUz: 'Qishki aksiya',
+            status: 'SCHEDULED',
+            startsAtLocal: start,
+            endsAtLocal: inDays(40),
+          }),
+        ],
+      });
+      renderApp('/promotions/1');
+      await screen.findByRole('heading', { level: 1, name: 'Qishki aksiya' });
+      const input = screen.getByLabelText(/^Boshlanishi/, { selector: 'input' });
+      expect(input).toHaveValue(display(start));
+      const day = new Date(`${start.slice(0, 10)}T00:00:00Z`);
+      day.setUTCDate(day.getUTCDate() + 1);
+      const next = day.toISOString().slice(0, 10);
+
+      await user.click(input);
+      const cell = await waitFor(() => {
+        const found = document.querySelector<HTMLElement>(`.ant-picker-dropdown td[title="${next}"]`);
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      await user.click(cell);
+      // Forma qayta chiziladi (30 s taymer) — tasdiqlanmagan tanlov saqlanib qolishi kerak
+      act(() => vi.advanceTimersByTime(31_000));
+      const ok = document.querySelector<HTMLElement>(
+        '.ant-picker-dropdown .ant-picker-ok button, .ant-picker-dropdown button.ant-picker-ok',
+      );
+      expect(ok).not.toBeNull();
+      await user.click(ok!);
+      await waitFor(() => expect(input).toHaveValue(display(`${next}T${start.slice(11)}`)));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Natija: ekran o‘quvchiga qisqa xulosa — butun blok live region emas', async () => {
+    const user = userEvent.setup();
+    setup({ promotions: [makePromotion(1, { nameUz: 'Kuzgi aksiya', productIds: [2, 3] })] });
+    renderApp('/promotions/new?products=1,2,3');
+    await screen.findByRole('heading', { level: 1, name: 'Yangi aksiya' });
+    await user.type(valueInput(), '20');
+    await waitFor(() =>
+      expect(within(result()).getByRole('status')).toHaveTextContent(
+        '3 ta mahsulotga qoʻllanadi; 2 tasida narx tannarxdan past; 1 ta aksiya bilan toʻqnashuv',
+      ),
+    );
+    expect(await within(result()).findByText('2 ta mahsulotda narx tannarxdan past boʻladi:')).toBeInTheDocument();
+    // Narxlar ro'yxati va ogohlantirishlar o'zi live region emas — faqat xulosa
+    expect(result().querySelectorAll('[aria-live], [role="status"], [role="log"]')).toHaveLength(1);
+  });
+
+  it('Natija hisoblanmasa — xabar va «Qayta urinish» (telefonda 44 px klassi bilan)', async () => {
+    const user = userEvent.setup();
+    setup();
+    let failures = 1;
+    failWhen((url, method) => {
+      if (method !== 'POST' || url.pathname !== '/admin/promotions/preview' || failures === 0) return false;
+      failures -= 1;
+      return true;
+    });
+    renderApp('/promotions/new?products=1');
+    await screen.findByRole('heading', { level: 1, name: 'Yangi aksiya' });
+    await user.type(valueInput(), '20');
+    expect(await within(result()).findByText(/Natijani hisoblab boʻlmadi: Serverda xato/)).toBeInTheDocument();
+    const retry = within(result()).getByRole('button', { name: 'Qayta urinish' });
+    expect(retry).toHaveClass('adm-promo-retry');
+    await user.click(retry);
+    await waitFor(() => expect(result()).toHaveTextContent('1 ta mahsulotga qoʻllanadi'));
   });
 });
 
