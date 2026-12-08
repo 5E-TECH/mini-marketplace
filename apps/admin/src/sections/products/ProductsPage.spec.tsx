@@ -563,7 +563,11 @@ describe('ommaviy amallar', () => {
     await waitFor(() => expect(location()).toMatch(/^\/promotions\/new\?products=/));
     const ids = new URLSearchParams(location().split('?')[1]).get('products')!.split(',').map(Number);
     expect(ids.sort()).toEqual([2, 4, 5]);
-    expect(await screen.findByTestId('promotion-products')).toHaveTextContent('Tanlangan mahsulotlar (3 ta)');
+    // Aksiya formasi (ADM-08): qamrov «Tanlangan mahsulotlar», shu mahsulotlar chip bo'lib
+    expect(await screen.findByRole('radio', { name: /Tanlangan mahsulotlar/ })).toHaveAttribute('aria-checked', 'true');
+    for (const id of [2, 4, 5]) {
+      expect(await screen.findByRole('button', { name: `Olib tashlash: Mahsulot ${id}` })).toBeInTheDocument();
+    }
   });
 
   it('TC5: «Nusxa olish» → qoralama, yangi artikul', async () => {
