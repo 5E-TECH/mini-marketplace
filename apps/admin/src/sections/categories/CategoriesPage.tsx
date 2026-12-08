@@ -163,10 +163,11 @@ export default function CategoriesPage() {
             ? `?id=${target}`
             : `?new=${target.newIn === null ? 'root' : target.newIn}`;
       const state: SheetState = focus ? { focusEditor: true } : {};
-      // Yopiq oyna ochilganda — tarixga yozuv («Orqaga» oynani yopadi). Oyna ochiq bo'lsa — o'rnini almashtiradi:
-      // yozuvsiz ochilgan bo'lsa ham (oyna kengligi o'zgarib panel oynaga ko'chgan) — aks holda yopilganda oldingi
-      // tanlov (masalan, saqlangan yangi kategoriyaning bo'sh formasi) qaytib ochilardi
-      if (sheet && target !== null && !sheetShown) {
+      // Yopiq oyna ochilganda — tarixga bitta yozuv («Orqaga» oynani yopadi). Qolgan hollarda o'rni almashadi:
+      // - oyna ochiq, yozuvsiz (oyna kengligi o'zgarib panel oynaga ko'chgan) — aks holda yopilganda oldingi tanlov
+      //   (masalan, saqlangan yangi kategoriyaning bo'sh formasi) qaytib ochilardi;
+      // - yozuv bor, oyna hali ko'rinmaydi (ro'yxat yuklanmoqda yoki xato) — qayta bosish yozuvni ko'paytirmaydi
+      if (sheet && target !== null && !sheetShown && !sheetEntry) {
         navigate({ search }, { state: { ...state, categorySheet: true } satisfies SheetState });
       } else {
         if (sheetEntry && target !== null) state.categorySheet = true;

@@ -895,6 +895,42 @@ describe('chekka holatlar (mustaqil review)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('telefonda ro‘yxat yuklanmagan paytda «Kategoriya qoʻshish» qayta bosilsa — tarixga bitta yozuv, «Yopish» bir bosishda', async () => {
+    setViewportWidth(390);
+    setCoarsePointer(true);
+    const { fake } = setup();
+    const user = userEvent.setup();
+    fake.failNext = { match: treeGet, response: () => apiError(500, 'INTERNAL', 'Serverda xato') };
+    const { location } = renderApp('/categories');
+    await screen.findByText(/Kategoriyalar yuklanmadi/, {}, { timeout: 8000 });
+    // Xato holatida oyna ochilmaydi — foydalanuvchi yana bosadi
+    await user.click(screen.getByRole('button', { name: 'Kategoriya qoʻshish' }));
+    await user.click(screen.getByRole('button', { name: 'Kategoriya qoʻshish' }));
+    expect(location()).toBe('/categories?new=root');
+    await user.click(screen.getByRole('button', { name: 'Qayta yuklash' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Asosiy kategoriya' });
+    await user.click(within(sheet).getByRole('button', { name: 'Yopish' }));
+    await waitFor(() => expect(location()).toBe('/categories'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('telefonda ro‘yxat yuklanayotganda ikki marta bosilsa — «Orqaga» bir bosishda ro‘yxatga qaytaradi', async () => {
+    setViewportWidth(390);
+    setCoarsePointer(true);
+    const { fake } = setup();
+    const user = userEvent.setup();
+    const release = holdNext(fake, treeGet);
+    const { location, router } = renderApp('/categories');
+    const add = await screen.findByRole('button', { name: 'Kategoriya qoʻshish' }, { timeout: 8000 });
+    await user.click(add);
+    await user.click(add);
+    release();
+    expect(await screen.findByRole('dialog', { name: 'Asosiy kategoriya' })).toBeInTheDocument();
+    await act(() => router.navigate(-1));
+    await waitFor(() => expect(location()).toBe('/categories'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('panel qayta yaratilganda fokus yo‘qolmaydi: yangisida — nomga, qo‘shilgach, bekor qilinganda, o‘chirilganda — sarlavhaga', async () => {
     setup();
     const user = userEvent.setup();
