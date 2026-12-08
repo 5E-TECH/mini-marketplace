@@ -1,6 +1,17 @@
+import type { Metadata } from 'next';
 import { NotFoundView } from '@/components/pages/NotFoundView';
 import { getT } from '@/i18n';
 import { requestLocale } from '@/lib/request-locale';
+
+/**
+ * Sarlavha (buyurtma sahifasi va uning rahmat sahifasi: yo'q slug) — «Bu sahifa topilmadi — Nafis», umumiy do'kon
+ * sarlavhasi emas. Next 404 da sahifaning `generateMetadata` natijasini tashlab, shu fayldagisini oladi.
+ * Kanonik bo'sh — ildiz layout'dagi (bosh sahifa) meros qolmaydi.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const t = getT(await requestLocale());
+  return { title: t('notFound.title'), robots: { index: false }, alternates: {} };
+}
 
 /**
  * Sayt guruhidan tashqaridagi sahifa `notFound()` chaqirsa. `(site)` ichidagilari — `(site)/not-found.tsx`,

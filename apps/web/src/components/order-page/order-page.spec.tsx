@@ -4,6 +4,7 @@ import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import OrderPage, { generateMetadata } from '@/app/[locale]/order/[slug]/page';
 import OrderSuccessPage, { generateMetadata as successMetadata } from '@/app/[locale]/order/[slug]/success/page';
+import { generateMetadata as notFoundMetadata } from '@/app/[locale]/not-found';
 import { resetRefreshOnExpiry } from '@/components/home/RefreshOnExpiry';
 import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
@@ -30,7 +31,10 @@ vi.mock('next/navigation', () => ({
 
 /** Sayt serveriga kelgan so'rov sarlavhalari (proksi qo'ygan mijoz IP'si) */
 const incoming = vi.hoisted(() => ({ headers: new Headers() }));
-vi.mock('next/headers', () => ({ headers: async () => incoming.headers }));
+vi.mock('next/headers', () => ({
+  headers: async () => incoming.headers,
+  cookies: async () => ({ get: () => undefined }),
+}));
 
 /* ---------- API ma'lumotlari ---------- */
 
@@ -498,6 +502,20 @@ describe('Buyurtma sahifasi: SSR, SEO va manzil', () => {
     await expect(OrderPage(pageProps(SLUG, 'en' as Locale))).rejects.toThrow('NEXT_NOT_FOUND');
     api.pages[SLUG] = 500;
     await expect(OrderPage(pageProps(SLUG))).rejects.not.toThrow('NEXT_NOT_FOUND');
+  });
+
+  it('404 sarlavhasi (sahifa `notFound()` — Next `[locale]/not-found` metadata‘sini oladi): «Bu sahifa topilmadi», noindex, kanoniksiz', async () => {
+    incoming.headers = new Headers({ 'x-nafis-locale': 'uz' });
+    const meta = await notFoundMetadata();
+    // ildiz shabloni « — Nafis» ni qo'shadi; umumiy do'kon sarlavhasi emas
+    expect(meta.title).toBe('Bu sahifa topilmadi');
+    expect(meta.robots).toEqual({ index: false });
+    expect(meta.alternates).toEqual({});
+    incoming.headers = new Headers({ 'x-nafis-locale': 'ru' });
+    expect((await notFoundMetadata()).title).toBe('Страница не найдена');
+    // til sarlavhasi ham, eslab qolingan til ham yo'q — o'zbekcha
+    incoming.headers = new Headers();
+    expect((await notFoundMetadata()).title).toBe('Bu sahifa topilmadi');
   });
 
   it('chegirma: narx, eski narx, foiz va taymer; aksiya tugaganda sahifa yangilanadi', async () => {

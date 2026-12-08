@@ -349,8 +349,9 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   `X-Forwarded-For` bilan uzatiladi (`lib/api/client-ip.ts`, savatning rahmat sahifasi ham shundan): API buyurtma sahifasini daqiqasiga 120, rahmat sahifasini 60 ta
   bilan IP bo'yicha cheklaydi — IP uzatilmasa reklama tushganda hamma mijoz bitta IP bo'lib 429 oladi. Sayt oldidagi
   proksi `X-Forwarded-For` ni qo'yishi kerak (oxirgi qiymat olinadi).
-- **Manzil:** eski slug → 308 yangisiga, utm va fbclid saqlanadi. Hech qachon bo'lmagan slug — 404; tugagan yoki sotuvdan
-  olingan mahsulot 404 emas: «Tugagan», «Telegramda so'rash», qo'ng'iroq va boshqa mahsulotlar (`OrderSoldOut`).
+- **Manzil:** eski slug → 308 yangisiga, utm va fbclid saqlanadi. Hech qachon bo'lmagan slug — 404 («Bu sahifa
+  topilmadi — Nafis», `noindex`); tugagan yoki sotuvdan olingan mahsulot 404 emas: «Tugagan», «Telegramda so'rash»,
+  qo'ng'iroq va boshqa mahsulotlar (`OrderSoldOut`).
   Kanonik — mahsulot sahifasi, `og:url` — buyurtma sahifasi; og:title — «nom — narx», og:description boshida narx
   (chegirmada — eski narx bilan). Sotuvdan olingani va rahmat sahifasi — `noindex`, kanoniksiz (bosh sahifaniki meros
   qolmaydi).
