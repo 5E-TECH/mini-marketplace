@@ -1003,6 +1003,92 @@ describe('Buyurtma formasi', () => {
     expect(document.activeElement).toBe(mainButton());
   });
 
+  it('FE-13: 409 kelgan payt Enter bosib turilsa — ikkinchi POST yo‘q, fokus savolda (body ga tushmaydi)', async () => {
+    const priceChanged = apiError(409, 'PRICE_CHANGED', {
+      details: { priceChanges: [{ productId: 7, name: NAME, was: 189_000, now: 199_000 }], total: 199_000 },
+    });
+    const cartProblems = apiError(409, 'CART_PROBLEMS', {
+      details: { problems: [{ productId: 7, name: NAME, code: 'INSUFFICIENT_STOCK', requested: 1, available: 0 }] },
+    });
+    await renderOrder();
+    fill('FE08 Test', '900000830');
+    for (const [reply, title] of [
+      [apiError(409, 'DUPLICATE_ORDER'), 'Bu raqamdan hozirgina buyurtma berilgan'],
+      [priceChanged, 'Narx oʻzgardi'],
+      [cartProblems, null],
+    ] as const) {
+      let answer: () => void = () => {};
+      api.order = () =>
+        new Promise<Response>((resolve) => {
+          answer = () => resolve(reply.clone());
+        });
+      const before = orderPosts().length;
+      act(() => phoneInput().focus());
+      await pressEnter();
+      expect(orderPosts()).toHaveLength(before + 1);
+      const formElement = phoneInput().form!;
+      await act(async () => {
+        answer();
+        // Javob qayta ishlandi, React hali chizmagan — shu oraliqda Enter bosib turilibdi (avtotakror)
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        fireEvent.submit(formElement);
+        fireEvent.submit(formElement);
+      });
+      expect(orderPosts()).toHaveLength(before + 1);
+      if (title) {
+        const dialog = screen.getByRole('alertdialog', { name: title });
+        expect(document.activeElement).toBe(dialog);
+        // Savol ochiq turganda maydonga qaytib Enter — qayta yubormaydi, fokus savolga qaytadi
+        act(() => phoneInput().focus());
+        await pressEnter();
+        expect(orderPosts()).toHaveLength(before + 1);
+        expect(document.activeElement).toBe(dialog);
+        fireEvent.click(within(dialog).getByRole('button', { name: /^(Yoʻq|Bekor qilish)$/ }));
+        expect(document.activeElement).toBe(mainButton());
+      } else {
+        // Xato (tugadi) — fokus xabardagi havolaga, body emas
+        expect(document.activeElement).not.toBe(document.body);
+        expect(screen.getByRole('alert')).toHaveTextContent('tugadi');
+      }
+    }
+  });
+
+  it('FE-13: 400 (maydon xatosi), 503, 429 dan keyin Enter bosib turilsa — POST qayta-qayta ketmaydi; qo‘yib yuborib bosilsa — ketadi', async () => {
+    await renderOrder();
+    fill('FE08 Test', '900000831');
+    /** Fokusdagi elementda Enter: `repeat` — klaviaturaning avtomatik takrori (bosib turilibdi) */
+    const enter = async (repeat = false) => {
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Enter', repeat });
+      await pressEnter();
+    };
+    for (const [reply, focused] of [
+      [
+        () => apiError(400, 'VALIDATION_ERROR', { fields: [{ field: 'phone', message: 'Telefon notoʻgʻri' }] }),
+        'phone',
+      ],
+      [() => apiError(503, 'SERVICE_UNAVAILABLE'), 'retry'],
+      [() => apiError(429, 'TOO_MANY_REQUESTS', { details: { retryAfterSeconds: 42 } }), 'retry'],
+    ] as const) {
+      api.order = reply;
+      const before = orderPosts().length;
+      act(() => phoneInput().focus());
+      await enter();
+      expect(orderPosts()).toHaveLength(before + 1);
+      // Xatodan keyin fokus maydonda yoki «Qayta urinish»da — bosib turilgan Enter uni bosmaydi
+      expect(document.activeElement).toBe(
+        focused === 'phone' ? phoneInput() : within(form()).getByRole('button', { name: 'Qayta urinish' }),
+      );
+      for (let i = 0; i < 5; i++) await enter(true);
+      expect(orderPosts()).toHaveLength(before + 1);
+      if (focused === 'phone') expect(phoneInput()).toHaveAccessibleDescription(/notoʻgʻri/);
+      fireEvent.keyUp(document.activeElement ?? document.body, { key: 'Enter' });
+    }
+    // Qo'yib yuborildi va qayta bosildi — ataylab qayta urinish ishlaydi («Qayta urinish»da)
+    const before = orderPosts().length;
+    await enter();
+    expect(orderPosts()).toHaveLength(before + 1);
+  });
+
   it('qoldiq kamaydi (CART_PROBLEMS) — miqdor kamaytiriladi, xabar; tugagan — sahifa yangilanadi', async () => {
     await renderOrder();
     fill('FE08 Test', '900000808');
