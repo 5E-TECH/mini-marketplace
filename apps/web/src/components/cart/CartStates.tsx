@@ -3,30 +3,37 @@
 import { BagIcon } from '@/components/icons';
 import { ButtonLink } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { RecentlyViewed } from '@/components/viewed/RecentlyViewed';
 import { localePath } from '@/i18n/config';
 import { useLocale, useT } from '@/i18n/provider';
 
-/** Bo'sh savat (SiteStates «Savat bo'sh»): aksiyalarga va katalogga havola */
+/**
+ * Bo'sh savat (SiteStates «Savat bo'sh»): aksiyalarga va katalogga havola, pastida «Siz koʻrgan mahsulotlar»
+ * (mahsulot ko'rilmagan bo'lsa — yo'q).
+ */
 export function EmptyCart() {
   const t = useT();
   const locale = useLocale();
   return (
-    <EmptyState
-      icon={<BagIcon size={40} strokeWidth={1.5} />}
-      title={t('empty.cartTitle')}
-      text={t('empty.cartText')}
-      className="pt-14 pb-10 md:pt-16"
-      actions={
-        <>
-          <ButtonLink href={localePath(locale, '/promotions')} block className="sm:w-auto">
-            {t('empty.seePromotions')}
-          </ButtonLink>
-          <ButtonLink href={localePath(locale, '/catalog')} variant="outline" block className="sm:w-auto">
-            {t('empty.toCatalog')}
-          </ButtonLink>
-        </>
-      }
-    />
+    <>
+      <EmptyState
+        icon={<BagIcon size={40} strokeWidth={1.5} />}
+        title={t('empty.cartTitle')}
+        text={t('empty.cartText')}
+        className="pt-14 pb-10 md:pt-16"
+        actions={
+          <>
+            <ButtonLink href={localePath(locale, '/promotions')} block className="sm:w-auto">
+              {t('empty.seePromotions')}
+            </ButtonLink>
+            <ButtonLink href={localePath(locale, '/catalog')} variant="outline" block className="sm:w-auto">
+              {t('empty.toCatalog')}
+            </ButtonLink>
+          </>
+        }
+      />
+      <RecentlyViewed className="border-t-8 border-surface px-4 pt-4 pb-2 md:mx-auto md:w-full md:max-w-xl md:rounded-panel md:border-0 md:bg-surface md:p-5" />
+    </>
   );
 }
 
