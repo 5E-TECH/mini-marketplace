@@ -562,6 +562,9 @@ describe('ikki menejer (C1)', () => {
     await waitFor(() => expect(headStatus(aside)).toHaveClass('adm-od-status--SHIPPED'));
     expect(aside).toHaveTextContent('holati «Yuborildi»');
     expect(fake.orders[0]!.status).toBe('SHIPPED');
+    // Ro'yxat qatori va tab sonlari ham darhol (30 s kutmasdan)
+    await waitFor(() => expect(row(1048)!.querySelector('.adm-od-status')).toHaveClass('adm-od-status--SHIPPED'));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Yuborildi 1' })).toBeInTheDocument());
   });
 
   it('ro‘yxat avtomatik yangilanganda versiya o‘zgargani ko‘rinadi — tafsilot o‘zi yangilanadi', async () => {

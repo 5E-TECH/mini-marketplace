@@ -275,18 +275,35 @@ function OrderView(props: OrderViewProps) {
     });
   };
 
+  /**
+   * Buyurtmani boshqa menejer o'zgartirgan (409 yoki o'tish endi mumkin emas): panel bilan birga ro'yxat qatori, tab
+   * sonlari va menyu nishoni ham yangilanadi — keyingi avtomatik yangilanishni (30 s) kutmasdan (C1)
+   */
+  const syncFromServer = async () => {
+    let fresh: OrderDetails;
+    try {
+      fresh = await fetchOrder(order.id);
+    } catch {
+      details.reload();
+      return;
+    }
+    details.set(fresh);
+    onChanged(fresh);
+    void newOrders.refresh();
+  };
+
   /** Xatoni ko'rsatadi; maydon xatolarini qaytaradi (sabab/izoh ostida chiqadi) */
   const fail = (error: unknown, sent: OrderUpdate, draftAtSend: string): FieldError[] | null => {
     if (error instanceof ApiError) {
       if (error.code === OrderErrorCode.VersionConflict) {
         const status = error.details.status as OrderStatus | undefined;
         setNotice({ kind: 'conflict', status });
-        details.reload();
+        void syncFromServer();
         return null;
       }
       if (error.code === OrderErrorCode.InvalidTransition) {
         setNotice({ kind: 'error', title: error.message, text: 'Buyurtmaning hozirgi holati koʻrsatildi.' });
-        details.reload();
+        void syncFromServer();
         return null;
       }
       if (error.code === OrderErrorCode.InsufficientStock) {
