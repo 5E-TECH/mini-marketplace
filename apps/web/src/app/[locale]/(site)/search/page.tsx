@@ -8,6 +8,8 @@ import { SearchSkeleton } from '@/components/search/SearchSkeleton';
 import { getT, isLocale } from '@/i18n';
 import { localePath } from '@/i18n/config';
 import { parseSearchParams } from '@/lib/search/params';
+import { siteLanguages } from '@/lib/seo/languages';
+import { pageMetadata } from '@/lib/seo/metadata';
 
 type Params = Promise<{ locale: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -23,12 +25,16 @@ export async function generateMetadata({
   if (!isLocale(locale)) return {};
   const t = getT(locale);
   const { state } = parseSearchParams(await searchParams);
-  return {
+  // Qidiruv natijalari qidiruv tizimlarida alohida sahifa bo'lib chiqmasin; havolalar bo'yicha yurilaveradi.
+  // Kanonik — so'rovsiz `/search` (layout'dan bosh sahifaniki meros qolmaydi)
+  return pageMetadata({
+    locale,
+    path: '/search',
     title: state.q ? t('search.metaTitle', { query: state.q }) : t('search.title'),
     description: t('search.description'),
-    // Qidiruv natijalari qidiruv tizimlarida alohida sahifa bo'lib chiqmasin; havolalar bo'yicha yurilaveradi
-    robots: { index: false, follow: true },
-  };
+    languages: await siteLanguages(locale),
+    robots: 'noindex',
+  });
 }
 
 /**

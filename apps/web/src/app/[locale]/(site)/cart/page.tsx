@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation';
 import { CartView } from '@/components/cart/CartView';
 import { getT, isLocale } from '@/i18n';
 import { getSiteConfig } from '@/lib/api/site';
-import { localeAlternates } from '@/lib/site-url';
+import { siteLanguages } from '@/lib/seo/languages';
+import { pageMetadata } from '@/lib/seo/metadata';
 
 type Params = Promise<{ locale: string }>;
 
@@ -14,13 +15,15 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { locale } = await params;
   if (!isLocale(locale)) return {};
   const t = getT(locale);
-  return {
+  return pageMetadata({
+    locale,
+    path: '/cart',
     title: t('cart.title'),
     description: t('cart.description'),
-    alternates: localeAlternates(locale, '/cart'),
+    languages: await siteLanguages(locale),
     // Har mijozning o'z savati — qidiruvda ko'rinishi kerak emas
-    robots: { index: false, follow: true },
-  };
+    robots: 'noindex',
+  });
 }
 
 /**

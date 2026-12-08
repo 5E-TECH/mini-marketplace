@@ -8,7 +8,8 @@ import { localePath, type Locale } from '@/i18n/config';
 import { getCategory } from '@/lib/api/categories';
 import { ApiError } from '@/lib/api/client';
 import type { CategoryPage } from '@/lib/api/types';
-import { localeAlternates } from '@/lib/site-url';
+import { siteLanguages } from '@/lib/seo/languages';
+import { notFoundMetadata, pageMetadata } from '@/lib/seo/metadata';
 
 type Params = Promise<{ locale: string; slug: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -37,13 +38,17 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
   const category = await findCategory(locale, slug);
-  if (!category) return {};
+  // Yo'q kategoriya — sahifa 404: sarlavha shunga mos, kanonik/hreflang yo'q
+  if (!category) return notFoundMetadata(locale);
   const t = getT(locale);
-  return {
+  // Kanonik — filtrsiz asosiy kategoriya (`?sort=cheap&inStock=1` alohida sahifa sifatida indekslanmaydi)
+  return pageMetadata({
+    locale,
+    path: `/catalog/${category.slug}`,
     title: category.name,
     description: t('catalog.categoryDescription', { name: category.name }),
-    alternates: localeAlternates(locale, `/catalog/${category.slug}`),
-  };
+    languages: await siteLanguages(locale),
+  });
 }
 
 /**

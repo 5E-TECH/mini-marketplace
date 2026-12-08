@@ -9,5 +9,7 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.spec.{ts,tsx}'],
     setupFiles: ['./src/test-setup.ts'],
+    // Testlar production xatti-harakatini tekshiradi (sayt indekslanadi); staging holati — `vi.stubEnv('SITE_INDEXING', '')`
+    env: { SITE_INDEXING: 'true' },
   },
 });

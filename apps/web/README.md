@@ -32,7 +32,7 @@ src/
   app/
     globals.css       dizayn tokenlari: ranglar, shriftlar, radiuslar — faqat shu yerda
     fonts.ts          Manrope (sarlavha, narx) va Inter (matn), lotin + kirill
-    [locale]/         har bir sahifa til ichida; layout <html lang> va hreflang qo'yadi
+    [locale]/         har bir sahifa til ichida; layout <html lang> qo'yadi (kanonik/hreflang — sahifalarda)
       (site)/         sayt sahifalari: layout — e'lon qatori, sarlavha, menyu, footer, suzuvchi aloqa tugmasi
         ui-kit/       komponentlar sahifasi (noindex) — maket bilan solishtirish uchun
       error.tsx       sahifa xatosi (API o'chgan va h.k.)
@@ -527,3 +527,38 @@ Maket: `docs/design/SiteStates.dc.html`. Hamma sahifa uchun bitta tizim — `com
   `CatalogSkeleton`, `CatalogEmpty`, xato, «Yana yuklash» xatosi; aksiyalar — skeleton, bo'sh; mahsulot — o'xshashlar
   skeletoni, «Tugagan» + «Telegramda soʻrash»; qidiruv — skeleton, «Hech narsa topilmadi»; savat — skeleton, bo'sh savat,
   narx xatosi; buyurtma sahifasi — tugagan, forma xatolari; hammasi — xato sahifasi, oflayn xabari, bildirishnomalar.
+
+## SEO va tezlik (FE-14)
+
+- **Bitta yordamchi — `lib/seo/`:** har sahifaning `generateMetadata` i `pageMetadata({ locale, path, title, description,
+languages, robots, canonicalPath, og })` orqali: sarlavha, tavsif, kanonik, hreflang (`uz`, `ru`, `x-default`), `og:*` (url —
+  kanonik yoki `og.url`). Ildiz layout'da kanonik/hreflang yo'q — aks holda sozlamagan sahifa (qidiruv, 404, rahmat) bosh
+  sahifaning kanonikini meros olardi. 404 (`notFoundMetadata`, `(site)/not-found.tsx`) — faqat «Bu sahifa topilmadi»
+  sarlavhasi; shaxsiy sahifalar (`privateMetadata`) — `noindex`, kanoniksiz.
+- **Tillar:** ruscha tarjimasi yo'q sahifa faqat `uz` da — `/ru/…` kanonik bilan `/uz/…` ga, hreflang `ru` berilmaydi.
+  Mahsulot (`productLanguages`): API tarjima yo'q maydonni o'zbekchadan oladi, shuning uchun nom, qisqa tavsif va tavsif —
+  uchalasi ham o'zbekchasi bilan bir xil bo'lsagina tarjimasiz. Brend/model nomi ikki tilda bir xil, tavsifi ruscha — ikkala
+  tilda. Statik sahifa: API `fallback: true`. Admin rus tilini o'chirsa (`site/config` → `languages.available`) — hamma
+  joyda faqat `uz`. Til tekshiruvi faqat slug'ga bog'liq — sahifaning asosiy so'rovi bilan bir vaqtda boshlanadi
+  (topilgan matn Next keshida 5 daqiqa). Yo'q manzil (404/400: yo'q mahsulot yoki sahifa, sotuvdan olingan mahsulotning
+  buyurtma sahifasi) 1 daqiqa eslab qolinadi (`lib/seo/probe-misses.ts`) — Next keshi 404 ni saqlamaydi, busiz bunday
+  manzilga har bot tashrifi API ga 1 o'rniga 3 so'rov bo'lardi. Bazadagi slug formatiga mos kelmaydigan slug (katta
+  harf, kirill, 200 belgidan uzun) uchun til tekshiruvi umuman yuborilmaydi — bunday mahsulot bo'lmaydi: katta harfli
+  manzil sahifada kichik harfliga 308 bilan yo'naltiriladi, qolgani 404. Ruscha statik sahifa tillarni o'z javobidan oladi (eslab qolinmaydi).
+- **Kanonik qoidalari:** filtr/saralash/sahifa raqamli katalog → asosiy kategoriya; qidiruv → `noindex, follow`;
+  buyurtma sahifasi (`/order/<slug>`) → kanonik mahsulot sahifasiga, `og:url` — buyurtma sahifasining o'zi.
+- **schema.org Product (`productJsonLd`, `components/seo/JsonLd.tsx`):** mahsulot va buyurtma sahifasida — nom, rasm, sku,
+  brend, kategoriya, `Offer` (UZS, joriy narx, mavjudlik, `NewCondition`). Mavjudlik — faqat Google qo'llaydigan qiymatlar:
+  buyurtma asosida → `InStock` (`MadeToOrder` ni Google tanimaydi). Aksiya paytida eski narx
+  `priceSpecification: StrikethroughPrice` va `priceValidUntil`; aksiya tugagach sahifa yangilanadi — narx ham.
+- **sitemap:** `/sitemap.xml` — indeks, `/sitemap/pages.xml` (bosh sahifa, katalog, aksiyalar, kategoriyalar, footer
+  sahifalari) va `/sitemap/products-N.xml` (1 000 tadan mahsulot × 2 til). Faqat API ochiq ro'yxatidagilar (nashr qilingan);
+  faqat ro'yxat so'rovlari (fayl uchun tilga ~20 ta), mahsulot boshiga so'rov yo'q. Ro'yxatda faqat nom bor, shuning
+  uchun sitemap'da nomi ikki tilda bir xil mahsulot faqat `/uz/…` bilan. Sahifaning o'zi nom, qisqa tavsif va tavsifni
+  solishtiradi: brend/model nomli, tavsifi ruscha mahsulotning `/ru/…` sahifasi sitemap'da yo'q, lekin o'z kanonigi va
+  `/uz/…` dagi hreflang orqali topiladi. Javob 15 daqiqa keshlanadi, API xatosida 503 (`Retry-After`).
+- **Indekslash — `SITE_INDEXING=true` (runtime env, faqat productionda):** bo'lmasa (staging, lokal) `robots.txt` —
+  `Disallow: /`, har sahifada `noindex, nofollow`. Productionda `robots.txt` savat, qidiruv, ui-kit va rahmat sahifalarini
+  yopadi va sitemap manzilini beradi.
+- **Rasmlar:** kartochka (`ProductImage`) API siqqan AVIF/WebP (`sources`) bo'lsa `<picture>`, bo'lmasa next/image; birinchi
+  ekrandagisi `priority` (lazy emas, `fetchpriority=high`), qolganlari lazy, `sizes` va `width/height` bilan.

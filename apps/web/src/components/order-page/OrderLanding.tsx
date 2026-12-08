@@ -2,7 +2,6 @@ import { RefreshOnExpiry } from '@/components/home/RefreshOnExpiry';
 import { TelegramIcon } from '@/components/icons';
 import { ContactLink } from '@/components/layout/ContactLink';
 import { ProductGallery } from '@/components/product/ProductGallery';
-import { ProductJsonLd, productJsonLd } from '@/components/product/ProductJsonLd';
 import { ProductRichText } from '@/components/product/ProductRichText';
 import { ProductTimer } from '@/components/product/ProductTimer';
 import { ProductViewTracker } from '@/components/product/ProductViewTracker';
@@ -90,7 +89,6 @@ export function OrderLanding({ data, locale, now }: OrderLandingProps) {
     <>
       <OrderHeader locale={locale} contacts={contacts} />
       <main className="mx-auto w-full max-w-[1200px] flex-1 md:px-6 md:pt-8 md:pb-14">
-        <ProductJsonLd data={productJsonLd(product, locale, price, onSale)} />
         <div className="flex flex-col md:grid md:grid-cols-[minmax(0,1fr)_minmax(340px,400px)] md:items-start md:gap-x-10 lg:gap-x-12">
           <div className="md:col-start-1 md:row-start-1">
             <ProductGallery images={product.images} video={video} name={product.name} badge={badge} />
