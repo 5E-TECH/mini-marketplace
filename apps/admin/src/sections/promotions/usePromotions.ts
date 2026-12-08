@@ -122,11 +122,15 @@ const loadCount = (key: string, signal: AbortSignal) =>
  * «Mahsulotlar» ustuni — hamma holatda bir xil maʼno: qo'llanadigan (saytda ko'rinadigan) mahsulotlar soni, forma
  * «Natija» blokidagi son bilan bir xil (`GET /admin/promotions/:id` → `analysis.affectedCount`). `appliedCount`
  * olinmaydi: u qoralama va yashirilgan mahsulotlarni ham sanaydi. Faqat ko'rinib turgan qatorlar uchun so'raladi,
- * natija aksiya o'zgarmaguncha (`updatedAt`) eslab qolinadi. `undefined` — hali kelmadi, `null` — olib bo'lmadi.
+ * natija aksiya o'zgarmaguncha (`updatedAt`) eslab qolinadi.
+ * `undefined` — hali kelmadi (so'ralmoqda). `null` — olib bo'lmadi («—»): aksiya topilmadi (404) yoki `LAZY_ATTEMPTS`
+ * ta urinish ham xato bilan tugadi. Xato bilan tugaganlari ro'yxat qayta kelganda (`refresh` — `usePromotions().data`:
+ * har daqiqa, oyna fokusi, amaldan keyin) yoki ko'rinadigan qatorlar o'zgarganda (tab, sahifa) yana so'raladi.
  */
 export function useProductCounts(
   rows: readonly PromotionListItem[],
+  refresh: unknown,
 ): (row: PromotionListItem) => number | null | undefined {
-  const counts = useLazyValues(rows.map(countKey), loadCount);
+  const counts = useLazyValues(rows.map(countKey), loadCount, { fallback: null, refresh });
   return (row) => counts.get(countKey(row));
 }

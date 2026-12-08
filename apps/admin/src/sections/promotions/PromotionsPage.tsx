@@ -296,7 +296,7 @@ export default function PromotionsPage() {
   const lastPage = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const current = Math.min(page, lastPage);
   const visible = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-  const countOf = useProductCounts(visible);
+  const countOf = useProductCounts(visible, list.data);
 
   const changeTab = (next: TabKey) => {
     setParams(

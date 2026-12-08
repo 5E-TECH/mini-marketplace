@@ -155,11 +155,13 @@ const loadProductName = (key: string, signal: AbortSignal) =>
  */
 function useProductNames(ids: readonly number[]) {
   const [known, setKnown] = useState<ReadonlyMap<number, string>>(new Map());
-  const fetched = useLazyValues(ids.filter((id) => !known.has(id)).map(String), loadProductName, PARALLEL);
+  const fetched = useLazyValues(ids.filter((id) => !known.has(id)).map(String), loadProductName, {
+    parallel: PARALLEL,
+  });
   return {
     label: (id: number) => {
       const name = known.get(id) ?? fetched.get(String(id));
-      // `null` — server 404 qaytardi; vaqtinchalik xatoda nom qayta so'raladi (shu orada «#15»)
+      // `null` — server 404 qaytardi; vaqtinchalik xatoda nom qayta so'raladi (shu orada va urinishlar tugasa — «#15»)
       return name === undefined ? `#${id}` : name === null ? `#${id} (topilmadi)` : name;
     },
     remember: (items: ProductListItem[]) =>

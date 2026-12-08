@@ -91,38 +91,65 @@ export function scopeText(promotion: Pick<Promotion, 'scope' | 'categoryIds'>, c
   return `${names.length} ta kategoriya`;
 }
 
-/** Vaqtinchalik xatodan keyin qayta so'rash: 1,5 s, 3 s, 4,5 s (keyin — kalitlar o'zgarganda) */
+/** Vaqtinchalik xatodan keyin qayta so'rash: 1,5 s, keyin 3 s */
 export const LAZY_RETRY_MS = 1_500;
-const LAZY_RETRIES = 3;
+/** Bitta kalit uchun ketma-ket urinishlar (birinchi so'rov bilan) — keyin keyingi yangilanishgacha so'ralmaydi */
+export const LAZY_ATTEMPTS = 3;
+
+export interface LazyOptions<T> {
+  /** Bir vaqtda nechta so'rov */
+  parallel?: number;
+  /** Urinishlar xato bilan tugagach yoziladigan qiymat; berilmasa kalit `undefined` bo'lib qoladi */
+  fallback?: T | null;
+  /** O'zgarsa (masalan ro'yxat qayta keldi), urinishlari tugagan kalitlar yana so'raladi */
+  refresh?: unknown;
+}
 
 /**
  * Ko'rinib turgan kalitlar uchun qiymatni `parallel` tadan so'raydi va eslab qoladi (`undefined` — hali kelmadi,
  * `null` — yo'q: server 404 qaytardi). Bitta javob kelishi qolgan so'rovlarni bekor qilmaydi: so'rovlar faqat
  * kalitlar ro'yxati o'zgarganda yoki sahifadan chiqilganda to'xtaydi, bekor bo'lganlari keyingi safar qayta so'raladi.
- * Vaqtinchalik xato (5xx, tarmoq) «yo'q» deb eslab qolinmaydi — biroz kutib qayta so'raladi.
+ * Vaqtinchalik xato (5xx, tarmoq) «yo'q» deb eslab qolinmaydi — biroz kutib qayta so'raladi. `LAZY_ATTEMPTS` ta
+ * urinish ham xato bo'lsa, kalitga `fallback` yoziladi (berilmagan bo'lsa — `undefined` qoladi) va u kalitlar
+ * ro'yxati yoki `refresh` o'zgarguncha so'ralmaydi; o'zgarganda urinishlar boshidan sanaladi.
  * `load` — o'zgarmas (modul darajasidagi) funksiya bo'lsin.
  */
 export function useLazyValues<T>(
   keys: readonly string[],
   load: (key: string, signal: AbortSignal) => Promise<T>,
-  parallel = 3,
+  { parallel = 3, fallback, refresh }: LazyOptions<T> = {},
 ): ReadonlyMap<string, T | null> {
   const [values, setValues] = useState<ReadonlyMap<string, T | null>>(new Map());
   /** Qayta urinish raqami — vaqtinchalik xatodan keyin oshadi va effektni qayta ishga tushiradi */
   const [round, setRound] = useState(0);
-  /** So'ralayotgan yoki kelgan kalitlar */
+  /** So'ralayotgan, kelgan yoki urinishlari tugagan kalitlar */
   const claimed = useRef(new Set<string>());
+  /** Kalit bo'yicha ketma-ket xatolar soni */
+  const failures = useRef(new Map<string, number>());
+  /** Urinishlari tugagan kalitlar — keyingi yangilanishda bo'shatiladi */
+  const gaveUp = useRef(new Set<string>());
+  /** Oxirgi yangilanish: kalitlar va `refresh` */
+  const batch = useRef<{ joined: string; refresh: unknown } | null>(null);
   const joined = keys.join(',');
 
   useEffect(() => {
+    const taken = claimed.current;
+    const last = batch.current;
+    if (!last || last.joined !== joined || last.refresh !== refresh) {
+      // Kalitlar o'zgardi yoki ro'yxat qayta keldi: urinishlari tugaganlar yana so'raladi, sanoq boshidan
+      for (const key of gaveUp.current) taken.delete(key);
+      gaveUp.current.clear();
+      failures.current.clear();
+      batch.current = { joined, refresh };
+    }
     if (!joined) return;
     const controller = new AbortController();
-    const taken = claimed.current;
     const queue = joined.split(',').filter((key) => !taken.has(key));
     // Shu effekt olgan, hali javobi kelmagan kalitlar — bekor qilinsa qaytariladi
     const owned = new Set(queue);
     for (const key of queue) taken.add(key);
-    let failed = false;
+    /** Shu urinishdagi eng ko'p ketma-ket xato — keyingi urinishgacha kutish shunga qarab */
+    let retry = 0;
     let timer: number | undefined;
     const save = (key: string, value: T | null) => {
       owned.delete(key);
@@ -131,23 +158,34 @@ export function useLazyValues<T>(
     const worker = async () => {
       for (let key = queue.shift(); key !== undefined && !controller.signal.aborted; key = queue.shift()) {
         try {
-          save(key, await load(key, controller.signal));
+          const value = await load(key, controller.signal);
+          failures.current.delete(key);
+          save(key, value);
         } catch (reason) {
           if (controller.signal.aborted || isAbortError(reason)) return;
           if (reason instanceof ApiError && reason.code === ErrorCode.NotFound) {
             save(key, null);
-          } else {
+            continue;
+          }
+          owned.delete(key);
+          const tries = (failures.current.get(key) ?? 0) + 1;
+          if (tries < LAZY_ATTEMPTS) {
             // Vaqtinchalik xato — kalit bo'shatiladi, keyingi urinishda yana so'raladi
-            owned.delete(key);
+            failures.current.set(key, tries);
             taken.delete(key);
-            failed = true;
+            retry = Math.max(retry, tries);
+          } else {
+            // Urinishlar tugadi — kalit band qoladi (keyingi yangilanishgacha so'ralmaydi)
+            failures.current.delete(key);
+            gaveUp.current.add(key);
+            if (fallback !== undefined) save(key, fallback);
           }
         }
       }
     };
     void Promise.all(Array.from({ length: parallel }, worker)).then(() => {
-      if (failed && !controller.signal.aborted && round < LAZY_RETRIES) {
-        timer = window.setTimeout(() => setRound((value) => value + 1), LAZY_RETRY_MS * (round + 1));
+      if (retry > 0 && !controller.signal.aborted) {
+        timer = window.setTimeout(() => setRound((value) => value + 1), LAZY_RETRY_MS * retry);
       }
     });
     return () => {
@@ -155,7 +193,7 @@ export function useLazyValues<T>(
       window.clearTimeout(timer);
       for (const key of owned) taken.delete(key);
     };
-  }, [joined, load, parallel, round]);
+  }, [joined, load, parallel, fallback, refresh, round]);
 
   return values;
 }

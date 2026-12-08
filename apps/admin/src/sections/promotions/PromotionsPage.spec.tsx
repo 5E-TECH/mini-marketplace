@@ -291,6 +291,60 @@ describe('aksiyalar ro‘yxati', () => {
     await waitRows(4);
     expect(promotions.calls).toContain('GET /admin/promotions');
   });
+
+  // Ro'yxat orqa fonda qayta keladi (oyna fokusi — oxirgi yuklashdan 10 s o'tgan bo'lsa) yoki tab almashadi
+  const again = {
+    'ro‘yxat qayta kelganda': async () => {
+      const now = Date.now;
+      vi.spyOn(Date, 'now').mockImplementation(() => now() + 11_000);
+      window.dispatchEvent(new Event('focus'));
+    },
+    'tab almashganda': async () => {
+      await userEvent.setup().click(tab(/^Faol/));
+      await waitRows(1);
+    },
+  };
+
+  it.each(Object.keys(again))(
+    '«Mahsulotlar» soni: 3 ta xatodan keyin «—»; %s yana so‘raladi va son chiqadi',
+    async (when) => {
+      const { promotions } = setup();
+      const real = globalThis.fetch;
+      let fail = true;
+      let requests = 0;
+      vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+        if (new URL(String(input)).pathname === '/admin/promotions/1' && (init?.method ?? 'GET') === 'GET') {
+          requests += 1;
+          if (fail) {
+            return Promise.resolve(
+              new Response(JSON.stringify({ statusCode: 500, code: 'INTERNAL_ERROR', message: 'Serverda xato' }), {
+                status: 500,
+                headers: { 'Content-Type': 'application/json' },
+              }),
+            );
+          }
+        }
+        return real(input, init);
+      });
+      renderApp('/promotions');
+      await waitRows(4);
+      const count = () => rowOf('Kuzgi aksiya')!.querySelector('.adm-promo-col-count');
+      // Boshqa qatorlar soni darhol; xato qatorda — yuklanish, keyin «—» (abadiy «Hisoblanmoqda» emas)
+      await waitFor(() => expect(rowOf('Yangi yil')!.querySelector('.adm-promo-col-count')).toHaveTextContent('8'));
+      await waitFor(() => expect(count()).toHaveTextContent(/^—$/), { timeout: 8_000 });
+      expect(requests).toBe(3);
+      expect(count()?.querySelector('.adm-promo-count-loading')).toBeNull();
+      const lists = promotions.calls.filter((call) => call === 'GET /admin/promotions').length;
+
+      fail = false;
+      await again[when as keyof typeof again]();
+      await waitFor(() => expect(count()).toHaveTextContent(/^3$/));
+      expect(requests).toBe(4);
+      if (when === 'ro‘yxat qayta kelganda') {
+        expect(promotions.calls.filter((call) => call === 'GET /admin/promotions')).toHaveLength(lists + 1);
+      }
+    },
+  );
 });
 
 describe('telefon (390 px)', () => {
