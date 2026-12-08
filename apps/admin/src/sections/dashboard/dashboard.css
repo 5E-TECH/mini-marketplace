@@ -1,0 +1,1077 @@
+/* Dashboard (maket: docs/design/AdminDashboard.dc.html, AdminMobileDashboard.dc.html). Faqat shu bo'lim uchun. */
+:root {
+  --dash-bar: #b9cfc1;
+  --dash-track: #f1efea;
+  --dash-track-mobile: #eceae4;
+  --dash-danger-soft: #fbede7;
+  --dash-thumb: #ede7df;
+  --dash-skel: #ecebe6;
+  --dash-skel-shine: #f6f5f2;
+  --dash-tip-muted: #c9cdd4;
+  /* buyurtma holatlari (maket: AdminOrders) */
+  --dash-new-bg: #fbede7;
+  --dash-new-ink: #8f2a0b;
+  --dash-confirmed-bg: #e7eef8;
+  --dash-confirmed-ink: #24477a;
+  --dash-shipped-bg: #fbf1dc;
+  --dash-shipped-ink: #7a4b00;
+  --dash-delivered-bg: #e6f2eb;
+  --dash-delivered-ink: #1a6942;
+  --dash-cancelled-bg: #eceae4;
+  --dash-cancelled-ink: #4e535e;
+}
+
+/* --- sarlavha: davr va «Mahsulot qo'shish» --- */
+
+.dash-period {
+  height: 42px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--adm-border-strong);
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  font-family: var(--adm-font);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.dash-period:focus-visible,
+.dash-add:focus-visible,
+.dash-fab:focus-visible,
+.dash-kpi--link:focus-visible,
+.dash-awaiting:focus-visible,
+.dash-top:focus-visible,
+.dash-block__link:focus-visible,
+.dash-table__id:focus-visible,
+.dash-link-button:focus-visible {
+  outline: 2px solid var(--adm-primary);
+  outline-offset: 2px;
+}
+
+.dash-add {
+  height: 42px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 10px;
+  background: var(--adm-primary);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.dash-add:hover {
+  background: #2a4d3d;
+  color: #ffffff;
+}
+
+/* --- raqamli kartalar --- */
+
+.dash-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.dash-kpi {
+  min-width: 0;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+  color: var(--adm-ink);
+  text-decoration: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.dash-kpi--link:hover {
+  color: var(--adm-ink);
+  border-color: var(--adm-border-strong);
+  box-shadow: 0 4px 14px rgb(22 24 29 / 0.06);
+}
+
+.dash-kpi__label {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 19px;
+  color: var(--adm-muted);
+}
+
+.dash-kpi__value {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-family: var(--adm-font-display);
+  font-weight: 800;
+  font-size: 30px;
+  line-height: 36px;
+}
+
+.dash-kpi__unit {
+  font-size: 0.5334em;
+  font-weight: 700;
+}
+
+.dash-kpi__value--danger {
+  color: var(--adm-danger);
+}
+
+.dash-kpi__value--success {
+  color: var(--adm-success);
+}
+
+.dash-kpi__value--empty {
+  color: var(--adm-subtle);
+}
+
+.dash-kpi__hint {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--adm-muted);
+}
+
+.dash-kpi__more {
+  color: var(--adm-primary);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.dash-kpi--error .dash-kpi__hint {
+  color: var(--adm-danger-ink);
+}
+
+.dash-link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--adm-primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* --- bloklar --- */
+
+.dash-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.dash-block {
+  min-width: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+  transition: opacity 0.15s ease;
+}
+
+.dash-block--chart,
+.dash-block--table {
+  flex: 3 1 420px;
+}
+
+.dash-block--sources,
+.dash-block--top {
+  flex: 2 1 340px;
+}
+
+.dash-block--chart {
+  gap: 16px;
+}
+
+.dash-block--top {
+  gap: 4px;
+}
+
+.dash-block--top > .dash-block__head {
+  margin-bottom: 8px;
+}
+
+.dash-block--table {
+  padding: 20px 0 8px;
+  gap: 10px;
+}
+
+.dash-block--table > .dash-block__head,
+.dash-block--table > .dash-error,
+.dash-pad {
+  margin-left: 20px;
+  margin-right: 20px;
+}
+
+.dash-block--table > .dash-error {
+  margin-bottom: 12px;
+}
+
+.dash-block__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+
+.dash-block__title {
+  margin: 0;
+  font-family: var(--adm-font-display);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.dash-block__aside {
+  font-size: 13px;
+  color: var(--adm-muted);
+}
+
+.dash-block__link {
+  color: var(--adm-primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.dash-pending {
+  opacity: 0.55;
+}
+
+.dash-muted {
+  color: var(--adm-muted);
+}
+
+.dash-nowrap {
+  white-space: nowrap;
+}
+
+.dash-empty {
+  margin: 0;
+  color: var(--adm-muted);
+}
+
+.dash-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--adm-muted);
+}
+
+/* xato faqat blok ichida (C3) */
+
+.dash-error {
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  border-radius: 12px;
+  background: var(--dash-danger-soft);
+  color: var(--adm-danger-ink);
+}
+
+.dash-error__icon {
+  flex: 0 0 20px;
+  display: flex;
+}
+
+.dash-error__text {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.dash-error__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--adm-ink);
+}
+
+.dash-error__detail {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* yuklanmoqda */
+
+.dash-skel-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dash-skel {
+  display: block;
+  width: 100%;
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--dash-skel) 25%, var(--dash-skel-shine) 50%, var(--dash-skel) 75%);
+  background-size: 200% 100%;
+  animation: dash-shine 1.3s ease-in-out infinite;
+}
+
+.dash-skel:nth-child(2n) {
+  width: 72%;
+}
+
+.dash-skel:nth-child(3n) {
+  width: 86%;
+}
+
+.dash-kpi .dash-skel:first-child {
+  width: 60%;
+  height: 30px;
+}
+
+.dash-skel--box {
+  border-radius: 12px;
+}
+
+@keyframes dash-shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+/* --- grafik --- */
+
+.dash-chart {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.dash-chart__plot {
+  --dash-gap: 14px;
+  --dash-top: 26px;
+  position: relative;
+  /* yonidagi «Reklama manbalari» baland bo'lsa grafik ham cho'ziladi (bo'sh joy qolmaydi) */
+  flex: 1 0 230px;
+  min-height: 230px;
+  /* oraliq ustun ichida — chetlardagi yarim oraliq tashqariga (maketda chetdan 4 px) */
+  margin: 0 calc(4px - var(--dash-gap) / 2);
+  display: flex;
+  border-bottom: 1px solid var(--adm-border);
+}
+
+.dash-chart__plot--dense {
+  --dash-gap: 4px;
+  --dash-top: 8px;
+}
+
+.dash-bar {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: var(--adm-ink);
+  font-family: var(--adm-font);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dash-bar:focus-visible {
+  outline: 2px solid var(--adm-primary);
+  outline-offset: 2px;
+}
+
+/* Ustunlar orasida bo'shliq yo'q (sichqoncha o'tganda tooltip o'chib-yonmaydi) — oraliq ustun ichida */
+.dash-bar__track {
+  position: absolute;
+  top: var(--dash-top);
+  left: calc(var(--dash-gap) / 2);
+  right: calc(var(--dash-gap) / 2);
+  bottom: 0;
+}
+
+.dash-bar__fill {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 100%;
+  max-width: 56px;
+  height: calc(var(--dash-h) * 100%);
+  min-height: 2px;
+  border-radius: 8px 8px 0 0;
+  background: var(--dash-bar);
+  transform: translateX(-50%);
+}
+
+.dash-chart__plot--dense .dash-bar__fill {
+  border-radius: 3px 3px 0 0;
+}
+
+.dash-bar--zero .dash-bar__fill {
+  background: var(--adm-border-strong);
+}
+
+.dash-bar--active .dash-bar__fill {
+  background: var(--adm-primary);
+}
+
+.dash-bar--future {
+  opacity: 0.45;
+}
+
+.dash-bar__value {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--dash-h) * 100% + 6px);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.dash-bar--active .dash-bar__value {
+  font-weight: 700;
+}
+
+.dash-tip {
+  position: absolute;
+  z-index: 5;
+  left: var(--dash-left, 50%);
+  /* baland ustunda grafikdan (sarlavha ustiga) chiqib ketmasin */
+  bottom: min(calc((100% - var(--dash-top)) * var(--dash-h) + var(--dash-top) + 6px), calc(100% - 64px));
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-radius: 10px;
+  background: var(--adm-ink);
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgb(22 24 29 / 0.22);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.dash-tip--start {
+  transform: none;
+}
+
+.dash-tip--end {
+  transform: translateX(-100%);
+}
+
+.dash-tip__title {
+  font-weight: 600;
+}
+
+.dash-tip__value {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dash-tip__extra {
+  color: var(--dash-tip-muted);
+}
+
+.dash-chart__axis {
+  --dash-gap: 14px;
+  margin: 8px calc(4px - var(--dash-gap) / 2) 0;
+  display: flex;
+}
+
+.dash-chart__axis--dense {
+  --dash-gap: 4px;
+}
+
+.dash-axis {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--adm-muted);
+  white-space: nowrap;
+}
+
+.dash-axis--active {
+  font-weight: 700;
+  color: var(--adm-ink);
+}
+
+.dash-chart__selected {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.dash-chart__selected-label {
+  color: var(--adm-muted);
+}
+
+.dash-chart__note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--adm-muted);
+}
+
+/* --- reklama manbalari --- */
+
+.dash-sources {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dash-src {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dash-src__line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.dash-src__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dash-src__name strong {
+  font-weight: 600;
+}
+
+.dash-src__campaign {
+  color: var(--adm-muted);
+}
+
+.dash-src__nums {
+  white-space: nowrap;
+}
+
+.dash-src__nums strong,
+strong.dash-src__nums {
+  font-weight: 600;
+}
+
+.dash-src__bar {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--dash-track);
+  overflow: hidden;
+}
+
+.dash-src__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--adm-primary);
+}
+
+/* --- eng ko'p ko'rilgan mahsulotlar --- */
+
+.dash-top-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dash-top {
+  padding: 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--adm-divider);
+  color: var(--adm-ink);
+  text-decoration: none;
+}
+
+.dash-top:hover {
+  color: var(--adm-ink);
+}
+
+.dash-top:hover .dash-top__name {
+  text-decoration: underline;
+}
+
+.dash-top__thumb {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--dash-thumb);
+}
+
+.dash-top__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dash-top__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dash-top__name {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.dash-top__status {
+  color: var(--adm-muted);
+  font-weight: 400;
+}
+
+.dash-top__nums {
+  flex: 0 0 auto;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--adm-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.dash-top__nums strong {
+  color: var(--adm-ink);
+  font-weight: 600;
+}
+
+/* --- so'nggi buyurtmalar --- */
+
+.dash-table-wrap {
+  overflow-x: auto;
+}
+
+.dash-table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.dash-table th {
+  padding: 8px;
+  color: var(--adm-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.dash-table td {
+  padding: 12px 8px;
+  border-top: 1px solid var(--adm-divider);
+}
+
+.dash-table th:first-child,
+.dash-table td:first-child {
+  padding-left: 20px;
+}
+
+.dash-table th:last-child,
+.dash-table td:last-child {
+  padding-right: 20px;
+}
+
+.dash-table .dash-num {
+  text-align: right;
+}
+
+.dash-table__id {
+  color: var(--adm-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dash-table__id:hover {
+  color: var(--adm-primary);
+  text-decoration: underline;
+}
+
+.dash-status {
+  height: 24px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--dash-cancelled-bg);
+  color: var(--dash-cancelled-ink);
+}
+
+.dash-status--NEW {
+  background: var(--dash-new-bg);
+  color: var(--dash-new-ink);
+}
+
+.dash-status--CONFIRMED {
+  background: var(--dash-confirmed-bg);
+  color: var(--dash-confirmed-ink);
+}
+
+.dash-status--SHIPPED {
+  background: var(--dash-shipped-bg);
+  color: var(--dash-shipped-ink);
+}
+
+.dash-status--DELIVERED {
+  background: var(--dash-delivered-bg);
+  color: var(--dash-delivered-ink);
+}
+
+/* --- telefon (≤ 899 px; maket: AdminMobileDashboard) --- */
+
+.dash-awaiting {
+  min-height: 64px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 16px;
+  background: var(--dash-danger-soft);
+  color: var(--adm-danger-ink);
+  text-decoration: none;
+}
+
+.dash-awaiting:hover {
+  color: var(--adm-danger-ink);
+}
+
+.dash-awaiting__count {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--adm-danger);
+  color: #ffffff;
+  font-family: var(--adm-font-display);
+  font-weight: 800;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-awaiting__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dash-awaiting__title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 21px;
+  color: var(--adm-ink);
+}
+
+.dash-awaiting__hint {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.dash-awaiting > svg {
+  flex: 0 0 20px;
+}
+
+.dash-awaiting--clear {
+  background: var(--adm-success-soft);
+  color: var(--adm-success);
+}
+
+.dash-awaiting--clear:hover {
+  color: var(--adm-success);
+}
+
+.dash-awaiting--clear .dash-awaiting__count {
+  background: var(--adm-success);
+}
+
+.dash-awaiting--loading,
+.dash-awaiting--error {
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+}
+
+.dash-awaiting--loading .dash-awaiting__count {
+  background: var(--dash-skel);
+}
+
+.dash-awaiting--loading .dash-skel-lines {
+  flex: 1 1 auto;
+}
+
+.dash-awaiting--error .dash-awaiting__hint {
+  color: var(--adm-danger-ink);
+}
+
+.dash-awaiting--error .dash-link-button {
+  min-height: 44px;
+  flex: 0 0 auto;
+}
+
+.dash-fab {
+  position: fixed;
+  right: calc(16px + var(--adm-safe-right));
+  bottom: calc(var(--adm-tabbar-h) + var(--adm-safe-bottom) + 16px);
+  z-index: 90;
+  height: 52px;
+  padding: 0 18px 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 26px;
+  background: var(--adm-primary);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgb(22 24 29 / 0.25);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dash-fab:hover {
+  color: #ffffff;
+}
+
+/* oxirgi blok «Mahsulot qo'shish» tugmasi ostida qolmasin */
+.dash-fab-space {
+  height: 52px;
+}
+
+@media (max-width: 899px) {
+  .dash-period {
+    height: 44px;
+  }
+
+  .dash-kpis--mobile {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .dash-kpis--mobile .dash-kpi {
+    padding: 14px;
+    gap: 2px;
+  }
+
+  .dash-kpis--mobile .dash-kpi__label {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 17px;
+  }
+
+  .dash-kpis--mobile .dash-kpi__value {
+    font-size: 26px;
+    line-height: 34px;
+  }
+
+  .dash-kpis--mobile .dash-kpi:nth-child(2) .dash-kpi__value {
+    font-size: 22px;
+  }
+
+  .dash-kpis--mobile .dash-kpi__hint {
+    font-size: 12px;
+    line-height: 17px;
+  }
+
+  .dash-row {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .dash-block,
+  .dash-block--chart,
+  .dash-block--sources,
+  .dash-block--top {
+    flex: 0 0 auto;
+    padding: 16px;
+  }
+
+  .dash-block--chart {
+    gap: 10px;
+  }
+
+  .dash-block--top {
+    gap: 12px;
+  }
+
+  .dash-block--top > .dash-block__head {
+    margin-bottom: 0;
+  }
+
+  .dash-block__aside {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .dash-block__link {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    margin: -12px 0;
+  }
+
+  .dash-chart__plot {
+    --dash-gap: 6px;
+    --dash-top: 20px;
+    flex: 0 0 150px;
+    min-height: 150px;
+    margin: 0 calc(var(--dash-gap) / -2);
+    touch-action: pan-y;
+  }
+
+  .dash-chart__plot--dense {
+    --dash-gap: 2px;
+    --dash-top: 6px;
+  }
+
+  .dash-chart__axis {
+    --dash-gap: 6px;
+    margin: 6px calc(var(--dash-gap) / -2) 0;
+  }
+
+  .dash-chart__axis--dense {
+    --dash-gap: 2px;
+  }
+
+  .dash-bar__fill {
+    max-width: 30px;
+    border-radius: 6px 6px 3px 3px;
+  }
+
+  .dash-bar__value {
+    font-size: 11px;
+    line-height: 14px;
+    bottom: calc(var(--dash-h) * 100% + 4px);
+    color: var(--adm-muted);
+  }
+
+  .dash-bar--active .dash-bar__value {
+    color: var(--adm-ink);
+  }
+
+  .dash-axis {
+    font-size: 11px;
+  }
+
+  .dash-src__line--bar {
+    align-items: center;
+    gap: 10px;
+  }
+
+  .dash-src__line--bar .dash-src__bar {
+    flex: 1 1 auto;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--dash-track-mobile);
+  }
+
+  .dash-src__campaign {
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 12px;
+  }
+
+  .dash-src__money {
+    /* chiziqlar bir xil uzunlikda bo'lsin (ulushlarni solishtirish uchun) */
+    min-width: 10.5em;
+    font-size: 12px;
+    color: var(--adm-muted);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .dash-top-list--mobile {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .dash-top-list--mobile .dash-top {
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .dash-top__rank {
+    flex: 0 0 20px;
+    font-family: var(--adm-font-display);
+    font-weight: 800;
+    font-size: 15px;
+    color: var(--adm-muted);
+  }
+
+  .dash-top-list--mobile .dash-top__name {
+    font-weight: 600;
+  }
+
+  .dash-top__meta {
+    font-size: 12px;
+    line-height: 17px;
+    color: var(--adm-muted);
+  }
+}
+
+/* Tor desktop (900–1199 px): 3 + 1 emas, 2 × 2 */
+@media (min-width: 900px) and (max-width: 1199px) {
+  .dash-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Telefon/planshet yotiq holatda 4 karta bir qatorda sig'adi */
+@media (min-width: 640px) and (max-width: 899px) {
+  .dash-kpis--mobile {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-skel {
+    animation: none;
+  }
+
+  .dash-kpi,
+  .dash-block {
+    transition: none;
+  }
+}

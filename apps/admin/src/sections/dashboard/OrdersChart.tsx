@@ -1,0 +1,222 @@
+import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import type { DashboardChartItem } from '@/api/dashboard';
+import type { ChartValue } from './data';
+import { dayMonth, formatMoney, formatNumber, fullDayLabel, hourRange, tashkentHour, weekdayName } from './format';
+
+/** Ustun ustidagi son shu sondan ko'p ustunda ko'rinmaydi (sig'maydi) — son tooltip/tanlovda */
+const MAX_VALUE_LABELS = 7;
+
+const dayOf = (item: DashboardChartItem) => item.date ?? item.key;
+
+/** Ustunning to'liq nomi: «Yakshanba, 6-dekabr» yoki «Bugun, 14:00–15:00» */
+function itemTitle(item: DashboardChartItem, unit: ChartValue['unit'], today: string): string {
+  return unit === 'hour' ? `Bugun, ${hourRange(item.key)}` : fullDayLabel(dayOf(item), today);
+}
+
+/** Eng ko'p buyurtmali kun: «yakshanba», «6-dekabr», «bugun» yoki «14:00» */
+function peakName(item: DashboardChartItem, value: ChartValue): string {
+  if (value.unit === 'hour') return `${item.key}:00`;
+  const day = dayOf(item);
+  if (day === value.period.to) return 'bugun';
+  return value.items.length <= 7 ? weekdayName(day) : dayMonth(day);
+}
+
+/** O'q ostidagi yozuv: 7 kunda hammasi, 30 kunda har 5-kun (bugundan sanab), soatlarda har 3/6 soat */
+function axisLabel(item: DashboardChartItem, index: number, value: ChartValue, mobile: boolean): string | null {
+  const count = value.items.length;
+  if (value.unit === 'hour') {
+    const step = mobile ? 6 : 3;
+    return index % step === 0 ? `${item.key}:00` : null;
+  }
+  const isToday = dayOf(item) === value.period.to;
+  if (count <= 7) return isToday ? 'Bugun' : item.label;
+  if ((count - 1 - index) % 5 !== 0) return null;
+  return isToday ? 'Bugun' : String(Number(dayOf(item).slice(8, 10)));
+}
+
+interface OrdersChartProps {
+  value: ChartValue;
+  mobile: boolean;
+}
+
+/**
+ * Buyurtmalar grafigi (maket: AdminDashboard, AdminMobileDashboard) — kutubxonasiz, oddiy HTML ustunlar.
+ * Kompyuterda ustunga sichqoncha olib borilsa yoki Tab bilan kelinsa — kun, son va tushum (TC5);
+ * telefonda ustunni bosish (yoki barmoqni surish) — tepadagi qatorda o'sha kun soni.
+ * Buyurtma yo'q kun — 0 va ingichka chiziq; hamma kun 0 bo'lsa ham grafik buzilmaydi (C1).
+ */
+export function OrdersChart({ value, mobile }: OrdersChartProps) {
+  const { items, unit } = value;
+  const today = value.period.to;
+  const count = items.length;
+  const max = items.reduce((best, item) => Math.max(best, item.orders), 0);
+  const currentIndex =
+    unit === 'hour'
+      ? Math.min(tashkentHour(value.generatedAt), count - 1)
+      : items.findIndex((item) => dayOf(item) === today);
+  const defaultIndex = currentIndex >= 0 ? currentIndex : count - 1;
+
+  const [selected, setSelected] = useState<number | null>(null);
+  /** Sichqoncha yoki Tab bilan kelingan ustun (tooltip) va tooltip'ning chap chetdan joyi, px */
+  const [hovered, setHovered] = useState<{ index: number; left: number } | null>(null);
+  const [focusIndex, setFocusIndex] = useState(defaultIndex);
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const scrubbing = useRef(false);
+  const tipId = useId();
+
+  const shownIndex = selected ?? defaultIndex;
+  const highlighted = mobile ? shownIndex : (hovered?.index ?? selected ?? defaultIndex);
+  const dense = count > MAX_VALUE_LABELS;
+
+  const moveTo = (index: number) => {
+    const next = Math.max(0, Math.min(count - 1, index));
+    setFocusIndex(next);
+    if (mobile) setSelected(next);
+    buttons.current[next]?.focus();
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const moves: Record<string, number> = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: count - 1 };
+    const next = moves[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    moveTo(next);
+  };
+
+  /** Telefonda barmoqni ustunlar ustida surish — tanlov ham suriladi (ingichka ustunni topish oson) */
+  const indexAt = (event: PointerEvent<HTMLButtonElement>) => {
+    const rect = event.currentTarget.parentElement?.getBoundingClientRect();
+    if (!rect?.width) return null;
+    return Math.max(0, Math.min(count - 1, Math.floor(((event.clientX - rect.left) / rect.width) * count)));
+  };
+  const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    if (!mobile || event.pointerType === 'mouse') return;
+    scrubbing.current = true;
+    const index = indexAt(event);
+    if (index !== null) setSelected(index);
+  };
+  const onPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
+    if (!scrubbing.current) return;
+    const index = indexAt(event);
+    if (index !== null) setSelected(index);
+  };
+  const stopScrub = () => {
+    scrubbing.current = false;
+  };
+
+  /** Chetdagi ustunlarda tooltip grafikdan chiqib ketmasin: chapda — chapga, o'ngda — o'ngga tekislanadi */
+  const alignOf = (index: number) => (index < count * 0.2 ? 'start' : index >= count * 0.8 ? 'end' : 'center');
+  const showTip = (index: number, element: HTMLElement) => {
+    if (mobile) return;
+    const align = alignOf(index);
+    const offset = align === 'start' ? 0 : align === 'end' ? element.offsetWidth : element.offsetWidth / 2;
+    setHovered({ index, left: element.offsetLeft + offset });
+  };
+
+  const shown = items[shownIndex];
+  const tipItem = !mobile && hovered ? items[hovered.index] : undefined;
+  const tipRatio = tipItem && max > 0 ? tipItem.orders / max : 0;
+
+  return (
+    <div className={mobile ? 'dash-chart dash-chart--mobile' : 'dash-chart'}>
+      {mobile && shown ? (
+        <p className="dash-chart__selected" aria-live="polite">
+          <span className="dash-chart__selected-label">{itemTitle(shown, unit, today)}:</span>{' '}
+          <strong>{formatNumber(shown.orders)} ta buyurtma</strong>
+        </p>
+      ) : null}
+      <div
+        className={dense ? 'dash-chart__plot dash-chart__plot--dense' : 'dash-chart__plot'}
+        role="group"
+        aria-label={`Buyurtmalar grafigi, ${count} ta ${unit === 'hour' ? 'soat' : 'kun'}`}
+      >
+        {items.map((item, index) => {
+          const ratio = max > 0 ? item.orders / max : 0;
+          const title = itemTitle(item, unit, today);
+          const future = unit === 'hour' && currentIndex >= 0 && index > currentIndex;
+          return (
+            <button
+              key={item.key}
+              ref={(element) => {
+                buttons.current[index] = element;
+              }}
+              type="button"
+              className={[
+                'dash-bar',
+                index === highlighted && 'dash-bar--active',
+                item.orders === 0 && 'dash-bar--zero',
+                future && 'dash-bar--future',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              style={{ '--dash-h': ratio } as CSSProperties}
+              tabIndex={index === focusIndex ? 0 : -1}
+              aria-label={`${title}: ${formatNumber(item.orders)} ta buyurtma`}
+              aria-pressed={mobile ? index === shownIndex : undefined}
+              aria-describedby={tipItem && hovered?.index === index ? tipId : undefined}
+              onClick={() => {
+                setFocusIndex(index);
+                setSelected(index);
+              }}
+              onKeyDown={(event) => onKeyDown(event, index)}
+              onMouseEnter={(event) => showTip(index, event.currentTarget)}
+              onMouseLeave={() => setHovered((current) => (current?.index === index ? null : current))}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={stopScrub}
+              onPointerCancel={stopScrub}
+              onFocus={(event) => {
+                setFocusIndex(index);
+                showTip(index, event.currentTarget);
+              }}
+              onBlur={() => setHovered((current) => (current?.index === index ? null : current))}
+            >
+              <span className="dash-bar__track">
+                {dense ? null : (
+                  <span className="dash-bar__value" aria-hidden="true">
+                    {formatNumber(item.orders)}
+                  </span>
+                )}
+                <span className="dash-bar__fill" />
+              </span>
+            </button>
+          );
+        })}
+        {tipItem ? (
+          <div
+            id={tipId}
+            role="tooltip"
+            className={`dash-tip dash-tip--${alignOf(hovered?.index ?? 0)}`}
+            style={{ '--dash-h': tipRatio, '--dash-left': `${hovered?.left ?? 0}px` } as CSSProperties}
+          >
+            <span className="dash-tip__title">{itemTitle(tipItem, unit, today)}</span>
+            <span className="dash-tip__value">{formatNumber(tipItem.orders)} ta buyurtma</span>
+            {tipItem.revenue > 0 ? <span className="dash-tip__extra">{formatMoney(tipItem.revenue)}</span> : null}
+          </div>
+        ) : null}
+      </div>
+      <div className={dense ? 'dash-chart__axis dash-chart__axis--dense' : 'dash-chart__axis'} aria-hidden="true">
+        {items.map((item, index) => {
+          const label = axisLabel(item, index, value, mobile);
+          return (
+            <span key={item.key} className={index === highlighted ? 'dash-axis dash-axis--active' : 'dash-axis'}>
+              {label}
+            </span>
+          );
+        })}
+      </div>
+      {mobile ? (
+        <p className="dash-chart__note">
+          Ustunni bosing — oʻsha {unit === 'hour' ? 'soat' : 'kun'} soni chiqadi. {chartPeakText(value)}.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Sarlavha yonidagi yozuv (desktop): «Eng koʻp: yakshanba, 17 ta» */
+export function chartPeakText(value: ChartValue): string {
+  const max = value.items.reduce((best, item) => Math.max(best, item.orders), 0);
+  const peak = max > 0 ? value.items.find((item) => item.orders === max) : undefined;
+  return peak ? `Eng koʻp: ${peakName(peak, value)}, ${formatNumber(peak.orders)} ta` : 'Bu davrda buyurtma yoʻq';
+}
