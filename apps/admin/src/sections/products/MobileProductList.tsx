@@ -1,10 +1,12 @@
 import { Button, Spin } from 'antd';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import type { ProductListItem } from '@/api/products';
 import { formatMoney, formatNumber, STATUS_LABEL, stockLevel, stockText } from './format';
 import { StatusPill, Thumb } from './parts';
 
 interface MobileProductListProps {
+  /** Fokus qaytadigan joy (bosilgan tugma yo'qolganda) */
+  ref?: Ref<HTMLDivElement>;
   id: string;
   items: ProductListItem[];
   total: number;
@@ -12,6 +14,8 @@ interface MobileProductListProps {
   initialLoading: boolean;
   /** Filtr o'zgarib, yangi ro'yxat kelyapti — eskisi xira */
   refreshing: boolean;
+  /** Yangi filtr yuklanmadi (xato) — eski ro'yxat xira qoladi */
+  stale: boolean;
   loadingMore: boolean;
   /** «Yana yuklash» xato bilan tugadi */
   moreFailed: boolean;
@@ -26,8 +30,21 @@ const cardLabel = (item: ProductListItem) =>
 
 /** Telefon: kartochkalar (maket: AdminMobileProducts). Bosilsa — «Tez tahrirlash». */
 export function MobileProductList(props: MobileProductListProps) {
-  const { id, items, total, initialLoading, refreshing, loadingMore, moreFailed, hasMore, onMore, onOpen, empty } =
-    props;
+  const {
+    ref,
+    id,
+    items,
+    total,
+    initialLoading,
+    refreshing,
+    stale,
+    loadingMore,
+    moreFailed,
+    hasMore,
+    onMore,
+    onOpen,
+    empty,
+  } = props;
   if (initialLoading) {
     return (
       <div id={id} className="adm-pl-mlist adm-pl-mlist--loading" aria-busy="true">
@@ -37,8 +54,10 @@ export function MobileProductList(props: MobileProductListProps) {
   }
   return (
     <div
+      ref={ref}
       id={id}
-      className={refreshing ? 'adm-pl-mlist adm-pl-mlist--stale' : 'adm-pl-mlist'}
+      tabIndex={-1}
+      className={refreshing || stale ? 'adm-pl-mlist adm-pl-mlist--stale' : 'adm-pl-mlist'}
       aria-busy={refreshing || loadingMore}
     >
       {items.length ? (

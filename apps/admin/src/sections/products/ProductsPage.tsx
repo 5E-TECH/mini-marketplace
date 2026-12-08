@@ -90,14 +90,54 @@ export default function ProductsPage() {
   const state = useMemo(() => parseListState(params), [params]);
   const mobile = useIsMobile();
   const list = useProductList(state, mobile);
-  // Amaldan keyin fokus qaytadigan tugma yo'qolsa (tanlov paneli yopildi, qator ro'yxatdan chiqdi) — ro'yxatga
+  // Fokusdagi tugma yo'qolsa (tanlov paneli yopildi, qator ro'yxatdan chiqdi, «Tozalash» o'zi yashirindi) — ro'yxatga
+  const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const actions = useProductActions(list.reload, () => panelRef.current?.focus());
+  const mobileListRef = useRef<HTMLDivElement>(null);
+  // Sahifa sakramasin (masalan, pastdagi oxirgi «Yana yuklash» yo'qolganda ro'yxat boshiga)
+  const focusList = useCallback(
+    () => (mobile ? mobileListRef : panelRef).current?.focus({ preventScroll: true }),
+    [mobile],
+  );
+  const actions = useProductActions(list.reload, focusList);
   const categories = useCategoryOptions();
   const { search } = useLocation();
   const listId = useId();
 
   useEffect(() => rememberListSearch(search), [search]);
+
+  // Sahifadagi (portallardan tashqari) oxirgi fokuslangan element
+  const lastFocused = useRef<Element | null>(null);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const remember = (event: FocusEvent) => {
+      lastFocused.current = event.target instanceof Element ? event.target : null;
+    };
+    // Foydalanuvchi o'zi bo'sh joyni bosdi (element joyida) — keyin u o'chirilsa fokus tortib olinmasin
+    const forget = (event: FocusEvent) => {
+      const target = event.target;
+      if (event.relatedTarget !== null || !(target instanceof Element)) return;
+      queueMicrotask(() => {
+        if (target.isConnected && lastFocused.current === target) lastFocused.current = null;
+      });
+    };
+    root.addEventListener('focusin', remember);
+    root.addEventListener('focusout', forget);
+    return () => {
+      root.removeEventListener('focusin', remember);
+      root.removeEventListener('focusout', forget);
+    };
+  }, []);
+  // Har yangilanishdan keyin: fokusdagi tugma DOM'dan chiqib, fokus <body> ga tushgan bo'lsa — ro'yxatga
+  useEffect(() => {
+    const last = lastFocused.current;
+    if (!last || last.isConnected) return;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    lastFocused.current = null;
+    focusList();
+  });
 
   const update = useCallback(
     (patch: Partial<ListState>, options: UpdateOptions = {}) => {
@@ -150,8 +190,20 @@ export default function ProductsPage() {
   // Telefon: «Tez tahrirlash» va filtr paneli
   const [editing, setEditing] = useState<ProductListItem | null>(null);
   const [editOpen, setEditOpen] = useState(false);
+  /** Hozir ochiq varaqdagi mahsulot (kech kelgan saqlash javobi keyingi mahsulot varag'ini yopmasin) */
+  const editingId = useRef<number | null>(null);
+  const openEdit = (item: ProductListItem) => {
+    editingId.current = item.id;
+    setEditing(item);
+    setEditOpen(true);
+  };
+  const closeEdit = () => {
+    editingId.current = null;
+    setEditOpen(false);
+  };
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const onSaved = (product: ProductDetails) => {
+  const showFiltered = useRef<HTMLButtonElement>(null);
+  const onSaved = (product: ProductDetails, keepOpen: boolean) => {
     list.patchItem(product.id, {
       price: product.price,
       salePrice: product.salePrice,
@@ -163,20 +215,34 @@ export default function ProductsPage() {
       statusLabel: product.statusLabel,
       version: product.version,
     });
-    setEditOpen(false);
-    void message.success(`«${product.nameUz}» saqlandi`);
     // Tab sonlari va holat filtri yangilansin
     list.reload();
+    const current = editingId.current === product.id;
+    // Ogohlantirish varaqda ko'rinib turibdi
+    if (keepOpen && current) return;
+    if (current) closeEdit();
+    const warnings = product.warnings ?? [];
+    if (warnings.length) {
+      void message.warning(
+        `«${product.nameUz}» saqlandi. Diqqat: ${warnings.map((warning) => warning.message).join('; ')}`,
+        6,
+      );
+    } else {
+      void message.success(`«${product.nameUz}» saqlandi`);
+    }
   };
 
   const filtered = hasFilters(state);
-  const description = data
-    ? filtered
-      ? `${formatNumber(total)} ta topildi`
-      : mobile
-        ? `${formatNumber(counts?.all ?? total)} ta`
-        : productsCount(counts?.all ?? total)
-    : null;
+  /** Yangi filtr yuklanmadi (xato) — eski ro'yxat xira, eski sonlar ko'rsatilmaydi */
+  const stale = data !== null && !fresh && !list.loading;
+  const description =
+    data && !stale
+      ? filtered
+        ? `${formatNumber(total)} ta topildi`
+        : mobile
+          ? `${formatNumber(counts?.all ?? total)} ta`
+          : productsCount(counts?.all ?? total)
+      : null;
 
   // Qidiruv/filtr/tab natijasi ekran o'quvchiga aytiladi (yozish joyidan chiqmasdan)
   const announcement =
@@ -235,7 +301,7 @@ export default function ProductsPage() {
   const extra = extraFilterCount(state);
 
   return (
-    <div className={mobile ? 'adm-pl adm-pl--mobile' : 'adm-pl'}>
+    <div ref={rootRef} className={mobile ? 'adm-pl adm-pl--mobile' : 'adm-pl'}>
       <PageHeader
         title="Mahsulotlar"
         description={description}
@@ -310,24 +376,24 @@ export default function ProductsPage() {
         loadError
       ) : mobile ? (
         <MobileProductList
+          ref={mobileListRef}
           id={listId}
           items={items}
           total={total}
           initialLoading={!data && list.loading}
           refreshing={list.loading && !fresh}
+          stale={stale}
           loadingMore={list.loading && fresh && state.page > data.page}
           moreFailed={moreFailed}
-          hasMore={fresh && items.length < total}
+          // Sahifa soni bo'yicha (takror qatorlar tashlanib `items` kam qolsa ham bo'sh sahifalar so'ralmaydi)
+          hasMore={fresh && data.page < data.lastPage}
           onMore={() => {
             if (!data) return;
-            // Keyingi sahifa yuklanmagan bo'lsa URL'da u allaqachon bor — qayta so'raymiz
-            if (moreFailed) list.reload();
+            // URL'dagi sahifalar hali yuklanmagan (xato yoki qaytgandagi 10 dan keyingilari) — faqat yetishmaganlari
+            if (state.page > data.page) list.retry();
             else update({ page: data.page + 1 }, { replace: true, keepScroll: true });
           }}
-          onOpen={(item) => {
-            setEditing(item);
-            setEditOpen(true);
-          }}
+          onOpen={openEdit}
           empty={empty}
         />
       ) : (
@@ -338,7 +404,7 @@ export default function ProductsPage() {
           aria-label="Mahsulotlar roʻyxati"
           aria-busy={list.loading}
           tabIndex={-1}
-          className="adm-pl-panel"
+          className={stale ? 'adm-pl-panel adm-pl-panel--stale' : 'adm-pl-panel'}
         >
           <ProductsTable
             state={state}
@@ -366,7 +432,17 @@ export default function ProductsPage() {
 
       {mobile ? (
         <>
-          <QuickEditSheet item={editing} open={editOpen} onClose={() => setEditOpen(false)} onSaved={onSaved} />
+          <QuickEditSheet
+            item={editing}
+            open={editOpen}
+            onClose={closeEdit}
+            onSaved={onSaved}
+            onClosed={() => {
+              // Varaq fokusni ochgan kartochkaga qaytaradi; u ro'yxatdan chiqqan bo'lsa (holati o'zgardi) — ro'yxatga
+              const active = document.activeElement;
+              if (!active || active === document.body) focusList();
+            }}
+          />
           <Drawer
             open={filtersOpen}
             placement="bottom"
@@ -379,10 +455,17 @@ export default function ProductsPage() {
             <div className="adm-pl-msheet">
               <FilterControls state={state} categories={categories} onChange={(patch) => update(patch)} stacked />
               <div className="adm-pl-msheet__actions">
-                <Button onClick={resetFilters} disabled={!extra && !state.q}>
+                <Button
+                  onClick={() => {
+                    resetFilters();
+                    // Tugma o'chadi — fokus yo'qolmasin
+                    showFiltered.current?.focus();
+                  }}
+                  disabled={!extra && !state.q}
+                >
                   Tozalash
                 </Button>
-                <Button type="primary" onClick={() => setFiltersOpen(false)}>
+                <Button ref={showFiltered} type="primary" onClick={() => setFiltersOpen(false)}>
                   {data && fresh ? `${formatNumber(total)} ta mahsulotni koʻrsatish` : 'Koʻrsatish'}
                 </Button>
               </div>

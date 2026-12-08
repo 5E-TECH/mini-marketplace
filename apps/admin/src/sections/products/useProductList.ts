@@ -4,9 +4,9 @@ import { fetchProducts, type ProductList, type ProductListItem, type StatusCount
 import type { ListState } from './list-query';
 
 /**
- * Telefon: ro'yxatga qaytganda (`?page=30`) yoki amaldan keyin qayta so'raladigan sahifalar chegarasi — bir vaqtda
- * 10 tadan ortiq so'rov ketmaydi. Qaytganda birinchi 10 sahifa ko'rsatiladi, «Yana yuklash» 11-dan davom etadi;
- * qayta yuklashda chuqurroq sahifalar joyida qoladi. «Yana yuklash» ning o'ziga chegara yo'q (har bosish — bitta so'rov).
+ * Telefon: bir urinishda ko'pi bilan shuncha sahifa so'raladi (ro'yxatga `?page=30` bilan qaytganda yoki amaldan keyin
+ * qayta yuklashda). Qaytganda birinchi 10 sahifa ko'rsatiladi, «Yana yuklash» keyingilarini olib keladi; qayta
+ * yuklashda chuqurroq sahifalar joyida qoladi. «Yana yuklash» ning o'ziga chegara yo'q.
  */
 export const MAX_REFETCH_PAGES = 10;
 
@@ -16,8 +16,10 @@ export interface ListData {
   items: ProductListItem[];
   total: number;
   statusCounts: StatusCounts;
-  /** Ko'rsatilgan sahifa (telefonda — nechta sahifa yuklangani; qaytganda URL'dagidan kam bo'lishi mumkin) */
+  /** Ko'rsatilgan sahifa (telefonda — 1…page uzluksiz yuklangani; qaytganda URL'dagidan kam bo'lishi mumkin) */
   page: number;
+  /** Serverdagi oxirgi sahifa (`total` va sahifa hajmidan) — «Yana yuklash» shu yerda tugaydi */
+  lastPage: number;
 }
 
 export interface ProductListResult {
@@ -29,15 +31,31 @@ export interface ProductListResult {
   error: unknown;
   /** Hamma sahifalarni qayta so'rash (amaldan keyin) */
   reload(): void;
+  /** Yetishmagan sahifalarni so'rash — yuklanganlari joyida qoladi (xatodan keyin, qaytgandagi qolgan sahifalar) */
+  retry(): void;
   /** Bitta qatorni darhol yangilash (server javobi bilan, qayta yuklash kutilmasin) */
   patchItem(id: number, patch: Partial<ProductListItem>): void;
 }
 
-const range = (to: number) => Array.from({ length: to }, (_, index) => index + 1);
-
 function dedupe(items: ProductListItem[]): ProductListItem[] {
   const seen = new Set<number>();
   return items.filter((item) => (seen.has(item.id) ? false : (seen.add(item.id), true)));
+}
+
+/** 1…page dan keshda yo'qlari — ko'pi bilan `limit` ta (katta `page` da ham massiv qurilmaydi) */
+function missingPages(pages: Map<number, ProductList>, page: number, limit: number): number[] {
+  const missing: number[] = [];
+  for (let number = 1; number <= page && missing.length < limit; number += 1) {
+    if (!pages.has(number)) missing.push(number);
+  }
+  return missing;
+}
+
+/** 1 dan boshlab uzluksiz yuklangan oxirgi sahifa (`page` dan oshmaydi) */
+function contiguousPage(pages: Map<number, ProductList>, page: number): number {
+  let last = 0;
+  while (last < page && pages.has(last + 1)) last += 1;
+  return last;
 }
 
 /**
@@ -45,13 +63,14 @@ function dedupe(items: ProductListItem[]): ProductListItem[] {
  * `accumulate` (telefon): 1…page sahifalar ketma-ket qo'shiladi («Yana yuklash»), yuklanganlari qayta so'ralmaydi.
  */
 export function useProductList(state: ListState, accumulate: boolean): ProductListResult {
-  const { q, status, categoryId, stock, onSale, sort, pageSize } = state;
-  const page = state.page;
+  const { q, status, categoryId, stock, onSale, sort, pageSize, page } = state;
   const key = JSON.stringify([q.trim(), status, categoryId, stock, onSale, sort, pageSize, accumulate]);
 
+  /** `generation` — hamma sahifa qayta so'raladi; `attempt` — faqat yetishmaganlari */
   const [generation, setGeneration] = useState(0);
+  const [attempt, setAttempt] = useState(0);
   /** Qaysi so'rov tugagan: hozirgisidan farq qilsa — yuklanmoqda (eski ro'yxat joyida qoladi) */
-  const request = `${key}|${page}|${generation}`;
+  const request = `${key}|${page}|${generation}|${attempt}`;
   const [result, setResult] = useState<{ request: string; data: ListData | null; error: unknown }>({
     request: '',
     data: null,
@@ -74,13 +93,7 @@ export function useProductList(state: ListState, accumulate: boolean): ProductLi
       }
     }
     const store = cache.current;
-    let wanted = accumulate ? range(page) : [page];
-    let missing = accumulate ? wanted.filter((number) => !store.pages.has(number)) : wanted;
-    if (missing.length > MAX_REFETCH_PAGES) {
-      // Qaytganda `?page=30`: birinchi 10 sahifa, qolgani «Yana yuklash» bilan
-      wanted = range(MAX_REFETCH_PAGES);
-      missing = wanted.filter((number) => !store.pages.has(number));
-    }
+    const missing = accumulate ? missingPages(store.pages, page, MAX_REFETCH_PAGES) : [page];
     const query = {
       q: q.trim() || undefined,
       status,
@@ -98,9 +111,13 @@ export function useProductList(state: ListState, accumulate: boolean): ProductLi
     ).then(
       () => {
         if (controller.signal.aborted) return;
-        const lists = wanted.map((number) => store.pages.get(number)).filter((list) => list !== undefined);
+        const shown = accumulate ? contiguousPage(store.pages, page) : page;
+        const lists = accumulate
+          ? Array.from({ length: shown }, (_, index) => store.pages.get(index + 1)).filter((list) => list !== undefined)
+          : [store.pages.get(page)].filter((list) => list !== undefined);
         // Sonlar — eng oxirgi javobdan (boshqa admin orada qo'shgan bo'lsa ham to'g'ri)
-        const latest = store.pages.get(missing.at(-1) ?? page) ?? lists.at(-1);
+        const lastFetched = missing.at(-1);
+        const latest = (lastFetched === undefined ? undefined : store.pages.get(lastFetched)) ?? lists.at(-1);
         if (!latest) return;
         setResult({
           request,
@@ -109,7 +126,8 @@ export function useProductList(state: ListState, accumulate: boolean): ProductLi
             items: dedupe(lists.flatMap((list) => list.items)),
             total: latest.total,
             statusCounts: latest.statusCounts,
-            page: wanted.at(-1) ?? page,
+            page: Math.max(shown, 1),
+            lastPage: Math.max(1, Math.ceil(latest.total / pageSize)),
           },
           error: null,
         });
@@ -123,6 +141,7 @@ export function useProductList(state: ListState, accumulate: boolean): ProductLi
   }, [request, key, q, status, categoryId, stock, onSale, sort, pageSize, page, accumulate, generation]);
 
   const reload = useCallback(() => setGeneration((value) => value + 1), []);
+  const retry = useCallback(() => setAttempt((value) => value + 1), []);
 
   const patchItem = useCallback((id: number, patch: Partial<ProductListItem>) => {
     for (const list of cache.current.pages.values()) {
@@ -142,5 +161,5 @@ export function useProductList(state: ListState, accumulate: boolean): ProductLi
   }, []);
 
   const loading = result.request !== request;
-  return { data: result.data, error: loading ? null : result.error, loading, key, reload, patchItem };
+  return { data: result.data, error: loading ? null : result.error, loading, key, reload, retry, patchItem };
 }

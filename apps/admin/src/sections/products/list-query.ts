@@ -28,6 +28,8 @@ export const PAGE_SIZES = [20, 50, 100] as const;
 export const DEFAULT_PAGE_SIZE = 20;
 /** API: qidiruv ko'pi bilan 100 belgi */
 export const MAX_QUERY_LENGTH = 100;
+/** URL'dagi sahifa chegarasi (qo'lda yozilgan `?page=999999999` sahifani osib qo'ymasin) */
+export const MAX_PAGE = 10_000;
 
 const STATUS_PARAM: Record<string, ProductStatus> = { published: 'PUBLISHED', draft: 'DRAFT', hidden: 'HIDDEN' };
 
@@ -48,7 +50,7 @@ export function parseListState(params: URLSearchParams): ListState {
     stock: STOCK_FILTERS.find((item) => item === stock),
     onSale: params.get('sale') === '1',
     sort: PRODUCT_SORTS.find((item) => item === sort) ?? DEFAULT_SORT,
-    page: positiveInt(params.get('page')) ?? 1,
+    page: Math.min(positiveInt(params.get('page')) ?? 1, MAX_PAGE),
     pageSize: PAGE_SIZES.find((item) => item === size) ?? DEFAULT_PAGE_SIZE,
   };
 }
@@ -68,7 +70,10 @@ export function toSearchParams(state: ListState): URLSearchParams {
   return params;
 }
 
-/** API filtri (ro'yxat ham, Excel ham shu bilan — eksport ekrandagi ro'yxatga mos) */
+/**
+ * API filtri (ro'yxat ham, Excel ham shu bilan — eksportdagi mahsulotlar ekrandagi filtrga mos).
+ * Excel tartibi API'da qat'iy: avval yangilari (id kamayishi); `sort` yuboriladi, lekin hozir e'tiborga olinmaydi.
+ */
 export function toApiFilter(state: ListState): ProductFilter {
   const q = state.q.trim();
   return {

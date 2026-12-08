@@ -8,6 +8,7 @@ import {
   type ProductDetails,
   type ProductListItem,
   type ProductStatus,
+  type ProductWarning,
   type QuickEdit,
 } from '@/api/products';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
@@ -32,15 +33,20 @@ interface QuickEditSheetProps {
   item: ProductListItem | null;
   open: boolean;
   onClose(): void;
-  /** Saqlandi: server javobi (ro'yxatdagi qator darhol yangilanadi) */
-  onSaved(product: ProductDetails): void;
+  /**
+   * Saqlandi: server javobi (ro'yxatdagi qator darhol yangilanadi). `keepOpen` — narx o'zgarishi kutilmagan
+   * ogohlantirish berdi (masalan, aksiyadagi narx tannarxdan pastga tushdi): varaq ochiq qoladi, ogohlantirish unda.
+   */
+  onSaved(product: ProductDetails, keepOpen: boolean): void;
+  /** Yopilish tugadi (fokus qaytarilgandan keyin) */
+  onClosed?(): void;
 }
 
 /**
  * Telefonda «Tez tahrirlash» (maket: AdminMobileProducts): narx, qoldiq, holat.
  * Ochilganda to'liq mahsulot so'raladi — aksiya nomi va eng so'nggi versiya (boshqa admin saqlagan bo'lsa — 409).
  */
-export function QuickEditSheet({ item, open, onClose, onSaved }: QuickEditSheetProps) {
+export function QuickEditSheet({ item, open, onClose, onSaved, onClosed }: QuickEditSheetProps) {
   const titleId = useId();
   return (
     <Drawer
@@ -49,6 +55,9 @@ export function QuickEditSheet({ item, open, onClose, onSaved }: QuickEditSheetP
       size="auto"
       closable={false}
       onClose={onClose}
+      afterOpenChange={(visible) => {
+        if (!visible && onClosed) setTimeout(onClosed, 0);
+      }}
       aria-labelledby={titleId}
       rootClassName="adm-pl-sheet"
       destroyOnHidden
@@ -65,7 +74,7 @@ interface FormProps {
   open: boolean;
   titleId: string;
   onClose(): void;
-  onSaved(product: ProductDetails): void;
+  onSaved(product: ProductDetails, keepOpen: boolean): void;
 }
 
 interface Problem {
@@ -79,6 +88,12 @@ interface Values {
   price: number;
   stock: number;
   status: ProductStatus;
+}
+
+/** «Saytda 551 000 soʻm, tannarx 586 000 soʻm.» — ogohlantirish nimaga solishtirilgani */
+function warningDetails(details: ProductDetails | null, costPrice: number | null): string | undefined {
+  if (!details || costPrice === null) return undefined;
+  return `Saytda ${formatMoney(details.salePrice ?? details.price)}, tannarx ${formatMoney(costPrice)}. Narxni tuzatib qayta saqlang yoki varaqni yoping.`;
 }
 
 function QuickEditForm({ item, open, titleId, onClose, onSaved }: FormProps) {
@@ -98,6 +113,18 @@ function QuickEditForm({ item, open, titleId, onClose, onSaved }: FormProps) {
   const [fieldErrors, setFieldErrors] = useState<{ price?: string; stock?: string; code?: string }>({});
   /** Qoldiq +/− bilan o'zgarganda ekran o'quvchiga aytiladi (maketdagi aria-live) */
   const [stockAnnouncement, setStockAnnouncement] = useState('');
+  /** Tannarxdan past narx: qaysi qiymat uchun «Baribir saqlaysizmi?» so'raldi (narx o'zgarsa — qayta so'raladi) */
+  const [confirmPrice, setConfirmPrice] = useState<number | null>(null);
+  /** Saqlangandan keyingi kutilmagan ogohlantirishlar (server `warnings`) */
+  const [notice, setNotice] = useState<ProductWarning[] | null>(null);
+  /** Server maydon xatosidan keyin fokus shu maydonga (Saqlash tugmasida qolib, xato eshitilmay qolmasin) */
+  const [focusField, setFocusField] = useState<{ field: 'price' | 'stock' } | null>(null);
+  const priceId = `${titleId}-price`;
+  const stockId = `${titleId}-stock-input`;
+
+  useEffect(() => {
+    if (focusField) document.getElementById(focusField.field === 'price' ? priceId : stockId)?.focus();
+  }, [focusField, priceId, stockId]);
 
   /**
    * Serverdagi joriy qiymatlar. `untouched` — foydalanuvchi tegmagan maydonlar qanday qiymatda turgani: ular serverdagisi
@@ -132,8 +159,14 @@ function QuickEditForm({ item, open, titleId, onClose, onSaved }: FormProps) {
   const dirty = price !== base.price || stock !== base.stock || status !== base.status;
   useUnsavedChangesGuard(open && dirty);
 
-  const priceError = fieldErrors.price ?? (price === null ? 'Narxni kiriting' : undefined);
-  const stockError = fieldErrors.stock ?? (stock === null ? 'Qoldiqni kiriting' : undefined);
+  const priceMissing = price === null;
+  const stockMissing = stock === null;
+  const priceError = fieldErrors.price ?? (priceMissing ? 'Narxni kiriting' : undefined);
+  const stockError = fieldErrors.stock ?? (stockMissing ? 'Qoldiqni kiriting' : undefined);
+  const costPrice = details ? details.costPrice : item.costPrice;
+  /** Yangi narx tannarxdan past (API `PRICE_BELOW_COST`) — saqlashdan oldin so'raladi */
+  const belowCost = price !== null && price !== base.price && costPrice !== null && price < costPrice;
+  const confirming = belowCost && confirmPrice === price;
   const madeToOrder = details?.isMadeToOrder ?? item.isMadeToOrder;
   const level = stockLevel(stock ?? 0, madeToOrder);
   const promotion = details?.activePromotion ?? null;
@@ -160,16 +193,36 @@ function QuickEditForm({ item, open, titleId, onClose, onSaved }: FormProps) {
       onClose();
       return;
     }
+    if (belowCost && confirmPrice !== price) {
+      setConfirmPrice(price);
+      return;
+    }
     const body: QuickEdit = { version: base.version };
     if (price !== base.price) body.price = price;
     if (stock !== base.stock) body.stock = stock;
     if (status !== base.status) body.status = status;
     setSaving(true);
     setProblem(null);
+    setNotice(null);
     setFieldErrors({});
     try {
       const product = await quickUpdateProduct(item.id, body);
-      onSaved(product);
+      // Narx o'zgargan saqlashda tasdiqlanmagan ogohlantirish (aksiyadagi narx tannarxdan past) — varaqda ko'rsatiladi,
+      // narxni darhol tuzatish mumkin. Faqat qoldiq/holat o'zgargan bo'lsa — ro'yxatdagi xabarda.
+      const unexpected =
+        body.price === undefined
+          ? []
+          : (product.warnings ?? []).filter((warning) => !(warning.code === 'PRICE_BELOW_COST' && belowCost));
+      if (unexpected.length) {
+        setDetails(product);
+        setBase({ price: product.price, stock: product.stock, status: product.status, version: product.version });
+        setPrice(product.price);
+        setStock(product.stock);
+        setStatus(product.status);
+        setConfirmPrice(null);
+        setNotice(unexpected);
+      }
+      onSaved(product, unexpected.length > 0);
     } catch (error) {
       if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') {
         const fresh = await load(undefined, base);
@@ -184,6 +237,8 @@ function QuickEditForm({ item, open, titleId, onClose, onSaved }: FormProps) {
         const rest = error.fields.filter((field) => field.field !== 'price' && field.field !== 'stock');
         if (rest.length || !(own.price || own.stock)) {
           setProblem({ message: error.message, details: rest.map((field) => field.message), code: error.code });
+        } else {
+          setFocusField({ field: own.price ? 'price' : 'stock' });
         }
       } else {
         setProblem({ message: errorMessage(error) });
@@ -245,9 +300,21 @@ function QuickEditForm({ item, open, titleId, onClose, onSaved }: FormProps) {
         />
       ) : null}
 
-      <label className="adm-pl-qe__field">
-        <span className="adm-pl-qe__label">Narx, soʻm</span>
+      {notice ? (
+        <Alert
+          type="warning"
+          showIcon
+          title={`Saqlandi. Diqqat: ${notice.map((warning) => warning.message).join('; ')}`}
+          description={warningDetails(details, costPrice)}
+        />
+      ) : null}
+
+      <div className="adm-pl-qe__field">
+        <label className="adm-pl-qe__label" htmlFor={priceId}>
+          Narx, soʻm
+        </label>
         <InputNumber<number>
+          id={priceId}
           className="adm-pl-qe__price"
           value={price}
           min={0}
@@ -261,6 +328,7 @@ function QuickEditForm({ item, open, titleId, onClose, onSaved }: FormProps) {
           aria-describedby={priceError ? `${titleId}-price-error` : undefined}
           onChange={(value) => {
             setPrice(value);
+            setNotice(null);
             setFieldErrors((errors) => ({ ...errors, price: undefined }));
           }}
         />
@@ -269,7 +337,16 @@ function QuickEditForm({ item, open, titleId, onClose, onSaved }: FormProps) {
             {priceError}
           </span>
         ) : null}
-      </label>
+      </div>
+
+      {confirming && costPrice !== null ? (
+        <Alert
+          type="warning"
+          showIcon
+          title="Narx tannarxdan past"
+          description={`Tannarx ${formatMoney(costPrice)}, yangi narx ${formatMoney(price)}. Baribir saqlaysizmi?`}
+        />
+      ) : null}
 
       {promotion && salePrice !== null ? (
         <div className="adm-pl-qe__promo">
@@ -301,6 +378,7 @@ function QuickEditForm({ item, open, titleId, onClose, onSaved }: FormProps) {
             <MinusIcon size={18} />
           </button>
           <InputNumber<number>
+            id={stockId}
             className="adm-pl-qe__stock"
             value={stock}
             min={0}
@@ -360,9 +438,10 @@ function QuickEditForm({ item, open, titleId, onClose, onSaved }: FormProps) {
         htmlType="submit"
         className="adm-pl-qe__save"
         loading={saving}
-        disabled={Boolean(priceError || stockError)}
+        // Faqat bo'sh maydon to'sadi: server xatosida tugma (fokusi bilan) qoladi, maydon tuzatilgach qayta saqlanadi
+        disabled={priceMissing || stockMissing}
       >
-        Saqlash
+        {confirming ? 'Baribir saqlash' : notice && !dirty ? 'Tayyor' : 'Saqlash'}
       </Button>
 
       <div className="adm-pl-qe__foot">

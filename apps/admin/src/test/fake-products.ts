@@ -153,6 +153,19 @@ const STRICT_EXPORT = new Set(['q', 'status', 'categoryId', 'stock', 'onSale', '
 
 const listView = ({ activePromotion: _promo, ...item }: FakeProduct): ProductListItem => item;
 
+/** API'dagi `priceWarnings` (product.views.ts) bilan bir xil */
+function priceWarnings(product: FakeProduct) {
+  const warnings: { code: string; message: string }[] = [];
+  if (product.costPrice === null) return warnings;
+  if (product.price < product.costPrice) warnings.push({ code: 'PRICE_BELOW_COST', message: 'Narx tannarxdan past' });
+  if (product.salePrice !== null && product.salePrice < product.costPrice) {
+    warnings.push({ code: 'SALE_BELOW_COST', message: 'Chegirmali narx tannarxdan past' });
+  }
+  return warnings;
+}
+
+const detailsView = (product: FakeProduct) => ({ ...product, warnings: priceWarnings(product) });
+
 export function installFakeProducts(api: FakeApiState, products: FakeProduct[]): FakeProductsState {
   const state: FakeProductsState = { products, calls: [], failIds: new Set(), exports: [] };
   const base = globalThis.fetch;
@@ -257,7 +270,7 @@ export function installFakeProducts(api: FakeApiState, products: FakeProduct[]):
       state.products.push(copy);
       return json(201, copy);
     }
-    if (product && method === 'GET') return json(200, product);
+    if (product && method === 'GET') return json(200, detailsView(product));
     if (product && method === 'PATCH') {
       const patch = body as { version: number; price?: number; stock?: number; status?: ProductStatus };
       if (patch.version !== product.version) {
@@ -271,8 +284,14 @@ export function installFakeProducts(api: FakeApiState, products: FakeProduct[]):
         });
       }
       const { version: _version, ...changes } = patch;
+      // Aksiyadagi mahsulot: chegirma foizi saqlanib, saytdagi narx yangi narxdan qayta hisoblanadi
+      const discount = product.activePromotion ? product.discountPercent : null;
       touch(product, changes);
-      return json(200, product);
+      if (changes.price !== undefined && discount !== null) {
+        product.salePrice = Math.round((product.price * (100 - discount)) / 100);
+        product.effectivePrice = product.salePrice;
+      }
+      return json(200, detailsView(product));
     }
     return apiError(404, 'NOT_FOUND', 'Topilmadi');
   };

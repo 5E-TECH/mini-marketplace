@@ -32,6 +32,15 @@ const waitRows = (count: number) => waitFor(() => expect(tableRows()).toHaveLeng
 const waitCards = (count: number) => waitFor(() => expect(cards()).toHaveLength(count), { timeout: 5000 });
 /** toHaveTextContent bo'shliqlarni (NBSP ham) oddiy bo'shliqqa aylantiradi */
 const money = (value: string) => `${value} soʻm`;
+/** 5xx (tarmoq xatosi emas — u ADM-01 ning «Internet yoʻq» bannerini ham chiqaradi) */
+const serverError = () =>
+  new Response(JSON.stringify({ error: { code: 'INTERNAL', message: 'Serverda xato' } }), {
+    status: 500,
+    headers: { 'Content-Type': 'application/json' },
+  });
+const panel = () => screen.getByRole('tabpanel', { name: 'Mahsulotlar roʻyxati' });
+const pagesOf = (fake: { calls: string[] }) =>
+  listCalls(fake).map((call) => Number(new URL(call.split(' ')[1]!, 'http://x').searchParams.get('page')));
 
 function setup(products = makeProducts(30), me = ADMIN) {
   const api = installFakeApi({ me });
@@ -149,6 +158,69 @@ describe('ro‘yxat, qidiruv, tablar', () => {
     expect(rowOf('Ko‘p mahsulot').querySelector('.adm-pl-stock-note')).toBeNull();
   });
 
+  it('tablar klaviaturada: ←/→ aylanadi, Home/End; tanlov — Enter bilan', async () => {
+    const user = userEvent.setup();
+    setup(makeProducts(6, (id) => (id <= 2 ? { status: 'DRAFT' } : {})));
+    const { location } = renderApp('/products');
+    const all = await screen.findByRole('tab', { name: 'Hammasi 6' });
+    const hidden = screen.getByRole('tab', { name: 'Yashirilgan 0' });
+    act(() => all.focus());
+
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'Nashr etilgan 4' })).toHaveFocus();
+    expect(all).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{End}');
+    expect(hidden).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(all).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(hidden).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(all).toHaveFocus();
+    expect(location()).toBe('/products');
+
+    await user.keyboard('{ArrowRight}{ArrowRight}{Enter}');
+    await waitFor(() => expect(location()).toBe('/products?status=draft'));
+    await waitRows(2);
+    expect(screen.getByRole('tab', { name: 'Qoralama 2' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('bo‘sh holat: tanlangan holatda mahsulot yo‘q', async () => {
+    setup(makeProducts(3));
+    renderApp('/products?status=hidden');
+    expect(await screen.findByText('Bu holatda mahsulot yoʻq')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Filtrlarni tozalash' })).not.toBeInTheDocument();
+  });
+
+  it('bo‘sh holat: hali mahsulot yo‘q — «Mahsulot qoʻshish»', async () => {
+    setup([]);
+    renderApp('/products');
+    const empty = (await screen.findByText('Hali mahsulot yoʻq')).closest('.adm-pl-empty') as HTMLElement;
+    expect(within(empty).getByRole('link', { name: 'Mahsulot qoʻshish' })).toHaveAttribute('href', '/products/new');
+  });
+
+  it('yangi tab yuklanmasa — eski ro‘yxat xira, eski son ko‘rsatilmaydi; «Qayta urinish» tiklaydi', async () => {
+    const user = userEvent.setup();
+    setup(makeProducts(30, (id) => (id <= 4 ? { status: 'DRAFT' } : {})));
+    renderApp('/products');
+    await waitRows(20);
+    expect(screen.getByText('30 ta mahsulot')).toBeInTheDocument();
+
+    const held = holdNextRequest(
+      (url) => url.pathname === '/admin/products' && url.searchParams.get('status') === 'DRAFT',
+    );
+    await user.click(screen.getByRole('tab', { name: 'Qoralama 4' }));
+    await waitFor(() => expect(held.isHeld()).toBe(true));
+    act(() => held.respond(serverError()));
+    expect(await screen.findByRole('button', { name: 'Qayta urinish' })).toBeInTheDocument();
+    expect(panel()).toHaveClass('adm-pl-panel--stale');
+    expect(screen.queryByText('30 ta mahsulot')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Qayta urinish' }));
+    await waitRows(4);
+    expect(panel()).not.toHaveClass('adm-pl-panel--stale');
+  });
+
   it('Menejer ham ro‘yxatni ko‘radi', async () => {
     setup(makeProducts(3), MANAGER);
     renderApp('/products');
@@ -195,6 +267,80 @@ describe('ommaviy amallar', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Yashirish' }));
     expect(await screen.findByText('«Mahsulot 2» yashirildi')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('tabpanel', { name: 'Mahsulotlar roʻyxati' })).toHaveFocus());
+  });
+
+  it('«⋯» menyusidan boshlangan amal: «Bekor qilish» va qator qolganda fokus «⋯» ga qaytadi', async () => {
+    setReducedMotion(true);
+    const user = userEvent.setup();
+    setup(makeProducts(3));
+    renderApp('/products');
+    await waitRows(3);
+    const more = () => screen.getByRole('button', { name: 'Boshqa amallar: Mahsulot 2' });
+
+    await user.click(more());
+    await user.click(await screen.findByRole('menuitem', { name: 'Yashirish' }));
+    let dialog = await openDialog('«Mahsulot 2»ni yashirasizmi?');
+    await user.click(within(dialog).getByRole('button', { name: 'Bekor qilish' }));
+    await waitFor(() => expect(more()).toHaveFocus());
+
+    // «Hammasi» tabida yashirilgan qator ro'yxatda qoladi
+    await user.click(more());
+    await user.click(await screen.findByRole('menuitem', { name: 'Yashirish' }));
+    dialog = await openDialog('«Mahsulot 2»ni yashirasizmi?');
+    await user.click(within(dialog).getByRole('button', { name: 'Yashirish' }));
+    expect(await screen.findByText('«Mahsulot 2» yashirildi')).toBeInTheDocument();
+    await waitFor(() => expect(more()).toHaveFocus());
+    expect(tableRows()).toHaveLength(3);
+  });
+
+  it('«Oʻchirish» tasdig‘ida fokus «Bekor qilish» da — Enter o‘chirib yubormaydi', async () => {
+    setReducedMotion(true);
+    const user = userEvent.setup();
+    const { fake } = setup(makeProducts(2));
+    renderApp('/products');
+    await waitRows(2);
+    await user.click(screen.getByRole('button', { name: 'Boshqa amallar: Mahsulot 1' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Oʻchirish' }));
+    const dialog = await openDialog('«Mahsulot 1»ni oʻchirasizmi?');
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Bekor qilish' })).toHaveFocus());
+
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Boshqa amallar: Mahsulot 1' })).toHaveFocus());
+    expect(fake.calls.some((call) => call.startsWith('POST'))).toBe(false);
+  });
+
+  it('ommaviy so‘rov 5xx bilan tugasa — ro‘yxat qayta so‘raladi (ayrimlari o‘zgargan bo‘lishi mumkin)', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup(makeProducts(3));
+    renderApp('/products');
+    await user.click(await screen.findByRole('checkbox', { name: 'Tanlash: Mahsulot 1' }));
+    await user.click(within(bulkBar()).getByRole('button', { name: 'Yashirish' }));
+    const dialog = await openDialog('«Mahsulot 1»ni yashirasizmi?');
+    const before = listCalls(fake).length;
+    const held = holdNextRequest((url) => url.pathname === '/admin/products/bulk');
+    await user.click(within(dialog).getByRole('button', { name: 'Yashirish' }));
+    await waitFor(() => expect(held.isHeld()).toBe(true));
+    act(() => held.respond(serverError()));
+
+    expect(
+      await screen.findByText(/Ayrim mahsulotlar oʻzgargan boʻlishi mumkin — roʻyxat yangilandi/),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(listCalls(fake).length).toBeGreaterThan(before));
+  });
+
+  it('«Tanlovni bekor qilish» va «Tozalash» o‘zini yashirsa — fokus body’ga emas, ro‘yxatga', async () => {
+    const user = userEvent.setup();
+    setup(makeProducts(3, (id) => (id === 1 ? { salePrice: 50_000 } : {})));
+    renderApp('/products');
+    await user.click(await screen.findByRole('checkbox', { name: 'Tanlash: Mahsulot 2' }));
+    await user.click(within(bulkBar()).getByRole('button', { name: 'Tanlovni bekor qilish' }));
+    await waitFor(() => expect(panel()).toHaveFocus());
+
+    await user.click(screen.getByRole('checkbox', { name: 'Aksiyadagilar' }));
+    await waitRows(1);
+    await user.click(screen.getByRole('button', { name: 'Tozalash' }));
+    await waitRows(3);
+    await waitFor(() => expect(panel()).toHaveFocus());
   });
 
   it('«Bekor qilish» — hech narsa o‘zgarmaydi', async () => {
@@ -277,6 +423,8 @@ describe('ommaviy amallar', () => {
       await screen.findByText('Nusxa qoralama sifatida yaratildi: «Mahsulot 2 (nusxa)», artikul NF-1002-2'),
     ).toBeInTheDocument();
     expect(fake.calls).toContain('POST /admin/products/2/duplicate');
+    // Menyu yopildi — fokus yashirin menyu bandida emas, «⋯» da
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Boshqa amallar: Mahsulot 2' })).toHaveFocus());
     await waitRows(4);
     const copy = tableRows().find((row) => row.textContent?.includes('Mahsulot 2 (nusxa)'))!;
     expect(copy).toHaveTextContent('NF-1002-2');
@@ -414,12 +562,96 @@ describe('telefon (390 px)', () => {
     expect(pages().sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(screen.getByText('260 tadan 200 tasi koʻrsatilmoqda')).toBeInTheDocument();
 
+    // URL'dagi 11 va 12-sahifalar birga keladi (yuklanganlari qayta so'ralmaydi)
     await user.click(screen.getByRole('button', { name: 'Yana yuklash' }));
-    await waitCards(220);
+    await waitCards(240);
+    expect(
+      pages()
+        .slice(10)
+        .sort((a, b) => a - b),
+    ).toEqual([11, 12]);
     // jsdom'da tugmaning yuklanish ikonkasi animatsiyasi tugamaydi — nomida «loading» qolishi mumkin
     await user.click(screen.getByRole('button', { name: /Yana yuklash/ }));
+    await waitCards(260);
+    expect(pages().at(-1)).toBe(13);
+    expect(screen.queryByRole('button', { name: /Yana yuklash/ })).not.toBeInTheDocument();
+  });
+
+  it('10-sahifadan keyin «Yana yuklash» xato bo‘lsa — «Qayta urinish» faqat o‘sha sahifani so‘raydi', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup(makeProducts(300));
+    renderApp('/products?page=11');
+    await waitCards(200);
+    await user.click(screen.getByRole('button', { name: 'Yana yuklash' }));
+    await waitCards(220);
+
+    const held = holdNextRequest((url) => url.pathname === '/admin/products' && url.searchParams.get('page') === '12');
+    await user.click(screen.getByRole('button', { name: /Yana yuklash/ }));
+    await waitFor(() => expect(held.isHeld()).toBe(true));
+    act(() => held.respond(serverError()));
+    expect(await screen.findByText('Keyingi mahsulotlarni yuklab boʻlmadi')).toBeInTheDocument();
+    expect(cards()).toHaveLength(220);
+
+    const before = listCalls(fake).length;
+    await user.click(screen.getByRole('button', { name: /Qayta urinish/ }));
     await waitCards(240);
-    expect(pages().slice(-2)).toEqual([11, 12]);
+    expect(pagesOf(fake).slice(before)).toEqual([12]);
+  });
+
+  it('URL’da ulkan `page` — sahifa qotmaydi, ko‘pi bilan 10 so‘rov', async () => {
+    const { fake } = setup(makeProducts(30));
+    renderApp('/products?page=999999999');
+    await waitCards(30);
+    expect(listCalls(fake)).toHaveLength(10);
+    expect(screen.queryByRole('button', { name: /Yana yuklash/ })).not.toBeInTheDocument();
+  });
+
+  it('sahifalar orasida tartib siljisa — bo‘sh sahifalar so‘ralmaydi; oxirgi «Yana yuklash» yo‘qolsa fokus ro‘yxatga', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup(makeProducts(40));
+    renderApp('/products');
+    await waitCards(20);
+    // Boshqa admin 2-sahifadagi mahsulotni saqladi: u boshiga o'tadi, 2-sahifada 1-sahifaning oxirgisi takrorlanadi
+    fake.products.find((product) => product.id === 5)!.updatedAt = '2027-01-01T00:00:00.000Z';
+    await user.click(screen.getByRole('button', { name: 'Yana yuklash' }));
+    await waitCards(39);
+    expect(screen.getByText('40 tadan 39 tasi koʻrsatilmoqda')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Yana yuklash/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector('.adm-pl-mlist')).toHaveFocus());
+    expect(pagesOf(fake)).toEqual([1, 2]);
+  });
+
+  it('C4 kartochkada: «Tugagan», «Kam qoldi · 4 dona», «Buyurtma asosida», «12 dona»', async () => {
+    setup([
+      makeProduct(1, { nameUz: 'Tugagan mahsulot', stock: 0 }),
+      makeProduct(2, { nameUz: 'Kam mahsulot', stock: 4 }),
+      makeProduct(3, { nameUz: 'Buyurtmali', stock: 0, isMadeToOrder: true }),
+      makeProduct(4, { nameUz: 'Ko‘p mahsulot', stock: 12 }),
+    ]);
+    renderApp('/products');
+    await waitCards(4);
+    const stock = (name: string) =>
+      screen.getByRole('button', { name: new RegExp(`^Tez tahrirlash: ${name},`) }).querySelector('.adm-pl-mstock');
+    expect(stock('Tugagan mahsulot')).toHaveTextContent(/^Tugagan$/);
+    expect(stock('Tugagan mahsulot')).toHaveClass('adm-pl-mstock--out');
+    expect(stock('Kam mahsulot')).toHaveTextContent('Kam qoldi · 4 dona');
+    expect(stock('Kam mahsulot')).toHaveClass('adm-pl-mstock--low');
+    expect(stock('Buyurtmali')).toHaveTextContent('Buyurtma asosida');
+    expect(stock('Ko‘p mahsulot')).toHaveTextContent(/^12 dona$/);
+  });
+
+  it('bo‘sh holat telefonda: tanlangan holatda mahsulot yo‘q', async () => {
+    setup([makeProduct(1)]);
+    renderApp('/products?status=hidden');
+    expect(await screen.findByText('Bu holatda mahsulot yoʻq')).toBeInTheDocument();
+    expect(cards()).toHaveLength(0);
+  });
+
+  it('bo‘sh holat telefonda: hali mahsulot yo‘q', async () => {
+    setup([]);
+    renderApp('/products');
+    const empty = (await screen.findByText('Hali mahsulot yoʻq')).closest('.adm-pl-empty') as HTMLElement;
+    expect(within(empty).getByRole('link', { name: 'Mahsulot qoʻshish' })).toHaveAttribute('href', '/products/new');
   });
 
   it('S2: qidiruv yozilayotganda ro‘yxat joyida qoladi, Enter klaviaturani yopadi', async () => {
@@ -544,7 +776,11 @@ describe('telefon (390 px)', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Nashr etilgan' }));
     await user.click(within(sheet).getByRole('button', { name: 'Saqlash' }));
     expect(await within(sheet).findByText("Nashr uchun narx 0 dan katta bo'lishi kerak")).toBeInTheDocument();
-    expect(within(sheet).getByRole('button', { name: /Saqlash/ })).toBeDisabled();
+    // Xato eshitilsin: fokus xato maydonga (nomi — faqat yorliq, xato — tavsifda); tugma o'chirilmaydi
+    const price = within(sheet).getByRole('spinbutton', { name: 'Narx, soʻm' });
+    await waitFor(() => expect(price).toHaveFocus());
+    expect(price).toHaveAccessibleDescription("Nashr uchun narx 0 dan katta bo'lishi kerak");
+    expect(within(sheet).getByRole('button', { name: /Saqlash/ })).toBeEnabled();
 
     await user.click(within(sheet).getByRole('button', { name: 'Qoralama' }));
     expect(within(sheet).queryByText("Nashr uchun narx 0 dan katta bo'lishi kerak")).not.toBeInTheDocument();
@@ -556,5 +792,114 @@ describe('telefon (390 px)', () => {
     await user.click(within(sheet).getByRole('button', { name: /Saqlash/ }));
     expect(await screen.findByText('«Mahsulot 1» saqlandi')).toBeInTheDocument();
     expect(fake.calls).toContain('PATCH /admin/products/1 {"version":1,"stock":4}');
+  });
+
+  it('narx tannarxdan past — avval so‘raladi (narx o‘zgarsa qayta), «Baribir saqlash» bilan saqlanadi', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup([makeProduct(1, { nameUz: 'Paxta futbolka', price: 239_000, costPrice: 104_000 })]);
+    renderApp('/products');
+    await user.click(await screen.findByRole('button', { name: /^Tez tahrirlash: Paxta futbolka/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Tez tahrirlash' });
+    await waitFor(() => expect(fake.calls).toContain('GET /admin/products/1'));
+    const price = within(sheet).getByRole('spinbutton', { name: 'Narx, soʻm' });
+    const patches = () => fake.calls.filter((call) => call.startsWith('PATCH'));
+
+    await user.clear(price);
+    await user.type(price, '25000');
+    await user.click(within(sheet).getByRole('button', { name: 'Saqlash' }));
+    const confirm = await within(sheet).findByRole('alert');
+    expect(confirm).toHaveTextContent('Narx tannarxdan past');
+    expect(confirm).toHaveTextContent(
+      `Tannarx ${money('104 000')}, yangi narx ${money('25 000')}. Baribir saqlaysizmi?`,
+    );
+    expect(patches()).toEqual([]);
+
+    // Narx o'zgardi — tasdiq yangidan
+    await user.clear(price);
+    await user.type(price, '30000');
+    expect(within(sheet).queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: 'Saqlash' }));
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(`yangi narx ${money('30 000')}`);
+    expect(patches()).toEqual([]);
+
+    await user.click(within(sheet).getByRole('button', { name: 'Baribir saqlash' }));
+    expect(await screen.findByText('«Paxta futbolka» saqlandi. Diqqat: Narx tannarxdan past')).toBeInTheDocument();
+    expect(patches()).toEqual(['PATCH /admin/products/1 {"version":1,"price":30000}']);
+  });
+
+  it('aksiyadagi narx tannarxdan pastga tushsa — saqlanadi, varaq ochiq qolib ogohlantiradi', async () => {
+    setReducedMotion(true);
+    const user = userEvent.setup();
+    const { fake } = setup([
+      makeProduct(1, {
+        nameUz: 'Kuzgi kurtka',
+        price: 239_000,
+        salePrice: 191_200,
+        costPrice: 180_000,
+        activePromotion: { id: 3, nameUz: 'Kuzgi aksiya', endsAt: null, showTimer: false },
+      }),
+    ]);
+    renderApp('/products');
+    await user.click(await screen.findByRole('button', { name: /^Tez tahrirlash: Kuzgi kurtka/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Tez tahrirlash' });
+    await waitFor(() => expect(fake.calls).toContain('GET /admin/products/1'));
+    const price = within(sheet).getByRole('spinbutton', { name: 'Narx, soʻm' });
+
+    // Narxning o'zi tannarxdan yuqori — oldindan so'ralmaydi; aksiyadagi narx (−20%) esa pastga tushadi
+    await user.clear(price);
+    await user.type(price, '220000');
+    await user.click(within(sheet).getByRole('button', { name: 'Saqlash' }));
+    const alert = await within(sheet).findByRole('alert');
+    expect(alert).toHaveTextContent('Saqlandi. Diqqat: Chegirmali narx tannarxdan past');
+    expect(alert).toHaveTextContent(`Saytda ${money('176 000')}, tannarx ${money('180 000')}.`);
+    expect(fake.calls.filter((call) => call.startsWith('PATCH'))).toEqual([
+      'PATCH /admin/products/1 {"version":1,"price":220000}',
+    ]);
+
+    await user.click(within(sheet).getByRole('button', { name: 'Tayyor' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Tez tahrirlash' })).not.toBeInTheDocument());
+    expect(fake.calls.filter((call) => call.startsWith('PATCH'))).toHaveLength(1);
+  });
+
+  it('saqlangan mahsulot holat chipidan chiqib ketsa — varaq yopilgach fokus ro‘yxatga', async () => {
+    setReducedMotion(true);
+    const user = userEvent.setup();
+    setup([makeProduct(1), makeProduct(2)]);
+    renderApp('/products?status=published');
+    await user.click(await screen.findByRole('button', { name: /^Tez tahrirlash: Mahsulot 1,/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Tez tahrirlash' });
+    await user.click(within(sheet).getByRole('button', { name: 'Yashirilgan' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByText('«Mahsulot 1» saqlandi')).toBeInTheDocument();
+    await waitCards(1);
+    await waitFor(() => expect(document.querySelector('.adm-pl-mlist')).toHaveFocus());
+  });
+
+  it('kech kelgan saqlash javobi keyin ochilgan mahsulot varag‘ini yopmaydi', async () => {
+    setReducedMotion(true);
+    const user = userEvent.setup();
+    const { fake } = setup([makeProduct(1, { stock: 10 }), makeProduct(2, { stock: 10 })]);
+    renderApp('/products');
+    await user.click(await screen.findByRole('button', { name: /^Tez tahrirlash: Mahsulot 1,/ }));
+    let sheet = await screen.findByRole('dialog', { name: 'Tez tahrirlash' });
+    await waitFor(() => expect(fake.calls).toContain('GET /admin/products/1'));
+    await user.click(within(sheet).getByRole('button', { name: 'Qoldiqni koʻpaytirish' }));
+    const held = holdNextRequest((url) => url.pathname === '/admin/products/1');
+    await user.click(within(sheet).getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(held.isHeld()).toBe(true));
+
+    // Javobni kutmasdan yopib, boshqa mahsulotni ochdi
+    await user.click(within(sheet).getByRole('button', { name: 'Yopish, oʻzgarishlarni saqlamasdan' }));
+    await user.click(screen.getByRole('button', { name: /^Tez tahrirlash: Mahsulot 2,/ }));
+    await waitFor(() => expect(fake.calls).toContain('GET /admin/products/2'));
+    sheet = screen.getByRole('dialog', { name: 'Tez tahrirlash' });
+    expect(sheet).toHaveTextContent('NF-1002');
+    await user.click(within(sheet).getByRole('button', { name: 'Qoldiqni koʻpaytirish' }));
+
+    await act(() => held.release());
+    expect(await screen.findByText('«Mahsulot 1» saqlandi')).toBeInTheDocument();
+    sheet = screen.getByRole('dialog', { name: 'Tez tahrirlash' });
+    expect(sheet).toHaveTextContent('NF-1002');
+    expect(within(sheet).getByRole('spinbutton', { name: 'Qoldiq, dona' })).toHaveValue('11');
   });
 });

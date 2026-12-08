@@ -208,11 +208,22 @@
   padding-block: 10px;
 }
 
-.adm-pl-panel:focus {
+.adm-pl-panel {
+  transition: opacity 0.15s;
+}
+
+/* Yangi filtr yuklanmadi — eski ro'yxat joriy tab/filtrniki emasligi ko'rinsin */
+.adm-pl-panel--stale {
+  opacity: 0.55;
+}
+
+.adm-pl-panel:focus,
+.adm-pl-mlist:focus {
   outline: none;
 }
 
-.adm-pl-panel:focus-visible {
+.adm-pl-panel:focus-visible,
+.adm-pl-mlist:focus-visible {
   outline: 2px solid var(--adm-primary);
   outline-offset: 2px;
   border-radius: 12px;
@@ -512,6 +523,17 @@
   border-radius: 12px;
 }
 
+/* Qidiruvni tozalash (×): ikonka 12px, bosish maydoni 44px */
+.adm-pl-msearch .adm-pl-search .ant-input-clear-icon {
+  position: relative;
+}
+
+.adm-pl-msearch .adm-pl-search .ant-input-clear-icon::before {
+  content: '';
+  position: absolute;
+  inset: -16px;
+}
+
 /* iOS 16 px dan kichik shriftda maydonni kattalashtiradi */
 .adm-pl--mobile .adm-pl-search input,
 .adm-pl-qe input {
@@ -542,12 +564,14 @@
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  margin: 0 -16px;
-  padding: 0 16px;
+  /* 4px — chiplarning 44px bosish maydoni uchun (aylantirishda kesilmasin) */
+  margin: -4px -16px;
+  padding: 4px 16px;
   scrollbar-width: none;
 }
 
 .adm-pl-chip {
+  position: relative;
   flex: 0 0 auto;
   height: 36px;
   padding: 0 12px;
@@ -564,6 +588,13 @@
 
 .adm-pl-chip .adm-pl-count {
   opacity: 0.7;
+}
+
+/* Ko'rinishi maketdagidek 36px, bosish maydoni 44px (ADM-01: nishonlar ≥ 44px; 1px chegara ichidan hisoblanadi) */
+.adm-pl-chip::before {
+  content: '';
+  position: absolute;
+  inset: -5px 0;
 }
 
 .adm-pl-chip[aria-pressed='true'] {
@@ -956,6 +987,7 @@ body:has(.adm-pl--mobile .adm-pl-search input:focus) .adm-tabbar {
 }
 
 .adm-pl-qe__segment {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
   height: 40px;
@@ -969,6 +1001,13 @@ body:has(.adm-pl--mobile .adm-pl-search input:focus) .adm-tabbar {
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* Ko'rinishi 40px, bosish maydoni 44px (guruhning 4px ichki chetiga chiqadi) */
+.adm-pl-qe__segment::before {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
 }
 
 .adm-pl-qe__segment[aria-pressed='true'] {

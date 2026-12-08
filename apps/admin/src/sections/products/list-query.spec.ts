@@ -58,6 +58,8 @@ describe('ro‘yxat holati URL’da (TC7)', () => {
       pageSize: 20,
     });
     expect(parse(`?q=${'a'.repeat(150)}`).q).toHaveLength(100);
+    // Qo'lda yozilgan ulkan sahifa (telefonda 1…page ro'yxati qurilmasin)
+    expect(parse('?page=999999999').page).toBe(10_000);
     expect(toApiFilter(parse('?q=%20%20')).q).toBeUndefined();
   });
 

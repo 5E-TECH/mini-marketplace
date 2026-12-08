@@ -93,6 +93,13 @@ export interface ProductDetails extends Omit<ProductListItem, 'image' | 'categor
   category: { id: number; slug: string; name: string; path: string | null } | null;
   activePromotion: { id: number; nameUz: string; endsAt: string | null; showTimer: boolean } | null;
   images: { mediaId: number; url: string; thumbnailUrl: string | null; altUz: string | null }[];
+  /** Tannarxdan past narx (`PRICE_BELOW_COST`, `SALE_BELOW_COST`) — saqlanadi, lekin admin ogohlantiriladi */
+  warnings?: ProductWarning[];
+}
+
+export interface ProductWarning {
+  code: string;
+  message: string;
 }
 
 export type BulkAction = 'publish' | 'hide' | 'draft' | 'delete' | 'setCategory';

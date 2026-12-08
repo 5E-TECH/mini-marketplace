@@ -1,7 +1,7 @@
 import { App, Button, Dropdown, Modal, Select, type MenuProps } from 'antd';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { errorMessage } from '@/api/client';
+import { ApiError, errorMessage } from '@/api/client';
 import {
   BULK_LIMIT,
   bulkProducts,
@@ -98,18 +98,29 @@ function BulkFailures({ result, targets }: { result: BulkResult; targets: readon
   );
 }
 
+export interface BulkOptions {
+  /** «Kategoriyaga koʻchirish» uchun */
+  categoryId?: number;
+  /**
+   * Oyna yopilgach fokus qaytadigan tugma. Menyudan («⋯») boshlangan amalda — menyuni ochgan tugma (menyu bandi
+   * yopilgan menyu ichida qoladi, unga fokus o'tmaydi). Berilmasa — amal boshlangan paytdagi fokus.
+   */
+  trigger?: HTMLElement | null;
+}
+
 export interface ProductActions {
   /**
    * Tasdiq so'rab, ommaviy amalni bajaradi. Natija: bajarilgan va xato bo'lganlar (bekor qilinsa yoki so'rov
    * o'tmasa — `null`). Bittasi xato bo'lsa qolganlari bajariladi va qaysi biri ekani ko'rsatiladi (C3).
    */
-  runBulk(action: BulkAction, targets: readonly ActionTarget[], categoryId?: number): Promise<BulkResult | null>;
-  duplicate(target: ActionTarget): Promise<void>;
+  runBulk(action: BulkAction, targets: readonly ActionTarget[], options?: BulkOptions): Promise<BulkResult | null>;
+  duplicate(target: ActionTarget, trigger?: HTMLElement | null): Promise<void>;
 }
 
-/** Element fokus ola olmaydi: DOM'dan chiqib ketgan yoki yopilgan oyna ichida */
+/** Element fokus ola olmaydi: DOM'dan chiqib ketgan, yopilgan oyna yoki yopilgan menyu ichida */
 function unreachable(element: Element): boolean {
   if (!element.isConnected) return true;
+  if (element.closest('.ant-dropdown')) return true;
   const wrap = element.closest('.ant-modal-wrap');
   return wrap !== null && getComputedStyle(wrap).display === 'none';
 }
@@ -163,13 +174,14 @@ export function useProductActions(onChanged: () => void, onFocusLost?: () => voi
     return true;
   };
 
-  const runBulk: ProductActions['runBulk'] = (action, targets, categoryId) => {
+  const runBulk: ProductActions['runBulk'] = (action, targets, options = {}) => {
+    const { categoryId } = options;
     if (targets.length > BULK_LIMIT) {
       void message.error(`Bir martada koʻpi bilan ${BULK_LIMIT} ta mahsulot tanlang`);
       return Promise.resolve(null);
     }
     const text = TEXT[action];
-    const trigger = document.activeElement;
+    const trigger = options.trigger ?? document.activeElement;
     /** Xatolar oynasi ochildi — fokusni u yopilganda qaytaradi */
     let reported = false;
     return new Promise((resolve) => {
@@ -179,6 +191,8 @@ export function useProductActions(onChanged: () => void, onFocusLost?: () => voi
         okText: text.ok,
         cancelText: 'Bekor qilish',
         okButtonProps: { danger: text.danger },
+        // Qaytarib bo'lmaydigan amalda Enter darhol o'chirib yubormasin
+        autoFocusButton: text.danger ? 'cancel' : 'ok',
         // So'rov tugaguncha oyna ochiq, «Yashirish» tugmasi yuklanish holatida
         onOk: async () => {
           try {
@@ -191,7 +205,16 @@ export function useProductActions(onChanged: () => void, onFocusLost?: () => voi
             if (result.succeeded.length) onChanged();
             resolve(result);
           } catch (error) {
-            void message.error(errorMessage(error));
+            // 4xx — hech narsa o'zgarmagan. Tarmoq/vaqt/5xx — server bir qismini bajargan bo'lishi mumkin
+            // (har mahsulot alohida tranzaksiyada): ro'yxat yangilanadi.
+            const unknownOutcome = !(error instanceof ApiError && error.status < 500);
+            void message.error(
+              unknownOutcome
+                ? `${errorMessage(error)} Ayrim mahsulotlar oʻzgargan boʻlishi mumkin — roʻyxat yangilandi.`
+                : errorMessage(error),
+              unknownOutcome ? 6 : undefined,
+            );
+            if (unknownOutcome) onChanged();
             resolve(null);
           }
         },
@@ -204,7 +227,7 @@ export function useProductActions(onChanged: () => void, onFocusLost?: () => voi
     });
   };
 
-  const duplicate: ProductActions['duplicate'] = async (target) => {
+  const duplicate: ProductActions['duplicate'] = async (target, trigger = null) => {
     const hide = message.loading('Nusxa olinmoqda…', 0);
     try {
       const copy = await duplicateProduct(target.id);
@@ -215,6 +238,9 @@ export function useProductActions(onChanged: () => void, onFocusLost?: () => voi
       hide();
       void message.error(errorMessage(error));
     }
+    // Menyu bandi yopilgan menyuda qoldi — fokus «⋯» ga (foydalanuvchi orada boshqa joyga o'tmagan bo'lsa)
+    const active = document.activeElement;
+    if (trigger && (!active || active === document.body || unreachable(active))) restoreFocus(trigger)();
   };
 
   return { runBulk, duplicate };
@@ -234,8 +260,9 @@ interface BulkBarProps {
 /** «2 ta tanlandi» + amallar (maket: AdminProducts, yashil panel) */
 export function BulkBar({ selected, actions, onMove, onClear, onDone }: BulkBarProps) {
   const navigate = useNavigate();
-  const run = async (action: BulkAction) => {
-    const result = await actions.runBulk(action, selected);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const run = async (action: BulkAction, trigger?: HTMLElement | null) => {
+    const result = await actions.runBulk(action, selected, { trigger });
     if (result) onDone(result);
   };
   const more: MenuProps['items'] = [
@@ -269,10 +296,15 @@ export function BulkBar({ selected, actions, onMove, onClear, onDone }: BulkBarP
       </button>
       <Dropdown
         trigger={['click']}
-        menu={{ items: more, onClick: ({ key }) => void run(key as BulkAction) }}
+        menu={{ items: more, onClick: ({ key }) => void run(key as BulkAction, moreRef.current) }}
         placement="bottomRight"
       >
-        <button type="button" className="adm-pl-bulk__btn adm-pl-bulk__btn--icon" aria-label="Boshqa amallar">
+        <button
+          ref={moreRef}
+          type="button"
+          className="adm-pl-bulk__btn adm-pl-bulk__btn--icon"
+          aria-label="Boshqa amallar"
+        >
           <DotsIcon size={16} />
         </button>
       </Dropdown>
@@ -295,7 +327,7 @@ export function MoveToCategoryModal({ open, targets, categories, actions, onClos
   const submit = async () => {
     if (!categoryId) return;
     onClose();
-    const result = await actions.runBulk('setCategory', targets, categoryId);
+    const result = await actions.runBulk('setCategory', targets, { categoryId });
     if (result) onDone(result);
   };
   return (
@@ -333,6 +365,7 @@ interface RowActionsProps {
 
 /** «⋯»: nusxa olish, saytda ko'rish, yashirish/nashr qilish, o'chirish */
 export function RowActions({ item, actions, onDone }: RowActionsProps) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const items: MenuProps['items'] = [
     { key: 'duplicate', label: 'Nusxa olish' },
     ...(item.status === 'PUBLISHED'
@@ -356,14 +389,16 @@ export function RowActions({ item, actions, onDone }: RowActionsProps) {
   const onClick: MenuProps['onClick'] = ({ key }) => {
     if (key === 'site') return;
     if (key === 'duplicate') {
-      void actions.duplicate(item);
+      void actions.duplicate(item, buttonRef.current);
       return;
     }
-    void actions.runBulk(key as BulkAction, [item]).then((result) => result && onDone(result));
+    void actions
+      .runBulk(key as BulkAction, [item], { trigger: buttonRef.current })
+      .then((result) => result && onDone(result));
   };
   return (
     <Dropdown trigger={['click']} menu={{ items, onClick }} placement="bottomRight">
-      <button type="button" className="adm-pl-icon-btn" aria-label={`Boshqa amallar: ${item.nameUz}`}>
+      <button ref={buttonRef} type="button" className="adm-pl-icon-btn" aria-label={`Boshqa amallar: ${item.nameUz}`}>
         <DotsIcon size={18} />
       </button>
     </Dropdown>
@@ -388,7 +423,10 @@ function saveFile(blob: Blob, name: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-/** «Excel'ga eksport» — ekrandagi filtr bilan (sahifasiz: hamma mos qatorlar, TC6) */
+/**
+ * «Excel'ga eksport» — ekrandagi filtr bilan (sahifasiz: hamma mos qatorlar, TC6).
+ * Tartib API'da qat'iy — avval yangilari (id bo'yicha); ekrandagi saralash faylga o'tmaydi.
+ */
 export function ExportButton({ filter, total }: { filter: ProductFilter; total: number | undefined }) {
   const { message } = App.useApp();
   const [busy, setBusy] = useState(false);
