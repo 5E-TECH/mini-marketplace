@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import CartPage, { generateMetadata } from '@/app/[locale]/(site)/cart/page';
-import ThankYouPage from '@/app/[locale]/(site)/cart/thank-you/[token]/page';
+import ThankYouPage, { generateMetadata as thankYouMetadata } from '@/app/[locale]/(site)/cart/thank-you/[token]/page';
 import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
@@ -374,9 +374,15 @@ describe('Savat: mahsulotlar va summa', () => {
     expect(within(shirt).getByText('2')).toBeInTheDocument();
     expect(getCart().find((item) => item.productId === SHIRT.id)?.quantity).toBe(2);
 
-    fireEvent.click(within(shirt).getByRole('button', { name: 'Kamaytirish' }));
+    const decrease = within(shirt).getByRole('button', { name: 'Kamaytirish' });
+    decrease.focus();
+    fireEvent.click(decrease);
     expect(summary()).toMatchObject({ 'Mahsulotlar (2 dona)': '568 000 soʻm', Jami: '498 000 soʻm' });
-    expect(within(shirt).getByRole('button', { name: 'Kamaytirish' })).toBeDisabled();
+    // 1 dona — tugma o'chadi, lekin fokus unda qoladi (`<body>` ga tushmaydi) va bosish hech narsa qilmaydi
+    expect(decrease).toHaveAttribute('aria-disabled', 'true');
+    expect(decrease).toHaveFocus();
+    fireEvent.click(decrease);
+    expect(getCart().find((item) => item.productId === SHIRT.id)?.quantity).toBe(1);
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Savatdan olib tashlash: Charm sumka, qora' })[0]!);
     expect(summary()).toMatchObject({ 'Mahsulotlar (1 dona)': '239 000 soʻm', Jami: '219 000 soʻm' });
@@ -395,8 +401,14 @@ describe('Savat: mahsulotlar va summa', () => {
       await quoted();
       fireEvent.click(screen.getAllByRole('button', { name: 'Savatdan olib tashlash: Paxta futbolka, oversize' })[0]!);
       await waitFor(() => expect(screen.getByRole('link', { name: 'Charm sumka, qora' })).toHaveFocus());
+      const status = screen.getByText('«Paxta futbolka, oversize» savatdan olib tashlandi');
+      expect(status).toHaveAttribute('role', 'status');
       fireEvent.click(screen.getAllByRole('button', { name: 'Savatdan olib tashlash: Charm sumka, qora' })[0]!);
       await waitFor(() => expect(document.getElementById('cart-title')).toHaveFocus());
+      // Oxirgisi: savat bo'sh holatga o'tdi, e'lon hududi esa o'sha (oldindan bor) — e'lon eshitiladi
+      expect(screen.getByRole('heading', { name: 'Savatingiz hozircha boʻsh' })).toBeVisible();
+      expect(status).toBeInTheDocument();
+      expect(status).toHaveTextContent('«Charm sumka, qora» savatdan olib tashlandi. Savatingiz hozircha boʻsh');
     } finally {
       rects.mockRestore();
     }
@@ -468,7 +480,13 @@ describe('Savat: mahsulotlar va summa', () => {
     ).toBeVisible();
     await waitFor(() => expect(getCart()[0]?.quantity).toBe(2));
     await quoted(1);
-    expect(screen.getByRole('button', { name: 'Koʻpaytirish' })).toBeDisabled();
+    const increase = screen.getByRole('button', { name: 'Koʻpaytirish' });
+    expect(increase).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(increase);
+    expect(getCart()[0]?.quantity).toBe(2);
+    // Bitta kamaytirilsa — yana qo'shish mumkin
+    fireEvent.click(screen.getByRole('button', { name: 'Kamaytirish' }));
+    expect(increase).toHaveAttribute('aria-disabled', 'false');
   });
 
   it('narxni olib bo‘lmasa — xabar va «Qayta urinish», summa saqlangan narxlardan', async () => {
@@ -1006,6 +1024,28 @@ describe('Buyurtma qabul qilindi', () => {
     await expect(renderThankYou()).rejects.toThrow('NEXT_NOT_FOUND');
     api.thankYou = 500;
     await expect(renderThankYou()).rejects.toThrow();
+  });
+
+  it("sarlavha: buyurtma bor — «qabul qilindi», token noto'g'ri yoki topilmagan — 404 sarlavhasi", async () => {
+    const meta = (token: string, locale: Locale = 'uz') =>
+      thankYouMetadata({ params: Promise.resolve({ locale, token }) });
+    api.thankYou = thankYou(true);
+    expect(await meta(TOKEN)).toEqual({
+      title: 'Buyurtmangiz qabul qilindi',
+      robots: { index: false, follow: false },
+    });
+    expect((await meta(TOKEN, 'ru')).title).toBe('Ваш заказ принят');
+
+    expect(await meta('not-a-token')).toEqual({
+      title: 'Bu sahifa topilmadi',
+      robots: { index: false, follow: false },
+    });
+    expect(calls('/orders/thank-you/not-a-token')).toHaveLength(0);
+    api.thankYou = 404;
+    expect((await meta(TOKEN, 'ru')).title).toBe('Страница не найдена');
+    // API ishlamasa sahifa xato ko'rsatadi — sarlavha saytning umumiysi (layout'dan)
+    api.thankYou = 500;
+    expect(await meta(TOKEN)).toEqual({ robots: { index: false, follow: false } });
   });
 });
 

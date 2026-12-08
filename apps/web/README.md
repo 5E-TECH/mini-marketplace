@@ -262,14 +262,16 @@ admin aksiyani o'chirsa yoki to'xtatsa, keyingi ochilishda yo'q (TC3).
 - **Buyurtma:** `POST /orders` (`lib/api/orders.ts`, FE-08 bilan umumiy klient) — `Idempotency-Key` buyurtma mazmuniga
   bog'liq (`orderFingerprint`: mijoz, yetkazish, izoh, mahsulot va miqdor; narxsiz): 3 marta tez bosish yoki internet
   uzilib qayta yuborish bitta buyurtma, savat yoki forma o'zgarsa — yangi kalit (API ma'lum kalitga eski buyurtmani
-  qaytaradi va tanani solishtirmaydi). `onPriceChange: 'ask'` — narx o'zgargan bo'lsa 409, yangi narx
+  qaytaradi va tanani solishtirmaydi). Kalit har yangi mazmunga yangidan yaratiladi (InitiateCheckout kalitidan emas):
+  nusxalangan tab boshqa buyurtmani birinchi tabning kaliti bilan yubormaydi. `onPriceChange: 'ask'` — narx o'zgargan bo'lsa 409, yangi narx
   ko'rsatilib, qayta yuboriladi. 409 `CART_PROBLEMS` — mahsulot belgilanadi; `DUPLICATE_ORDER` — «Yana buyurtma berasizmi?»
   (`confirmDuplicate`); 429 — necha soniyadan keyin. UTM, `fbclid`, kirish sahifasi va tashqi referrer
   (`lib/cart/attribution.ts`: oxirgi reklama 7 kun `localStorage` da, sessiyaning kirish sahifasi `sessionStorage` da;
   `CartLink` har sahifada yozadi — META-05 to'liq atributsiyani qiladi). Muvaffaqiyatda buyurtmaga kirganlari savatdan
   olinadi va rahmat sahifasiga `router.replace`.
 - **Rahmat sahifasi:** `GET /orders/thank-you/:token` (UUID, raqam bilan begona buyurtma ochilmaydi) — raqam, soni · jami ·
-  usul (`?delivery=`), keyingi 3 qadam, «Xaridni davom ettirish» va Telegram. `noindex`.
+  usul (`?delivery=`), keyingi 3 qadam, «Xaridni davom ettirish» va Telegram. `noindex`. Buyurtma metadata va sahifa
+  uchun bir marta so'raladi (`cache`, birinchi ochilish `alreadySent` ni o'zgartiradi); token topilmasa sarlavha ham 404.
 - **Meta (`lib/meta/checkout.ts`):** `InitiateCheckout` — forma ekranga chiqqanda yoki birinchi fokusda, urinishga bir marta
   (Pixel + `/track/meta`). `Purchase` — rahmat sahifasi birinchi ochilganda (API `alreadySent: false`), faqat Pixel,
   buyurtmaning `eventId` si bilan (server nusxasini API yuboradi); qayta ochilsa yuborilmaydi (`localStorage` belgisi ham).

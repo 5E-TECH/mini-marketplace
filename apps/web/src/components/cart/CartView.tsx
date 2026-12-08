@@ -91,28 +91,43 @@ export function CartView(props: CartViewProps) {
   const items = useCart();
   /** Buyurtma qabul qilindi: rahmat sahifasi ochilguncha bo'sh savat ko'rinib ketmasin */
   const [placed, setPlaced] = useState<string | null>(null);
+  /**
+   * «… savatdan olib tashlandi» — e'lon hududi har holatda bir joyda turadi: oxirgi mahsulot o'chganda savat bo'sh
+   * holatga o'tadi, hudud forma bilan birga yo'qolsa e'lon eshitilmasdi
+   */
+  const [announcement, setAnnouncement] = useState('');
 
+  let content: ReactNode;
   if (!hydrated) {
-    return (
+    content = (
       <>
         <CartHeading count={null} />
         <CartSkeleton />
       </>
     );
-  }
-  if (placed) return <PlacedState href={placed} />;
-  if (!items.length) {
-    return (
+  } else if (placed) {
+    content = <PlacedState href={placed} />;
+  } else if (!items.length) {
+    content = (
       <>
         <CartHeading count={0} />
         <EmptyCart />
       </>
     );
+  } else {
+    content = (
+      <>
+        <CartHeading count={cartCount(items)} />
+        <CartCheckout {...props} items={items} onPlaced={setPlaced} onAnnounce={setAnnouncement} />
+      </>
+    );
   }
   return (
     <>
-      <CartHeading count={cartCount(items)} />
-      <CartCheckout {...props} items={items} onPlaced={setPlaced} />
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+      {content}
     </>
   );
 }
@@ -241,9 +256,11 @@ function totalsFromQuote(quote: CartQuote): CartTotals {
 interface CartCheckoutProps extends CartViewProps {
   items: readonly CartItem[];
   onPlaced: (href: string) => void;
+  /** Ekran o'quvchiga e'lon (hudud `CartView` da — savat bo'shasa ham turadi) */
+  onAnnounce: (text: string) => void;
 }
 
-function CartCheckout({ items, delivery, shop, offerPath, onPlaced }: CartCheckoutProps) {
+function CartCheckout({ items, delivery, shop, offerPath, onPlaced, onAnnounce }: CartCheckoutProps) {
   const t = useT();
   const locale = useLocale();
   const router = useRouter();
@@ -464,12 +481,13 @@ function CartCheckout({ items, delivery, shop, offerPath, onPlaced }: CartChecko
     void submit();
   };
 
-  const [announcement, setAnnouncement] = useState('');
   const remove = (row: CartRow) => {
     const index = rows.findIndex((item) => item.productId === row.productId);
     const neighbour = rows[index + 1] ?? rows[index - 1];
     removeFromCart(row.productId);
-    setAnnouncement(t('cart.removed', { name: row.name }));
+    const removed = t('cart.removed', { name: row.name });
+    // Oxirgisi — savat bo'sh holatga o'tadi: shuni ham aytamiz
+    onAnnounce(neighbour ? removed : `${removed}. ${t('empty.cartTitle')}`);
     // Fokus yo'qolmasin: qo'shni qatorga (sahifa sakramaydi), u bo'lmasa — sarlavhaga
     window.setTimeout(() => focusRow(neighbour?.productId), 0);
   };
@@ -494,9 +512,6 @@ function CartCheckout({ items, delivery, shop, offerPath, onPlaced }: CartChecko
           <h2 id="cart-items-title" className="sr-only">
             {t('cart.items')}
           </h2>
-          <p role="status" className="sr-only">
-            {announcement}
-          </p>
           <CartNotices
             price={quote.priceNotices}
             reduced={quote.reducedNotices}

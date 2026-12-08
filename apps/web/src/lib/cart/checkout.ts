@@ -4,13 +4,13 @@ import { newEventId } from '@/lib/meta/track';
 /**
  * Buyurtma urinishi (savat sahifasi) — tab ichida (`sessionStorage`) saqlanadi:
  *
- * - `attemptKey` — InitiateCheckout'ning bir martalik kaliti va birinchi yuborishning Idempotency-Key'i.
- *   Buyurtma qabul qilingach o'chiriladi — keyingi buyurtma yangi kalit oladi.
+ * - `attemptKey` — InitiateCheckout'ning bir martalik kaliti. Buyurtma qabul qilingach o'chiriladi.
  * - `sent` — oxirgi yuborilgan buyurtma mazmuni (`orderFingerprint`) va uning Idempotency-Key'i. Mazmun o'zgarmasa
  *   kalit ham o'zgarmaydi: 3 marta tez bosish, internet uzilib qayta yuborish, sahifani yangilab qayta yuborish —
- *   bitta buyurtma. O'zgarsa — yangi kalit: API ma'lum kalitga eski buyurtmani qaytaradi (tanasini solishtirmaydi),
- *   javob yo'qolgandan keyin savat o'zgartirilsa yangi buyurtma jim yo'qolib, eskisi «qabul qilindi» bo'lib chiqardi.
- *   Tab nusxalansa ham (`sessionStorage` ko'chadi) boshqa savat boshqa kalit oladi.
+ *   bitta buyurtma. Yangi mazmun — har doim yangi kalit: API ma'lum kalitga eski buyurtmani qaytaradi (tanasini
+ *   solishtirmaydi). Shuning uchun kalit `attemptKey` dan olinmaydi: tab nusxalanganda (`sessionStorage` ko'chadi)
+ *   ikkala tabda bir xil bo'lardi — ikkinchi tabdagi boshqa buyurtma birinchisining «qabul qilindi»si bo'lib
+ *   jim yo'qolardi.
  * - `draft` — forma qiymatlari: oferta yoki boshqa sahifaga o'tib qaytganda, sahifa yangilanganda yo'qolmaydi.
  *   Tab yopilganda brauzer o'zi o'chiradi; buyurtma qabul qilingach — biz.
  */
@@ -127,11 +127,14 @@ export function orderFingerprint(body: CreateOrderBody): string {
   ]);
 }
 
-/** Shu mazmunli buyurtmaning Idempotency-Key'i: oldingi yuborish bilan bir xil bo'lsa — o'sha, aks holda yangisi */
+/**
+ * Shu mazmunli buyurtmaning Idempotency-Key'i: oldingi yuborish bilan bir xil bo'lsa — o'sha, aks holda yangisi.
+ * Yuborishdan oldin saqlanadi — javob yo'qolib sahifa yangilansa ham o'sha kalit.
+ */
 export function idempotencyKeyFor(fingerprint: string): string {
   const current = loadCheckout();
   if (current.sent?.fingerprint === fingerprint) return current.sent.key;
-  const key = current.sent ? newEventId() : current.attemptKey;
+  const key = newEventId();
   write({ ...current, sent: { key, fingerprint } });
   return key;
 }

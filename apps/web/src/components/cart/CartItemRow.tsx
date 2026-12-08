@@ -32,9 +32,12 @@ interface CartItemRowProps {
   onRemove: () => void;
 }
 
-// 36 px (mobil) / 40 px (desktop) tugma: `hit-area` bosish maydonini 44 / 48 px ga kengaytiradi
+/**
+ * 36 px (mobil) / 40 px (desktop) tugma: `hit-area` bosish maydonini 44 / 48 px ga kengaytiradi. Chegarada (1 dona,
+ * qoldiq tugadi) `disabled` emas, `aria-disabled`: bosilgan tugma o'chib, klaviatura fokusi `<body>` ga tushmasin.
+ */
 const stepButton =
-  'hit-area flex size-9 items-center justify-center text-ink disabled:cursor-not-allowed disabled:text-placeholder-ink md:size-10';
+  'hit-area flex size-9 items-center justify-center text-ink aria-disabled:cursor-not-allowed aria-disabled:text-placeholder-ink md:size-10';
 
 /**
  * Savatdagi bitta mahsulot (Cart / DesktopCart): rasm, nom (mahsulot sahifasiga havola), narx va eski narx,
@@ -49,6 +52,8 @@ export function CartItemRow({ row, onQuantity, onRemove }: CartItemRowProps) {
   const discounted = row.unitPrice !== null && row.basePrice !== null && row.basePrice > row.unitPrice;
   const percent = discounted ? discountPercent(row.basePrice!, row.unitPrice!) || null : null;
   const removeLabel = t('cart.removeLabel', { name: row.name });
+  const atMin = row.quantity <= 1;
+  const atMax = row.quantity >= row.maxQuantity;
 
   const picture =
     row.image && !broken ? (
@@ -154,8 +159,10 @@ export function CartItemRow({ row, onQuantity, onRemove }: CartItemRowProps) {
               <button
                 type="button"
                 aria-label={t('product.decrease')}
-                disabled={row.quantity <= 1}
-                onClick={() => onQuantity(row.quantity - 1)}
+                aria-disabled={atMin}
+                onClick={() => {
+                  if (!atMin) onQuantity(row.quantity - 1);
+                }}
                 className={stepButton}
               >
                 <MinusIcon size={16} />
@@ -169,8 +176,10 @@ export function CartItemRow({ row, onQuantity, onRemove }: CartItemRowProps) {
               <button
                 type="button"
                 aria-label={t('product.increase')}
-                disabled={row.quantity >= row.maxQuantity}
-                onClick={() => onQuantity(row.quantity + 1)}
+                aria-disabled={atMax}
+                onClick={() => {
+                  if (!atMax) onQuantity(row.quantity + 1);
+                }}
                 className={stepButton}
               >
                 <PlusIcon size={16} />

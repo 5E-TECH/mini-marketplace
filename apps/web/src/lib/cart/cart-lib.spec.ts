@@ -144,8 +144,9 @@ describe('buyurtma urinishi (sessionStorage)', () => {
     };
     const { attemptKey } = loadCheckout();
     const first = idempotencyKeyFor(orderFingerprint(body));
-    // Birinchi yuborish — urinish kaliti (InitiateCheckout bilan bir xil)
-    expect(first).toBe(attemptKey);
+    expect(first).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
+    // InitiateCheckout kaliti emas: u tab nusxasiga ham ko'chadi
+    expect(first).not.toBe(attemptKey);
     // Narx, tartib, Meta va `confirmDuplicate` — o'sha urinish
     const same = orderFingerprint({
       ...body,
@@ -169,6 +170,33 @@ describe('buyurtma urinishi (sessionStorage)', () => {
     expect(idempotencyKeyFor(orderFingerprint({ ...body, deliveryMethod: 'PICKUP' }))).not.toBe(changed);
     // Urinish kaliti (InitiateCheckout) o'zgarmaydi
     expect(loadCheckout().attemptKey).toBe(attemptKey);
+  });
+
+  it('nusxalangan tab (sessionStorage ko‘chadi) birinchi tabning kalitini qayta ishlatmaydi', () => {
+    const order = (customerName: string, productId: number): CreateOrderBody => ({
+      source: 'CART',
+      lang: 'uz',
+      customerName,
+      phone: '+998901234567',
+      deliveryMethod: 'PICKUP',
+      items: [{ productId, quantity: 1 }],
+      meta: {},
+      onPriceChange: 'ask',
+    });
+    loadCheckout();
+    // «Duplicate tab»: birinchi yuborishdan oldin tab nusxalandi
+    const copy = window.sessionStorage.getItem('nafis:checkout:v1');
+    // A tab buyurtma berdi va tozaladi
+    const keyA = idempotencyKeyFor(orderFingerprint(order('Ali', 4)));
+    clearCheckout();
+    // B tab (nusxa) — boshqa buyurtma ham, xuddi o'sha buyurtma ham yangi kalit oladi (bir xili — API ning
+    // 60 s ichidagi takror tekshiruvi so'raydi)
+    window.sessionStorage.setItem('nafis:checkout:v1', copy!);
+    const keyB = idempotencyKeyFor(orderFingerprint(order('Vali', 12)));
+    expect(keyB).not.toBe(keyA);
+    clearCheckout();
+    window.sessionStorage.setItem('nafis:checkout:v1', copy!);
+    expect(idempotencyKeyFor(orderFingerprint(order('Ali', 4)))).not.toBe(keyA);
   });
 });
 
