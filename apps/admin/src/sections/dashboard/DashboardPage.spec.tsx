@@ -6,7 +6,7 @@ import { ADMIN, installFakeApi, MANAGER, type FakeApiState } from '@/test/fake-a
 import { renderApp } from '@/test/render-app';
 import { setViewportWidth } from '@/test/viewport';
 import { at, fakeToday, installFakeDashboard, listOrders, order, type FakeDashboardState } from './dashboard.fake';
-import { addDays, formatNumber } from './format';
+import { addDays, dayMonth, formatNumber } from './format';
 
 const NBSP = ' ';
 const n = (value: number) => formatNumber(value);
@@ -15,12 +15,16 @@ const spaces = (text: string) => text.replace(/\u00A0/g, ' ');
 const today = fakeToday();
 const day = (offset: number) => addDays(today, offset);
 
-/** Bir hafta: bugun 3 ta (bittasi bekor), kecha 2 ta, 5 kun oldin 1 ta; 3 tasi «Yangi»; 3 xil manba */
+/**
+ * Bir hafta: bugun 4 ta (bittasi bekor, bittasi tasdiqlangan), kecha 2 ta, 5 kun oldin 1 ta; 3 tasi «Yangi»
+ * (bugungi son va «Javob kutayotgan» ataylab har xil — biri o'rniga ikkinchisi chiqsa testlar yiqiladi); 3 xil manba.
+ */
 function weekOrders() {
   return [
     order(day(0), { status: 'NEW', total: 468_000, utmSource: 'instagram', utmCampaign: 'kuzgi_aksiya' }),
     order(day(0), { status: 'NEW', total: 299_000, utmSource: 'facebook', utmCampaign: 'kuzgi_aksiya' }),
     order(day(0), { status: 'CANCELLED', total: 1_000_000, utmSource: 'instagram', utmCampaign: 'kuzgi_aksiya' }),
+    order(day(0), { status: 'CONFIRMED', total: 100_000 }),
     order(day(-1), { status: 'NEW', total: 189_000, createdAt: at(day(-1), '10:15') }),
     order(day(-1), { status: 'CONFIRMED', total: 738_000 }),
     order(day(-5), { status: 'DELIVERED', total: 175_000, utmSource: 'instagram', utmCampaign: 'yangi_kolleksiya' }),
@@ -48,8 +52,10 @@ const block = (title: string) => {
   if (!(element instanceof HTMLElement)) throw new Error(`blok yo'q: ${title}`);
   return element;
 };
-/** Dashboard javobi keldi (bugungi buyurtmalar — 3 ta) */
-const waitForData = () => waitFor(() => expect(kpiValue('Bugungi buyurtmalar')).toBe('3'));
+/** Dashboard javobi keldi (bugungi buyurtmalar — 4 ta) */
+const waitForData = () => waitFor(() => expect(kpiValue('Bugungi buyurtmalar')).toBe('4'));
+/** Karta havolasidagi filtr bilan soxta ro'yxat (ADM-09 shu parametrlarni API'ga uzatadi) */
+const listFor = (href: string | null) => listOrders(store, new URL(href ?? '', 'http://admin.test').searchParams);
 
 // Sahifa bo'lagi (lazy) birinchi marta yuklanadi va bir nechta so'rov ketadi — sekin mashinada 1 s yetmaydi
 configure({ asyncUtilTimeout: 5_000 });
@@ -68,13 +74,14 @@ describe('dashboard (desktop)', { timeout: 20_000 }, () => {
     const { location } = renderApp('/');
     await waitForData();
     const card = kpi('Bugungi buyurtmalar');
-    expect(kpiValue('Bugungi buyurtmalar')).toBe('3');
+    expect(kpiValue('Bugungi buyurtmalar')).toBe('4');
     expect(card).toHaveTextContent('Kecha: 2');
     expect(card).toHaveAttribute('href', `/orders?from=${today}&to=${today}`);
 
     // Ro'yxat xuddi shu filtr bilan ochilsa — son bir xil (bekor qilingani ham sanaladi)
-    const href = card.getAttribute('href') ?? '';
-    expect(listOrders(store, new URL(href, 'http://admin.test').searchParams).total).toBe(3);
+    expect(kpiValue('Bugungi buyurtmalar')).toBe(String(listFor(card.getAttribute('href')).total));
+    // «Yangi» lar soni boshqa (3) — karta uni ko'rsatmaydi
+    expect(listOrders(store, new URLSearchParams('status=NEW')).total).toBe(3);
 
     fireEvent.click(card);
     await waitFor(() => expect(location()).toBe(`/orders?from=${today}&to=${today}`));
@@ -85,15 +92,24 @@ describe('dashboard (desktop)', { timeout: 20_000 }, () => {
     setup();
     const { location } = renderApp('/');
     await waitForData();
-    // 7 kun: tushum bekor qilinmaganlar (468 000 + 299 000 + 189 000 + 738 000 + 175 000)
-    expect(kpiValue('7 kunlik tushum')).toBe(`1${NBSP}869${NBSP}000${NBSP}soʻm`);
+    // 7 kun: tushum bekor qilinmaganlar (468 000 + 299 000 + 100 000 + 189 000 + 738 000 + 175 000)
+    expect(kpiValue('7 kunlik tushum')).toBe(`1${NBSP}969${NBSP}000${NBSP}soʻm`);
+    // Q1: karta davr ro'yxatiga olib boradi, son va tushum o'sha ro'yxat bilan teng
+    const week = kpi('7 kunlik tushum');
+    expect(week).toHaveAttribute('href', `/orders?from=${day(-6)}&to=${today}`);
+    expect(week).toHaveTextContent(`${listFor(week.getAttribute('href')).total} ta buyurtma · 1 ta bekor`);
+    expect(kpiValue('7 kunlik tushum')).toBe(`${n(listFor(week.getAttribute('href')).revenue)}${NBSP}soʻm`);
     expect(within(block('Buyurtmalar · soʻnggi 7 kun')).getAllByRole('button')).toHaveLength(7);
     expect(within(block('Reklama manbalari')).queryByText('telegram')).not.toBeInTheDocument();
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Davr' }), '30d');
 
     expect(await screen.findByText('30 kunlik tushum')).toBeInTheDocument();
-    expect(kpiValue('30 kunlik tushum')).toBe(`3${NBSP}869${NBSP}000${NBSP}soʻm`);
+    expect(kpiValue('30 kunlik tushum')).toBe(`3${NBSP}969${NBSP}000${NBSP}soʻm`);
+    const month = kpi('30 kunlik tushum');
+    expect(month).toHaveAttribute('href', `/orders?from=${day(-29)}&to=${today}`);
+    expect(month).toHaveTextContent(`${listFor(month.getAttribute('href')).total} ta buyurtma`);
+    expect(kpiValue('30 kunlik tushum')).toBe(`${n(listFor(month.getAttribute('href')).revenue)}${NBSP}soʻm`);
     const chart = block('Buyurtmalar · soʻnggi 30 kun');
     expect(within(chart).getAllByRole('button')).toHaveLength(30);
     expect(within(block('Reklama manbalari')).getByText('telegram')).toBeInTheDocument();
@@ -103,7 +119,7 @@ describe('dashboard (desktop)', { timeout: 20_000 }, () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Davr' }), 'today');
     expect(await screen.findByText('Buyurtmalar · bugun, soatlar boʻyicha')).toBeInTheDocument();
     expect(within(block('Buyurtmalar · bugun, soatlar boʻyicha')).getAllByRole('button')).toHaveLength(24);
-    expect(kpi('Bugungi tushum')).toHaveTextContent('767 000 soʻm');
+    expect(kpi('Bugungi tushum')).toHaveTextContent('867 000 soʻm');
   });
 
   it('TC3: manbalar yig‘indisi = jami buyurtma va tushum (ko‘p manba «Boshqa manbalar» ga yig‘ilganda ham)', async () => {
@@ -124,7 +140,7 @@ describe('dashboard (desktop)', { timeout: 20_000 }, () => {
     );
     const revenue = kpi('7 kunlik tushum');
     const totalOrders = Number(/(\d+) ta buyurtma/.exec(revenue.textContent ?? '')?.[1]);
-    expect(totalOrders).toBe(15);
+    expect(totalOrders).toBe(16);
     expect(ordersSum).toBe(totalOrders);
 
     const revenueSum = rows.reduce(
@@ -153,7 +169,7 @@ describe('dashboard (desktop)', { timeout: 20_000 }, () => {
     renderApp('/');
     await waitForData();
     const chart = block('Buyurtmalar · soʻnggi 7 kun');
-    const yesterdayBar = within(chart).getByRole('button', { name: /^Kecha, .*: 2 ta buyurtma$/ });
+    const yesterdayBar = within(chart).getByRole('button', { name: /^Kecha, .*: 2 ta buyurtma, 927\s000\ssoʻm$/ });
     await user.hover(yesterdayBar);
     const tip = within(chart).getByRole('tooltip');
     expect(tip).toHaveTextContent(/^Kecha, \d+-[a-z]+2 ta buyurtma/);
@@ -162,12 +178,16 @@ describe('dashboard (desktop)', { timeout: 20_000 }, () => {
     expect(within(chart).queryByRole('tooltip')).not.toBeInTheDocument();
 
     // Tab bilan grafikka bitta to'xtash, strelkalar bilan ustundan ustunga
-    const todayBar = within(chart).getByRole('button', { name: /^Bugun, .*: 3 ta buyurtma$/ });
+    const todayBar = within(chart).getByRole('button', { name: /^Bugun, .*: 4 ta buyurtma/ });
     act(() => todayBar.focus());
-    expect(within(chart).getByRole('tooltip')).toHaveTextContent(/^Bugun, .*3 ta buyurtma/);
+    expect(within(chart).getByRole('tooltip')).toHaveTextContent(/^Bugun, .*4 ta buyurtma/);
     await user.keyboard('{ArrowLeft}');
     expect(yesterdayBar).toHaveFocus();
     expect(within(chart).getByRole('tooltip')).toHaveTextContent(/^Kecha/);
+    // Escape — tooltip yopiladi, fokus joyida
+    await user.keyboard('{Escape}');
+    expect(within(chart).queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(yesterdayBar).toHaveFocus();
     expect(
       within(chart)
         .getAllByRole('button')
@@ -179,7 +199,6 @@ describe('dashboard (desktop)', { timeout: 20_000 }, () => {
     setup();
     const { unmount } = renderApp('/');
     await waitForData();
-    expect(kpiValue('Bugungi buyurtmalar')).toBe('3');
     const awaiting = screen.getByRole('link', { name: /Javob kutayotgan/ });
     expect(awaiting.querySelector('.dash-kpi__value')).toHaveTextContent('3');
 
@@ -188,11 +207,11 @@ describe('dashboard (desktop)', { timeout: 20_000 }, () => {
     act(() => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    await waitFor(() => expect(kpiValue('Bugungi buyurtmalar')).toBe('4'));
+    await waitFor(() => expect(kpiValue('Bugungi buyurtmalar')).toBe('5'));
     expect(awaiting.querySelector('.dash-kpi__value')).toHaveTextContent('4');
-    expect(kpi('7 kunlik tushum')).toHaveTextContent('7 ta buyurtma');
+    expect(kpi('7 kunlik tushum')).toHaveTextContent('8 ta buyurtma');
     expect(
-      within(block('Buyurtmalar · soʻnggi 7 kun')).getByRole('button', { name: /^Bugun, .*: 4 ta/ }),
+      within(block('Buyurtmalar · soʻnggi 7 kun')).getByRole('button', { name: /^Bugun, .*: 5 ta/ }),
     ).toBeVisible();
     expect(within(block('Soʻnggi buyurtmalar')).getAllByRole('row')).toHaveLength(6);
 
@@ -200,7 +219,7 @@ describe('dashboard (desktop)', { timeout: 20_000 }, () => {
     store.orders.push(order(day(0), { status: 'NEW', createdAt: new Date().toISOString() }));
     unmount();
     renderApp('/');
-    await waitFor(() => expect(kpiValue('Bugungi buyurtmalar')).toBe('5'));
+    await waitFor(() => expect(kpiValue('Bugungi buyurtmalar')).toBe('6'));
   });
 
   it('C1: buyurtma yo‘q kun → 0 va ingichka ustun; butun davr bo‘sh bo‘lsa ham grafik buzilmaydi', async () => {
@@ -214,7 +233,7 @@ describe('dashboard (desktop)', { timeout: 20_000 }, () => {
     for (const bar of zero) expect(bar.style.getPropertyValue('--dash-h')).toBe('0');
     expect(
       within(chart)
-        .getByRole('button', { name: /: 1 ta buyurtma$/ })
+        .getByRole('button', { name: /: 1 ta buyurtma, 50\s000\ssoʻm$/ })
         .style.getPropertyValue('--dash-h'),
     ).toBe('1');
 
@@ -264,7 +283,7 @@ describe('dashboard (desktop)', { timeout: 20_000 }, () => {
     await waitForData();
     const card = kpi('Javob kutayotgan');
     await waitFor(() => expect(card).toHaveTextContent('Yuklab boʻlmadi'));
-    expect(kpiValue('Bugungi buyurtmalar')).toBe('3');
+    expect(kpiValue('Bugungi buyurtmalar')).toBe('4');
     expect(block('Reklama manbalari')).not.toHaveTextContent('Maʼlumotni yuklab boʻlmadi');
 
     store.awaitingStatus = null;
@@ -289,7 +308,7 @@ describe('dashboard (desktop)', { timeout: 20_000 }, () => {
     store.dashboardStatus = 503;
     await user.selectOptions(screen.getByRole('combobox', { name: 'Davr' }), '30d');
     await waitFor(() => expect(kpi('30 kunlik tushum')).toHaveTextContent('Yuklab boʻlmadi'));
-    expect(kpiValue('Bugungi buyurtmalar')).toBe('3');
+    expect(kpiValue('Bugungi buyurtmalar')).toBe('4');
     expect(block('Soʻnggi buyurtmalar').querySelectorAll('tbody tr')).toHaveLength(5);
     expect(block('Buyurtmalar · soʻnggi 30 kun')).toHaveTextContent('Maʼlumotni yuklab boʻlmadi');
   });
@@ -305,7 +324,54 @@ describe('dashboard (desktop)', { timeout: 20_000 }, () => {
     expect(within(table).getByRole('link', { name: `#${first?.id}` })).toHaveAttribute('href', `/orders/${first?.id}`);
     expect(table).toHaveTextContent('Dilnoza R.');
     expect(within(table).getAllByText('Yangi')[0]).toHaveClass('dash-status--NEW');
-    expect(within(table).getByRole('link', { name: 'Barcha buyurtmalar' })).toHaveAttribute('href', '/orders');
+    // ko'rinadigan matn nomda ham bor (ovoz bilan boshqarish: «Barchasi»)
+    expect(within(table).getByRole('link', { name: 'Barchasi buyurtmalar' })).toHaveAttribute('href', '/orders');
+  });
+
+  it.each([
+    ['admin', ADMIN],
+    ['menejer', MANAGER],
+  ])('Q3 (%s): har karta va mahsulot qatori o‘z sahifasiga', async (_, me) => {
+    setup({}, me);
+    renderApp('/');
+    await waitForData();
+    await waitFor(() => expect(kpi('Javob kutayotgan')).toHaveAttribute('href'));
+    const hrefs = Object.fromEntries(
+      [...document.querySelectorAll('.dash-kpis .dash-kpi')].map((card) => [
+        card.querySelector('.dash-kpi__label')?.textContent,
+        card.getAttribute('href'),
+      ]),
+    );
+    expect(hrefs).toEqual({
+      'Bugungi buyurtmalar': `/orders?from=${today}&to=${today}`,
+      '7 kunlik tushum': `/orders?from=${day(-6)}&to=${today}`,
+      'Javob kutayotgan': '/orders?status=NEW',
+      'Mahsulot koʻrishlari': '/products',
+    });
+    expect(
+      within(block('Eng koʻp koʻrilgan mahsulotlar')).getByRole('link', { name: /Paxta futbolka/ }),
+    ).toHaveAttribute('href', '/products/12');
+  });
+
+  it('yarim tunda (Toshkent) o‘zi yangi kunga o‘tadi — kechagi raqamlar «Bugun» bo‘lib qolmaydi', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date(`${today}T23:59:00+05:00`));
+      const tomorrow = day(1);
+      setup({ orders: [order(today), order(today), order(tomorrow, { createdAt: at(tomorrow, '00:00') })] });
+      renderApp('/');
+      await waitFor(() => expect(kpiValue('Bugungi buyurtmalar')).toBe('2'));
+      expect(screen.getByRole('main')).toHaveTextContent(`Bugun, ${dayMonth(today)}`);
+
+      // 00:00 (+30 s zaxira) — hech narsa bosilmasa ham yangi kun so'raladi
+      await act(() => vi.advanceTimersByTimeAsync(91_000));
+      await waitFor(() => expect(kpiValue('Bugungi buyurtmalar')).toBe('1'));
+      expect(kpi('Bugungi buyurtmalar')).toHaveTextContent('Kecha: 2');
+      expect(kpi('Bugungi buyurtmalar')).toHaveAttribute('href', `/orders?from=${tomorrow}&to=${tomorrow}`);
+      expect(screen.getByRole('main')).toHaveTextContent(`Bugun, ${dayMonth(tomorrow)}`);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('menejer: «Batafsil» (reklama havolalari — faqat admin) ko‘rinmaydi', async () => {
@@ -351,7 +417,7 @@ describe('dashboard (telefon, 390 px)', { timeout: 20_000 }, () => {
       'Koʻrishlar · 7 kun',
       'Konversiya · 7 kun',
     ]);
-    expect(kpiValue('Konversiya · 7 kun')).toBe('6%');
+    expect(kpiValue('Konversiya · 7 kun')).toBe('7%');
     // telefonda so'nggi buyurtmalar jadvali yo'q (maket), «Mahsulot qo'shish» — suzuvchi tugma
     expect(screen.queryByRole('heading', { name: 'Soʻnggi buyurtmalar' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Mahsulot qoʻshish' })).toHaveAttribute('href', '/products/new');
@@ -364,12 +430,60 @@ describe('dashboard (telefon, 390 px)', { timeout: 20_000 }, () => {
     await screen.findByText('Tushum · 7 kun');
     const chart = await waitFor(() => block('Buyurtmalar · soʻnggi 7 kun'));
     const selected = await within(chart).findByText(/ta buyurtma$/, { selector: '.dash-chart__selected strong' });
-    expect(selected.parentElement).toHaveTextContent(/^Bugun, .*: 3 ta buyurtma$/);
+    expect(selected.parentElement).toHaveTextContent(/^Bugun, .*: 4 ta buyurtma$/);
     const yesterday = within(chart).getByRole('button', { name: /^Kecha/ });
     await user.click(yesterday);
     expect(yesterday).toHaveAttribute('aria-pressed', 'true');
     expect(selected.parentElement).toHaveTextContent(/^Kecha, .*: 2 ta buyurtma$/);
-    expect(chart).toHaveTextContent('jami 6 ta');
+    expect(chart).toHaveTextContent('jami 7 ta');
+  });
+
+  it('TC5 (telefon): grafik ustidan sahifani aylantirish tanlovni o‘zgartirmaydi, chapga-o‘ngga surish — o‘zgartiradi', async () => {
+    setup();
+    renderApp('/');
+    await waitForData();
+    const chart = block('Buyurtmalar · soʻnggi 7 kun');
+    const line = await within(chart).findByText(/ta buyurtma$/, { selector: '.dash-chart__selected strong' });
+    const bars = within(chart).getAllByRole('button');
+    const first = bars[0] as HTMLElement;
+    vi.spyOn(first.parentElement as HTMLElement, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 700, 150));
+    expect(bars[6]).toHaveAttribute('aria-pressed', 'true');
+
+    // Barmoq birinchi ustunga tegib, pastga suriladi — brauzer sahifani aylantiradi (pointercancel)
+    fireEvent.pointerDown(first, { pointerType: 'touch', clientX: 50, clientY: 100 });
+    fireEvent.pointerMove(first, { pointerType: 'touch', clientX: 53, clientY: 60 });
+    fireEvent.pointerCancel(first, { pointerType: 'touch' });
+    expect(bars[6]).toHaveAttribute('aria-pressed', 'true');
+    expect(line.parentElement).toHaveTextContent(/^Bugun, .*: 4 ta buyurtma$/);
+
+    // Chapga-o'ngga surish: 7 ustun 700 px da, x = 150 → ikkinchi ustun (5 kun oldin, 1 ta)
+    fireEvent.pointerDown(first, { pointerType: 'touch', clientX: 50, clientY: 100 });
+    fireEvent.pointerMove(first, { pointerType: 'touch', clientX: 150, clientY: 104 });
+    fireEvent.pointerUp(first, { pointerType: 'touch' });
+    fireEvent.click(first);
+    expect(bars[1]).toHaveAttribute('aria-pressed', 'true');
+    expect(line.parentElement).toHaveTextContent(/: 1 ta buyurtma$/);
+    // Tab bilan kelinsa — tanlangan ustunga
+    expect(bars[1]).toHaveAttribute('tabindex', '0');
+  });
+
+  it.each([
+    ['admin', ADMIN, '/ad-links'],
+    ['menejer', MANAGER, null],
+  ])('Q3 (telefon, %s): kartalar o‘z sahifasiga', async (_, me, conversion) => {
+    setup({}, me);
+    renderApp('/');
+    await waitForData();
+    expect(kpi('Bugungi buyurtmalar')).toHaveAttribute('href', `/orders?from=${today}&to=${today}`);
+    expect(kpi('Tushum · 7 kun')).toHaveAttribute('href', `/orders?from=${day(-6)}&to=${today}`);
+    expect(kpi('Koʻrishlar · 7 kun')).toHaveAttribute('href', '/products');
+    // Konversiya — reklama havolalari (faqat admin); menejerda oddiy karta
+    if (conversion) expect(kpi('Konversiya · 7 kun')).toHaveAttribute('href', conversion);
+    else expect(kpi('Konversiya · 7 kun').tagName).toBe('DIV');
+    expect(within(block('Eng koʻp koʻrilgan')).getByRole('link', { name: /Paxta futbolka/ })).toHaveAttribute(
+      'href',
+      '/products/12',
+    );
   });
 
   it('kutayotgan buyurtma yo‘q — tugma baribir bor, «Hammasiga javob berilgan»', async () => {

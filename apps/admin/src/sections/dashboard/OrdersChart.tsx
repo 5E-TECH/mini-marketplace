@@ -5,6 +5,8 @@ import { dayMonth, formatMoney, formatNumber, fullDayLabel, hourRange, tashkentH
 
 /** Ustun ustidagi son shu sondan ko'p ustunda ko'rinmaydi (sig'maydi) — son tooltip/tanlovda */
 const MAX_VALUE_LABELS = 7;
+/** Barmoq shundan ko'p gorizontal surilsa — ustunlar bo'ylab surish (aks holda sahifa aylantirilmoqda) */
+const SCRUB_THRESHOLD_PX = 8;
 
 const dayOf = (item: DashboardChartItem) => item.date ?? item.key;
 
@@ -61,7 +63,10 @@ export function OrdersChart({ value, mobile }: OrdersChartProps) {
   const [hovered, setHovered] = useState<{ index: number; left: number } | null>(null);
   const [focusIndex, setFocusIndex] = useState(defaultIndex);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  const scrubbing = useRef(false);
+  /** Telefonda barmoq tegingan joy; `scrubbing` — barmoq chapga-o'ngga surilmoqda */
+  const touch = useRef<{ x: number; y: number; scrubbing: boolean } | null>(null);
+  /** Surish tugagach brauzer `click` yuborsa — tanlov bosilgan ustunga qaytib ketmasin */
+  const skipClick = useRef(false);
   const tipId = useId();
 
   const shownIndex = selected ?? defaultIndex;
@@ -75,7 +80,18 @@ export function OrdersChart({ value, mobile }: OrdersChartProps) {
     buttons.current[next]?.focus();
   };
 
+  const select = (index: number) => {
+    setSelected(index);
+    setFocusIndex(index);
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (event.key === 'Escape' && hovered) {
+      // Tooltip qo'shni ustunlarni yopadi — fokusni olmasdan yopish mumkin (WCAG 1.4.13)
+      event.preventDefault();
+      setHovered(null);
+      return;
+    }
     const moves: Record<string, number> = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: count - 1 };
     const next = moves[event.key];
     if (next === undefined) return;
@@ -83,25 +99,36 @@ export function OrdersChart({ value, mobile }: OrdersChartProps) {
     moveTo(next);
   };
 
-  /** Telefonda barmoqni ustunlar ustida surish — tanlov ham suriladi (ingichka ustunni topish oson) */
+  /**
+   * Telefonda: ustunni bosish — o'sha kun (`click`); barmoqni chapga-o'ngga surish — tanlov ham suriladi
+   * (ingichka ustunni topish oson). Tepaga-pastga surish sahifani aylantiradi va tanlovni o'zgartirmaydi:
+   * barmoq tekkanda hech narsa tanlanmaydi, surish faqat gorizontal harakatdan keyin boshlanadi.
+   */
   const indexAt = (event: PointerEvent<HTMLButtonElement>) => {
     const rect = event.currentTarget.parentElement?.getBoundingClientRect();
     if (!rect?.width) return null;
     return Math.max(0, Math.min(count - 1, Math.floor(((event.clientX - rect.left) / rect.width) * count)));
   };
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    skipClick.current = false;
     if (!mobile || event.pointerType === 'mouse') return;
-    scrubbing.current = true;
-    const index = indexAt(event);
-    if (index !== null) setSelected(index);
+    touch.current = { x: event.clientX, y: event.clientY, scrubbing: false };
   };
   const onPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
-    if (!scrubbing.current) return;
+    const start = touch.current;
+    if (!start) return;
+    if (!start.scrubbing) {
+      const dx = Math.abs(event.clientX - start.x);
+      const dy = Math.abs(event.clientY - start.y);
+      if (dx < SCRUB_THRESHOLD_PX || dx <= dy) return;
+      start.scrubbing = true;
+    }
     const index = indexAt(event);
-    if (index !== null) setSelected(index);
+    if (index !== null) select(index);
   };
-  const stopScrub = () => {
-    scrubbing.current = false;
+  const endTouch = () => {
+    if (touch.current?.scrubbing) skipClick.current = true;
+    touch.current = null;
   };
 
   /** Chetdagi ustunlarda tooltip grafikdan chiqib ketmasin: chapda — chapga, o'ngda — o'ngga tekislanadi */
@@ -151,20 +178,25 @@ export function OrdersChart({ value, mobile }: OrdersChartProps) {
                 .join(' ')}
               style={{ '--dash-h': ratio } as CSSProperties}
               tabIndex={index === focusIndex ? 0 : -1}
-              aria-label={`${title}: ${formatNumber(item.orders)} ta buyurtma`}
+              aria-label={`${title}: ${formatNumber(item.orders)} ta buyurtma${
+                item.revenue > 0 ? `, ${formatMoney(item.revenue)}` : ''
+              }`}
               aria-pressed={mobile ? index === shownIndex : undefined}
               aria-describedby={tipItem && hovered?.index === index ? tipId : undefined}
               onClick={() => {
-                setFocusIndex(index);
-                setSelected(index);
+                if (skipClick.current) {
+                  skipClick.current = false;
+                  return;
+                }
+                select(index);
               }}
               onKeyDown={(event) => onKeyDown(event, index)}
               onMouseEnter={(event) => showTip(index, event.currentTarget)}
               onMouseLeave={() => setHovered((current) => (current?.index === index ? null : current))}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
-              onPointerUp={stopScrub}
-              onPointerCancel={stopScrub}
+              onPointerUp={endTouch}
+              onPointerCancel={endTouch}
               onFocus={(event) => {
                 setFocusIndex(index);
                 showTip(index, event.currentTarget);

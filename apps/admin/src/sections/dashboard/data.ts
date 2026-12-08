@@ -216,7 +216,14 @@ export function pickChart(data: DashboardSummary): ChartValue | null {
   const unit = chart.unit === 'hour' ? 'hour' : 'day';
   const items: unknown[] = chart.items;
   const valid = items.every(
-    (item) => isRecord(item) && typeof item.key === 'string' && isNumber(item.orders) && item.orders >= 0,
+    (item) =>
+      isRecord(item) &&
+      typeof item.key === 'string' &&
+      isNumber(item.orders) &&
+      item.orders >= 0 &&
+      (item.date === undefined || typeof item.date === 'string') &&
+      (item.label === undefined || typeof item.label === 'string') &&
+      (item.revenue === undefined || isNumber(item.revenue)),
   );
   if (!valid) return null;
   const list = items as DashboardChartItem[];

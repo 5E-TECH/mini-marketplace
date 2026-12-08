@@ -266,7 +266,8 @@ export function LatestOrdersBlock({ state, onRetry }: Omit<BlockProps<LatestOrde
       className="dash-block--table"
       title="Soʻnggi buyurtmalar"
       aside={
-        <Link to="/orders" className="dash-block__link" aria-label="Barcha buyurtmalar">
+        // Nom ko'rinadigan so'zdan boshlanadi — ovoz bilan «Barchasi» deyilsa ham topiladi (WCAG 2.5.3)
+        <Link to="/orders" className="dash-block__link" aria-label="Barchasi buyurtmalar">
           Barchasi
         </Link>
       }

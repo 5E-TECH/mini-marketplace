@@ -885,6 +885,36 @@ strong.dash-src__nums {
     height: 44px;
   }
 
+  /*
+   * Telefon sarlavhasi (maket AdminMobileDashboard): «Dashboard» va davr bir qatorda, izoh ostida butun kenglikda.
+   * Izoh javob kelgach uzayadi («· yangilandi 14:05») — davr tanlovi pastga tushib, «Javob kutayotgan» tugmasi
+   * va kartalar sakramasin.
+   */
+  .adm-page-header:has(.dash-period) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 12px;
+  }
+
+  .adm-page-header:has(.dash-period) .adm-page-header__text {
+    display: contents;
+  }
+
+  .adm-page-header:has(.dash-period) .adm-page-title {
+    grid-area: 1 / 1;
+  }
+
+  .adm-page-header:has(.dash-period) .adm-page-actions {
+    grid-area: 1 / 2;
+  }
+
+  .adm-page-header:has(.dash-period) .adm-page-desc {
+    grid-area: 2 / 1 / 3 / -1;
+    margin-top: 2px;
+    font-size: 13px;
+  }
+
   .dash-kpis--mobile {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
@@ -995,13 +1025,34 @@ strong.dash-src__nums {
     font-size: 11px;
   }
 
+  /*
+   * Hamma chiziq bir xil uzunlikda (ulushlar bir o'lchovda): ro'yxat ikki ustunli grid, summa ustuni eng
+   * uzun summaga teng; har qator `subgrid` bilan shu ustunlarni oladi (katta tushum C2 da ham).
+   */
+  .dash-sources {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+  }
+
+  .dash-src {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    column-gap: normal;
+  }
+
+  .dash-src > .dash-src__line:first-child {
+    grid-column: 1 / -1;
+  }
+
   .dash-src__line--bar {
-    align-items: center;
-    gap: 10px;
+    display: contents;
   }
 
   .dash-src__line--bar .dash-src__bar {
-    flex: 1 1 auto;
+    grid-column: 1;
+    align-self: center;
     height: 6px;
     border-radius: 3px;
     background: var(--dash-track-mobile);
@@ -1013,8 +1064,7 @@ strong.dash-src__nums {
   }
 
   .dash-src__money {
-    /* chiziqlar bir xil uzunlikda bo'lsin (ulushlarni solishtirish uchun) */
-    min-width: 10.5em;
+    grid-column: 2;
     font-size: 12px;
     color: var(--adm-muted);
     text-align: right;
@@ -1051,10 +1101,19 @@ strong.dash-src__nums {
   }
 }
 
-/* Tor desktop (900–1199 px): 3 + 1 emas, 2 × 2 */
+/*
+ * Desktop: 4 karta bir qatorda yoki 2 × 2, hech qachon 3 + 1. To'rtta 220 px karta uchun kontent 928 px kerak
+ * (oyna ≈ 1224 px + scrollbar); 1200–1240 px da ham 4 ustun — katta raqamni `useFitText` sig'diradi.
+ */
 @media (min-width: 900px) and (max-width: 1199px) {
   .dash-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  .dash-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

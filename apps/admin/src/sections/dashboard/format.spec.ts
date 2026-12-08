@@ -6,6 +6,7 @@ import {
   formatPercent,
   fullDayLabel,
   hourRange,
+  msUntilTashkentMidnight,
   orderTime,
   shortName,
   sinceLabel,
@@ -46,6 +47,12 @@ describe('sanalar (Toshkent)', () => {
     expect(orderTime('2026-12-07T05:00:00Z', '2026-12-08')).toBe('Kecha');
     expect(orderTime('2026-12-03T05:00:00Z', '2026-12-08')).toBe('3-dekabr');
     expect(sinceLabel('2026-12-08T05:15:00Z', '2026-12-08')).toBe('bugun 10:15');
+  });
+
+  it('Toshkent yarim tunigacha qolgan vaqt (UTC+5)', () => {
+    expect(msUntilTashkentMidnight(Date.parse('2026-12-08T23:59:00+05:00'))).toBe(60_000);
+    expect(msUntilTashkentMidnight(Date.parse('2026-12-07T19:30:00Z'))).toBe(23.5 * 3_600_000);
+    expect(msUntilTashkentMidnight(Date.parse('2026-12-08T00:00:00+05:00'))).toBe(86_400_000);
   });
 
   it('soat oralig‘i', () => {

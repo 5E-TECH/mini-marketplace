@@ -24,7 +24,7 @@ import {
   useAwaiting,
   useDashboard,
 } from './data';
-import { fullDayLabel, tashkentDay, tashkentTime } from './format';
+import { fullDayLabel, msUntilTashkentMidnight, tashkentDay, tashkentTime } from './format';
 import { AwaitingBanner, AwaitingKpi, ConversionKpi, RevenueKpi, TodayKpi, ViewsKpi } from './Kpis';
 import { NEW_PRODUCT_URL } from './links';
 import { BlockBoundary, PlusIcon } from './parts';
@@ -32,6 +32,8 @@ import './dashboard.css';
 
 /** Oyna qaytganda raqamlar shundan eski bo'lsa qayta so'raladi */
 const STALE_AFTER_MS = 30_000;
+/** Yarim tundan keyin shuncha kutib so'raladi (kompyuter soati serverdan biroz oldinda bo'lsa ham yangi kun) */
+const MIDNIGHT_SLACK_MS = 30_000;
 
 /**
  * Dashboard (ADM-03): bugungi ish va reklama natijasi. Raqamlar — `GET /admin/dashboard` (BE-14),
@@ -133,21 +135,41 @@ export default function DashboardPage() {
       </div>
 
       <div className="dash-row">
-        <BlockBoundary className="dash-block dash-block--chart" title="Buyurtmalar grafigi" onRetry={retryDashboard}>
+        <BlockBoundary
+          className="dash-block dash-block--chart"
+          title="Buyurtmalar grafigi"
+          resetKey={dashboard.data}
+          onRetry={retryDashboard}
+        >
           <ChartBlock state={chart} {...kpi} />
         </BlockBoundary>
-        <BlockBoundary className="dash-block dash-block--sources" title="Reklama manbalari" onRetry={retryDashboard}>
+        <BlockBoundary
+          className="dash-block dash-block--sources"
+          title="Reklama manbalari"
+          resetKey={dashboard.data}
+          onRetry={retryDashboard}
+        >
           <SourcesBlock state={sources} {...kpi} detailsUrl={adLinksUrl} />
         </BlockBoundary>
       </div>
 
       <div className="dash-row">
         {mobile ? null : (
-          <BlockBoundary className="dash-block dash-block--table" title="Soʻnggi buyurtmalar" onRetry={retryDashboard}>
+          <BlockBoundary
+            className="dash-block dash-block--table"
+            title="Soʻnggi buyurtmalar"
+            resetKey={dashboard.data}
+            onRetry={retryDashboard}
+          >
             <LatestOrdersBlock state={latestOrders} onRetry={retryDashboard} />
           </BlockBoundary>
         )}
-        <BlockBoundary className="dash-block dash-block--top" title="Eng koʻp koʻrilgan" onRetry={retryDashboard}>
+        <BlockBoundary
+          className="dash-block dash-block--top"
+          title="Eng koʻp koʻrilgan"
+          resetKey={dashboard.data}
+          onRetry={retryDashboard}
+        >
           <TopProductsBlock state={topProducts} {...kpi} />
         </BlockBoundary>
       </div>
@@ -168,6 +190,7 @@ export default function DashboardPage() {
 /**
  * Yangi buyurtma kelganda raqamlar o'zi yangilanadi (TC6): menyudagi «yangi buyurtmalar» soni (har 30 s
  * tekshiriladi) o'zgarsa, oyna qaytganda (raqamlar 30 s dan eski bo'lsa) va internet qaytganda.
+ * Toshkent yarim tunida ham — ochiq turgan dashboard'da kechagi raqamlar «Bugun» bo'lib qolmasin.
  */
 function useAutoRefresh(refresh: () => void, loadedAt: { readonly current: number }) {
   const { count } = useNewOrders();
@@ -191,4 +214,19 @@ function useAutoRefresh(refresh: () => void, loadedAt: { readonly current: numbe
       window.removeEventListener('online', onOnline);
     };
   }, [refresh, loadedAt]);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = () => {
+      timer = setTimeout(
+        () => {
+          refresh();
+          arm();
+        },
+        msUntilTashkentMidnight(Date.now()) + MIDNIGHT_SLACK_MS,
+      );
+    };
+    arm();
+    return () => clearTimeout(timer);
+  }, [refresh]);
 }

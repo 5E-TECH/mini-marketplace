@@ -88,12 +88,27 @@ interface BlockBoundaryProps {
   /** Xato bo'lsa blok o'rnida turadigan quti (joylashuv buzilmasin) */
   className: string;
   title: string;
+  /** Shu qiymat almashsa (yangi javob, boshqa davr) blok qaytadan chiziladi */
+  resetKey: unknown;
   onRetry(): void;
 }
 
-/** Blokni chizishda kutilmagan xato — faqat shu blok o'rnida xabar, sahifa ishlayveradi */
-export class BlockBoundary extends Component<BlockBoundaryProps, { error: unknown }> {
-  override state: { error: unknown } = { error: null };
+/**
+ * Blokni chizishda kutilmagan xato — faqat shu blok o'rnida xabar, sahifa ishlayveradi. «Qayta yuklash»
+ * ma'lumotni qayta so'raydi; blok yangi javob kelganda (`resetKey`) qayta chiziladi — eski javob bilan
+ * darhol yana yiqilmaydi. Davr almashganda yoki avtomatik yangilanishda ham shunday.
+ */
+interface BlockBoundaryState {
+  error: unknown;
+  resetKey: unknown;
+}
+
+export class BlockBoundary extends Component<BlockBoundaryProps, BlockBoundaryState> {
+  override state: BlockBoundaryState = { error: null, resetKey: this.props.resetKey };
+
+  static getDerivedStateFromProps(props: BlockBoundaryProps, state: BlockBoundaryState) {
+    return props.resetKey === state.resetKey ? null : { error: null, resetKey: props.resetKey };
+  }
 
   static getDerivedStateFromError(error: unknown) {
     return { error };
@@ -107,14 +122,7 @@ export class BlockBoundary extends Component<BlockBoundaryProps, { error: unknow
     if (this.state.error === null) return this.props.children;
     return (
       <section className={this.props.className} aria-label={this.props.title}>
-        <BlockError
-          error={new InvalidBlockError()}
-          what={this.props.title}
-          onRetry={() => {
-            this.setState({ error: null });
-            this.props.onRetry();
-          }}
-        />
+        <BlockError error={new InvalidBlockError()} what={this.props.title} onRetry={this.props.onRetry} />
       </section>
     );
   }

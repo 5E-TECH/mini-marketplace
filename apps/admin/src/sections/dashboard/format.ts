@@ -121,3 +121,11 @@ export function shortName(fullName: string): string {
   const [first, second] = parts;
   return `${first} ${(second ?? '').charAt(0).toUpperCase()}.`;
 }
+
+/** Toshkent — UTC+5, yozgi vaqt yo'q */
+const TASHKENT_OFFSET_MS = 5 * 3_600_000;
+const DAY_MS = 86_400_000;
+
+/** Keyingi Toshkent yarim tunigacha qolgan vaqt, ms (`now` — `Date.now()`) */
+export const msUntilTashkentMidnight = (now: number) =>
+  DAY_MS - ((((now + TASHKENT_OFFSET_MS) % DAY_MS) + DAY_MS) % DAY_MS);
