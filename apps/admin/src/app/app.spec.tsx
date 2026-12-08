@@ -1,0 +1,359 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetApiStateForTests } from '@/api/client';
+import { ADMIN, installFakeApi, MANAGER, TEST_PASSWORD } from '@/test/fake-api';
+import { renderApp } from '@/test/render-app';
+import { setViewportWidth } from '@/test/viewport';
+
+const ADMIN_MENU = [
+  'Dashboard',
+  'Mahsulotlar',
+  'Kategoriyalar',
+  'Aksiyalar',
+  'Buyurtmalar',
+  'Bannerlar',
+  'Sahifalar',
+  'Reklama havolalari',
+  'Sozlamalar',
+];
+
+const sidebar = () => screen.getByRole('navigation', { name: 'Admin menyusi' });
+const menuLinks = () => within(sidebar()).getAllByRole('link');
+/** Menyu bandi nomi (yangi buyurtmalar soni va ekran o'quvchi matnisiz) */
+const linkTitle = (link: HTMLElement) =>
+  link.querySelector('.adm-nav__label, .adm-tabbar__link > span:not(.adm-count)')?.textContent;
+
+async function login(user: ReturnType<typeof userEvent.setup>, loginName: string, password = TEST_PASSWORD) {
+  await user.type(await screen.findByLabelText('Login'), loginName);
+  await user.type(screen.getByLabelText('Parol'), password);
+  await user.click(screen.getByRole('button', { name: 'Kirish' }));
+}
+
+beforeEach(() => {
+  resetApiStateForTests();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('kirish (TC1)', () => {
+  it('kirmasdan /orders → kirish sahifasi, kirgandan keyin /orders ga qaytadi', async () => {
+    const user = userEvent.setup();
+    installFakeApi({ me: null });
+    const { location } = renderApp('/orders');
+
+    expect(await screen.findByRole('heading', { name: 'Kirish' })).toBeInTheDocument();
+    expect(location()).toBe('/login?next=%2Forders');
+
+    await login(user, 'admin');
+
+    expect(await screen.findByRole('heading', { name: 'Buyurtmalar', level: 1 })).toBeInTheDocument();
+    expect(location()).toBe('/orders');
+  });
+
+  it('xato parol → API xabari, login maydoni tozalanmaydi', async () => {
+    const user = userEvent.setup();
+    installFakeApi({ me: null });
+    renderApp('/login');
+
+    await login(user, 'admin', 'xato-parol');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Login yoki parol noto'g'ri");
+    expect(screen.getByLabelText('Login')).toHaveValue('admin');
+  });
+
+  it('kirgan admin /login ochsa — dashboard', async () => {
+    installFakeApi({ me: ADMIN });
+    const { location } = renderApp('/login');
+    expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeInTheDocument();
+    expect(location()).toBe('/');
+  });
+
+  it("begona saytga yo'naltirilmaydi (next=//evil.uz)", async () => {
+    const user = userEvent.setup();
+    installFakeApi({ me: null });
+    const { location } = renderApp('/login?next=%2F%2Fevil.uz');
+    await login(user, 'admin');
+    await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
+    expect(location()).toBe('/');
+  });
+});
+
+describe('menyu va rollar', () => {
+  it("TC2: Administrator — 9 bo'lim", async () => {
+    installFakeApi({ me: ADMIN });
+    renderApp('/');
+    await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
+    expect(menuLinks().map(linkTitle)).toEqual(ADMIN_MENU);
+  });
+
+  it('TC2: Menejer — faqat dashboard, mahsulot, aksiya, buyurtma', async () => {
+    installFakeApi({ me: MANAGER });
+    renderApp('/');
+    await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
+    expect(menuLinks().map(linkTitle)).toEqual(['Dashboard', 'Mahsulotlar', 'Aksiyalar', 'Buyurtmalar']);
+  });
+
+  it("TC3: Menejer /settings ni qo'lda yozsa → «Ruxsat yoʻq», menyu joyida", async () => {
+    installFakeApi({ me: MANAGER });
+    renderApp('/settings');
+    expect(await screen.findByRole('heading', { name: 'Ruxsat yoʻq' })).toBeInTheDocument();
+    expect(sidebar()).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Sozlamalar' })).not.toBeInTheDocument();
+  });
+
+  it('TC3: Menejer jurnal va boshqa yopiq bo‘limlarni ham ko‘ra olmaydi', async () => {
+    installFakeApi({ me: MANAGER });
+    renderApp('/settings/log');
+    expect(await screen.findByRole('heading', { name: 'Ruxsat yoʻq' })).toBeInTheDocument();
+  });
+
+  it("TC5: har menyu bandi → o'z sahifasi, faol band ajralgan", async () => {
+    const user = userEvent.setup();
+    installFakeApi({ me: ADMIN });
+    renderApp('/');
+    await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
+
+    for (const title of ADMIN_MENU) {
+      const link = menuLinks().find((item) => linkTitle(item) === title);
+      if (!link) throw new Error(`${title} menyuda yo'q`);
+      await user.click(link);
+      expect(await screen.findByRole('heading', { name: title, level: 1 })).toBeInTheDocument();
+      const current = within(sidebar())
+        .getAllByRole('link')
+        .filter((item) => item.getAttribute('aria-current'));
+      expect(current.map(linkTitle)).toEqual([title]);
+      expect(document.title).toBe(`${title} · Nafis admin`);
+    }
+  });
+
+  it('TC5: yangilanganda (shu manzil bilan ochilganda) faol band saqlanadi', async () => {
+    installFakeApi({ me: ADMIN });
+    renderApp('/promotions');
+    await screen.findByRole('heading', { name: 'Aksiyalar', level: 1 });
+    const active = menuLinks().filter((item) => item.getAttribute('aria-current') === 'page');
+    expect(active.map(linkTitle)).toEqual(['Aksiyalar']);
+  });
+
+  it('jurnal sahifasida «Sozlamalar» bandi faol', async () => {
+    installFakeApi({ me: ADMIN });
+    renderApp('/settings/log');
+    await screen.findByRole('heading', { name: 'Harakatlar jurnali', level: 1 });
+    const active = menuLinks().filter((item) => item.classList.contains('active'));
+    expect(active.map(linkTitle)).toEqual(['Sozlamalar']);
+  });
+});
+
+describe('yangi buyurtmalar soni (TC4)', () => {
+  it('menyuda ko‘rinadi va yangi buyurtma kelganda yangilanadi', async () => {
+    const api = installFakeApi({ me: ADMIN, newOrders: 3 });
+    renderApp('/');
+    const ordersLink = await screen.findByRole('link', { name: /Buyurtmalar/ });
+    await waitFor(() => expect(ordersLink).toHaveTextContent('Buyurtmalar3'));
+    expect(ordersLink).toHaveAccessibleName('Buyurtmalar, 3 ta yangi buyurtma');
+
+    // Yangi buyurtma keldi; oyna qaytganda (yoki 30 s da) son yangilanadi
+    api.newOrders = 4;
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(ordersLink).toHaveTextContent('Buyurtmalar4'));
+  });
+
+  it('har 30 soniyada so‘raladi', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const api = installFakeApi({ me: ADMIN, newOrders: 0 });
+      renderApp('/');
+      const ordersLink = await screen.findByRole('link', { name: /Buyurtmalar/ });
+      await waitFor(() => expect(api.calls).toContain('GET /admin/orders?status=NEW&pageSize=1'));
+      expect(ordersLink.querySelector('.adm-count')).toBeNull();
+
+      api.newOrders = 2;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+      await waitFor(() => expect(ordersLink).toHaveTextContent('Buyurtmalar2'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('sessiya (TC6)', () => {
+  it('boshqa oynada chiqilsa → xabar, keyingi o‘tishda kirish so‘raladi', async () => {
+    const user = userEvent.setup();
+    const api = installFakeApi({ me: ADMIN });
+    const { location } = renderApp('/products');
+    await screen.findByRole('heading', { name: 'Mahsulotlar', level: 1 });
+
+    // Boshqa oyna: chiqish (bir cookie — sessiya hamma oynada yopiladi)
+    api.me = null;
+    const otherTab = new BroadcastChannel('nafis-admin-auth');
+    otherTab.postMessage({ type: 'logout', from: 'boshqa-oyna' });
+    otherTab.close();
+
+    expect(await screen.findByText('Siz tizimdan chiqdingiz')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Mahsulotlar', level: 1 })).toBeInTheDocument();
+
+    // Oynani yopib, menyudan boshqa bo'limga o'tish → kirish sahifasi
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByText('Yopish', { selector: 'button > span' }));
+    // Eslatma tepada qoladi (sahifa ochiq — saqlanmagan matnni nusxalab olish mumkin)
+    expect(await screen.findByText('Siz tizimdan chiqdingiz', { selector: '.ant-alert *' })).toBeInTheDocument();
+    await user.click(within(sidebar()).getByRole('link', { name: /Buyurtmalar/ }));
+    expect(await screen.findByRole('heading', { name: 'Kirish' })).toBeInTheDocument();
+    expect(location()).toBe('/login?next=%2Forders&reason=signed-out');
+    expect(screen.getByText(/boshqa oynada tizimdan chiqdingiz/)).toBeInTheDocument();
+
+    // Qayta kirgach — o'sha bo'lim
+    await login(user, 'admin');
+    expect(await screen.findByRole('heading', { name: 'Buyurtmalar', level: 1 })).toBeInTheDocument();
+  });
+
+  it('so‘rov 401 qaytarsa → «Sessiya tugadi» va «Qaytadan kirish»', async () => {
+    const user = userEvent.setup();
+    const api = installFakeApi({ me: ADMIN, newOrders: 1 });
+    const { location } = renderApp('/promotions');
+    await screen.findByRole('heading', { name: 'Aksiyalar', level: 1 });
+
+    api.me = null;
+    api.expired = true;
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(await screen.findByText('Sessiya tugadi')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Qaytadan kirish' }));
+    expect(await screen.findByRole('heading', { name: 'Kirish' })).toBeInTheDocument();
+    expect(location()).toBe('/login?next=%2Fpromotions&reason=expired');
+    expect(screen.getByText('Sessiya tugagan. Davom etish uchun qaytadan kiring.')).toBeInTheDocument();
+  });
+
+  it('boshqa oynada qayta kirilsa — sahifa o‘zi tiklanadi', async () => {
+    const api = installFakeApi({ me: ADMIN });
+    renderApp('/products');
+    await screen.findByRole('heading', { name: 'Mahsulotlar', level: 1 });
+
+    api.me = null;
+    const otherTab = new BroadcastChannel('nafis-admin-auth');
+    otherTab.postMessage({ type: 'logout', from: 'boshqa-oyna' });
+    expect(await screen.findByText('Siz tizimdan chiqdingiz')).toBeInTheDocument();
+
+    api.me = ADMIN;
+    otherTab.postMessage({ type: 'login', from: 'boshqa-oyna' });
+    otherTab.close();
+    await waitFor(() => expect(screen.queryByText('Siz tizimdan chiqdingiz')).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: 'Mahsulotlar', level: 1 })).toBeInTheDocument();
+  });
+
+  it('«Chiqish» → kirish sahifasi (next siz), API logout chaqiriladi', async () => {
+    const user = userEvent.setup();
+    const api = installFakeApi({ me: ADMIN });
+    const { location } = renderApp('/orders');
+    await screen.findByRole('heading', { name: 'Buyurtmalar', level: 1 });
+
+    await user.click(screen.getByRole('button', { name: 'Chiqish' }));
+    expect(await screen.findByRole('heading', { name: 'Kirish' })).toBeInTheDocument();
+    expect(location()).toBe('/login');
+    expect(api.calls).toContain('POST /admin/auth/logout');
+  });
+});
+
+describe('chekka holatlar', () => {
+  it("mavjud bo'lmagan manzil → 404, menyu bilan", async () => {
+    installFakeApi({ me: ADMIN });
+    renderApp('/yoq-sahifa');
+    expect(await screen.findByRole('heading', { name: 'Sahifa topilmadi' })).toBeInTheDocument();
+    expect(sidebar()).toBeInTheDocument();
+  });
+
+  it("bo'lim ichidagi noma'lum sahifa ham 404", async () => {
+    installFakeApi({ me: ADMIN });
+    renderApp('/orders/yoq/yoq');
+    expect(await screen.findByRole('heading', { name: 'Sahifa topilmadi' })).toBeInTheDocument();
+  });
+
+  it('API ishlamasa → xabar (oq ekran emas), qayta urinish ishlaydi', async () => {
+    const user = userEvent.setup();
+    const api = installFakeApi({ me: 'down' });
+    renderApp('/orders');
+
+    expect(await screen.findByRole('heading', { name: 'Server bilan aloqa yoʻq' })).toBeInTheDocument();
+    api.me = ADMIN;
+    await user.click(screen.getByRole('button', { name: 'Qayta urinish' }));
+    expect(await screen.findByRole('heading', { name: 'Buyurtmalar', level: 1 })).toBeInTheDocument();
+  });
+
+  it('ish paytida server uzilsa → qobiq tepasida xabar', async () => {
+    const api = installFakeApi({ me: ADMIN });
+    renderApp('/');
+    await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
+
+    api.me = 'down';
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(await screen.findByText('Server bilan aloqa yoʻq')).toBeInTheDocument();
+
+    api.me = ADMIN;
+    fireEvent.click(screen.getByRole('button', { name: 'Qayta urinish' }));
+    await waitFor(() => expect(screen.queryByText('Server bilan aloqa yoʻq')).not.toBeInTheDocument());
+  });
+});
+
+describe('telefon (390 px)', () => {
+  beforeEach(() => setViewportWidth(390));
+
+  it('pastki menyu 4 band, yon menyu yo‘q', async () => {
+    installFakeApi({ me: ADMIN, newOrders: 3 });
+    renderApp('/');
+    await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
+    const tabs = within(screen.getByRole('navigation', { name: 'Admin menyusi' })).getAllByRole('link');
+    expect(tabs.map(linkTitle)).toEqual(['Dashboard', 'Buyurtmalar', 'Mahsulotlar', 'Yana']);
+    expect(document.querySelector('.adm-sidebar')).toBeNull();
+    expect(await screen.findByRole('link', { name: 'Yangi buyurtmalar: 3 ta' })).toHaveAttribute(
+      'href',
+      '/orders?status=NEW',
+    );
+  });
+
+  it('«Yana»: Administrator — qolgan bo‘limlar, jurnal va «Chiqish»', async () => {
+    const user = userEvent.setup();
+    installFakeApi({ me: ADMIN, activePromotions: 2 });
+    renderApp('/');
+    await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
+    await user.click(screen.getByRole('link', { name: 'Yana' }));
+
+    expect(await screen.findByRole('heading', { name: 'Yana', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Yana' })).toHaveAttribute('aria-current', 'page');
+    const more = within(screen.getByRole('navigation', { name: 'Boshqa boʻlimlar' })).getAllByRole('link');
+    expect(more.map((link) => link.querySelector('.adm-more__label')?.textContent)).toEqual([
+      'Aksiyalar',
+      'Kategoriyalar',
+      'Bannerlar',
+      'Sahifalar',
+      'Reklama havolalari',
+      'Sozlamalar',
+      'Harakatlar jurnali',
+    ]);
+    expect(await screen.findByText('2 faol')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Chiqish/ })).toBeInTheDocument();
+
+    // «Yana» ichidagi bo'limda turganda ham «Yana» ajralgan
+    await user.click(more[5]!);
+    expect(await screen.findByRole('heading', { name: 'Sozlamalar', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Yana' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('«Yana»: Menejer — faqat aksiyalar', async () => {
+    installFakeApi({ me: MANAGER });
+    renderApp('/more');
+    await screen.findByRole('heading', { name: 'Yana', level: 1 });
+    const more = within(screen.getByRole('navigation', { name: 'Boshqa boʻlimlar' })).getAllByRole('link');
+    expect(more.map((link) => link.querySelector('.adm-more__label')?.textContent)).toEqual(['Aksiyalar']);
+    expect(screen.getByText('Menejer', { selector: '.adm-pill' })).toBeInTheDocument();
+  });
+});

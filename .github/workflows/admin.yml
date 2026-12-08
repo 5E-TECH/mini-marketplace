@@ -1,0 +1,43 @@
+name: Admin
+
+on:
+  pull_request:
+    paths: ["apps/admin/**", "docker-compose.yml", ".github/workflows/admin.yml"]
+  push:
+    branches: [dev]
+    paths: ["apps/admin/**", "docker-compose.yml", ".github/workflows/admin.yml"]
+
+concurrency:
+  group: admin-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/admin
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/admin/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+      - name: Docker image yig'iladi
+        working-directory: .
+        run: docker compose build admin
