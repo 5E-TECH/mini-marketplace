@@ -1,0 +1,1372 @@
+/* Aksiyalar (ADM-08). Maketlar: docs/design/AdminPromoList.dc.html, AdminPromo.dc.html */
+
+/* Oynalar (Modal) portal orqali sahifadan tashqarida chiziladi — ranglar ularda ham bo'lsin */
+.adm-promo,
+.adm-promo-picker {
+  --adm-promo-sale: var(--adm-danger);
+  --adm-promo-warn: #7a4b00;
+  --adm-promo-warn-ink: #4a3200;
+  --adm-promo-warn-soft: #fbf1dc;
+  --adm-promo-soft: #f4f3ef;
+  --adm-promo-panel-head: #fbfaf8;
+  --adm-promo-track-off: #cfccc4;
+}
+
+.adm-promo {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.adm-promo-loading {
+  min-height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.adm-promo-muted {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--adm-muted);
+}
+
+/* --- belgilar --- */
+
+.adm-promo-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--adm-promo-sale);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.adm-promo-status {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.adm-promo-status--active {
+  background: #e6f2eb;
+  color: #1a6942;
+}
+
+.adm-promo-status--scheduled {
+  background: #e7eef8;
+  color: #24477a;
+}
+
+.adm-promo-status--ended {
+  background: #eceae4;
+  color: #4e535e;
+}
+
+.adm-promo-status--disabled {
+  background: #fbede7;
+  color: #8f2a0b;
+}
+
+/* --- ro'yxat tepasidagi xabarlar --- */
+
+.adm-promo-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.adm-promo-note {
+  flex: 1 1 360px;
+  min-width: 0;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.adm-promo-note--warn {
+  background: var(--adm-promo-warn-soft);
+  color: var(--adm-promo-warn-ink);
+}
+
+.adm-promo-note--info {
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  color: #2c3038;
+}
+
+.adm-promo-note__icon {
+  flex: 0 0 18px;
+  margin-top: 1px;
+}
+
+.adm-promo-note--warn .adm-promo-note__icon {
+  color: var(--adm-promo-warn);
+}
+
+.adm-promo-note--info .adm-promo-note__icon {
+  color: var(--adm-primary);
+}
+
+.adm-promo-note__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.adm-promo-note__text strong {
+  font-weight: 600;
+}
+
+.adm-promo-note__link {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--adm-promo-warn);
+}
+
+.adm-promo-note__link:hover {
+  color: var(--adm-promo-warn-ink);
+}
+
+/* --- holat tablari --- */
+
+.adm-promo-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--adm-border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.adm-promo-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.adm-promo-tab {
+  flex: 0 0 auto;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--adm-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.adm-promo-tab:hover {
+  color: var(--adm-ink);
+}
+
+.adm-promo-tab[aria-selected='true'] {
+  border-bottom-color: var(--adm-primary);
+  color: var(--adm-ink);
+  font-weight: 600;
+}
+
+.adm-promo-tab__count {
+  margin-left: 4px;
+  color: var(--adm-muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-promo-tab:focus-visible,
+.adm-promo-icon-btn:focus-visible,
+.adm-promo-segment__btn:focus-visible,
+.adm-promo-scope:focus-visible,
+.adm-promo-chip__remove:focus-visible,
+.adm-promo-add:focus-visible {
+  outline: 2px solid var(--adm-primary);
+  outline-offset: 2px;
+}
+
+/* --- jadval --- */
+
+.adm-promo-panel {
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+  overflow: hidden;
+  outline: none;
+}
+
+.adm-promo-table .ant-table {
+  font-size: 14px;
+}
+
+.adm-promo-table .ant-table-thead > tr > th {
+  padding: 12px 8px;
+  background: var(--adm-promo-panel-head);
+  color: var(--adm-muted);
+  font-size: 12px;
+  font-weight: 600;
+  border-bottom: 0;
+}
+
+.adm-promo-table .ant-table-thead > tr > th::before {
+  display: none;
+}
+
+.adm-promo-table .ant-table-tbody > tr > td {
+  padding: 12px 8px;
+  border-bottom: 0;
+  border-top: 1px solid var(--adm-divider);
+  vertical-align: middle;
+}
+
+.adm-promo-table .ant-table-thead > tr > th:first-child,
+.adm-promo-table .ant-table-tbody > tr > td:first-child {
+  padding-left: 16px;
+}
+
+.adm-promo-table .ant-table-thead > tr > th:last-child,
+.adm-promo-table .ant-table-tbody > tr > td:last-child {
+  padding-right: 16px;
+}
+
+.adm-promo-table .ant-table-thead > tr > th.adm-promo-col-status,
+.adm-promo-table .ant-table-tbody > tr > td.adm-promo-col-status {
+  padding-left: 20px;
+}
+
+.adm-promo-table .adm-promo-col-discount,
+.adm-promo-table .adm-promo-col-actions {
+  white-space: nowrap;
+}
+
+.adm-promo-table .adm-promo-col-count {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-promo-table .ant-pagination {
+  margin: 12px 16px !important;
+}
+
+.adm-promo-name__link {
+  font-weight: 600;
+  color: var(--adm-ink);
+  text-decoration: none;
+}
+
+.adm-promo-name__link:hover {
+  color: var(--adm-primary);
+  text-decoration: underline;
+}
+
+.adm-promo-name__period,
+.adm-promo-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--adm-muted);
+}
+
+.adm-promo-sub {
+  margin-top: 4px;
+}
+
+.adm-promo-note-line {
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.adm-promo-note-line--urgent {
+  color: var(--adm-promo-sale);
+  font-weight: 600;
+}
+
+.adm-promo-note-line--muted {
+  color: var(--adm-muted);
+}
+
+.adm-promo-count-loading {
+  display: inline-block;
+  width: 24px;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--adm-divider);
+  vertical-align: middle;
+}
+
+/* «Saytda» (maket: 44×26, o'chiqda kulrang) */
+.adm-promo-switch.ant-switch {
+  min-width: 44px;
+  height: 26px;
+  line-height: 26px;
+}
+
+.adm-promo-switch.ant-switch:not(.ant-switch-checked) {
+  background: var(--adm-promo-track-off);
+}
+
+.adm-promo-switch.ant-switch:not(.ant-switch-checked):hover:not(.ant-switch-disabled) {
+  background: #bdbab1;
+}
+
+.adm-promo-switch.ant-switch .ant-switch-handle {
+  top: 3px;
+  width: 20px;
+  height: 20px;
+  inset-inline-start: 3px;
+}
+
+.adm-promo-switch.ant-switch.ant-switch-checked .ant-switch-handle {
+  inset-inline-start: calc(100% - 23px);
+}
+
+.adm-promo-switch.ant-switch .ant-switch-handle::before {
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(22, 24, 29, 0.25);
+}
+
+.adm-promo-actions {
+  display: inline-flex;
+  gap: 2px;
+  justify-content: flex-end;
+}
+
+.adm-promo-icon-btn {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--adm-ink);
+  cursor: pointer;
+}
+
+.adm-promo-icon-btn:hover {
+  background: var(--adm-promo-soft);
+  color: var(--adm-ink);
+}
+
+.adm-promo-icon-btn--danger,
+.adm-promo-icon-btn--danger:hover {
+  color: var(--adm-danger-ink);
+}
+
+.adm-promo-empty {
+  padding: 40px 20px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--adm-muted);
+}
+
+.adm-promo-empty__title {
+  display: block;
+  color: var(--adm-ink);
+  font-size: 15px;
+}
+
+.adm-promo-foot {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--adm-muted);
+}
+
+/* --- telefon kartalari --- */
+
+.adm-promo-cards {
+  outline: none;
+}
+
+/* Karta qobig'i (chegara, fon) — ResponsiveTable'ning `.adm-cards > li` */
+.adm-promo-cards .adm-cards > li {
+  padding: 14px 16px 4px;
+}
+
+.adm-promo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adm-promo-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.adm-promo-card__name {
+  min-width: 0;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+  color: var(--adm-ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.adm-promo-card__meta {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--adm-muted);
+}
+
+.adm-promo-card__count {
+  color: var(--adm-ink);
+  font-weight: 600;
+}
+
+.adm-promo-card__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 2px;
+  border-top: 1px solid var(--adm-divider);
+}
+
+.adm-promo-card__site {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.adm-promo-card .adm-promo-actions {
+  justify-content: flex-start;
+  margin: 0 -10px;
+  border-top: 1px solid var(--adm-divider);
+  padding-top: 2px;
+}
+
+.adm-promo-card .adm-promo-icon-btn {
+  width: 44px;
+  height: 44px;
+}
+
+/* --- forma --- */
+
+.adm-promo-crumbs {
+  margin-bottom: -10px;
+  font-size: 13px;
+  color: var(--adm-muted);
+}
+
+.adm-promo-crumbs a {
+  color: var(--adm-muted);
+  text-decoration: none;
+}
+
+.adm-promo-crumbs a:hover {
+  color: var(--adm-ink);
+  text-decoration: underline;
+}
+
+.adm-promo-edit .adm-page-header .adm-page-desc {
+  margin-top: 6px;
+}
+
+.adm-promo-form__cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.adm-promo-form__main {
+  flex: 999 1 520px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.adm-promo-form__side {
+  flex: 1 1 340px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.adm-promo-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+  background: var(--adm-surface);
+}
+
+.adm-promo-section__title {
+  margin: 0;
+  font-family: var(--adm-font-display);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.adm-promo-section__note {
+  font-family: var(--adm-font);
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--adm-muted);
+}
+
+.adm-promo-form .ant-form-item {
+  margin-bottom: 0;
+}
+
+.adm-promo-form .ant-form-item-label {
+  padding-bottom: 6px;
+}
+
+.adm-promo-form .ant-form-item-label > label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-promo-label-note {
+  margin-left: 4px;
+  font-weight: 400;
+  color: var(--adm-muted);
+}
+
+.adm-promo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px 12px;
+}
+
+.adm-promo-value.ant-input-number {
+  width: 100%;
+}
+
+/* Chegirma turi: kulrang fonda uchta tugma */
+.adm-promo-segment {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--adm-promo-soft);
+}
+
+.adm-promo-segment__btn {
+  min-width: 0;
+  height: 40px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--adm-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.adm-promo-segment__btn:hover {
+  color: var(--adm-ink);
+}
+
+.adm-promo-segment__btn[aria-pressed='true'] {
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  box-shadow: 0 1px 3px rgba(22, 24, 29, 0.15);
+}
+
+/* Qamrov kartalari */
+.adm-promo-scopes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.adm-promo-scope {
+  min-height: 64px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--adm-border-strong);
+  border-radius: 12px;
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.adm-promo-scope:hover {
+  border-color: var(--adm-primary);
+}
+
+.adm-promo-scope[aria-checked='true'] {
+  /* chegara 2 px — ichidagi matn siljimasin */
+  padding: 11px 13px;
+  border: 2px solid var(--adm-primary);
+  background: #f3f7f4;
+}
+
+.adm-promo-scope__label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.adm-promo-scope__hint {
+  font-size: 12px;
+  color: var(--adm-muted);
+}
+
+/* Chiplar */
+.adm-promo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.adm-promo-chip {
+  height: 32px;
+  max-width: 100%;
+  padding: 0 4px 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  background: var(--adm-primary-soft);
+  color: var(--adm-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-promo-chip__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-promo-chip__remove {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--adm-primary);
+  cursor: pointer;
+}
+
+.adm-promo-chip__remove:hover {
+  background: rgba(31, 58, 46, 0.12);
+}
+
+.adm-promo-chips__more {
+  font-size: 13px;
+  color: var(--adm-muted);
+}
+
+.adm-promo-add {
+  height: 32px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px dashed #b9b6ae;
+  border-radius: 999px;
+  background: var(--adm-surface);
+  color: var(--adm-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.adm-promo-add:hover {
+  border-color: var(--adm-primary);
+}
+
+.adm-promo-chips-item .ant-form-item-explain {
+  margin-top: 6px;
+}
+
+/* Muddat */
+.adm-promo-datetime.ant-picker,
+.adm-promo-datetime.ant-input {
+  width: 100%;
+}
+
+.adm-promo-date-echo {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--adm-ink);
+}
+
+.adm-promo-date-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-promo-now.ant-btn {
+  height: auto;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-promo-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid #eceae4;
+}
+
+.adm-promo-option__box.ant-checkbox-wrapper {
+  width: 100%;
+  min-height: 28px;
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.adm-promo-option__box .ant-checkbox + span {
+  flex: 1 1 auto;
+  padding-inline: 0;
+  text-align: start;
+}
+
+.adm-promo-option__box .ant-checkbox-inner {
+  width: 20px;
+  height: 20px;
+}
+
+.adm-promo-option__hint {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--adm-muted);
+}
+
+/* --- «Natija» --- */
+
+.adm-promo-result {
+  gap: 14px;
+}
+
+.adm-promo-result__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 40px;
+}
+
+.adm-promo-result__hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--adm-muted);
+}
+
+.adm-promo-result__count {
+  font-size: 14px;
+  color: var(--adm-muted);
+}
+
+.adm-promo-result__number {
+  font-family: var(--adm-font-display);
+  font-weight: 800;
+  font-size: 28px;
+  line-height: 34px;
+  color: var(--adm-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-promo-result__sub {
+  margin: -6px 0 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--adm-muted);
+}
+
+.adm-promo-preview-caption {
+  font-size: 12px;
+  color: var(--adm-muted);
+}
+
+.adm-promo-product {
+  margin: 0;
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--adm-border);
+  border-radius: 12px;
+}
+
+.adm-promo-product__image {
+  position: relative;
+  flex: 0 0 88px;
+  width: 88px;
+  height: 106px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #e8ecef;
+  color: #9aa1aa;
+}
+
+.adm-promo-product__image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.adm-promo-product__badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  height: 20px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--adm-promo-sale);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.adm-promo-product__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.adm-promo-product__name {
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.adm-promo-product__price {
+  font-family: var(--adm-font-display);
+  font-weight: 800;
+  font-size: 17px;
+  color: var(--adm-promo-sale);
+}
+
+.adm-promo-product__old {
+  font-size: 12px;
+  color: var(--adm-muted);
+  text-decoration: line-through;
+}
+
+.adm-promo-samples {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.adm-promo-samples li {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--adm-divider);
+}
+
+.adm-promo-samples li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.adm-promo-samples__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-promo-samples__prices {
+  flex: 0 0 auto;
+  color: var(--adm-muted);
+  white-space: nowrap;
+}
+
+.adm-promo-samples__prices strong {
+  color: var(--adm-promo-sale);
+}
+
+.adm-promo-samples__pct {
+  color: var(--adm-promo-sale);
+  font-weight: 600;
+}
+
+.adm-promo-warn {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.adm-promo-warn p {
+  margin: 0;
+}
+
+.adm-promo-warn p + p {
+  margin-top: 4px;
+}
+
+.adm-promo-warn__icon {
+  flex: 0 0 18px;
+  margin-top: 1px;
+}
+
+.adm-promo-warn--cost,
+.adm-promo-warn--error {
+  background: var(--adm-promo-warn-soft);
+  color: var(--adm-promo-warn-ink);
+}
+
+.adm-promo-warn--cost .adm-promo-warn__icon {
+  color: var(--adm-promo-warn);
+}
+
+.adm-promo-warn--error {
+  background: #fbede7;
+  color: var(--adm-danger-ink);
+}
+
+.adm-promo-warn--info {
+  background: var(--adm-promo-soft);
+}
+
+.adm-promo-warn--info .adm-promo-warn__icon {
+  color: var(--adm-primary);
+}
+
+.adm-promo-warn strong {
+  font-weight: 600;
+}
+
+.adm-promo-warn__list {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-promo-warn__price {
+  font-size: 12px;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+/* Saytdagi aksiya kartasi (DesktopPromo / MobilePromo: to'q yashil karta) */
+.adm-promo-site {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--adm-divider);
+}
+
+.adm-promo-site__card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--adm-primary);
+  color: #ffffff;
+}
+
+.adm-promo-site__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.adm-promo-site__titles {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.adm-promo-site__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+  color: #d6e6dc;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.adm-promo-site__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: #7ee2a8;
+}
+
+.adm-promo-site__name {
+  font-family: var(--adm-font-display);
+  font-weight: 800;
+  font-size: 20px;
+  line-height: 26px;
+  overflow-wrap: anywhere;
+}
+
+.adm-promo-site__badge {
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--adm-promo-sale);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.adm-promo-site__timer {
+  display: flex;
+  gap: 6px;
+}
+
+.adm-promo-site__cell {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.adm-promo-site__num {
+  font-family: var(--adm-font-display);
+  font-weight: 800;
+  font-size: 18px;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-promo-site__unit {
+  font-size: 11px;
+  color: #d6e6dc;
+}
+
+.adm-promo-site__until {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-promo-flags {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--adm-muted);
+}
+
+.adm-promo-flags li {
+  position: relative;
+  padding-left: 18px;
+}
+
+.adm-promo-flags li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 5px;
+  background: var(--adm-promo-track-off);
+}
+
+.adm-promo-flags li[data-on='true'] {
+  color: var(--adm-ink);
+}
+
+.adm-promo-flags li[data-on='true']::before {
+  background: var(--adm-success);
+}
+
+/* «Boshqa aksiyalar» */
+.adm-promo-others {
+  gap: 4px;
+}
+
+.adm-promo-others .adm-promo-section__title {
+  margin-bottom: 8px;
+}
+
+.adm-promo-others__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-promo-others__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--adm-divider);
+}
+
+.adm-promo-others__item:last-child {
+  border-bottom: 0;
+}
+
+.adm-promo-others__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.adm-promo-others__name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--adm-ink);
+  text-decoration: none;
+}
+
+.adm-promo-others__name:hover {
+  color: var(--adm-primary);
+  text-decoration: underline;
+}
+
+.adm-promo-others__meta {
+  font-size: 12px;
+  color: var(--adm-muted);
+}
+
+.adm-promo-mobile-save {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.adm-promo-mobile-save .ant-btn {
+  width: 100%;
+  height: 48px;
+}
+
+/* --- tanlash oynalari --- */
+
+.adm-promo-picker__search {
+  margin-bottom: 12px;
+}
+
+.adm-promo-picker__search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.adm-promo-picker__list {
+  max-height: min(60vh, 480px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.adm-promo-picker__items,
+.adm-promo-picker__children {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-promo-picker__children {
+  padding-left: 28px;
+}
+
+.adm-promo-picker__item.ant-checkbox-wrapper {
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 4px;
+  align-items: center;
+  border-bottom: 1px solid var(--adm-divider);
+}
+
+.adm-promo-picker__item--category.ant-checkbox-wrapper {
+  min-height: 44px;
+}
+
+.adm-promo-picker__item > span:last-child {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.adm-promo-picker__item--category > span:last-child {
+  justify-content: space-between;
+  flex: 1;
+}
+
+.adm-promo-picker__thumb {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #ede7df;
+  color: #9aa1aa;
+}
+
+.adm-promo-picker__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.adm-promo-picker__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.adm-promo-picker__name {
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.adm-promo-picker__meta {
+  font-size: 12px;
+  color: var(--adm-muted);
+}
+
+.adm-promo-picker__note {
+  font-size: 12px;
+  color: var(--adm-promo-warn);
+}
+
+.adm-promo-picker__state {
+  padding: 16px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--adm-muted);
+  font-size: 13px;
+}
+
+.adm-promo-picker__limit {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--adm-promo-warn);
+}
+
+@media (max-width: 899px) {
+  .adm-promo-section {
+    padding: 16px;
+    gap: 14px;
+  }
+
+  .adm-promo-crumbs {
+    margin-bottom: -8px;
+  }
+
+  .adm-promo-new.ant-btn {
+    width: 100%;
+    height: 44px;
+  }
+
+  .adm-promo-tab {
+    height: 44px;
+  }
+
+  .adm-promo-add,
+  .adm-promo-chip {
+    height: 40px;
+  }
+
+  .adm-promo-chip__remove {
+    flex-basis: 32px;
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+  }
+
+  .adm-promo-segment__btn {
+    height: 44px;
+    font-size: 13px;
+  }
+
+  .adm-promo-now.ant-btn {
+    min-height: 32px;
+  }
+
+  .adm-promo-option__box.ant-checkbox-wrapper {
+    min-height: 44px;
+  }
+
+  .adm-promo-note {
+    flex-basis: 100%;
+  }
+}

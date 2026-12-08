@@ -1,0 +1,255 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { configure } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetApiStateForTests } from '@/api/client';
+import { ADMIN, installFakeApi, MANAGER } from '@/test/fake-api';
+import { installFakeProducts, makeProduct, makeProducts, type FakeProduct } from '@/test/fake-products';
+import { inDays, installFakePromotions, makePromotion, type FakePromotion } from '@/test/fake-promotions';
+import { renderApp } from '@/test/render-app';
+import { setReducedMotion, setViewportWidth } from '@/test/viewport';
+
+vi.setConfig({ testTimeout: 30_000 });
+configure({ asyncUtilTimeout: 4_000 });
+
+const rows = () => [...document.querySelectorAll<HTMLElement>('.adm-promo-table tbody tr.ant-table-row')];
+const rowOf = (name: string) => rows().find((row) => row.querySelector('.adm-promo-name__link')?.textContent === name);
+const waitRows = (count: number) => waitFor(() => expect(rows()).toHaveLength(count), { timeout: 6_000 });
+const tab = (name: RegExp) => screen.getByRole('tab', { name });
+
+const PROMOTIONS = () => [
+  makePromotion(1, { nameUz: 'Kuzgi aksiya', productIds: [1, 2, 3] }),
+  makePromotion(2, {
+    nameUz: 'Yangi yil',
+    status: 'SCHEDULED',
+    scope: 'ALL',
+    productIds: [],
+    value: 15,
+    startsAtLocal: inDays(10),
+    endsAtLocal: inDays(20),
+  }),
+  makePromotion(3, {
+    nameUz: 'Yozgi chegirma',
+    status: 'ENDED',
+    value: 30,
+    startsAtLocal: inDays(-120),
+    endsAtLocal: inDays(-90),
+  }),
+  makePromotion(4, {
+    nameUz: 'Dam olish kunlari',
+    status: 'DISABLED',
+    type: 'AMOUNT',
+    value: 25_000,
+    scope: 'CATEGORIES',
+    productIds: [],
+    categoryIds: [2],
+  }),
+];
+
+function setup(options: { promotions?: FakePromotion[]; products?: FakeProduct[]; me?: typeof ADMIN } = {}) {
+  const api = installFakeApi({ me: options.me ?? ADMIN });
+  const products = installFakeProducts(api, options.products ?? makeProducts(8));
+  const promotions = installFakePromotions(api, options.promotions ?? PROMOTIONS(), () => products.products);
+  return { api, products, promotions };
+}
+
+beforeEach(() => {
+  resetApiStateForTests();
+  setReducedMotion(true);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('aksiyalar ro‘yxati', () => {
+  it('jadval: nom va muddat, chegirma va turi, qamrov, mahsulotlar soni, holat, «Saytda», amallar', async () => {
+    setup();
+    renderApp('/promotions');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Aksiyalar' })).toBeInTheDocument();
+    await waitRows(4);
+
+    const active = rowOf('Kuzgi aksiya')!;
+    expect(active).toHaveTextContent('−20%');
+    expect(active).toHaveTextContent('Foiz');
+    expect(active).toHaveTextContent('Tanlangan mahsulotlar');
+    expect(active).toHaveTextContent(/Tugashiga \d+ kun/);
+    expect(within(active).getByText('Faol')).toBeInTheDocument();
+    expect(active.querySelector('.adm-promo-col-count')).toHaveTextContent('3');
+    expect(within(active).getByRole('switch', { name: 'Saytda: Kuzgi aksiya' })).toBeChecked();
+    expect(within(active).getByRole('link', { name: 'Tahrirlash: Kuzgi aksiya' })).toHaveAttribute(
+      'href',
+      '/promotions/1',
+    );
+    expect(within(active).getByRole('link', { name: 'Nusxa olish: Kuzgi aksiya' })).toHaveAttribute(
+      'href',
+      '/promotions/new?copy=1',
+    );
+
+    const disabled = rowOf('Dam olish kunlari')!;
+    expect(disabled.textContent?.replace(/\s/g, ' ')).toContain('−25 000 soʻm');
+    expect(disabled).toHaveTextContent('Qatʼiy summa');
+    expect(disabled).toHaveTextContent('«Poyabzal» kategoriyasi');
+    expect(within(disabled).getByRole('switch', { name: 'Saytda: Dam olish kunlari' })).not.toBeChecked();
+
+    // Rejalashtirilgan «Barcha mahsulotlar»: qo'llansa nechta (GET /admin/promotions/2 tahlili) — 8 ta nashr etilgan
+    const scheduled = rowOf('Yangi yil')!;
+    await waitFor(() => expect(scheduled.querySelector('.adm-promo-col-count')).toHaveTextContent('8'));
+    expect(scheduled).toHaveTextContent(/Boshlanishiga \d+ kun/);
+    expect(screen.getByText(/eng katta chegirma qoʻllanadi — chegirmalar qoʻshilmaydi/)).toBeInTheDocument();
+  });
+
+  it('TC7: holat tablari — sonlar va ro‘yxat server bilan mos, tab manzilda', async () => {
+    const user = userEvent.setup();
+    const { promotions } = setup();
+    const { location } = renderApp('/promotions');
+    await waitRows(4);
+    expect(tab(/^Hammasi/)).toHaveTextContent('Hammasi4');
+    expect(tab(/^Faol/)).toHaveTextContent('1');
+    expect(tab(/^Rejalashtirilgan/)).toHaveTextContent('1');
+    expect(tab(/^Tugagan/)).toHaveTextContent('1');
+    expect(tab(/^Oʻchirilgan/)).toHaveTextContent('1');
+
+    await user.click(tab(/^Rejalashtirilgan/));
+    expect(location()).toBe('/promotions?status=SCHEDULED');
+    await waitRows(1);
+    expect(rowOf('Yangi yil')).toBeDefined();
+
+    // Klaviatura: o'ng strelka → keyingi tab
+    tab(/^Rejalashtirilgan/).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(location()).toBe('/promotions?status=ENDED');
+    await waitRows(1);
+    expect(rowOf('Yozgi chegirma')).toBeDefined();
+    // Bitta so'rov — sonlar va ro'yxat bir javobdan
+    expect(promotions.calls.filter((call) => call === 'GET /admin/promotions')).toHaveLength(1);
+  });
+
+  it('TC7: manzil bilan ochilgan tab; bo‘sh tab — «Bu holatda aksiya yoʻq»', async () => {
+    setup({ promotions: [makePromotion(1, { nameUz: 'Kuzgi aksiya' })] });
+    renderApp('/promotions?status=DISABLED');
+    expect(await screen.findByText('Bu holatda aksiya yoʻq')).toBeInTheDocument();
+    expect(tab(/^Oʻchirilgan/)).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('TC6: «Saytda» o‘chirilsa → «Oʻchirilgan», narxlar qaytadi; qayta yoqilsa — vaqt bo‘yicha holat', async () => {
+    const user = userEvent.setup();
+    const { promotions } = setup();
+    renderApp('/promotions');
+    await waitRows(4);
+    await user.click(within(rowOf('Kuzgi aksiya')!).getByRole('switch', { name: 'Saytda: Kuzgi aksiya' }));
+    expect(await screen.findByText('«Kuzgi aksiya» oʻchirildi — mahsulotlar eski narxga qaytdi')).toBeInTheDocument();
+    expect(promotions.calls).toContain('POST /admin/promotions/1/disable');
+    await waitFor(() => expect(within(rowOf('Kuzgi aksiya')!).getByText('Oʻchirilgan')).toBeInTheDocument());
+    await waitFor(() => expect(tab(/^Oʻchirilgan/)).toHaveTextContent('2'));
+    expect(tab(/^Faol/)).toHaveTextContent('0');
+
+    await user.click(within(rowOf('Kuzgi aksiya')!).getByRole('switch', { name: 'Saytda: Kuzgi aksiya' }));
+    expect(await screen.findByText(/«Kuzgi aksiya» saytda yoqildi/)).toBeInTheDocument();
+    await waitFor(() => expect(within(rowOf('Kuzgi aksiya')!).getByText('Faol')).toBeInTheDocument());
+
+    // Muddati o'tgan o'chirilgan aksiyani yoqish → «Tugagan» va ogohlantirish
+    await user.click(within(rowOf('Yozgi chegirma')!).getByRole('switch', { name: 'Saytda: Yozgi chegirma' }));
+    await waitFor(() => expect(within(rowOf('Yozgi chegirma')!).getByText('Oʻchirilgan')).toBeInTheDocument());
+    await user.click(within(rowOf('Yozgi chegirma')!).getByRole('switch', { name: 'Saytda: Yozgi chegirma' }));
+    expect(await screen.findByText(/«Yozgi chegirma» muddati tugagan — saytda koʻrinmaydi/)).toBeInTheDocument();
+  });
+
+  it('o‘chirish tasdiq so‘raydi: «Bekor qilish» — so‘rov yo‘q, «Oʻchirish» — DELETE', async () => {
+    const user = userEvent.setup();
+    const { promotions } = setup();
+    renderApp('/promotions');
+    await waitRows(4);
+    await user.click(within(rowOf('Kuzgi aksiya')!).getByRole('button', { name: 'Oʻchirish: Kuzgi aksiya' }));
+    let dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('«Kuzgi aksiya» oʻchirilsinmi?');
+    expect(dialog).toHaveTextContent('darhol eski narxga qaytadi');
+    await user.click(within(dialog).getByRole('button', { name: 'Bekor qilish' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(promotions.calls.some((call) => call.startsWith('DELETE'))).toBe(false);
+
+    await user.click(within(rowOf('Kuzgi aksiya')!).getByRole('button', { name: 'Oʻchirish: Kuzgi aksiya' }));
+    dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Oʻchirish' }));
+    expect(await screen.findByText('«Kuzgi aksiya» oʻchirildi')).toBeInTheDocument();
+    expect(promotions.calls).toContain('DELETE /admin/promotions/1');
+    await waitRows(3);
+    expect(tab(/^Hammasi/)).toHaveTextContent('3');
+  });
+
+  it('Q: tannarxdan past narx — faol va rejalashtirilgan aksiya uchun tepadagi ogohlantirish', async () => {
+    setup({
+      products: [
+        makeProduct(1, { nameUz: 'Kuzgi kurtka, qora', price: 689_000, costPrice: 586_000 }),
+        makeProduct(2, { nameUz: 'Jun sviter, bej', price: 300_000, costPrice: 280_000 }),
+        makeProduct(3, { nameUz: 'Futbolka', price: 100_000, costPrice: 20_000 }),
+      ],
+      promotions: [
+        makePromotion(1, {
+          nameUz: 'Yangi yil',
+          status: 'SCHEDULED',
+          scope: 'ALL',
+          startsAtLocal: inDays(10),
+          endsAtLocal: inDays(20),
+        }),
+      ],
+    });
+    renderApp('/promotions');
+    const note = await screen.findByText(/«Yangi yil» boshlansa, 2 ta mahsulot narxi tannarxdan past boʻladi:/);
+    const box = note.closest('.adm-promo-note') as HTMLElement;
+    expect(box).toHaveTextContent('Kuzgi kurtka, qora · Jun sviter, bej');
+    expect(within(box).getByRole('link', { name: 'Koʻrish: Yangi yil' })).toHaveAttribute('href', '/promotions/1');
+  });
+
+  it('Menejer ham aksiyalar bilan ishlaydi', async () => {
+    setup({ me: MANAGER });
+    renderApp('/promotions');
+    await waitRows(4);
+    expect(screen.getByRole('link', { name: /Yangi aksiya/ })).toHaveAttribute('href', '/promotions/new');
+  });
+
+  it('ro‘yxat yuklanmasa — xabar va «Qayta yuklash»', async () => {
+    const user = userEvent.setup();
+    const { promotions } = setup();
+    const real = globalThis.fetch;
+    let fail = true;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      if (fail && new URL(String(input)).pathname === '/admin/promotions') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ statusCode: 500, code: 'INTERNAL_ERROR', message: 'Serverda xato' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }
+      return real(input, init);
+    });
+    renderApp('/promotions');
+    expect(await screen.findByText('Aksiyalar yuklanmadi')).toBeInTheDocument();
+    fail = false;
+    await user.click(screen.getByRole('button', { name: 'Qayta yuklash' }));
+    await waitRows(4);
+    expect(promotions.calls).toContain('GET /admin/promotions');
+  });
+});
+
+describe('telefon (390 px)', () => {
+  beforeEach(() => setViewportWidth(390));
+
+  it('S: kartalar — nom, chegirma, muddat, qamrov, holat, «Saytda» va 44 px amallar', async () => {
+    const user = userEvent.setup();
+    const { promotions } = setup();
+    renderApp('/promotions');
+    const card = await screen.findByRole('article', { name: 'Kuzgi aksiya' });
+    expect(rows()).toHaveLength(0);
+    expect(card).toHaveTextContent('−20%');
+    expect(card).toHaveTextContent('Tanlangan mahsulotlar · 3 ta mahsulot');
+    expect(within(card).getByText('Faol')).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Tahrirlash: Kuzgi aksiya' })).toHaveClass('adm-promo-icon-btn');
+    // «Saytda» yozuvini bosish ham ishlaydi
+    await user.click(within(card).getByText('Saytda'));
+    await waitFor(() => expect(promotions.calls).toContain('POST /admin/promotions/1/disable'));
+    expect(screen.getAllByRole('article')).toHaveLength(4);
+  });
+});

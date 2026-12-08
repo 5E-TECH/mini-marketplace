@@ -1,0 +1,242 @@
+import { Button, Spin } from 'antd';
+import { ApiError, errorMessage } from '@/api/client';
+import type { PromotionAnalysis } from '@/api/promotions';
+import {
+  discountBadge,
+  formatDay,
+  formatMoney,
+  formatNumber,
+  formatPeriod,
+  isTashkentTime,
+  tashkentToMs,
+  timerParts,
+} from './format';
+import type { PromotionFormValues } from './form-model';
+import { ClockIcon, ImageIcon, InfoIcon, WarningIcon } from './icons';
+
+export interface PreviewState {
+  /** `idle` — forma hali yetarli to'ldirilmagan */
+  status: 'idle' | 'loading' | 'ready' | 'error';
+  analysis?: PromotionAnalysis;
+  error?: unknown;
+}
+
+interface ResultPanelProps {
+  preview: PreviewState;
+  values: PromotionFormValues;
+  /** Namuna mahsulot rasmi (birinchi rasm) */
+  image: string | null;
+  now: number;
+  onRetry(): void;
+}
+
+const pad = (value: number) => String(value).padStart(2, '0');
+
+/** Saytdagi «Aksiyalar» sahifasi kartasi: holat va muddat, nom, belgi, taymer yoki «… gacha», bosh sahifa */
+function SiteCard({ values, now }: { values: PromotionFormValues; now: number }) {
+  const hasDates = isTashkentTime(values.startsAt) && isTashkentTime(values.endsAt);
+  const started = hasDates && tashkentToMs(values.startsAt) <= now;
+  const badge = values.value ? discountBadge(values.type, values.value) : null;
+  const state = !hasDates
+    ? 'Muddat tanlanmagan'
+    : started
+      ? `Faol · ${formatPeriod(values.startsAt, values.endsAt, now)}`
+      : `Tez orada · ${formatDay(values.startsAt, now)}dan`;
+  const left = hasDates ? timerParts(tashkentToMs(values.endsAt) - Math.max(now, tashkentToMs(values.startsAt))) : null;
+  const endTime = hasDates ? `${formatDay(values.endsAt, now)}, ${values.endsAt.slice(11)} gacha` : '';
+  return (
+    <figure className="adm-promo-site">
+      <figcaption className="adm-promo-preview-caption">Aksiyalar sahifasida</figcaption>
+      <div className="adm-promo-site__card">
+        <div className="adm-promo-site__top">
+          <div className="adm-promo-site__titles">
+            <span className="adm-promo-site__state">
+              <span className="adm-promo-site__dot" aria-hidden="true" />
+              {state}
+            </span>
+            <span className="adm-promo-site__name">{values.nameUz.trim() || 'Aksiya nomi'}</span>
+          </div>
+          {badge ? <span className="adm-promo-site__badge">{badge}</span> : null}
+        </div>
+        {values.showTimer ? (
+          left ? (
+            <div
+              className="adm-promo-site__timer"
+              role="img"
+              aria-label={`Taymer: ${left.days} kun ${left.hours} soat ${left.minutes} daqiqa`}
+            >
+              {(
+                [
+                  [left.days, 'kun'],
+                  [pad(left.hours), 'soat'],
+                  [pad(left.minutes), 'daqiqa'],
+                  [pad(left.seconds), 'soniya'],
+                ] as const
+              ).map(([number, unit]) => (
+                <span key={unit} className="adm-promo-site__cell">
+                  <span className="adm-promo-site__num">{number}</span>
+                  <span className="adm-promo-site__unit">{unit}</span>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <div className="adm-promo-site__until">Taymer — muddat tanlangach</div>
+          )
+        ) : (
+          <div className="adm-promo-site__until">
+            <ClockIcon size={16} />
+            {endTime || 'Tugash vaqti tanlanmagan'}
+          </div>
+        )}
+      </div>
+      <ul className="adm-promo-flags" aria-label="Saytda">
+        <li data-on={values.showTimer}>
+          {values.showTimer ? 'Taymer: mahsulot sahifasida va kartada' : 'Taymersiz: «… gacha» yozuvi'}
+        </li>
+        <li data-on={values.showOnHome}>
+          {values.showOnHome ? 'Bosh sahifadagi «Aksiyalar» blokida' : 'Bosh sahifada koʻrinmaydi'}
+        </li>
+      </ul>
+    </figure>
+  );
+}
+
+function Warnings({ analysis, values }: { analysis: PromotionAnalysis; values: PromotionFormValues }) {
+  const hiddenBelowCost = analysis.belowCostCount - analysis.belowCost.length;
+  return (
+    <>
+      {values.type === 'AMOUNT' && analysis.notDiscountedCount > 0 ? (
+        <div className="adm-promo-warn adm-promo-warn--error" role="alert">
+          <WarningIcon className="adm-promo-warn__icon" />
+          <div>
+            <strong>
+              Chegirma summasi {formatNumber(analysis.notDiscountedCount)} ta mahsulot narxidan katta yoki teng
+            </strong>{' '}
+            — bunday aksiyani saqlab boʻlmaydi. Summani kamaytiring yoki qamrovni toraytiring.
+          </div>
+        </div>
+      ) : null}
+      {analysis.belowCostCount > 0 ? (
+        <div className="adm-promo-warn adm-promo-warn--cost" role="status">
+          <WarningIcon className="adm-promo-warn__icon" />
+          <div>
+            <strong>{formatNumber(analysis.belowCostCount)} ta mahsulotda narx tannarxdan past boʻladi:</strong>
+            <ul className="adm-promo-warn__list">
+              {analysis.belowCost.map((product) => (
+                <li key={product.id}>
+                  {product.nameUz}{' '}
+                  <span className="adm-promo-warn__price">
+                    {formatMoney(product.salePrice ?? product.price)} &lt; tannarx {formatMoney(product.costPrice ?? 0)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {hiddenBelowCost > 0 ? <span>va yana {formatNumber(hiddenBelowCost)} ta</span> : null}
+          </div>
+        </div>
+      ) : null}
+      {analysis.overlaps.length ? (
+        <div className="adm-promo-warn adm-promo-warn--info" role="status">
+          <InfoIcon className="adm-promo-warn__icon" />
+          <div>
+            {analysis.overlaps.map((overlap) => (
+              <p key={overlap.id}>
+                {formatNumber(overlap.sharedCount)} ta mahsulot «{overlap.name}» aksiyasida ham bor — eng katta chegirma
+                qoʻllanadi.
+              </p>
+            ))}
+            <p>Yangi narx Meta katalogiga avtomatik yuboriladi.</p>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * «Natija» bloki (maket: AdminPromo, o'ng ustun; telefonda — saqlash tugmasidan oldin): nechta mahsulotga
+ * qo'llanadi, saytda qanday ko'rinadi (mahsulot kartasi va aksiya kartasi), tannarx va to'qnashuv ogohlantirishlari.
+ * Hisob — serverda (`POST /admin/promotions/preview`): yaxlitlash va qamrov sayt bilan bir xil.
+ */
+export function ResultPanel({ preview, values, image, now, onRetry }: ResultPanelProps) {
+  const { analysis } = preview;
+  const sample = analysis?.sample[0];
+  const more = analysis?.sample.slice(1) ?? [];
+  const fieldMessage = preview.error instanceof ApiError ? preview.error.fields[0]?.message : undefined;
+
+  return (
+    <section className="adm-promo-section adm-promo-result" aria-labelledby="promo-result-title">
+      <h2 id="promo-result-title" className="adm-promo-section__title">
+        Natija
+      </h2>
+      <Spin spinning={preview.status === 'loading'} size="small">
+        <div className="adm-promo-result__body" aria-live="polite" aria-busy={preview.status === 'loading'}>
+          {preview.status === 'idle' ? (
+            <p className="adm-promo-result__hint">
+              Chegirmani kiriting va mahsulotlarni tanlang — nechta mahsulotga qoʻllanishi va saytda qanday koʻrinishi
+              shu yerda chiqadi.
+            </p>
+          ) : preview.status === 'error' ? (
+            <div className="adm-promo-result__hint" role="alert">
+              {fieldMessage ?? `Natijani hisoblab boʻlmadi: ${errorMessage(preview.error)}`}{' '}
+              {fieldMessage ? null : (
+                <Button type="link" size="small" onClick={onRetry}>
+                  Qayta urinish
+                </Button>
+              )}
+            </div>
+          ) : analysis ? (
+            <>
+              <div className="adm-promo-result__count">
+                <span className="adm-promo-result__number">{formatNumber(analysis.affectedCount)}</span>{' '}
+                <span>ta mahsulotga qoʻllanadi</span>
+              </div>
+              {analysis.scopeCount === 0 ? (
+                <p className="adm-promo-result__sub">
+                  Qamrovda saytda koʻrinadigan (nashr etilgan) mahsulot yoʻq. Qoralama va yashirilgan mahsulotlarga
+                  chegirma ular nashr etilganda koʻrinadi.
+                </p>
+              ) : analysis.notDiscountedCount > 0 && values.type !== 'AMOUNT' ? (
+                <p className="adm-promo-result__sub">
+                  Yana {formatNumber(analysis.notDiscountedCount)} ta mahsulotda yangi narx eski narxdan kichik emas —
+                  ularga taʼsir qilmaydi.
+                </p>
+              ) : null}
+
+              {sample ? (
+                <figure className="adm-promo-product">
+                  <div className="adm-promo-product__image" role="img" aria-label={`Rasm: ${sample.nameUz}`}>
+                    {image ? <img src={image} alt="" /> : <ImageIcon size={32} />}
+                    <span className="adm-promo-product__badge">−{sample.discountPercent}%</span>
+                  </div>
+                  <figcaption className="adm-promo-product__text">
+                    <span className="adm-promo-preview-caption">Saytda shunday koʻrinadi</span>
+                    <span className="adm-promo-product__name">{sample.nameUz}</span>
+                    <span className="adm-promo-product__price">{formatMoney(sample.salePrice ?? sample.price)}</span>
+                    <span className="adm-promo-product__old">{formatMoney(sample.price)}</span>
+                  </figcaption>
+                </figure>
+              ) : null}
+              {more.length ? (
+                <ul className="adm-promo-samples" aria-label="Yana narxlar">
+                  {more.map((product) => (
+                    <li key={product.id}>
+                      <span className="adm-promo-samples__name">{product.nameUz}</span>
+                      <span className="adm-promo-samples__prices">
+                        <s>{formatMoney(product.price)}</s> →{' '}
+                        <strong>{formatMoney(product.salePrice ?? product.price)}</strong>{' '}
+                        <span className="adm-promo-samples__pct">−{product.discountPercent}%</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <Warnings analysis={analysis} values={values} />
+            </>
+          ) : null}
+        </div>
+      </Spin>
+      <SiteCard values={values} now={now} />
+    </section>
+  );
+}
