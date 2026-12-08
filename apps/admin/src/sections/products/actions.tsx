@@ -125,13 +125,20 @@ function unreachable(element: Element): boolean {
   return wrap !== null && getComputedStyle(wrap).display === 'none';
 }
 
+/** Xato matnlari (`errorMessage`) nuqtasiz — orqasidan gap qo'shilganda nuqta qo'yiladi */
+const sentence = (text: string) => (/[.!?…]$/.test(text) ? text : `${text}.`);
+
 /**
  * Ommaviy amallar, nusxa olish — tasdiq va natija xabarlari bilan. `onChanged` — ro'yxatni yangilash; `uncertain` —
- * so'rov tarmoq/5xx bilan tugadi, server bir qismini bajargan bo'lishi mumkin (tanlovni yangi ro'yxat bilan tekshirish kerak).
+ * so'rov tarmoq/vaqt/5xx bilan tugadi, server shu mahsulotlarning bir qismini o'zgartirgan bo'lishi mumkin (qaysilari —
+ * noma'lum).
  * `onFocusLost` — oyna yopilganda fokus qaytadigan tugma yo'qolgan bo'lsa (amaldan keyin tanlov paneli yoki qator
  * ro'yxatdan chiqib ketdi) — fokus `body` ga tushib, klaviatura foydalanuvchisi sahifa boshiga qaytmasin.
  */
-export function useProductActions(onChanged: (uncertain?: boolean) => void, onFocusLost?: () => void): ProductActions {
+export function useProductActions(
+  onChanged: (uncertain?: readonly ActionTarget[]) => void,
+  onFocusLost?: () => void,
+): ProductActions {
   const { modal, message } = App.useApp();
 
   /**
@@ -211,11 +218,11 @@ export function useProductActions(onChanged: (uncertain?: boolean) => void, onFo
             const unknownOutcome = !(error instanceof ApiError && error.status < 500);
             void message.error(
               unknownOutcome
-                ? `${errorMessage(error)} Ayrim mahsulotlar oʻzgargan boʻlishi mumkin — roʻyxat yangilandi.`
+                ? `${sentence(errorMessage(error))} Ayrim mahsulotlar oʻzgargan boʻlishi mumkin — roʻyxat yangilandi.`
                 : errorMessage(error),
               unknownOutcome ? 6 : undefined,
             );
-            if (unknownOutcome) onChanged(true);
+            if (unknownOutcome) onChanged(targets);
             resolve(null);
           }
         },
