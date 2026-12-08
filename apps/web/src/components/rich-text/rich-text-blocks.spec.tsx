@@ -966,6 +966,7 @@ describe('statik sahifa JS‘i o‘zgarmaydi', () => {
 });
 
 describe('Review 2: tekislangan rasm va uzun izoh, o‘lchamsiz rasm, qalin matn rangi', () => {
+  const RED = { type: 'textStyle', attrs: { color: '#ff0000' } };
   const longCaption =
     'Model boʻyi 180 sm, M oʻlcham kiygan — rang haqiqiyga yaqin, kunduzgi yorugʻlikda suratga olingan';
 
@@ -985,12 +986,59 @@ describe('Review 2: tekislangan rasm va uzun izoh, o‘lchamsiz rasm, qalin matn
       expect(center).toHaveClass('mx-auto', 'w-fit', 'items-center', 'min-w-[min(100%,15rem)]');
       expect(right).toHaveClass('ml-auto', 'w-fit', 'items-end');
       expect(left).toHaveClass('mr-auto', 'w-fit', 'items-start');
+      for (const figure of [center, right, left]) expect(figure).toHaveClass('max-w-full');
       for (const figcaption of container.querySelectorAll('figcaption')) {
-        // `w-0` — izoh figure enini belgilamaydi, `min-w-full` — rasm eniga o'raladi
-        expect(figcaption).toHaveClass('w-0', 'min-w-full');
+        // `w-min` — izoh figure'ni faqat eng uzun so'zigacha kengaytiradi, `min-w-full max-w-full` — rasm eniga o'raladi
+        expect(figcaption).toHaveClass('w-min', 'min-w-full', 'max-w-full');
+        expect(figcaption).not.toHaveClass('w-0');
       }
     },
   );
+
+  it.each([
+    ['statik sahifa', false],
+    ['mahsulot', true],
+  ])('%s: jadval katagidagi rasm izohi ustun enini hisoblashda qatnashadi (so‘zlar bo‘linmaydi)', (_, product) => {
+    const caption = 'Yuvish 30°C da, ehtiyotkorlik bilan';
+    const value = doc({
+      type: 'table',
+      content: [
+        row(
+          { type: 'tableCell', attrs: { colspan: 1, rowspan: 1 }, content: [image('yuvish', { caption })] },
+          {
+            type: 'tableCell',
+            attrs: { colspan: 1, rowspan: 1 },
+            content: [image('dazmol', { align: 'center', caption: 'Dazmollash 110°C gacha' })],
+          },
+          cell('Uzun tushuntirish matni'),
+        ),
+      ],
+    });
+    const { container } = product ? renderProduct(value) : render(<RichText locale="uz" doc={value} />);
+    const [plain, centered] = [...container.querySelectorAll('td figcaption')];
+    // Tekislanmagan rasm izohi — oddiy blok: katak (ustun) eni izohning to'liq eniga qarab
+    expect(plain).toHaveTextContent(caption);
+    expect(plain).not.toHaveClass('w-0', 'w-min', 'min-w-full');
+    // Tekislangan rasm izohi ham `w-0` emas — eng uzun so'zi ustun eniga kiradi
+    expect(centered).toHaveClass('w-min');
+    expect(centered).not.toHaveClass('w-0');
+  });
+
+  it.each([
+    ['[underline, textStyle] (API HTML importi)', [{ type: 'underline' }, RED], 'U'],
+    ['[strike, textStyle] (API HTML importi)', [{ type: 'strike' }, RED], 'S'],
+    ['[textStyle, underline] (TipTap)', [RED, { type: 'underline' }], 'U'],
+    ['[underline, bold, textStyle]', [{ type: 'underline' }, { type: 'bold' }, RED], 'U'],
+  ])('rangli tagi/ustidan chizilgan matnda chiziq ham matn rangida — %s', (_, marks, tag) => {
+    render(<RichText locale="uz" doc={doc(p(text('Muddati: 3 kun', marks as EditorNode['marks'])))} />);
+    const line = screen.getByText('Muddati: 3 kun');
+    // <u>/<s> rangli <span> ichida: chiziq u e'lon qilingan elementning rangida chiziladi
+    expect(line.tagName).toBe(tag);
+    const colored = line.closest('span[style]');
+    expect(colored).toHaveStyle({ color: '#ff0000' });
+    const strong = line.closest('strong');
+    if (strong) expect(strong.contains(colored)).toBe(true);
+  });
 
   it('statik sahifa: eni/bo‘yi yo‘q rasm ustun eniga cho‘zilmaydi (items-start), foizli rasm — figure enini to‘ldiradi', () => {
     const { container } = render(
@@ -1024,10 +1072,18 @@ describe('Review 2: tekislangan rasm va uzun izoh, o‘lchamsiz rasm, qalin matn
   ])('qalin rangli matn rangini yo‘qotmaydi — %s', (_, marks) => {
     render(<RichText locale="uz" doc={doc(p(text('Oldindan toʻlov yoʻq', marks as EditorNode['marks'])))} />);
     const inner = screen.getByText('Oldindan toʻlov yoʻq');
-    // Rang (yoki fon) eng ichkarida — `strong` ning `text-ink` i uni bosib keta olmaydi
+    // Rang (yoki fon) qalin matn ichida — `strong` ning `text-ink` i uni bosib keta olmaydi
     expect(inner.tagName).not.toBe('STRONG');
     expect(inner.closest('strong')).toHaveClass('font-semibold', 'text-ink');
     if (marks.some((mark) => mark.type === 'textStyle')) expect(inner).toHaveStyle({ color: '#ff0000' });
+  });
+
+  it('noma’lum yoki `constructor` kabi mark turi tartiblashni buzmaydi', () => {
+    const marks = [{ type: 'constructor' }, { type: 'bold' }, RED, { type: '__proto__' }] as EditorNode['marks'];
+    render(<RichText locale="uz" doc={doc(p(text('Xavfsiz', marks)))} />);
+    const inner = screen.getByText('Xavfsiz');
+    expect(inner).toHaveStyle({ color: '#ff0000' });
+    expect(inner.closest('strong')).toHaveClass('text-ink');
   });
 
   it('qalin havola havola rangida, oddiy qalin matn — to‘q (text-ink)', () => {

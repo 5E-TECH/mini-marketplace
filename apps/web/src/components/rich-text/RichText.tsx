@@ -291,16 +291,20 @@ function applyMark(mark: EditorMark, child: ReactNode, ctx: Ctx, linked: boolean
 function inline(node: EditorNode, ctx: Ctx): ReactNode {
   if (node.type === 'hardBreak') return <br />;
   if (node.type !== 'text' || !node.text) return null;
-  // Natija marklar tartibiga bog'liq emas (API HTML importi `[bold, textStyle]`, TipTap `[textStyle, bold]` beradi):
-  // rang va fon eng ichkarida (qalin matnning `text-ink` i rangni bosib ketmaydi), havola eng tashqarida (qalin yoki
-  // rangli matn ichidagi havola ham bitta <a>)
+  // Natija marklar tartibiga bog'liq emas (API HTML importi `[bold, textStyle]`, TipTap `[textStyle, bold]` beradi)
   const marks = [...(node.marks ?? [])].sort((a, b) => markOrder(a) - markOrder(b));
   const linked = marks.some((mark) => mark.type === 'link' && safeHref(mark.attrs?.href, ctx.locale) !== null);
   return marks.reduce<ReactNode>((child, mark) => applyMark(mark, child, ctx, linked), node.text);
 }
 
-const markOrder = (mark: EditorMark): number =>
-  mark.type === 'textStyle' || mark.type === 'highlight' ? 0 : mark.type === 'link' ? 2 : 1;
+/**
+ * Ichkaridan tashqariga: kursiv/tagi/ustidan chiziq (0) → rang va fon (1) → qalin (2) → havola (3).
+ * Chiziq rangli `<span>` ichida — matn rangida chiziladi (`<u>` tashqarida bo'lsa chiziq asosiy matn rangida qolardi);
+ * rang qalin matn ichida — `strong` ning `text-ink` i uni bosib ketmaydi; havola eng tashqarida — qalin yoki rangli
+ * matn ichidagi havola ham bitta <a>.
+ */
+const MARK_ORDER: Record<string, number> = { textStyle: 1, highlight: 1, bold: 2, link: 3 };
+const markOrder = (mark: EditorMark): number => pick(MARK_ORDER, mark.type) ?? 0;
 
 function Inline({ nodes, ctx }: { nodes: EditorNode[] | undefined; ctx: Ctx }) {
   if (!nodes?.length) return null;
@@ -765,29 +769,32 @@ function Figure({
     );
   }
 
-  const aligned = !inGallery && pick(IMAGE_ALIGN, attrs.align) !== undefined;
+  // Tekislangan (eni mazmunga qarab — `w-fit`) rasm: izoh rasm eniga o'raladi. Boshqalarida (tekislanmagan, foizli,
+  // galereya) izoh oddiy blok — jadval katagida ustun enini hisoblashda to'liq qatnashadi
+  const wrapCaption = !inGallery && percent === null && pick(IMAGE_ALIGN, attrs.align) !== undefined;
   return (
-    // Galereya katagida uzun izoh ustundan chiqib ketmasin (`min-w-0`). Mahsulotda tekislangan rasm (`mx-auto` —
-    // eni mazmunga qarab) ajratilgan joy (`width: Npx`) bilan sahifadan kengaymasin — `max-w-full`.
+    // Galereya katagida uzun izoh ustundan chiqib ketmasin (`min-w-0`). Tekislangan rasm (`mx-auto` — eni mazmunga
+    // qarab) ajratilgan joy (`width: Npx`) yoki izohdagi uzun so'z bilan sahifadan kengaymasin — `max-w-full`.
     // Foizli rasm figure enini to'ldiradi (`stretch`), qolganlari — `IMAGE_ITEMS`.
     <figure
       className={cn(
-        'm-0 flex flex-col gap-1.5',
+        'm-0 flex max-w-full flex-col gap-1.5',
         inGallery ? 'min-w-0' : pick(IMAGE_ALIGN, attrs.align),
         !inGallery && percent === null && (pick(IMAGE_ITEMS, attrs.align) ?? 'items-start'),
-        // Tekislangan rasm izohi rasm eniga qarab o'raladi, lekin juda tor bo'lmaydi (rasm hali yuklanmagan yoki
-        // kichik bo'lsa) — kamida 240 px yoki ustun
-        aligned && percent === null && caption && 'min-w-[min(100%,15rem)]',
-        ctx.product && 'max-w-full',
+        // Izoh juda tor bo'lmaydi (rasm hali yuklanmagan yoki kichik bo'lsa) — kamida 240 px yoki ustun
+        wrapCaption && caption && 'min-w-[min(100%,15rem)]',
       )}
       // Foizli rasm: eni — ustunning N% (inline `width` tekislashdagi `w-fit` dan ustun)
       style={percent !== null ? { width: `${percent}%` } : undefined}
     >
       {media}
       {caption && (
-        // Izoh figure enini kengaytirmaydi (`w-0`), uning eniga o'raladi (`min-w-full`): rasmdan uzun izoh
-        // tekislangan figure'ni ustun eniga yoyib, rasmni chap chetga surardi
-        <figcaption className="w-0 min-w-full text-caption text-muted">{caption}</figcaption>
+        // Tekislangan rasmda izoh figure'ni faqat eng uzun so'zigacha kengaytiradi (`w-min`) va figure eniga
+        // o'raladi (`min-w-full max-w-full`): rasmdan uzun izoh figure'ni ustun eniga yoyib, rasmni chap chetga
+        // surardi; `w-0` esa jadval ustunini rasm eniga siqib, so'zlarni bo'lib yuborardi
+        <figcaption className={cn('text-caption text-muted', wrapCaption && 'w-min min-w-full max-w-full')}>
+          {caption}
+        </figcaption>
       )}
     </figure>
   );

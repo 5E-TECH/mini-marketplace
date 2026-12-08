@@ -279,11 +279,14 @@ Mahsulotdagi client qismlar (`VideoEmbed`, `DeferredMedia`, `EditorZoom`) `Produ
   bo'lsa ×2.5 da rasm cho'zilardi); Ctrl/⌘-bosish — asl fayl.
 - **Rasm joylashuvi:** figure ichi ham `align` bo'yicha tekislanadi (`items-start|center|end`, tekislanmagan — chapda):
   flex ustunning `stretch` i o'lchamsiz rasmni ustun eniga kattalashtirmaydi (statik sahifada xira bo'lardi) va
-  mahsulotda kattalashtirish havolasi rasm eniga teng (yonidagi bo'sh joy oynani ochmaydi). Izoh figure'ni kengaytirmaydi
-  (`w-0 min-w-full` — rasm eniga o'raladi, tekislangan rasmda kamida 240 px), aks holda uzun izoh markaz/o'ngdagi
-  rasmni chap chetga surardi. Foizli rasm figure enini to'ldiradi.
-- **Qalin matn rangi:** marklar tartibi natijaga ta'sir qilmaydi — rang/fon eng ichkarida, havola eng tashqarida
-  (API HTML importi `[bold, textStyle]` beradi, TipTap — `[textStyle, bold]`). Qalin matn `text-ink` (asosiy matn
+  mahsulotda kattalashtirish havolasi rasm eniga teng (yonidagi bo'sh joy oynani ochmaydi). Tekislangan rasmda izoh
+  figure'ni faqat eng uzun so'zigacha kengaytiradi (`w-min min-w-full max-w-full` — rasm eniga o'raladi, kamida
+  240 px), aks holda uzun izoh markaz/o'ngdagi rasmni chap chetga surardi; `w-0` emas — jadval katagida ustunni rasm
+  eniga siqib, so'zlarni bo'lardi. Tekislanmagan, foizli va galereyadagi rasm izohi — oddiy blok. Foizli rasm figure
+  enini to'ldiradi.
+- **Marklar tartibi** natijaga ta'sir qilmaydi (API HTML importi `[bold, textStyle]`, `[underline, textStyle]` beradi,
+  TipTap — `[textStyle, bold]`). Ichkaridan tashqariga: kursiv/tagi/ustidan chiziq → rang/fon → qalin → havola. Shuning
+  uchun tagi/ustidan chiziq matn rangida, rangli qalin matn rangini yo'qotmaydi. Qalin matn `text-ink` (asosiy matn
   `text-ink-2`), havola ichida — havola rangida.
 - **Video fayl muqovasi (mahsulot tavsifi):** serverda yozilmaydi — gidratsiyadan keyin, video ekranga ~800 px
   yaqinlashganda (`lazyPoster`): asosiy rasm (LCP) bilan tarmoqni bo'lishmaydi. Galereyadagi video — FE-07 dagidek.
