@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type DragEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import type { AdminCategory } from '@/api/categories';
 import { CategoryThumb } from './CategoryThumb';
 import { ArrowDownIcon, ArrowUpIcon, GripIcon } from './icons';
@@ -15,7 +15,11 @@ interface CategoryTreeProps {
   onMove(id: number, placement: Placement, via: MoveVia): void;
   /** 3-daraja hosil qiladigan joyga tashlandi */
   onForbidden(reason: string): void;
+  /** Saqlanmagan ↑/↓ — kategoriya joyiga qaytdi, fokus uning tugmasiga (yangi `nonce` — yana) */
+  restoreFocus?: { id: number; nonce: number } | null;
 }
+
+type StepDir = 'up' | 'down';
 
 interface Over {
   id: number;
@@ -27,6 +31,12 @@ interface Over {
 /** Oxirgi ichki kategoriya pastida shu chegaradan chapda — ota darajasiga (maketda bola 72 px chekinishda) */
 const ROOT_LEVEL_X = 60;
 
+/**
+ * ↑/↓ bosilgach qator joyini qo'shnisi egallaydi — uning xuddi shu tugmasi barmoq ostida. Shu vaqt ichida o'sha
+ * tugma bosilsa (sahifa surilib qator barmoq ostiga qaytmagan bo'lsa) — tasodifiy ikkinchi bosish, e'tiborsiz
+ */
+const STEP_REPEAT_MS = 700;
+
 function zoneOf(event: DragEvent<HTMLElement>, child: boolean): { zone: DropZone; rootLevel: boolean } {
   const rect = event.currentTarget.getBoundingClientRect();
   const y = rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5;
@@ -34,6 +44,14 @@ function zoneOf(event: DragEvent<HTMLElement>, child: boolean): { zone: DropZone
   const edge = child ? 0.35 : 0.3;
   const zone: DropZone = y < edge ? 'before' : y > 1 - edge ? 'after' : 'into';
   return { zone, rootLevel: child && event.clientX - rect.left < ROOT_LEVEL_X };
+}
+
+/** Kategoriyaning ↑/↓ tugmasiga fokus; chetga yetgan bo'lsa (tugma o'chdi) — qarama-qarshisiga, u ham bo'lmasa — nomga */
+function focusStep(list: HTMLElement | null, id: number, dir: StepDir) {
+  const find = (side: StepDir) => list?.querySelector<HTMLButtonElement>(`[data-step="${id}:${side}"]:not(:disabled)`);
+  const button =
+    find(dir) ?? find(dir === 'up' ? 'down' : 'up') ?? list?.querySelector<HTMLButtonElement>(`[data-pick="${id}"]`);
+  button?.focus({ preventScroll: true });
 }
 
 const sameOver = (a: Over | null, b: Over | null) =>
@@ -50,28 +68,47 @@ const sameOver = (a: Over | null, b: Over | null) =>
  * Tartib: dastani sudrash (bir ota ichida yoki boshqa otaga, 3-daraja — ruxsat yo'q) yoki ↑/↓ tugmalari
  * (klaviatura va telefon). Kategoriya nomi bosilsa — tahrirlash paneli.
  */
-export function CategoryTree({ tree, selectedId, draggable, onSelect, onMove, onForbidden }: CategoryTreeProps) {
+export function CategoryTree({
+  tree,
+  selectedId,
+  draggable,
+  onSelect,
+  onMove,
+  onForbidden,
+  restoreFocus = null,
+}: CategoryTreeProps) {
   const [dragId, setDragId] = useState<number | null>(null);
   const [over, setOver] = useState<Over | null>(null);
   const overRef = useRef<Over | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   // ↑/↓ bosilgandan keyin fokus shu kategoriyaning shu tugmasiga qaytadi (qator joyi o'zgaradi)
-  const focusAfterMove = useRef<{ id: number; dir: 'up' | 'down' } | null>(null);
+  const focusAfterMove = useRef<{ id: number; dir: StepDir } | null>(null);
+  // Sichqoncha/barmoq bilan ↑/↓: qator barmoq ostida qolsin (sahifa suriladi)
+  const keepUnderPointer = useRef<{ id: number; top: number } | null>(null);
+  const lastStep = useRef<{ id: number; dir: StepDir; swappedWith: number | null; at: number } | null>(null);
 
   useLayoutEffect(() => {
+    const keep = keepUnderPointer.current;
+    keepUnderPointer.current = null;
+    if (keep) {
+      const element = listRef.current?.querySelector(`[data-id="${keep.id}"]`);
+      const shift = element ? element.getBoundingClientRect().top - keep.top : 0;
+      if (shift !== 0) window.scrollBy({ top: shift, behavior: 'instant' });
+    }
     const target = focusAfterMove.current;
     if (!target) return;
     focusAfterMove.current = null;
-    const list = listRef.current;
-    const find = (dir: 'up' | 'down') =>
-      list?.querySelector<HTMLButtonElement>(`[data-step="${target.id}:${dir}"]:not(:disabled)`);
-    // Chetga yetgan bo'lsa (tugma o'chdi) — qarama-qarshi tugma, u ham bo'lmasa — nom
-    const button =
-      find(target.dir) ??
-      find(target.dir === 'up' ? 'down' : 'up') ??
-      list?.querySelector<HTMLButtonElement>(`[data-pick="${target.id}"]`);
-    button?.focus();
+    focusStep(listRef.current, target.id, target.dir);
   }, [tree]);
+
+  // Saqlanmay joyiga qaytdi: qator ko'chganda fokus yo'qolgan bo'lsa (yoki ro'yxat ichida) — yana uning tugmasiga
+  useLayoutEffect(() => {
+    if (!restoreFocus) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && !listRef.current?.contains(active)) return;
+    const last = lastStep.current;
+    focusStep(listRef.current, restoreFocus.id, last?.id === restoreFocus.id ? last.dir : 'up');
+  }, [restoreFocus]);
 
   const setOverState = (next: Over | null) => {
     if (sameOver(overRef.current, next)) return;
@@ -86,10 +123,23 @@ export function CategoryTree({ tree, selectedId, draggable, onSelect, onMove, on
     if (last?.check && !last.check.ok) onForbidden(last.check.reason);
   };
 
-  const step = (node: AdminCategory, dir: 'up' | 'down') => {
+  const step = (node: AdminCategory, dir: StepDir, event: MouseEvent<HTMLButtonElement>) => {
+    // detail > 0 — sichqoncha yoki barmoq (klaviaturada Enter/Probel — 0)
+    const pointer = event.detail > 0;
+    const now = Date.now();
+    const last = lastStep.current;
+    if (pointer && last?.swappedWith === node.id && last.dir === dir && now - last.at < STEP_REPEAT_MS) return;
     const placement = stepPlacement(tree, node.id, dir === 'up' ? -1 : 1);
     if (!placement) return;
+    const siblings = tree.some((root) => root.id === node.id)
+      ? tree
+      : (tree.find((root) => root.id === node.parentId)?.children ?? []);
+    const index = siblings.findIndex((item) => item.id === node.id);
+    const neighbour = siblings[index + (dir === 'up' ? -1 : 1)]?.id ?? null;
+    lastStep.current = { id: node.id, dir, swappedWith: pointer ? neighbour : null, at: now };
     focusAfterMove.current = { id: node.id, dir };
+    const row = event.currentTarget.closest('.adm-cat-row');
+    keepUnderPointer.current = pointer && row ? { id: node.id, top: row.getBoundingClientRect().top } : null;
     onMove(node.id, placement, 'step');
   };
 
@@ -187,7 +237,7 @@ export function CategoryTree({ tree, selectedId, draggable, onSelect, onMove, on
             aria-label={`Yuqoriga: ${node.nameUz}`}
             title="Yuqoriga"
             disabled={index === 0}
-            onClick={() => step(node, 'up')}
+            onClick={(event) => step(node, 'up', event)}
           >
             <ArrowUpIcon />
           </button>
@@ -198,7 +248,7 @@ export function CategoryTree({ tree, selectedId, draggable, onSelect, onMove, on
             aria-label={`Pastga: ${node.nameUz}`}
             title="Pastga"
             disabled={index === siblings.length - 1}
-            onClick={() => step(node, 'down')}
+            onClick={(event) => step(node, 'down', event)}
           >
             <ArrowDownIcon />
           </button>
@@ -218,6 +268,13 @@ export function CategoryTree({ tree, selectedId, draggable, onSelect, onMove, on
       onDragOver={(event) => {
         // Qatorlar orasidan tashqarida — joy ko'rsatilmaydi
         if (dragId !== null && !(event.target as Element).closest?.('.adm-cat-row')) setOverState(null);
+      }}
+      onDragLeave={(event) => {
+        // Daraxtdan chiqdi (panelga, oynadan tashqariga) — chiziq ham, qo'yib yuborilganda «Faqat 2 daraja» ham yo'q
+        if (dragId === null) return;
+        const box = event.currentTarget.getBoundingClientRect();
+        const { clientX: x, clientY: y } = event;
+        if (x < box.left || x >= box.right || y < box.top || y >= box.bottom) setOverState(null);
       }}
     >
       <ul ref={listRef} className={`adm-cat-list${dragId === null ? '' : ' is-dragging'}`}>

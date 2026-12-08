@@ -1,4 +1,4 @@
-import { App, Button, Form, Input, Select, Space } from 'antd';
+import { App, Button, Form, Input, Select, Space, type InputRef } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { BlockerFunction } from 'react-router';
@@ -72,6 +72,11 @@ function changesOf(values: FormValues, base: FormValues): Partial<CategoryInput>
   return changes;
 }
 
+export interface OpenOptions {
+  /** Ochilgan panelga fokus (bosilgan tugma panel bilan birga yo'qoladi) */
+  focus?: boolean;
+}
+
 interface CategoryEditorProps {
   tree: AdminCategory[];
   /** `null` — yangi kategoriya */
@@ -81,13 +86,15 @@ interface CategoryEditorProps {
   /** Ro'yxatni serverdan qayta o'qish (saqlangach — sonlar, tartib) */
   reload(): Promise<void>;
   /** Boshqa kategoriyani ochish (`null` — hech biri); yangi ichki kategoriya — `{ newIn }` */
-  open(target: number | null | { newIn: number | null }): void;
+  open(target: number | null | { newIn: number | null }, options?: OpenOptions): void;
   /** Yangi kategoriya formasini yopish */
   onCancel(): void;
   /** Telefonda: panelni yopish tugmasi */
   onClose?: () => void;
   /** Saqlanmagan o'zgarish bor-yo'qligi (sahifa shu paytda ko'rinishni almashtirmaydi) */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Ochilganda fokus sarlavhaga (yangi kategoriyada doim «Nomi (UZ)» ga) */
+  focusOnMount?: boolean;
   titleId: string;
 }
 
@@ -104,6 +111,7 @@ export function CategoryEditor({
   onCancel,
   onClose,
   onDirtyChange,
+  focusOnMount = false,
   titleId,
 }: CategoryEditorProps) {
   const { message } = App.useApp();
@@ -116,6 +124,22 @@ export function CategoryEditor({
   // Yangi kategoriyada havola nomdan yoziladi, foydalanuvchi o'zi o'zgartirmaguncha
   const slugEdited = useRef(false);
   const { remove, dialog } = useDeleteCategory(tree);
+  // So'rov kutilayotganda foydalanuvchi boshqa kategoriyaga/bo'limga o'tgan bo'lsa — javobdan keyin qaytarilmaydi
+  const alive = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  // Panel qayta yaratiladi (tugma bilan birga) — fokus yo'qolmasin: yangisida nomga, qolganida sarlavhaga
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const focusTitle = useRef(focusOnMount);
+  useEffect(() => {
+    if (creating) (form.getFieldInstance('nameUz') as InputRef | null)?.focus({ preventScroll: true });
+    else if (focusTitle.current) titleRef.current?.focus({ preventScroll: true });
+  }, [creating, form]);
 
   const values = Form.useWatch([], form) as FormValues | undefined;
   const dirty = values !== undefined && Object.keys(changesOf({ ...base, ...values }, base)).length > 0;
@@ -204,8 +228,9 @@ export function CategoryEditor({
         setBase(current);
         message.success(`«${created.nameUz}» qoʻshildi`);
         await reload();
+        if (!alive.current) return;
         allowLeave();
-        open(created.id);
+        open(created.id, { focus: true });
         return;
       }
       const changes = changesOf(current, base);
@@ -234,9 +259,9 @@ export function CategoryEditor({
     if (outcome === 'cancelled') return;
     // Boshqa oynada o'zgargan (ichiga kategoriya qo'shilgan) — ro'yxat yangilanadi, panel joyida qoladi
     await reload();
-    if (outcome !== 'deleted') return;
+    if (outcome !== 'deleted' || !alive.current) return;
     allowLeave();
-    open(node.parentId);
+    open(node.parentId, { focus: true });
   };
 
   const shownCount = node ? `${node.productCount} ta mahsulot · ${node.publishedCount} tasi saytda` : null;
@@ -245,7 +270,7 @@ export function CategoryEditor({
     <div className="adm-cat-editor">
       <div className="adm-cat-editor__head">
         <span className="adm-cat-overline">{creating ? 'Yangi kategoriya' : 'Tahrirlash'}</span>
-        <h2 id={titleId} className="adm-cat-editor__title">
+        <h2 id={titleId} ref={titleRef} tabIndex={-1} className="adm-cat-editor__title">
           {creating ? (parent === ROOT ? 'Asosiy kategoriya' : `«${parentName(parent) ?? ''}» ichida`) : node.nameUz}
         </h2>
         {shownCount ? <span className="adm-cat-editor__count">{shownCount}</span> : null}

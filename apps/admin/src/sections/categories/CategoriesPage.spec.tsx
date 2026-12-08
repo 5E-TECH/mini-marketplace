@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApiStateForTests } from '@/api/client';
 import { ADMIN, installFakeApi } from '@/test/fake-api';
-import { apiError, installFakeCategories, makeCategories } from '@/test/fake-categories';
+import { apiError, holdNext, installFakeCategories, makeCategories } from '@/test/fake-categories';
 import { renderApp } from '@/test/render-app';
 import { setCoarsePointer, setReducedMotion, setViewportWidth } from '@/test/viewport';
 
@@ -55,7 +55,12 @@ async function dialogWith(text: string) {
 const dataTransfer = { setData() {}, setDragImage() {}, effectAllowed: '', dropEffect: '' };
 const ROW_HEIGHT = 50;
 
-function dragEvent(type: 'dragStart' | 'dragOver' | 'drop' | 'dragEnd', element: Element, y = 25, x = 200) {
+function dragEvent(
+  type: 'dragStart' | 'dragOver' | 'dragLeave' | 'drop' | 'dragEnd',
+  element: Element,
+  y = 25,
+  x = 200,
+) {
   const event = createEvent[type](element, { dataTransfer });
   Object.defineProperties(event, { clientX: { value: x }, clientY: { value: y } });
   fireEvent(element, event);
@@ -680,5 +685,224 @@ describe('S: telefon', () => {
     await waitFor(() => expect(names()).toContain('Sport'));
     expect(fake.rows.some((row) => row.slug === 'sport')).toBe(true);
     await act(async () => {});
+  });
+});
+
+describe('chekka holatlar (mustaqil review)', () => {
+  const treeGet = (method: string, path: string) => method === 'GET' && path === '/admin/categories';
+  const stepButton = (name: string, dir: 'Yuqoriga' | 'Pastga') =>
+    within(rowOf(name)).getByRole('button', { name: `${dir}: ${name}` });
+
+  it('900–1175 px: panel daraxt yonida sig‘maydi — o‘ngdan oynada ochiladi, sudrash qoladi', async () => {
+    setViewportWidth(1024);
+    setup();
+    const user = userEvent.setup();
+    const { location } = await openPage();
+    expect(document.querySelector('.adm-cat-panel')).toBeNull();
+    expect(rowOf('Kiyim').querySelector('.adm-cat-grip')).not.toBeNull();
+    expect(screen.getByText('5 ta asosiy, 10 ta ichki · tartibni sudrab oʻzgartiring')).toBeInTheDocument();
+    // O'zi hech narsa ochmaydi — oyna daraxtni yopib qo'yardi
+    expect(location()).toBe('/categories');
+
+    await user.click(pick('Shimlar'));
+    const sheet = await screen.findByRole('dialog', { name: 'Shimlar' });
+    expect(sheet.closest('.adm-cat-sheet--side')).not.toBeNull();
+    expect(location()).toBe('/categories?id=7');
+    await user.click(within(sheet).getByRole('button', { name: 'Yopish' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Shimlar' })).toBeNull());
+    expect(location()).toBe('/categories');
+  });
+
+  it('kompyuterda o‘zi ochilgan kategoriya — oyna torayganda oynada ochilib qolmaydi', async () => {
+    const { fake } = setup();
+    const user = userEvent.setup();
+    const { location } = await openPage();
+    await waitFor(() => expect(location()).toBe('/categories?id=1'));
+    setViewportWidth(390);
+    // Sahifa qayta chiziladi (testdagi matchMedia `change` chiqarmaydi — tartib o'zgarishi bilan)
+    await user.click(stepButton('Tuflilar', 'Yuqoriga'));
+    await waitFor(() => expect(fake.calls).toContain('PUT /admin/categories/order {"parentId":2,"ids":[13,12]}'));
+    await waitFor(() => expect(location()).toBe('/categories'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Foydalanuvchi tanlagani — oynada
+    await user.click(pick('Shimlar'));
+    expect(await screen.findByRole('dialog', { name: 'Shimlar' })).toBeInTheDocument();
+  });
+
+  it('↑/↓ sichqoncha yoki barmoq bilan — qator barmoq ostida qoladi (sahifa suriladi), klaviaturada — yo‘q', async () => {
+    const { fake } = setup();
+    await openPage();
+    // Qator balandligi bir xil, tepasi — ro'yxatdagi o'rniga qarab
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const rows = [...document.querySelectorAll('.adm-cat-row')];
+      const top = Math.max(rows.indexOf(this.closest('.adm-cat-row') ?? this), 0) * ROW_HEIGHT;
+      return {
+        x: 0,
+        y: top,
+        top,
+        left: 0,
+        bottom: top + ROW_HEIGHT,
+        right: 800,
+        width: 800,
+        height: ROW_HEIGHT,
+      } as DOMRect;
+    });
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    fireEvent.click(stepButton('Futbolkalar', 'Pastga'), { detail: 1 });
+    expect(names().slice(1, 3)).toEqual(['Shimlar', 'Futbolkalar']);
+    expect(scrollBy).toHaveBeenCalledWith({ top: ROW_HEIGHT, behavior: 'instant' });
+
+    scrollBy.mockClear();
+    fireEvent.click(stepButton('Futbolkalar', 'Pastga'), { detail: 0 });
+    expect(names().slice(1, 4)).toEqual(['Shimlar', 'Sviterlar', 'Futbolkalar']);
+    expect(scrollBy).not.toHaveBeenCalled();
+    await waitFor(() => expect(mutations(fake)).toHaveLength(2));
+  });
+
+  it('↓ dan keyin o‘sha joy (endi qo‘shni qator) darhol yana bosilsa — e’tiborsiz; biroz o‘tib — ishlaydi', async () => {
+    const { fake } = setup();
+    await openPage();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    fireEvent.click(stepButton('Futbolkalar', 'Pastga'), { detail: 1 });
+    expect(names().slice(1, 4)).toEqual(['Shimlar', 'Futbolkalar', 'Sviterlar']);
+    // Barmoq o'sha joyda — u yerda endi «Shimlar» ning xuddi shu tugmasi
+    fireEvent.click(stepButton('Shimlar', 'Pastga'), { detail: 1 });
+    expect(names().slice(1, 4)).toEqual(['Shimlar', 'Futbolkalar', 'Sviterlar']);
+    now.mockReturnValue(1_000_800);
+    fireEvent.click(stepButton('Shimlar', 'Pastga'), { detail: 1 });
+    expect(names().slice(1, 4)).toEqual(['Futbolkalar', 'Shimlar', 'Sviterlar']);
+    now.mockRestore();
+    await waitFor(() => expect(mutations(fake)).toHaveLength(2));
+  });
+
+  it('tartib saqlanmasa va ro‘yxat ham o‘qilmasa — oxirgi saqlangan tartib qaytadi, aytiladi, fokus tugmada', async () => {
+    const { fake } = setup();
+    const user = userEvent.setup();
+    await openPage();
+    fake.failNext = {
+      match: (method, path) => method === 'PUT' || treeGet(method, path),
+      response: () => apiError(503, 'UNAVAILABLE', 'Tarmoq yoʻq'),
+      times: 2,
+    };
+    await user.click(stepButton('Shimlar', 'Yuqoriga'));
+    expect(await screen.findByText('Tartib saqlanmadi: Tarmoq yoʻq')).toBeInTheDocument();
+    expect(await screen.findByText('Roʻyxat yangilanmadi: Tarmoq yoʻq')).toBeInTheDocument();
+    expect(names().slice(1, 3)).toEqual(['Futbolkalar', 'Shimlar']);
+    expect(screen.getByText('«Shimlar» tartibi saqlanmadi — oldingi joyiga qaytdi')).toBeInTheDocument();
+    expect(stepButton('Shimlar', 'Yuqoriga')).toHaveFocus();
+  });
+
+  it('ro‘yxat o‘qilayotganda tartib saqlansa — eski javob yangi tartibni bosib ketmaydi', async () => {
+    const { fake } = setup();
+    const user = userEvent.setup();
+    await openPage('/categories?id=6');
+    await user.type(await within(panel()).findByLabelText('Nomi (RU)'), ' летние');
+    const release = holdNext(fake, treeGet);
+    await user.click(within(panel()).getByRole('button', { name: 'Saqlash' }));
+    // Saqlangach ro'yxat o'qilyapti (javob — hozirgi holat, kechikib keladi)
+    await waitFor(() => expect(fake.hold).toBeNull());
+    await user.click(stepButton('Uy uchun', 'Yuqoriga'));
+    expect(await screen.findByText('Tartib saqlandi')).toBeInTheDocument();
+    await act(async () => {});
+    release();
+    await waitFor(() => expect(fake.calls.filter((call) => call === 'GET /admin/categories')).toHaveLength(3));
+    await act(async () => {});
+    expect(names().slice(-4)).toEqual(['Uy uchun', 'Aksessuarlar', 'Soatlar', 'Sharflar']);
+  });
+
+  it('qo‘shilgach ro‘yxat o‘qilayotganda boshqa kategoriya tanlansa — tanlov o‘zgarmaydi', async () => {
+    const { fake } = setup();
+    const user = userEvent.setup();
+    const { location } = await openPage('/categories?new=root');
+    await user.type(await within(panel()).findByLabelText('Nomi (UZ)'), 'Sport');
+    const release = holdNext(fake, treeGet);
+    await user.click(within(panel()).getByRole('button', { name: 'Qoʻshish' }));
+    await waitFor(() => expect(fake.hold).toBeNull());
+    await user.click(pick('Shimlar'));
+    await waitFor(() => expect(location()).toBe('/categories?id=7'));
+    release();
+    await waitFor(() => expect(names()).toContain('Sport'));
+    await act(async () => {});
+    expect(location()).toBe('/categories?id=7');
+  });
+
+  it('panel qayta yaratilganda fokus yo‘qolmaydi: yangisida — nomga, qo‘shilgach, bekor qilinganda, o‘chirilganda — sarlavhaga', async () => {
+    setup();
+    const user = userEvent.setup();
+    await openPage('/categories?id=4');
+    await user.click(await within(panel()).findByRole('button', { name: 'Ichki kategoriya qoʻshish' }));
+    await waitFor(() => expect(within(panel()).getByLabelText('Nomi (UZ)')).toHaveFocus());
+    await user.click(within(panel()).getByRole('button', { name: 'Bekor qilish' }));
+    await waitFor(() => expect(within(panel()).getByRole('heading', { level: 2, name: 'Aksessuarlar' })).toHaveFocus());
+
+    await user.click(within(panel()).getByRole('button', { name: 'Ichki kategoriya qoʻshish' }));
+    await user.type(await within(panel()).findByLabelText('Nomi (UZ)'), 'Kamarlar');
+    await user.click(within(panel()).getByRole('button', { name: 'Qoʻshish' }));
+    await waitFor(() => expect(within(panel()).getByRole('heading', { level: 2, name: 'Kamarlar' })).toHaveFocus());
+
+    await user.click(within(panel()).getByRole('button', { name: 'Kategoriyani oʻchirish' }));
+    await user.click(within(await dialogWith('«Kamarlar» oʻchirilsinmi?')).getByRole('button', { name: 'Oʻchirish' }));
+    await waitFor(() => expect(within(panel()).getByRole('heading', { level: 2, name: 'Aksessuarlar' })).toHaveFocus());
+  });
+
+  it('sudrab daraxtdan chiqilsa — chiziq yo‘qoladi, qo‘yib yuborilganda «Faqat 2 daraja» chiqmaydi', async () => {
+    setup();
+    await openPage();
+    const grip = rowOf('Krossovkalar').querySelector('.adm-cat-grip')!;
+    const zone = treeRegion().querySelector('.adm-cat-dropzone')!;
+    dragEvent('dragStart', grip);
+    dragEvent('dragOver', rowOf('Futbolkalar'), 25);
+    expect(rowOf('Futbolkalar')).toHaveClass('is-drop-denied');
+    // Daraxt ichida (qatorlar orasida) — joy saqlanadi
+    dragEvent('dragLeave', zone, 25);
+    expect(rowOf('Futbolkalar')).toHaveClass('is-drop-denied');
+    dragEvent('dragLeave', zone, 500);
+    expect(treeRegion().querySelector('[class*="is-drop-"]')).toBeNull();
+    dragEvent('dragEnd', grip);
+    await act(async () => {});
+    expect(screen.queryByText(/^Faqat 2 daraja:/)).toBeNull();
+  });
+
+  it('rasm tugmasining nomi — ko‘rinib turgan matni, maydon yorlig‘i — guruhda', async () => {
+    setup();
+    await openPage('/categories?id=1');
+    const group = await within(panel()).findByRole('group', { name: 'Rasm yoki ikonka' });
+    expect(within(group).getByRole('button', { name: 'Rasm yuklash' })).toBeInTheDocument();
+  });
+
+  it('telefonda oyna yopilayotganda ichi bo‘shab qolmaydi', async () => {
+    setViewportWidth(390);
+    setCoarsePointer(true);
+    setReducedMotion(false);
+    setup();
+    const user = userEvent.setup();
+    await openPage();
+    await user.click(pick('Shimlar'));
+    const sheet = await screen.findByRole('dialog', { name: 'Shimlar' });
+    await user.click(within(sheet).getByRole('button', { name: 'Yopish' }));
+    expect(within(sheet).getByLabelText('Nomi (UZ)')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Shimlar' })).toBeNull());
+  });
+
+  it('yuklanayotganda ekran o‘qiydiganlarga aytiladi', async () => {
+    const { fake } = setup();
+    const release = holdNext(fake, treeGet);
+    renderApp('/categories');
+    expect(await screen.findByText('Kategoriyalar yuklanmoqda…', {}, { timeout: 8000 })).toHaveAttribute(
+      'role',
+      'status',
+    );
+    release();
+    await waitFor(() => expect(names().length).toBeGreaterThan(0));
+  });
+
+  it('kategoriya yo‘q — bo‘sh holatda qo‘shish tugmasi, panel tanlashni so‘ramaydi', async () => {
+    setup([]);
+    const user = userEvent.setup();
+    renderApp('/categories');
+    const add = await screen.findByRole('button', { name: 'Birinchi kategoriyani qoʻshish' }, { timeout: 8000 });
+    expect(within(panel()).getByText('Birinchi kategoriyani qoʻshing — shu yerda ochiladi')).toBeInTheDocument();
+    await user.click(add);
+    await waitFor(() => expect(within(panel()).getByLabelText('Nomi (UZ)')).toHaveFocus());
   });
 });

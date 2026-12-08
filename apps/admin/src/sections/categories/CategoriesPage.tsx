@@ -1,5 +1,5 @@
 import { App, Button, Drawer, Skeleton } from 'antd';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, errorMessage, isAbortError } from '@/api/client';
 import {
@@ -11,8 +11,8 @@ import {
 } from '@/api/categories';
 import { ErrorCode } from '@/api/types';
 import { PageHeader } from '@/components/PageHeader';
-import { useIsMobile } from '@/hooks/useMediaQuery';
-import { CategoryEditor } from './CategoryEditor';
+import { useIsMobile, useMediaQuery } from '@/hooks/useMediaQuery';
+import { CategoryEditor, type OpenOptions } from './CategoryEditor';
 import { CategoryTree, type MoveVia } from './CategoryTree';
 import { PlusIcon } from './icons';
 import { applyPlacement, findCategory, locate, saveSteps, type Placement } from './tree';
@@ -20,9 +20,20 @@ import './categories.css';
 
 type Load = { status: 'loading' } | { status: 'error'; error: unknown } | { status: 'ready' };
 
-/** Telefonda panel `history` ga yozuv qo'shib ochiladi — «Orqaga» uni yopadi */
+/**
+ * Panel daraxt yonida sig'maydigan kenglik: menyu 232 + chekkalar 64 + daraxt 520 + oraliq 20 + panel 340 = 1176 px.
+ * Undan torda panel oynada ochiladi (telefonda — pastdan, 900–1175 px da — o'ngdan), aks holda daraxt ostiga tushib
+ * ko'rinmay qolardi
+ */
+const SHEET_QUERY = '(max-width: 1175px)';
+
 interface SheetState {
+  /** Oynadagi panel `history` ga yozuv qo'shib ochiladi — «Orqaga» uni yopadi */
   categorySheet?: true;
+  /** Kompyuterda birinchi kategoriya o'zi ochilgan (foydalanuvchi tanlamagan) — tor oynada panel ochilmaydi */
+  autoSelected?: true;
+  /** Panel ochilganda fokus unga (qo'shish, bekor qilish, o'chirishdan keyin tugma yo'qoladi) */
+  focusEditor?: true;
 }
 
 function moveError(error: unknown): string {
@@ -44,12 +55,13 @@ function moveError(error: unknown): string {
  */
 export default function CategoriesPage() {
   const { message } = App.useApp();
-  // Saqlanmagan o'zgarish bor paytda ko'rinish (o'ngdagi panel ↔ pastki oyna) almashmaydi: oyna kengligi 900 px
-  // chegarasidan o'tsa ham forma qayta yaratilmaydi va yozilgan matn yo'qolmaydi. Saqlangach/bekor qilingach almashadi
-  const liveMobile = useIsMobile();
+  // Saqlanmagan o'zgarish bor paytda ko'rinish (o'ngdagi panel ↔ oyna) almashmaydi: oyna kengligi chegaradan
+  // o'tsa ham forma qayta yaratilmaydi va yozilgan matn yo'qolmaydi. Saqlangach/bekor qilingach almashadi
+  const live = { mobile: useIsMobile(), sheet: useMediaQuery(SHEET_QUERY) };
   const [editorDirty, setEditorDirty] = useState(false);
-  const [mobile, setMobile] = useState(liveMobile);
-  if (mobile !== liveMobile && !editorDirty) setMobile(liveMobile);
+  const [layout, setLayout] = useState(live);
+  if ((layout.mobile !== live.mobile || layout.sheet !== live.sheet) && !editorDirty) setLayout(live);
+  const { mobile, sheet } = layout;
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -69,14 +81,27 @@ export default function CategoriesPage() {
   const pending = useRef(0);
   const generation = useRef(0);
   const reloadAfterQueue = useRef(false);
+  /** Serverda borligi aniq daraxt: oxirgi o'qilgan ro'yxat + undan keyin saqlangan tartiblar */
+  const confirmed = useRef<AdminCategory[]>([]);
+  /** Har saqlangan tartibda oshadi — shu orada o'qilgan ro'yxat eski bo'lishi mumkin */
+  const epoch = useRef(0);
+  /** Saqlanmagan ↑/↓ dan keyin fokus shu kategoriyaga qaytadi */
+  const [restoreFocus, setRestoreFocus] = useState<{ id: number; nonce: number } | null>(null);
 
   const fetchTree = useCallback(async (signal?: AbortSignal) => {
-    const data = await fetchCategories(signal);
-    // Navbatda yuborilmagan o'zgarish bo'lsa — eski ro'yxat ularni o'chirib qo'ymasin, navbat tugagach yana o'qiladi
-    if (pending.current > 0) {
-      reloadAfterQueue.current = true;
-      return;
-    }
+    let started;
+    let data;
+    do {
+      started = epoch.current;
+      data = await fetchCategories(signal);
+      // Navbatda yuborilmagan o'zgarish bo'lsa — eski ro'yxat ularni o'chirib qo'ymasin, navbat tugagach yana o'qiladi
+      if (pending.current > 0) {
+        reloadAfterQueue.current = true;
+        return;
+      }
+      // O'qish paytida tartib saqlandi — javob undan oldingi holat bo'lishi mumkin, qayta o'qiladi
+    } while (started !== epoch.current);
+    confirmed.current = data.items;
     treeRef.current = data.items;
     setTreeState(data.items);
     setLoad({ status: 'ready' });
@@ -112,10 +137,13 @@ export default function CategoriesPage() {
   const validCreateParent =
     createParentId !== null && tree.some((root) => root.id === createParentId) ? createParentId : null;
   const selected = idParam === null ? null : findCategory(tree, idParam);
-  const sheetEntry = (location.state as SheetState | null)?.categorySheet === true;
+  const route = (location.state as SheetState | null) ?? {};
+  const sheetEntry = route.categorySheet === true;
+  const autoSelected = route.autoSelected === true;
+  const focusEditor = route.focusEditor === true;
 
   const open = useCallback(
-    (target: number | null | { newIn: number | null }) => {
+    (target: number | null | { newIn: number | null }, { focus = false }: OpenOptions = {}) => {
       if (target === null && sheetEntry) {
         navigate(-1);
         return;
@@ -126,14 +154,16 @@ export default function CategoriesPage() {
           : typeof target === 'number'
             ? `?id=${target}`
             : `?new=${target.newIn === null ? 'root' : target.newIn}`;
-      // Telefonda birinchi ochilish — tarixga yozuv («Orqaga» panelni yopadi), qolgani o'rnini almashtiradi
-      if (mobile && target !== null && !sheetEntry) {
-        navigate({ search }, { state: { categorySheet: true } satisfies SheetState });
+      const state: SheetState = focus ? { focusEditor: true } : {};
+      // Oynada birinchi ochilish — tarixga yozuv («Orqaga» panelni yopadi), qolgani o'rnini almashtiradi
+      if (sheet && target !== null && !sheetEntry) {
+        navigate({ search }, { state: { ...state, categorySheet: true } satisfies SheetState });
       } else {
-        navigate({ search }, { replace: true, state: sheetEntry && target !== null ? location.state : null });
+        if (sheetEntry && target !== null) state.categorySheet = true;
+        navigate({ search }, { replace: true, state: Object.keys(state).length > 0 ? state : null });
       }
     },
-    [mobile, navigate, sheetEntry, location.state],
+    [sheet, navigate, sheetEntry],
   );
 
   const close = () => {
@@ -149,17 +179,23 @@ export default function CategoriesPage() {
   }, [selectedId]);
   const cancelCreate = () => {
     const previous = lastSelected.current;
-    if (validCreateParent !== null) open(validCreateParent);
-    else if (!mobile && previous !== null && findCategory(treeRef.current, previous)) open(previous);
-    else close();
+    if (validCreateParent !== null) open(validCreateParent, { focus: true });
+    else if (sheet) close();
+    else open(previous !== null && findCategory(treeRef.current, previous) ? previous : null, { focus: true });
   };
 
   // Kompyuterda panel bo'sh turmasin — birinchi kategoriya ochiladi (maketdagidek)
   const firstId = tree[0]?.id;
   useEffect(() => {
-    if (load.status !== 'ready' || mobile || creating || idParam !== null || firstId === undefined) return;
-    navigate({ search: `?id=${firstId}` }, { replace: true });
-  }, [load.status, mobile, creating, idParam, firstId, navigate]);
+    if (load.status !== 'ready' || sheet || creating || idParam !== null || firstId === undefined) return;
+    const state: SheetState = focusEditor ? { autoSelected: true, focusEditor: true } : { autoSelected: true };
+    navigate({ search: `?id=${firstId}` }, { replace: true, state });
+  }, [load.status, sheet, creating, idParam, firstId, navigate, focusEditor]);
+
+  // Oyna torayib panel oynaga o'tdi: o'zi ochilgan kategoriya oynada ochilib qolmaydi (foydalanuvchi tanlamagan)
+  useEffect(() => {
+    if (sheet && autoSelected && idParam !== null) navigate({ search: '' }, { replace: true });
+  }, [sheet, autoSelected, idParam, navigate]);
 
   // --- tartib ----------------------------------------------------------------------
   const announce = (text: string) => setAnnouncement((previous) => (previous === text ? `${text} ` : text));
@@ -172,9 +208,10 @@ export default function CategoriesPage() {
     setTree(after);
 
     const at = locate(after, id)!;
+    const name = at.node.nameUz;
     const where = at.parent ? `«${at.parent.nameUz}» ichida` : 'asosiy kategoriyalar orasida';
     const verb = via === 'drag' ? 'koʻchirildi' : 'surildi';
-    announce(`«${at.node.nameUz}» ${verb}: ${where}, ${at.index + 1}-oʻrin (${at.siblings.length} tadan)`);
+    announce(`«${name}» ${verb}: ${where}, ${at.index + 1}-oʻrin (${at.siblings.length} tadan)`);
 
     const gen = generation.current;
     pending.current += 1;
@@ -185,17 +222,24 @@ export default function CategoriesPage() {
           if (step.kind === 'parent') await updateCategory(step.id, { parentId: step.parentId });
           else await reorderCategories(step.parentId, step.ids);
         }
+        // Navbat ketma-ket: oldingilari saqlangan, demak serverda aynan shu tartib
+        confirmed.current = after;
         message.success({ content: 'Tartib saqlandi', key: 'category-order', duration: 1.5 });
         // Boshqa otaga ko'chdi — otalardagi mahsulot soni serverdan (TC3)
         if (steps.some((item) => item.kind === 'parent')) reloadAfterQueue.current = true;
       } catch (error) {
         generation.current += 1;
         reloadAfterQueue.current = true;
+        // Navbatdagilar ham bekor: oxirgi saqlangan tartib darhol qaytadi (ro'yxat o'qilmasa ham shu qoladi)
+        setTree(confirmed.current);
+        announce(`«${name}» tartibi saqlanmadi — oldingi joyiga qaytdi`);
+        if (via === 'step') setRestoreFocus((previous) => ({ id, nonce: (previous?.nonce ?? 0) + 1 }));
         message.error({ content: moveError(error), key: 'category-order', duration: 5 });
       }
     };
     queue.current = queue.current.then(task).finally(async () => {
       pending.current -= 1;
+      epoch.current += 1;
       if (pending.current === 0 && reloadAfterQueue.current) {
         reloadAfterQueue.current = false;
         await reload();
@@ -213,8 +257,9 @@ export default function CategoriesPage() {
       ? `${parents} ta asosiy, ${children} ta ichki · tartibni ${mobile ? '↑ ↓ tugmalari bilan' : 'sudrab'} oʻzgartiring`
       : undefined;
 
+  const addRoot = () => open({ newIn: null });
   const addButton = (
-    <Button type="primary" icon={<PlusIcon />} onClick={() => open({ newIn: null })}>
+    <Button type="primary" icon={<PlusIcon />} onClick={addRoot}>
       Kategoriya qoʻshish
     </Button>
   );
@@ -231,8 +276,9 @@ export default function CategoriesPage() {
         reload={reload}
         open={open}
         onCancel={cancelCreate}
-        onClose={mobile ? close : undefined}
+        onClose={sheet ? close : undefined}
         onDirtyChange={setEditorDirty}
+        focusOnMount={focusEditor}
         titleId={titleId}
       />
     ) : selected ? (
@@ -244,8 +290,9 @@ export default function CategoriesPage() {
         reload={reload}
         open={open}
         onCancel={close}
-        onClose={mobile ? close : undefined}
+        onClose={sheet ? close : undefined}
         onDirtyChange={setEditorDirty}
+        focusOnMount={focusEditor}
         titleId={titleId}
       />
     ) : idParam !== null ? (
@@ -261,7 +308,10 @@ export default function CategoriesPage() {
   let body;
   if (load.status === 'loading') {
     body = (
-      <div className="adm-cat-loading" aria-busy="true" aria-label="Kategoriyalar yuklanmoqda">
+      <div className="adm-cat-loading">
+        <p className="sr-only" role="status">
+          Kategoriyalar yuklanmoqda…
+        </p>
         <Skeleton active title={false} paragraph={{ rows: 8 }} />
       </div>
     );
@@ -276,6 +326,9 @@ export default function CategoriesPage() {
     body = (
       <div className="adm-cat-empty">
         <p>Hali kategoriya yoʻq. Birinchisini qoʻshing — saytda menyu shu yerdan quriladi.</p>
+        <Button icon={<PlusIcon />} onClick={addRoot}>
+          Birinchi kategoriyani qoʻshish
+        </Button>
       </div>
     );
   } else {
@@ -287,8 +340,21 @@ export default function CategoriesPage() {
         onSelect={(id) => open(id)}
         onMove={move}
         onForbidden={forbidden}
+        restoreFocus={restoreFocus}
       />
     );
+  }
+
+  // Oyna yopilayotganda (animatsiya) ichi bo'shab, qisqarib qolmasin — oxirgi panel ko'rinib turadi
+  const sheetOpen = sheet && editor !== null && !autoSelected;
+  const [shown, setShown] = useState<{
+    key: string;
+    tree: AdminCategory[];
+    node: AdminCategory | null;
+    editor: ReactNode;
+  } | null>(null);
+  if (sheetOpen && (shown?.key !== editorKey || shown.tree !== tree || shown.node !== selected)) {
+    setShown({ key: editorKey, tree, node: selected, editor });
   }
 
   return (
@@ -298,28 +364,35 @@ export default function CategoriesPage() {
         <section className="adm-cat-tree" aria-label="Kategoriyalar daraxti">
           {body}
         </section>
-        {mobile ? null : (
+        {sheet ? null : (
           <aside className="adm-cat-panel" aria-labelledby={editor ? titleId : undefined}>
             {editor ?? (
               <p className="adm-cat-panel__empty">
-                {load.status === 'ready' ? 'Tahrirlash uchun kategoriyani tanlang' : 'Yuklanmoqda…'}
+                {load.status !== 'ready'
+                  ? 'Yuklanmoqda…'
+                  : tree.length === 0
+                    ? 'Birinchi kategoriyani qoʻshing — shu yerda ochiladi'
+                    : 'Tahrirlash uchun kategoriyani tanlang'}
               </p>
             )}
           </aside>
         )}
       </div>
-      {mobile ? (
+      {sheet ? (
         <Drawer
-          open={editor !== null}
-          placement="bottom"
-          size="auto"
+          open={sheetOpen}
+          placement={mobile ? 'bottom' : 'right'}
+          size={mobile ? 'auto' : 420}
           onClose={close}
+          afterOpenChange={(visible) => {
+            if (!visible) setShown(null);
+          }}
           aria-labelledby={titleId}
-          rootClassName="adm-cat-sheet"
+          rootClassName={`adm-cat-sheet adm-cat-sheet--${mobile ? 'bottom' : 'side'}`}
           closable={false}
           destroyOnHidden
         >
-          {editor}
+          {sheetOpen ? editor : shown?.editor}
         </Drawer>
       ) : null}
       <div className="sr-only" aria-live="polite">

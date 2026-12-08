@@ -61,8 +61,9 @@ export function IconField({ value = null, onChange, name, onUploadingChange, id 
     }
   };
 
+  // Forma yorlig'i (`for={id}`) tugmaga emas, guruhga: tugma nomi — ko'rinib turgan matni («Rasm yuklash»)
   return (
-    <div className="adm-cat-iconfield">
+    <div className="adm-cat-iconfield" id={id} role="group" aria-label="Rasm yoki ikonka" tabIndex={-1}>
       <CategoryThumb
         icon={value}
         size={64}
@@ -71,7 +72,6 @@ export function IconField({ value = null, onChange, name, onUploadingChange, id 
       <div className="adm-cat-iconfield__body">
         <div className="adm-cat-iconfield__buttons">
           <Button
-            id={id}
             onClick={() => input.current?.click()}
             loading={uploading}
             aria-describedby={hintId}

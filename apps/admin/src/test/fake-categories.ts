@@ -25,8 +25,20 @@ export interface FakeCategoriesState {
   /** Qaysi mahsulotlar qayerga ko'chdi (o'chirishda) */
   moved: { from: number; to: number; count: number }[];
   uploads: string[];
-  /** Keyingi mos so'rovga shu javob (bir marta) */
-  failNext: { match: (method: string, path: string) => boolean; response: () => Response } | null;
+  /** Keyingi mos so'rovga shu javob (`times` marta, standart — bir marta) */
+  failNext: { match: (method: string, path: string) => boolean; response: () => Response; times?: number } | null;
+  /**
+   * Keyingi mos so'rov javobi (shu paytdagi holat bilan hisoblanadi) `release()` gacha ushlab turiladi —
+   * «eski javob keyin keldi» holatlari uchun. {@link holdNext} bilan.
+   */
+  hold: { match: (method: string, path: string) => boolean; released: Promise<void> } | null;
+}
+
+/** Keyingi mos so'rovni ushlab turish; qaytgan funksiya — javobni yuborish */
+export function holdNext(state: FakeCategoriesState, match: (method: string, path: string) => boolean): () => void {
+  let release!: () => void;
+  state.hold = { match, released: new Promise<void>((resolve) => (release = resolve)) };
+  return release;
 }
 
 const json = (status: number, body?: unknown) =>
@@ -142,7 +154,7 @@ const slugTaken = () =>
  * band havola, 2 daraja, tartib, o'chirishda bolalar va mahsulotlar. `installFakeApi` dan keyin o'rnatiladi.
  */
 export function installFakeCategories(api: FakeApiState, rows: FakeCategory[] = makeCategories()): FakeCategoriesState {
-  const state: FakeCategoriesState = { rows, calls: [], moved: [], uploads: [], failNext: null };
+  const state: FakeCategoriesState = { rows, calls: [], moved: [], uploads: [], failNext: null, hold: null };
   const base = globalThis.fetch;
   let nextId = Math.max(100, ...rows.map((row) => row.id)) + 1;
   let nextMedia = 900;
@@ -311,11 +323,17 @@ export function installFakeCategories(api: FakeApiState, rows: FakeCategory[] = 
     const body = typeof init.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : undefined;
     state.calls.push(`${method} ${url.pathname}${url.search}${body === undefined ? '' : ` ${JSON.stringify(body)}`}`);
     if (state.failNext?.match(method, url.pathname)) {
-      const { response } = state.failNext;
-      state.failNext = null;
+      const { response, times = 1 } = state.failNext;
+      state.failNext = times > 1 ? { ...state.failNext, times: times - 1 } : null;
       return response();
     }
-    return handle(url, method, body);
+    const response = handle(url, method, body);
+    if (state.hold?.match(method, url.pathname)) {
+      const { released } = state.hold;
+      state.hold = null;
+      await released;
+    }
+    return response;
   });
   return state;
 }
