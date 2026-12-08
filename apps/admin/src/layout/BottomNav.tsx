@@ -20,7 +20,13 @@ export function BottomNav() {
       {MOBILE_TABS.map((key) => {
         const { path, title, icon: Icon } = SECTIONS[key];
         return (
-          <NavLink key={key} to={path} end={path === '/'} className="adm-tabbar__link">
+          // Telefonda «Buyurtmalar» — «Yangi» tabida (maket AdminMobile; menyudagi qo'ng'iroqcha ham shu manzil)
+          <NavLink
+            key={key}
+            to={key === 'orders' ? '/orders?status=NEW' : path}
+            end={path === '/'}
+            className="adm-tabbar__link"
+          >
             <Icon size={22} />
             <span>{title}</span>
             {key === 'orders' ? <CountBadge count={count} label={newOrdersLabel} /> : null}
