@@ -859,6 +859,8 @@ describe('Buyurtma formasi', () => {
     await act(async () => {
       fireEvent.click(confirm);
     });
+    // Bosilgan tugma savol bilan yo'qoldi — fokus asosiy tugmada, `<body>` da emas
+    expect(document.activeElement).toBe(mainButton());
     const posts = orderPosts();
     expect(posts.map((post) => (post.body.items as { price: number }[])[0]?.price)).toEqual([151_000, 189_000]);
     expect(navigation.replace).toHaveBeenCalledTimes(1);
@@ -878,9 +880,10 @@ describe('Buyurtma formasi', () => {
     expect(orderPosts()).toHaveLength(0);
     const dialog = screen.getByRole('alertdialog', { name: 'Narx oʻzgardi' });
     expect(plain(dialog.textContent)).toContain('Endi 189 000 soʻm (151 000 soʻm edi).');
-    // Bekor qilish — hech narsa yuborilmaydi
+    // Bekor qilish — hech narsa yuborilmaydi; fokus asosiy tugmada (`<body>` da emas)
     fireEvent.click(within(dialog).getByRole('button', { name: 'Bekor qilish' }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(document.activeElement).toBe(mainButton());
     await submit();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Yangi narx bilan buyurtma berish' }));
@@ -911,12 +914,21 @@ describe('Buyurtma formasi', () => {
     fill('FE08 Test', '900000807');
     api.order = (body, key) => (body.confirmDuplicate ? createOk(body, key) : apiError(409, 'DUPLICATE_ORDER'));
     await submit();
+    // «Yoʻq» — hech narsa yuborilmaydi; fokus asosiy tugmada (`<body>` da emas)
+    fireEvent.click(
+      within(screen.getByRole('alertdialog', { name: 'Bu raqamdan hozirgina buyurtma berilgan' })).getByRole('button', {
+        name: 'Yoʻq',
+      }),
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(document.activeElement).toBe(mainButton());
+    await submit();
     const dialog = screen.getByRole('alertdialog', { name: 'Bu raqamdan hozirgina buyurtma berilgan' });
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Ha, yana buyurtma berish' }));
     });
     const posts = orderPosts();
-    expect(posts.map((post) => post.body.confirmDuplicate)).toEqual([undefined, true]);
+    expect(posts.map((post) => post.body.confirmDuplicate)).toEqual([undefined, undefined, true]);
     expect(navigation.replace).toHaveBeenCalledTimes(1);
   });
 
@@ -1220,6 +1232,54 @@ describe('Buyurtma formasi', () => {
     expect(phone.pinned).toHaveAttribute('data-pinned');
     expect(phone.pinnedButton).toHaveTextContent('Qayta urinish');
     expect(orderPosts()).toHaveLength(1);
+  });
+
+  it('S: ixcham tugma bosildi, mijoz boshqa maydonda yozmoqda — savol (409) kelsa ixcham tugma «Savolni koʻrish»: qayta yubormaydi, fokus savolga', async () => {
+    const phone = await touchPhone({ 'order-name': [208, 50], submit: [498, 56] });
+    fill('FE08 Test', '900000823');
+    const priceChanged = apiError(409, 'PRICE_CHANGED', {
+      details: { priceChanges: [{ productId: 7, name: NAME, was: 189_000, now: 199_000 }], total: 199_000 },
+    });
+    for (const [reply, title, cancel] of [
+      [apiError(409, 'DUPLICATE_ORDER'), 'Bu raqamdan hozirgina buyurtma berilgan', 'Yoʻq'],
+      [priceChanged, 'Narx oʻzgardi', 'Bekor qilish'],
+    ] as const) {
+      act(() => nameInput().focus());
+      await phone.keyboard(340);
+      await phone.settle();
+      expect(phone.pinned).toHaveAttribute('data-pinned');
+      let answer: () => void = () => {};
+      api.order = () =>
+        new Promise<Response>((resolve) => {
+          answer = () => resolve(reply);
+        });
+      const before = orderPosts().length;
+      fireEvent.mouseDown(phone.pinnedButton);
+      await act(async () => {
+        fireEvent.click(phone.pinnedButton);
+      });
+      // Mijoz telefon maydoniga o'tib yozmoqda — savol kelganda fokus olinmaydi, savol klaviatura ostida
+      act(() => phoneInput().focus());
+      fireEvent.change(phoneInput(), { target: { value: '900000824' } });
+      await act(async () => answer());
+      await phone.settle();
+      const dialog = screen.getByRole('alertdialog', { name: title });
+      expect(document.activeElement).toBe(phoneInput());
+      expect(phone.pinned).toHaveAttribute('data-pinned');
+      expect(phone.pinnedButton).toHaveTextContent('Savolni koʻrish');
+      // Bosilsa — qayta yubormaydi (tasdiqsiz ortiqcha so'rov), fokus savolga: klaviatura yopiladi, savol ko'rinadi
+      fireEvent.mouseDown(phone.pinnedButton);
+      await act(async () => {
+        fireEvent.click(phone.pinnedButton);
+      });
+      expect(orderPosts()).toHaveLength(before + 1);
+      expect(document.activeElement).toBe(dialog);
+      await phone.settle();
+      expect(phone.pinned).not.toHaveAttribute('data-pinned');
+      fireEvent.click(within(dialog).getByRole('button', { name: cancel }));
+      expect(document.activeElement).toBe(mainButton());
+      await phone.keyboard(640);
+    }
   });
 
   it('yuborish xatosi tugma bosib yuborilganda — fokus o‘sha tugmada qoladi (xabar uning ustida ko‘rinadi)', async () => {

@@ -165,6 +165,8 @@ export function OrderForm({
   const quantity = clampQuantity(values.quantity, maxQuantity);
   const total = unitPrice * quantity;
   const busy = status.kind === 'submitting' || status.kind === 'done';
+  /** Savol ochiq: takroriy buyurtma yoki yangi narx */
+  const question = status.kind === 'duplicate' || status.kind === 'priceChanged';
 
   useKeepSubmitVisible(formRef, submitRef, pinnedRef);
 
@@ -196,15 +198,15 @@ export function OrderForm({
    * (`sentFrom`). So'rov ketayotganda boshqa maydonga o'tib (yoki o'sha maydonda davom etib) yozayotgan bo'lsa — fokus
    * joyida qoladi: aks holda belgilar tugmaga ketadi, bo'shliq yoki Enter yarim ma'lumot bilan qayta yuboradi yoki
    * savolni (takroriy buyurtma, yangi narx) mijoz ko'rmasdan tasdiqlaydi. Xabarni `role="alert"` baribir o'qitadi.
-   * - Savol — fokus savolning o'ziga (`alertdialog`), «Ha» tugmasiga emas: tasodifiy Enter yoki bo'shliq hech narsani
-   *   tasdiqlamaydi (savatdagidek). Ekran o'quvchi sarlavha va matnni o'qiydi.
+   * - Savol — fokus savolning o'ziga (`alertdialog`, savatdagidek). APG/ARIA fokusni dialog ichidagi elementga berishni
+   *   tavsiya qiladi; konteynerga ataylab beriladi: tasdiqlash tugmasida turgan fokusni tasodifiy Enter yoki bo'shliq
+   *   takroriy buyurtma / yangi narx bilan yuborardi. Ekran o'quvchi nom va tavsifni (sarlavha va matn) o'qiydi.
    * - Xato maydondan yuborilganda (telefonda klaviatura ochiq: ixcham «Buyurtma berish» yoki Enter) — xabar
    *   klaviatura va ixcham tugma ostida qolmasin: fokus xabardagi birinchi tugmaga («Qayta urinish»), u bo'lmasa
    *   xabarning o'ziga; klaviatura yopiladi. Asl tugma bosilganda fokus tugmada qoladi — xabar uning ustida.
    * - «Qayta urinish» yoki savol tugmasidan yuborilgan bo'lsa (fokus shu paytda asosiy tugmada) — yangi xabarga.
    */
   useEffect(() => {
-    const question = status.kind === 'duplicate' || status.kind === 'priceChanged';
     if (!question && status.kind !== 'error') return;
     const from = sentFrom.current;
     sentFrom.current = null;
@@ -221,7 +223,7 @@ export function OrderForm({
     if (!field && !from.keptFocus) return;
     const box = alertRef.current;
     (box?.querySelector<HTMLElement>('button, a[href]') ?? box)?.focus();
-  }, [status]);
+  }, [status, question]);
 
   /** Shu mahsulot bo'yicha joriy urinish: avvalgisi (qayta yuklashdan oldin) yoki yangisi */
   const currentAttempt = () => {
@@ -608,8 +610,11 @@ export function OrderForm({
         Kichik telefonda klaviatura «Buyurtma berish» ni yopsa — ko'rinadigan qism pastida ixcham nusxasi
         (`useKeepSubmitVisible` ko'rsatadi va joylaydi). Asl tugmani bosadi; bosilganda fokus maydonda qoladi
         (klaviatura yopilib-ochilmaydi). Ekran o'quvchi va Tab uchun asl tugma bor — nusxa ulardan yashirin.
-        Yuborish xatosidan keyin — «Qayta urinish»: mijoz boshqa maydonda yozayotgan bo'lsa fokus olinmaydi, xabar
-        esa klaviatura va shu panel ostida qolishi mumkin — buyurtma ketmagani panelning o'zida ko'rinsin.
+        Javob kelganda fokus yuborilgan maydonda bo'lmasa yoki qiymati o'zgargan bo'lsa, fokus olinmaydi — xabar yoki
+        savol klaviatura va shu panel ostida qolishi mumkin, shuning uchun panelning o'zi ko'rsatadi:
+        - yuborish xatosidan keyin — «Qayta urinish» (bosilsa qayta yuboradi);
+        - savol (takroriy buyurtma, yangi narx) ochiq — «Savolni koʻrish»: qayta yubormaydi (tasdiqsiz ortiqcha so'rov),
+          fokus savolga o'tadi — klaviatura yopiladi, savol ko'rinadi.
       */}
       <div
         ref={pinnedRef}
@@ -621,7 +626,7 @@ export function OrderForm({
           tabIndex={-1}
           aria-disabled={busy || undefined}
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => submitRef.current?.click()}
+          onClick={() => (question ? dialogRef.current?.focus() : submitRef.current?.click())}
           className={buttonClass(
             { block: true },
             'h-12 aria-disabled:cursor-progress aria-disabled:bg-brand aria-disabled:text-white aria-disabled:opacity-80',
@@ -629,9 +634,11 @@ export function OrderForm({
         >
           {busy
             ? t('orderPage.form.submitting')
-            : status.kind === 'error' && status.retry
-              ? t('orderPage.errors.retry')
-              : t('orderPage.form.submit')}
+            : question
+              ? t('orderPage.form.showQuestion')
+              : status.kind === 'error' && status.retry
+                ? t('orderPage.errors.retry')
+                : t('orderPage.form.submit')}
         </button>
       </div>
     </form>

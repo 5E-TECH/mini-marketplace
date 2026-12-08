@@ -49,8 +49,8 @@ export function useKeepSubmitVisible(
      * - xotira kamaymaydi: split-screen/ko'p oynada oyna avval ko'rilgan kenglikda pasaytirilsa, ixcham tugma
      *   klaviaturasiz ham chiqishi mumkin (maydon fokusda, asl tugma ko'rinmayotganda; ishlaydi, faqat ortiqcha);
      * - klaviatura `innerHeight` ni ham qisqartiradigan brauzerlarda (resizes-content WebView): kenglik birinchi marta
-     *   klaviatura ochiq holda ko'rilsa (masalan, klaviatura bilan burilganda) — o'sha kenglikda ixcham tugma
-     *   chiqmaydi. Avval klaviaturasiz ko'rilgan kenglikda (landshaftda ham) chiqadi.
+     *   klaviatura ochiq holda ko'rilsa (masalan, klaviatura bilan burilganda) — o'sha kenglikda klaviatura bir marta
+     *   yopilguncha ixcham tugma chiqmaydi. Avval klaviaturasiz ko'rilgan kenglikda (landshaftda ham) chiqadi.
      */
     const fullHeights = new Map<number, number>();
     /** O'lchaydi (har `resize` da ham) va klaviatura ochiqmi */

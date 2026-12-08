@@ -383,20 +383,32 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   tugmasi ham ko'rinsin (`useKeepSubmitVisible`, `visualViewport`): sig'sa sahifa suriladi, sig'masa (iPhone SE da
   ~340 px) ko'rinadigan qism pastida ixcham «Buyurtma berish» chiqadi — asl tugmani bosadi, fokus maydonda qoladi,
   maydon va xato matni undan yuqorida. Faqat klaviatura ochiq paytda (har kenglik uchun to'liq balandlik eslab
-  qolinadi — klaviatura ochiq holda burilsa ham); u ko'ringanda pastki panel yashirinadi. Cheklovlar:
+  qolinadi — klaviatura ochiq holda burilsa ham); u ko'ringanda pastki panel yashirinadi.
+  Javob kelganda fokus faqat yuborilgan joy hali fokusda va qiymati o'zgarmagan bo'lsa ko'chiriladi — so'rov
+  ketayotganda yozilayotgan maydondan fokus tortib olinmaydi (belgilar tugmaga ketib, yarim ma'lumot bilan qayta
+  yuborilmasin):
+  - yuborish xatosi — fokus xabardagi «Qayta urinish» ga (klaviatura yopiladi, xabar ko'rinadi); asl tugma bosilgan
+    bo'lsa fokus tugmada qoladi;
+  - savol: takroriy buyurtma («Ha, yana buyurtma berish» / «Yoʻq») yoki yangi narx («Yangi narx bilan…» /
+    «Bekor qilish») — fokus savolning o'ziga (`alertdialog`). APG/ARIA fokusni dialog ichidagi elementga berishni
+    tavsiya qiladi; konteynerga ataylab beriladi — tasdiqlash tugmasidagi fokusni tasodifiy Enter yoki bo'shliq
+    tasdiqlab yuborardi. Ekran o'quvchi nom va tavsifni (sarlavha va matn) o'qiydi;
+  - «Qayta urinish», «Ha, yana buyurtma berish» yoki «Yangi narx bilan…» bosilsa fokus asosiy tugmaga
+    («Yuborilmoqda…»), yana xato bo'lsa — yangi «Qayta urinish» ga; «Yoʻq» / «Bekor qilish» dan keyin — asosiy tugmaga
+    («Buyurtma berish»). `<body>` ga tushmaydi.
+
+  Cheklovlar:
   - split-screen/ko'p oynada (oyna avval ko'rilgan kenglikda pasaytirilsa) ixcham tugma klaviaturasiz ham chiqishi mumkin;
   - klaviatura `innerHeight` ni ham qisqartiradigan brauzerlarda (resizes-content WebView) kenglik birinchi marta
-    klaviatura ochiq holda ko'rilsa (masalan, klaviatura bilan burilganda) — o'sha kenglikda ixcham tugma chiqmaydi;
-    avval klaviaturasiz ko'rilgan kenglikda (landshaftda ham) chiqadi;
-  - ixcham tugma bilan yuborilib, mijoz javob kelguncha boshqa maydonda yozayotgan bo'lsa (fokus undan olinmaydi),
-    kichik telefonda xato xabari klaviatura va ixcham panel ostida qoladi — buni ixcham tugmaning «Qayta urinish»
-    yozuvi ko'rsatadi, klaviatura yopilgach xabar ko'rinadi.
-  Yuborish xatosi maydon fokusda turganda bo'lsa — fokus xabardagi «Qayta urinish» ga (klaviatura yopiladi, xabar
-  ko'rinadi), faqat yuborilgan maydon hali fokusda va qiymati o'zgarmagan bo'lsa: so'rov ketayotganda yozilayotgan
-  maydondan fokus tortib olinmaydi. Savol (takroriy buyurtma, yangi narx) ham shu qoida bilan, fokus savolning o'ziga
-  (`alertdialog`), «Ha» tugmasiga emas — tasodifiy Enter yoki bo'shliq tasdiqlamaydi. «Qayta urinish» yoki savol
-  tugmasi bosilsa fokus asosiy tugmaga («Yuborilmoqda…»), yana xato bo'lsa — yangi «Qayta urinish» ga (`<body>` ga
-  tushmaydi). Desktopda forma o'ng ustunda yopishib turadi (`StickyAside`): ustun
+    klaviatura ochiq holda ko'rilsa (masalan, klaviatura bilan burilganda) — o'sha kenglikda klaviatura bir marta
+    yopilguncha ixcham tugma chiqmaydi;
+  - xato yoki savol kelganda fokus yuborilgan maydonda bo'lmasa yoki qiymati o'zgargan bo'lsa (Enter yoki ixcham tugma
+    bilan yuborilgan, boshqa maydonga o'tilgan yoki o'sha maydonda yozish davom etgan), kichik telefonda xabar yoki
+    savol klaviatura va ixcham panel ostida qoladi. Buni ixcham tugma ko'rsatadi: xatodan keyin «Qayta urinish»,
+    savol ochiq bo'lsa «Savolni koʻrish» (qayta yubormaydi, fokus savolga — klaviatura yopiladi). Klaviatura yopilgach
+    xabar ko'rinadi.
+
+  Desktopda forma o'ng ustunda yopishib turadi (`StickyAside`): ustun
   ekrandan baland bo'lsa `top` manfiy — tugma doim ko'rinadi.
 - **Rahmat sahifasi:** `/uz/order/<slug>/success?t=<publicToken>` — `GET /orders/thank-you/:token` so'rovda bir marta
   (API birinchi ochilishni belgilaydi). Pixel `Purchase` faqat `purchase.alreadySent === false` bo'lsa, server Conversions

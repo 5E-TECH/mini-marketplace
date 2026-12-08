@@ -426,6 +426,7 @@ export const ru: PartialMessages = {
       total: 'Итого',
       submit: 'Оформить заказ',
       submitting: 'Отправляем…',
+      showQuestion: 'Посмотреть вопрос',
       consent: 'Нажимая кнопку, вы соглашаетесь с {offer} и {privacy}',
       consentOffer: 'публичной офертой',
       consentPrivacy: 'политикой конфиденциальности',
