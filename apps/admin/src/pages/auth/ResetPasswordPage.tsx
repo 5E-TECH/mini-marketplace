@@ -9,6 +9,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { AuthLayout } from './AuthLayout';
 import { normalizeLogin, readAuthNavState, withNext } from './paths';
 import { CodeStep, DoneStep, PasswordStep, RequestStep } from './reset-steps';
+import { readSentFor, rememberSentFor } from './sent-code';
 import { useCountdown } from './useCountdown';
 import { useKeepSubmitVisible } from './useKeepSubmitVisible';
 
@@ -63,8 +64,8 @@ export default function ResetPasswordPage() {
 
   const [step, setStep] = useState<Step>('login');
   const [login, setLogin] = useState(nav.login ?? '');
-  /** Kod qaysi login uchun so'ralgan (normallashgan) */
-  const [sentFor, setSentFor] = useState<string | null>(null);
+  /** Kod qaysi login uchun so'ralgan (normallashgan); sahifa qayta yuklansa ham — kod amal qilguncha */
+  const [sentFor, setSentFor] = useState(readSentFor);
   const [codeTtl, setCodeTtl] = useState(DEFAULT_CODE_TTL);
   const resend = useCountdown();
   const [resetToken, setResetToken] = useState('');
@@ -84,9 +85,11 @@ export default function ResetPasswordPage() {
   /** Kod so'rash (1-qadam va «Qayta yuborish»). Xatoni chaqiruvchi ko'rsatadi. */
   const sendCode = async (value: string) => {
     const response = await authApi.passwordReset.request(value);
+    const ttl = response.codeTtlSeconds || DEFAULT_CODE_TTL;
     setLogin(value);
     setSentFor(normalizeLogin(value));
-    setCodeTtl(response.codeTtlSeconds || DEFAULT_CODE_TTL);
+    rememberSentFor(normalizeLogin(value), ttl);
+    setCodeTtl(ttl);
     resend.start(response.resendAfterSeconds);
   };
 
@@ -146,6 +149,9 @@ export default function ResetPasswordPage() {
             onCooldown={(seconds) => resend.start(seconds)}
             onChangeLogin={() => setStep('login')}
             onVerified={(token) => {
+              // Kod ishlatildi (API uni o'chiradi) — endi 429 da unga qaytilmaydi
+              setSentFor(null);
+              rememberSentFor(null);
               setResetToken(token);
               setStep('password');
             }}

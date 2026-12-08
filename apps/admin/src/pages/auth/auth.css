@@ -8,7 +8,8 @@
 }
 
 .adm-auth__brand {
-  flex: 1 1 0;
+  /* Asos 0 emas: ichki chekinishlar har xil (48 / 24) — ustunlar baribir teng (maket: 720 / 720) */
+  flex: 1 1 480px;
   min-width: 0;
   padding: 48px;
   display: flex;
@@ -18,8 +19,14 @@
   color: #ffffff;
 }
 
+/* Maket (AdminLogin): yashil paneldagi «ADMIN» 13 px, oraliq 10 px (yon menyudagi 12 / 8 o'zgarmaydi) */
+.adm-auth__brand .adm-logo {
+  gap: 10px;
+}
+
 .adm-auth__brand .adm-logo__tag {
   color: #cfe3d6;
+  font-size: 13px;
 }
 
 .adm-auth__pitch {
@@ -52,7 +59,7 @@
 }
 
 .adm-auth__main {
-  flex: 1 1 0;
+  flex: 1 1 480px;
   min-width: 0;
   padding: 48px 24px;
   display: flex;
@@ -134,7 +141,8 @@
   font-size: 14px;
   font-weight: 600;
   color: var(--adm-primary);
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
   border-radius: 6px;
 }
 
@@ -150,6 +158,7 @@
 
 .adm-auth__back {
   align-self: flex-start;
+  text-decoration: none;
 }
 
 /* «Loginni oʻzgartirish», «Qayta yuborish» — matn ko'rinishidagi tugma */

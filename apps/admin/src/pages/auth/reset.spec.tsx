@@ -269,6 +269,34 @@ describe('parolni tiklash (ADM-02)', { timeout: 30_000 }, () => {
     expect(boxes()[4]).toHaveFocus();
   });
 
+  it('S: katakda eski raqam turganda klaviaturadan butun kod qo‘yilsa — eski raqam kodga qo‘shilmaydi', async () => {
+    const user = userEvent.setup({ delay: null });
+    installFakeAuthApi({ me: null });
+    renderApp('/login/reset');
+    await requestCode(user);
+    const first = () => boxes()[0] as HTMLInputElement;
+    await typeCode(user, '4');
+
+    // Xatodan keyin: 1-katakda «4», kursor uning ortida (belgilanmagan) — Android klaviaturasidan nusxa
+    first().focus();
+    first().setSelectionRange(1, 1);
+    fireEvent.input(first(), { target: { value: `4${TEST_RESET_CODE}` } });
+    expect(codeValue()).toBe(TEST_RESET_CODE);
+    expect(boxes()[5]).toHaveFocus();
+
+    // Kursor eski raqam oldida: qo'yilgani undan oldin turadi
+    first().value = '1357904';
+    first().setSelectionRange(6, 6);
+    fireEvent.input(first());
+    expect(codeValue()).toBe('135790');
+
+    // Eski raqam belgilangan edi va nusxa bilan almashdi — nusxaning o'zi to'liq kod
+    first().value = '246802';
+    first().setSelectionRange(6, 6);
+    fireEvent.input(first());
+    expect(codeValue()).toBe('246802');
+  });
+
   it('kod to‘liq bo‘lmasa — xabar, so‘rov ketmaydi', async () => {
     const user = userEvent.setup({ delay: null });
     const fake = installFakeAuthApi({ me: null });
@@ -308,6 +336,55 @@ describe('parolni tiklash (ADM-02)', { timeout: 30_000 }, () => {
     await user.keyboard('{Enter}');
     await screen.findByRole('heading', { name: 'Parol yangilandi', level: 1 });
     expect(countCalls(fake, CONFIRM)).toBe(1);
+  });
+
+  it('kod tekshirilayotganda «Loginni oʻzgartirish» bosilmaydi — kechikkan javob qadamni sakratmaydi', async () => {
+    const user = userEvent.setup({ delay: null });
+    installFakeAuthApi({ me: null });
+    renderApp('/login/reset');
+    await requestCode(user);
+    await typeCode(user, TEST_RESET_CODE);
+    const held = holdNextRequest((url) => url.pathname === VERIFY);
+    await user.click(button(/Davom etish$/));
+    await waitFor(() => expect(held.isHeld()).toBe(true));
+    expect(button('Loginni oʻzgartirish')).toBeDisabled();
+    await act(async () => {
+      await held.release();
+    });
+    expect(await screen.findByRole('heading', { name: 'Yangi parol', level: 1 })).toBeInTheDocument();
+  });
+
+  it('sahifa qayta ochilsa (kod yuborilganiga 45 s boʻlmagan) — «Kod yuborish» oʻsha kodni kiritishga oʻtadi', async () => {
+    const user = userEvent.setup({ delay: null });
+    const fake = installFakeAuthApi({ me: null });
+    const first = renderApp('/login/reset');
+    await requestCode(user, 'admin');
+    // Telefon brauzeri varaqni yopib qayta yukladi
+    first.unmount();
+    resetApiStateForTests();
+    renderApp('/login/reset');
+    await user.type(await screen.findByLabelText('Login'), 'Admin');
+    await user.click(button(/Kod yuborish$/));
+    expect(await screen.findByRole('heading', { name: 'Kodni kiriting', level: 1 })).toBeInTheDocument();
+    expect(button(/Qayta yuborish/)).toHaveTextContent('0:30');
+    expect(countCalls(fake, REQUEST)).toBe(2);
+    // Kiritilgan kod ishlatildi — endi 429 da unga qaytilmaydi
+    await enterValidCode(user);
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('kod qayerdan so‘ralgani noma’lum (429) — «Kod kelgan boʻlsa, kiriting» bilan 2-qadamga', async () => {
+    const user = userEvent.setup({ delay: null });
+    const fake = installFakeAuthApi({ me: null });
+    fake.cooldown.add('menejer');
+    renderApp('/login/reset');
+    await user.type(await screen.findByLabelText('Login'), 'menejer');
+    await user.click(button(/Kod yuborish$/));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kodni qayta soʻrash uchun biroz kuting.');
+    await user.click(button('Kod kelgan boʻlsa, kiriting'));
+    expect(await screen.findByRole('heading', { name: 'Kodni kiriting', level: 1 })).toBeInTheDocument();
+    expect(button(/Qayta yuborish/)).toHaveTextContent('0:30');
+    expect(boxes()[0]).toHaveFocus();
   });
 
   it('«Loginni oʻzgartirish» → 1-qadam, o‘sha login bilan qaytsa — kod allaqachon yuborilgan, sanoq davom etadi', async () => {
@@ -371,11 +448,46 @@ describe('parolni tiklash (ADM-02)', { timeout: 30_000 }, () => {
     await fill(user, newPasswordField(), TEST_PASSWORD);
     await fill(user, repeatField(), TEST_PASSWORD);
     await user.click(saveButton());
-    expect(await screen.findByText('Yangi parol eskisidan farq qilishi kerak')).toBeInTheDocument();
+    // Ekran o'quvchi eshitadi, maydon xato deb belgilanadi va fokus unga qaytadi; talablar tavsifda qoladi
+    expect(await screen.findByRole('alert')).toHaveTextContent('Yangi parol eskisidan farq qilishi kerak');
     const item = newPasswordField().closest('.ant-form-item');
     expect(item).toHaveClass('ant-form-item-has-error');
+    expect(newPasswordField()).toHaveAttribute('aria-invalid', 'true');
+    expect(newPasswordField()).toHaveFocus();
+    const rulesId = screen.getByRole('list', { name: 'Parol talablari' }).id;
+    expect(newPasswordField().getAttribute('aria-describedby')?.split(' ')).toContain(rulesId);
     await user.type(newPasswordField(), 'x');
     expect(item).not.toHaveClass('ant-form-item-has-error');
+    expect(newPasswordField()).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('C: takror yozib bo‘lingach yangi parol o‘zgartirilsa yoki takror qisqa qolsa — «Parollar mos emas»', async () => {
+    const user = userEvent.setup({ delay: null });
+    installFakeAuthApi({ me: null });
+    renderApp('/login/reset');
+    await requestCode(user);
+    await enterValidCode(user);
+    const repeatItem = () => repeatField().closest('.ant-form-item');
+
+    await fill(user, newPasswordField(), NEW_PASSWORD);
+    await fill(user, repeatField(), NEW_PASSWORD);
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    // Ikkalasi bir xil edi, keyin yangi parolga belgi qo'shildi — takror endi uning boshi, lekin yozib bo'lingan
+    await user.type(newPasswordField(), '!');
+    expect(await screen.findByText('Parollar mos emas')).toBeInTheDocument();
+    expect(repeatItem()).toHaveClass('ant-form-item-has-error');
+    expect(saveButton()).toBeDisabled();
+
+    // Takror qayta yozilmoqda: hali boshi — xabar yo'q
+    await user.clear(repeatField());
+    await fill(user, repeatField(), NEW_PASSWORD);
+    expect(repeatItem()).not.toHaveClass('ant-form-item-has-error');
+    // Bir belgi qisqa qoldi va maydondan chiqildi — xabar
+    await user.tab();
+    expect(repeatItem()).toHaveClass('ant-form-item-has-error');
+    await user.type(repeatField(), '!');
+    expect(repeatItem()).not.toHaveClass('ant-form-item-has-error');
+    await waitFor(() => expect(saveButton()).toBeEnabled());
   });
 
   it('«Boshqa qurilmalardan chiqarish» olib tashlansa — API ga false, muvaffaqiyat matni shunga mos', async () => {

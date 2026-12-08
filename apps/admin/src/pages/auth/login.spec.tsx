@@ -95,9 +95,14 @@ describe('kirish sahifasi (ADM-02)', { timeout: 30_000 }, () => {
     await user.clear(screen.getByLabelText('Login'));
     await user.type(screen.getByLabelText('Login'), 'menejer');
     expect(submit()).toBeEnabled();
+    // Blok xabari ham faqat o'sha login uchun: boshqasida «15 daqiqa kuting» chiqmaydi
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+    expect(screen.queryByText('Kirish vaqtincha bloklandi')).not.toBeInTheDocument();
     await user.clear(screen.getByLabelText('Login'));
     await user.type(screen.getByLabelText('Login'), ' ADMIN ');
     expect(submit()).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Kirish vaqtincha bloklandi');
+    expect(screen.getByRole('timer')).toHaveTextContent('13:59');
 
     // Enter ham so'rov yubormaydi
     await user.type(passwordField(), `${TEST_PASSWORD}{Enter}`);
@@ -170,6 +175,26 @@ describe('kirish sahifasi (ADM-02)', { timeout: 30_000 }, () => {
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
     await user.click(toggle);
     expect(passwordField()).toHaveAttribute('type', 'password');
+  });
+
+  it('parol ko‘rsatish tugmasi klaviaturadan: fokus tugmada qoladi, Space parolga yozilmaydi', async () => {
+    const user = userEvent.setup({ delay: null });
+    installFakeAuthApi({ me: null });
+    renderApp('/login');
+    await user.type(await loginField(), 'admin');
+    await user.type(passwordField(), 'abc');
+    const toggle = screen.getByRole('button', { name: 'Parolni koʻrsatish' });
+    await user.tab();
+    expect(toggle).toHaveFocus();
+    await user.keyboard(' ');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(toggle).toHaveFocus();
+    await user.keyboard(' ');
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(passwordField()).toHaveValue('abc');
+    await user.keyboard('{Enter}');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(toggle).toHaveFocus();
   });
 
   it('«Parolni unutdingizmi?» — yozilgan login va `next` tiklash sahifasiga o‘tadi', async () => {

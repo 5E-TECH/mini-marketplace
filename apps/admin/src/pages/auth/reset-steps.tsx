@@ -1,4 +1,4 @@
-import { Alert, Button, Checkbox, Form, Input } from 'antd';
+import { Alert, Button, Checkbox, Form, Input, type InputRef } from 'antd';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { authApi, detailNumber, ResetErrorCode } from '@/api/auth';
 import { ApiError, errorMessage } from '@/api/client';
@@ -64,7 +64,8 @@ interface RequestStepProps {
 export function RequestStep({ initialLogin, sentFor, submitRef, onSend, onResume }: RequestStepProps) {
   const [form] = Form.useForm<{ login: string }>();
   const typed = Form.useWatch('login', form) ?? initialLogin;
-  const [error, setError] = useState<{ message: string; login?: string } | null>(null);
+  /** `login` — kutish shu login uchun (normallashgan), `value` — u qanday yozilgan */
+  const [error, setError] = useState<{ message: string; login?: string; value?: string } | null>(null);
   const wait = useCountdown();
   const { run, pending } = useSingleFlight();
   // Kutish faqat o'sha login uchun (boshqa login bilan so'rash mumkin)
@@ -82,7 +83,7 @@ export function RequestStep({ initialLogin, sentFor, submitRef, onSend, onResume
         if (seconds !== undefined) {
           if (sentFor === normalizeLogin(value)) return onResume(value, seconds);
           wait.start(seconds);
-          setError({ message: 'Kodni qayta soʻrash uchun biroz kuting.', login: normalizeLogin(value) });
+          setError({ message: 'Kodni qayta soʻrash uchun biroz kuting.', login: normalizeLogin(value), value });
           return;
         }
         if (caught instanceof ApiError && caught.code === ErrorCode.Validation && caught.fields.length) {
@@ -150,6 +151,16 @@ export function RequestStep({ initialLogin, sentFor, submitRef, onSend, onResume
             </>
           ) : null}
         </ErrorText>
+      ) : null}
+      {waiting && error?.value ? (
+        // 429 kod yaqinda yuborilganini ham, IP chegarasini ham bildiradi — kod kelganini faqat odam biladi
+        <button
+          type="button"
+          className="adm-auth__textbtn"
+          onClick={() => error.value && onResume(error.value, wait.seconds)}
+        >
+          Kod kelgan boʻlsa, kiriting
+        </button>
       ) : null}
       <Button ref={submitRef} type="primary" htmlType="submit" size="large" block loading={pending} disabled={waiting}>
         Kod yuborish
@@ -292,7 +303,13 @@ export function CodeStep(props: CodeStepProps) {
             'Kodni qayta yuborish'
           )}
         </button>
-        <button type="button" className="adm-auth__textbtn" onClick={onChangeLogin}>
+        {/* So'rov ketayotganda boshqa qadamga o'tilmaydi: kechikkan javob sahifani orqaga sakratmasin */}
+        <button
+          type="button"
+          className="adm-auth__textbtn"
+          disabled={verify.pending || resend.pending}
+          onClick={onChangeLogin}
+        >
           Loginni oʻzgartirish
         </button>
       </div>
@@ -334,14 +351,23 @@ export function PasswordStep({ login, resetToken, submitRef, onDone, onRestart }
   const repeat = Form.useWatch('repeat', form) ?? '';
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ message: string; expired: boolean } | null>(null);
+  /** «Takrorlang» yozib bo'lindi (maydondan chiqildi yoki keyin yangi parol o'zgartirildi) */
+  const [repeatSettled, setRepeatSettled] = useState(false);
   const { run, pending } = useSingleFlight();
+  const passwordRef = useRef<InputRef>(null);
   const rulesId = useId();
 
   const rules = passwordRules(password, repeat);
   const tooLong = passwordTooLong(password);
   const accepted = passwordAccepted(password, repeat);
-  const mismatch = repeatMismatch(password, repeat);
-  const passwordHelp = tooLong ? 'Koʻpi bilan 128 belgi' : fieldError;
+  // Yozilayotganda (takror hali yangi parolning boshi) — xabar yo'q; yozib bo'lingach har qanday farq — xabar
+  const mismatch = repeat !== '' && repeat !== password && (repeatSettled || repeatMismatch(password, repeat));
+  const passwordHelp = tooLong ? (
+    'Koʻpi bilan 128 belgi'
+  ) : fieldError ? (
+    // Server rad etdi (masalan, eski parol bilan bir xil) — ekran o'quvchi ham eshitsin
+    <span role="alert">{fieldError}</span>
+  ) : null;
 
   const onFinish = (values: PasswordValues) =>
     run(async () => {
@@ -360,8 +386,10 @@ export function PasswordStep({ login, resetToken, submitRef, onDone, onRestart }
           return;
         }
         const message = caught instanceof ApiError ? caught.fieldError('newPassword') : undefined;
-        if (message) setFieldError(message);
-        else setFailure({ message: errorMessage(caught), expired: false });
+        if (message) {
+          setFieldError(message);
+          passwordRef.current?.focus();
+        } else setFailure({ message: errorMessage(caught), expired: false });
       }
     });
 
@@ -372,8 +400,12 @@ export function PasswordStep({ login, resetToken, submitRef, onDone, onRestart }
       layout="vertical"
       requiredMark={false}
       initialValues={{ newPassword: '', repeat: '', logoutOtherDevices: true }}
-      onValuesChange={(changed: Partial<PasswordValues>) => {
-        if ('newPassword' in changed) setFieldError(null);
+      onValuesChange={(changed: Partial<PasswordValues>, all: PasswordValues) => {
+        if ('newPassword' in changed) {
+          setFieldError(null);
+          if (all.repeat) setRepeatSettled(true);
+        }
+        if ('repeat' in changed) setRepeatSettled(false);
       }}
       onFinish={onFinish}
     >
@@ -387,9 +419,11 @@ export function PasswordStep({ login, resetToken, submitRef, onDone, onRestart }
         help={passwordHelp ?? undefined}
       >
         <PasswordInput
+          ref={passwordRef}
           size="large"
           autoComplete="new-password"
-          aria-describedby={rulesId}
+          describedBy={rulesId}
+          aria-invalid={passwordHelp ? true : undefined}
           // oxlint-disable-next-line jsx-a11y/no-autofocus -- kod tasdiqlangach shu maydonga
           autoFocus
         />
@@ -400,7 +434,13 @@ export function PasswordStep({ login, resetToken, submitRef, onDone, onRestart }
         validateStatus={mismatch ? 'error' : undefined}
         help={mismatch ? 'Parollar mos emas' : undefined}
       >
-        <Input size="large" type="password" autoComplete="new-password" aria-describedby={rulesId} />
+        <Input
+          size="large"
+          type="password"
+          autoComplete="new-password"
+          aria-describedby={rulesId}
+          onBlur={() => setRepeatSettled(true)}
+        />
       </Form.Item>
       <PasswordRules id={rulesId} rules={rules} />
       <Form.Item name="logoutOtherDevices" valuePropName="checked" noStyle>
@@ -411,13 +451,7 @@ export function PasswordStep({ login, resetToken, submitRef, onDone, onRestart }
           type="error"
           showIcon
           title={failure.message}
-          action={
-            failure.expired ? (
-              <Button size="small" onClick={onRestart}>
-                Qaytadan boshlash
-              </Button>
-            ) : undefined
-          }
+          action={failure.expired ? <Button onClick={onRestart}>Qaytadan boshlash</Button> : undefined}
         />
       ) : null}
       <Button

@@ -55,10 +55,15 @@ export function CodeInput({ value, onChange, invalid = false, disabled = false, 
       return;
     }
     if (digits.length === 1) return write(index, digits);
-    // Katakda raqam bor edi, belgilanmagan holda yana bittasi yozildi: yangisi — kursordan oldingi belgi
-    if (raw.length === 2 && value[index]) {
-      const typed = raw[(input.selectionStart ?? raw.length) - 1] ?? '';
-      if (/\d/.test(typed)) return write(index, typed);
+    // Katakda raqam bor edi va belgilanmagan holda yozildi/qo'yildi: yangisi — kursorgacha bo'lgan oxirgi
+    // `raw.length - 1` belgi (eski raqam qo'shilib, kod buzilmasin: «4» + «482120» ≠ «448212»).
+    // Eski raqam belgilangan bo'lib almashgan bo'lsa (`raw` o'zi to'liq kod) — `raw` olinadi.
+    if (value[index] && raw.length > 1) {
+      const end = input.selectionStart ?? raw.length;
+      const fresh = extractCode(raw.slice(Math.max(0, end - (raw.length - 1)), end));
+      if (fresh.length === CODE_LENGTH || (fresh && extractCode(raw).length < CODE_LENGTH)) {
+        return write(index, fresh);
+      }
     }
     // Avtoto'ldirish yoki klaviaturadan qo'yilgan nusxa
     write(index, extractCode(raw));

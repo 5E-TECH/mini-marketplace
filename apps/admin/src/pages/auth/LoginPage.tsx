@@ -112,6 +112,8 @@ export function LoginPage() {
 
   const notice = (() => {
     if (locked) {
+      // Boshqa login yozildi — blok unga tegishli emas, xabar ham chiqmaydi (o'sha login qayta yozilsa qaytadi)
+      if (!blocked) return null;
       return (
         <Alert
           type="error"
