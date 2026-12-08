@@ -8,8 +8,10 @@ import {
   formatCartCount,
   getCart,
   parseCart,
+  removeCartItems,
   removeFromCart,
   setCartQuantity,
+  updateCartItems,
   useCartCount,
 } from './store';
 
@@ -103,5 +105,61 @@ describe('savat (localStorage)', () => {
       window.dispatchEvent(new StorageEvent('storage', { key: CART_STORAGE_KEY }));
     });
     expect(result.current).toBe(99);
+  });
+});
+
+describe('savat: mahsulot nusxasi va server narxi (FE-10)', () => {
+  it("qo'shilganda nom, slug, rasm va chegirmasiz narx saqlanadi; noto'g'ri qiymatlar tashlab yuboriladi", () => {
+    addToCart(1, 1, 189_000, {
+      name: '  Futbolka  ',
+      slug: 'paxta-futbolka',
+      image: '/media/1.webp',
+      basePrice: 239_000,
+    });
+    expect(getCart()).toEqual([
+      {
+        productId: 1,
+        quantity: 1,
+        price: 189_000,
+        name: 'Futbolka',
+        slug: 'paxta-futbolka',
+        image: '/media/1.webp',
+        basePrice: 239_000,
+      },
+    ]);
+    addToCart(2, 1, undefined, { name: '', slug: 'Yomon Slug', image: 'javascript:alert(1)', basePrice: -5 });
+    expect(getCart()[1]).toEqual({ productId: 2, quantity: 1 });
+
+    const saved = JSON.stringify({
+      items: [
+        { productId: 3, quantity: 1, name: 'x'.repeat(400), image: 'data:image/png;base64,AAAA', slug: 'ok-slug' },
+      ],
+    });
+    expect(parseCart(saved)).toEqual([{ productId: 3, quantity: 1, name: 'x'.repeat(300), slug: 'ok-slug' }]);
+  });
+
+  it("updateCartItems — narx, nom va miqdor yangilanadi; o'zgarish bo'lmasa saqlanmaydi", () => {
+    addToCart(1, 3, 189_000, { name: 'Eski nom' });
+    addToCart(2, 1, 279_000);
+    const before = getCart();
+    updateCartItems([{ productId: 1, price: 189_000, name: 'Eski nom' }]);
+    expect(getCart()).toBe(before);
+
+    updateCartItems([
+      { productId: 1, price: 199_000, basePrice: 239_000, name: 'Yangi nom', quantity: 2 },
+      { productId: 99, price: 1 },
+    ]);
+    expect(getCart()).toEqual([
+      { productId: 1, quantity: 2, price: 199_000, basePrice: 239_000, name: 'Yangi nom' },
+      { productId: 2, quantity: 1, price: 279_000 },
+    ]);
+  });
+
+  it('removeCartItems — faqat berilganlari olib tashlanadi', () => {
+    addToCart(1);
+    addToCart(2);
+    addToCart(3);
+    removeCartItems([1, 3, 42]);
+    expect(getCart().map((item) => item.productId)).toEqual([2]);
   });
 });

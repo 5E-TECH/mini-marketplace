@@ -8,7 +8,7 @@ import { Toast } from '@/components/ui/Notice';
 import { localePath } from '@/i18n/config';
 import { useLocale, useT } from '@/i18n/provider';
 import type { Availability } from '@/lib/api/types';
-import { addToCart, CART_MAX_ITEMS, getCart, useCart } from '@/lib/cart/store';
+import { addToCart, CART_MAX_ITEMS, getCart, useCart, type CartSnapshot } from '@/lib/cart/store';
 import { cn } from '@/lib/cn';
 import { trackMetaEvent } from '@/lib/meta/track';
 import { addableQuantity, clampQuantity } from '@/lib/product';
@@ -24,6 +24,8 @@ interface AddToCartProps {
   availability: Pick<Availability, 'canOrder' | 'maxQuantity'>;
   /** «Savatga qo'shish» yoki «Buyurtma berish» (buyurtma asosida) */
   label: string;
+  /** Savat sahifasi uchun ko'rinish: slug, rasm, chegirmasiz narx (FE-10) */
+  snapshot?: Omit<CartSnapshot, 'name'>;
 }
 
 const stepButton =
@@ -37,7 +39,7 @@ const stepButton =
  * savatda 50 xil mahsulot bo'lsa — «Savat to'la» va savatga havola; brauzer xotirasiga yozib bo'lmasa (maxfiy
  * rejim, sayt ma'lumotlari bloklangan) — Telegram yoki telefon orqali buyurtma berish taklifi.
  */
-export function AddToCart({ productId, name, unitPrice, availability, label }: AddToCartProps) {
+export function AddToCart({ productId, name, unitPrice, availability, label, snapshot }: AddToCartProps) {
   const t = useT();
   const locale = useLocale();
   const labelId = useId();
@@ -60,7 +62,7 @@ export function AddToCart({ productId, name, unitPrice, availability, label }: A
     const countInCart = () => getCart().find((item) => item.productId === productId)?.quantity ?? 0;
     const before = countInCart();
     const full = before === 0 && getCart().length >= CART_MAX_ITEMS;
-    addToCart(productId, quantity, unitPrice);
+    addToCart(productId, quantity, unitPrice, { ...snapshot, name });
     const added = countInCart() - before;
     window.clearTimeout(timer.current);
     if (added > 0) {

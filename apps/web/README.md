@@ -40,7 +40,8 @@ src/
     global-not-found.tsx  hech bir yo'lga mos kelmagan manzil (/uz/yoq, /foo.png) — SSR 404, to'g'ri til bilan
     healthz/          Docker healthcheck
   components/ui/      UI-kit: Button, Badge, Price, ProductCard, TextField, PhoneField, Notice, Skeleton, …
-  components/layout/  SiteHeader, MobileMenu, SiteFooter, CartLink, FloatingContact, ContactLink, …
+  components/layout/  SiteHeader, MobileMenu, SiteFooter, CartLink, FloatingContact, ContactLink, AttributionCapture, …
+  components/meta/    PurchaseTracker — Pixel Purchase (savat va buyurtma sahifasining rahmat sahifalari)
   i18n/               lug'atlar (uz — asosiy), tarjima funksiyasi, provider
   lib/api/            API klienti (ApiError, API_UNAVAILABLE), javob tiplari, sozlama/katalog so'rovlari
   lib/cart/           savat: localStorage (`nafis:cart:v1`), tablar orasida sinxron, useCart/useCartCount
@@ -345,7 +346,7 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
 - **Ma'lumot:** `GET /catalog/order-page/:slug` — mahsulot (`ProductDetail`), holat (`AVAILABLE` / `SOLD_OUT` /
   `UNAVAILABLE`), afzalliklar, savol-javob, aloqa, huquqiy sahifalar, boshqa mahsulotlar; `no-store`, metadata va sahifa
   `cache()` orqali bitta so'rov. Galereya, taymer, tavsif — FE-07 komponentlari. Serverdagi so'rovlarga mijoz IP'si
-  `X-Forwarded-For` bilan uzatiladi (`clientIpHeaders`): API buyurtma sahifasini daqiqasiga 120, rahmat sahifasini 60 ta
+  `X-Forwarded-For` bilan uzatiladi (`lib/api/client-ip.ts`, savatning rahmat sahifasi ham shundan): API buyurtma sahifasini daqiqasiga 120, rahmat sahifasini 60 ta
   bilan IP bo'yicha cheklaydi — IP uzatilmasa reklama tushganda hamma mijoz bitta IP bo'lib 429 oladi. Sayt oldidagi
   proksi `X-Forwarded-For` ni qo'yishi kerak (oxirgi qiymat olinadi).
 - **Manzil:** eski slug → 308 yangisiga, utm va fbclid saqlanadi. Hech qachon bo'lmagan slug — 404; tugagan yoki sotuvdan
@@ -387,3 +388,44 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   API bilan bir xil `eventID` da; `trackPurchase` belgisi Orqaga/Oldinga takrorini to'xtatadi; Pixel kech yuklansa
   `PurchaseTracker` 5 soniyagacha kutadi, bloklangan bo'lsa jim o'tadi. Yangilash yangi buyurtma yaratmaydi. `noindex`.
   Muvaffaqiyatdan keyin `router.replace` — «Orqaga» to'ldirilgan formaga qaytarmaydi.
+
+## Savat va buyurtma (FE-10)
+
+`/uz/cart` (`app/[locale]/(site)/cart/page.tsx`, mijoz qismi `components/cart/CartView.tsx`) va
+`/uz/cart/thank-you/<token>` (rahmat sahifasi). Ro'yxatdan o'tish yo'q, saytda to'lov olinmaydi.
+
+- **Savat brauzerda:** `lib/cart/store.ts` (`localStorage`, `nafis:cart:v1`). Qo'shilganda (`AddToCart`) nom, slug, kichik
+  rasm (`cartThumbnail` — WebP 400w) va chegirmasiz narx ham yoziladi: sahifa server javobini kutmasdan chiziladi. Server
+  savatni ko'rmaydi — gidratsiyagacha skelet, keyin mahsulotlar yoki bo'sh holat (aksiyalar va katalogga havola).
+- **Narx serverdan:** `POST /cart/quote` (`components/cart/useCartQuote.ts`) — ochilganda darhol, miqdor/usul/hudud
+  o'zgarsa 300 ms kutib, sahifaga qaytilganda (60 s dan eski bo'lsa, bfcache). Summa javobni kutmaydi (`lib/cart/pricing.ts`
+  API `order-pricing` bilan bir xil hisoblaydi), javob kelgach serverniki ko'rsatiladi. Narx o'zgargan bo'lsa — xabar va
+  savatdagi narx yangilanadi; qoldiq yetmasa miqdor tushiriladi; sotuvda yo'q yoki tugagani belgilanib, buyurtmaga kirmaydi
+  (savatda qoladi).
+- **Yetkazish:** kuryer — hudud (Toshkent shahri / viloyati / boshqa) va manzil majburiy; narx sozlamalardan
+  (`delivery`), `freeFrom` dan yuqori — bepul, narxi kiritilmagan hudud — «Menejer bilan kelishiladi» (jamiga qo'shilmaydi).
+  Olib ketish — manzil o'rniga do'kon manzili (`delivery.pickupAddress`, bo'lmasa `shop.address`) va ish vaqti. Maketda hudud
+  yo'q edi: API kuryerga hudud narxini qo'shadi, sayt ham shuni ko'rsatadi (viloyatdagi mijozga Toshkent narxi chiqmasin).
+- **Forma:** ism, telefon (`PhoneField`, +998 qotgan, raqam klaviaturasi), usul, manzil, izoh (≤ 1000, chegaraga yaqin
+  hisoblagich). Xato — har maydon ostida va tepada umumiy xabar («3 ta maydonni toʻldiring: …»), fokus birinchi xatoga.
+  Forma va urinish kaliti `sessionStorage` da (`lib/cart/checkout.ts`): internet uzilsa yoki sahifa yangilansa yo'qolmaydi.
+  Izohdagi qator ko'chishi bo'shliqqa almashadi (API uni o'chiradi — so'zlar yopishib qolmasin).
+- **Buyurtma:** `POST /orders` (`lib/api/orders.ts`, FE-08 bilan umumiy klient) — `Idempotency-Key` buyurtma mazmuniga
+  bog'liq (`orderFingerprint`: mijoz, yetkazish, izoh, mahsulot va miqdor; narxsiz): 3 marta tez bosish yoki internet
+  uzilib qayta yuborish bitta buyurtma, savat yoki forma o'zgarsa — yangi kalit (API ma'lum kalitga eski buyurtmani
+  qaytaradi va tanani solishtirmaydi). Kalit har yangi mazmunga yangidan yaratiladi (InitiateCheckout kalitidan emas):
+  nusxalangan tab boshqa buyurtmani birinchi tabning kaliti bilan yubormaydi. `onPriceChange: 'ask'` — narx o'zgargan bo'lsa 409, yangi narx
+  ko'rsatilib, qayta yuboriladi. 409 `CART_PROBLEMS` — mahsulot belgilanadi; `DUPLICATE_ORDER` — «Yana buyurtma berasizmi?»
+  (`confirmDuplicate`); 429 — necha soniyadan keyin. UTM, `fbclid`, kirish sahifasi va tashqi referrer
+  (`lib/cart/attribution.ts`: oxirgi reklama 7 kun `localStorage` da, sessiyaning kirish sahifasi `sessionStorage` da;
+  `AttributionCapture` `[locale]` layoutida har sahifada yozadi, sarlavhasiz buyurtma sahifasi `/order/<slug>` ham — reklamadan
+  o'sha sahifaga tushib, keyin savatdan buyurtma bergan mijozning manbasi yo'qolmaydi; FE-08 formasi o'z manbasini alohida
+  oladi (`lib/order-page/attribution.ts`), ikkalasini META-05 bitta qoidaga keltiradi). Muvaffaqiyatda buyurtmaga kirganlari savatdan
+  olinadi va rahmat sahifasiga `router.replace`.
+- **Rahmat sahifasi:** `GET /orders/thank-you/:token` (UUID, raqam bilan begona buyurtma ochilmaydi) — raqam, soni · jami ·
+  usul (`?delivery=`), keyingi 3 qadam, «Xaridni davom ettirish» va Telegram. `noindex`. Buyurtma metadata va sahifa
+  uchun bir marta so'raladi (`cache`, birinchi ochilish `alreadySent` ni o'zgartiradi); token topilmasa sarlavha ham 404.
+- **Meta (`lib/meta/checkout.ts`):** `InitiateCheckout` — forma ekranga chiqqanda yoki birinchi fokusda, urinishga bir marta
+  (Pixel + `/track/meta`). Qabul qilingan urinish `localStorage` da yakunlangan deb belgilanadi — tab nusxasi keyingi
+  buyurtmasi uchun yangi urinish (va yangi `InitiateCheckout`) oladi. `Purchase` — rahmat sahifasi birinchi ochilganda (API `alreadySent: false`), faqat Pixel,
+  buyurtmaning `eventId` si bilan (server nusxasini API yuboradi); qayta ochilsa yuborilmaydi (`localStorage` belgisi ham).

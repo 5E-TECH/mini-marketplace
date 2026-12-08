@@ -5,13 +5,16 @@ import { buttonClass } from '@/components/ui/Button';
 import { getT } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import type { ProductDetail, ShopInfo } from '@/lib/api/types';
+import { cartThumbnail } from '@/lib/cart/thumbnail';
 import { cn } from '@/lib/cn';
 import { telegramUrl, telHref } from '@/lib/contacts';
 import { productUrl, telegramMessageHref } from '@/lib/product';
 import { AddToCart } from './AddToCart';
 
 interface ProductActionsProps {
-  product: Pick<ProductDetail, 'id' | 'slug' | 'name' | 'availability'>;
+  /** `price` va `image` — savat sahifasidagi ko'rinish uchun (FE-10), bo'lmasa savat ularni serverdan oladi */
+  product: Pick<ProductDetail, 'id' | 'slug' | 'name' | 'availability'> &
+    Partial<Pick<ProductDetail, 'price' | 'image'>>;
   /** Hozirgi narx (chegirma amalda bo'lsa — chegirmali) */
   unitPrice: number;
   shop: Pick<ShopInfo, 'telegram' | 'phone'>;
@@ -80,6 +83,7 @@ export function ProductActions({ product, unitPrice, shop, locale, quickOrder, s
         unitPrice={unitPrice}
         availability={availability}
         label={madeToOrder ? t('product.orderMadeToOrder') : t('product.addToCart')}
+        snapshot={{ slug: product.slug, image: cartThumbnail(product.image), basePrice: product.price }}
       />
       {madeToOrder && (
         <p className="text-xs leading-[17px] text-muted md:text-caption">{t('availability.madeToOrderHint')}</p>

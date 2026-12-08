@@ -284,3 +284,10 @@ export const ExchangeIcon = (props: IconProps) => (
     <path d="M4 13a8 8 0 0 0 14 5l2-2" />
   </Svg>
 );
+
+/** Savatdan o'chirish (FE-10) */
+export const TrashIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+  </Svg>
+);

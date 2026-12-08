@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { AttributionCapture } from '@/components/layout/AttributionCapture';
 import { getMessages, getT, isLocale } from '@/i18n';
 import { I18nProvider } from '@/i18n/provider';
 import { localeAlternates, siteUrl } from '@/lib/site-url';
@@ -43,6 +44,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
         <I18nProvider locale={locale} messages={getMessages(locale)}>
           {children}
         </I18nProvider>
+        <AttributionCapture />
       </body>
     </html>
   );

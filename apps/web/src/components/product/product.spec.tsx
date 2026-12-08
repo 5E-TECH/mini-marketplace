@@ -728,7 +728,14 @@ describe('Mahsulot sahifasi: savat va hodisalar', () => {
     expect(within(screen.getByRole('group', { name: 'Miqdor' })).getByText('2')).toBeInTheDocument();
     vi.useFakeTimers({ now: NOW, toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     fireEvent.click(addButton());
-    expect(getCart()).toEqual([{ productId: 7, quantity: 2, price: 189_000 }]);
+    expect(getCart()).toEqual([expect.objectContaining({ productId: 7, quantity: 2, price: 189_000 })]);
+    // Savat sahifasi uchun (FE-10): nom, slug, rasm va chegirmasiz narx — server javobigacha ko'rinadi
+    expect(getCart()[0]).toMatchObject({
+      name: 'Paxta futbolka oversize, oq',
+      slug: 'paxta-futbolka',
+      image: 'http://media.test/p1/w400.avif',
+      basePrice: 189_000,
+    });
     const toast = screen.getByRole('status');
     expect(toast).toHaveTextContent('Savatga qoʻshildi');
     expect(within(toast).getByRole('link', { name: 'Savatga oʻtish' })).toHaveAttribute('href', '/uz/cart');
@@ -747,7 +754,7 @@ describe('Mahsulot sahifasi: savat va hodisalar', () => {
     );
     expect(screen.getByRole('button', { name: 'Koʻpaytirish' })).toBeDisabled();
     fireEvent.click(addButton());
-    expect(getCart()).toEqual([{ productId: 7, quantity: 1, price: 189_000 }]);
+    expect(getCart()).toEqual([expect.objectContaining({ productId: 7, quantity: 1, price: 189_000 })]);
     expect(addButton()).toBeDisabled();
     expect(screen.getByRole('link', { name: 'Savatda 1 dona — qoldiqning hammasi' })).toHaveAttribute(
       'href',
@@ -792,7 +799,7 @@ describe('Mahsulot sahifasi: savat va hodisalar', () => {
   it('chegirmali narx savatga va AddToCart ga yoziladi', async () => {
     await renderProduct(detail({ salePrice: 151_000, discountPercent: 20, saleEndsAt: iso(60 * MINUTE) }));
     fireEvent.click(addButton());
-    expect(getCart()).toEqual([{ productId: 7, quantity: 1, price: 151_000 }]);
+    expect(getCart()).toEqual([expect.objectContaining({ productId: 7, quantity: 1, price: 151_000 })]);
     expect(tracked('/track/meta')).toContainEqual(expect.objectContaining({ event: 'AddToCart', value: 151_000 }));
   });
 

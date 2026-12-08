@@ -68,6 +68,10 @@
   /* Buyurtma sahifasi (FE-08) */
   --color-brand-soft: #e6eee9; /* «Savolingiz bormi?» Telegram bloki foni */
 
+  /* Savat (FE-10, DesktopCart): qabul qilish usuli kartasi */
+  --color-choice-on: #f3f7f4; /* tanlangan karta foni */
+  --color-radio-off: #9aa0aa; /* tanlanmagan doiracha chegarasi */
+
   /* Shriftlar: Manrope — sarlavha va narx, Inter — matn */
   --font-sans: var(--font-inter), Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: var(--font-manrope), Manrope, var(--font-inter), system-ui, sans-serif;

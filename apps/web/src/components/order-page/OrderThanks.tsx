@@ -1,5 +1,6 @@
 import { CheckIcon, ImageIcon, PhoneIcon, TelegramIcon } from '@/components/icons';
 import { ContactLink } from '@/components/layout/ContactLink';
+import { PurchaseTracker } from '@/components/meta/PurchaseTracker';
 import { ProductPicture } from '@/components/product/ProductPicture';
 import { buttonClass, ButtonLink } from '@/components/ui/Button';
 import { getT } from '@/i18n';
@@ -11,7 +12,6 @@ import { formatPrice } from '@/lib/format';
 import { telegramMessageHref } from '@/lib/product';
 import { OrderFooter } from './OrderFooter';
 import { OrderHeader } from './OrderHeader';
-import { PurchaseTracker } from './PurchaseTracker';
 
 const NO_CONTACTS: OrderPageData['contacts'] = {
   phone: null,
