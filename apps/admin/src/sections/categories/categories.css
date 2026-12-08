@@ -1,0 +1,590 @@
+/* Kategoriyalar (ADM-07). Maket: docs/design/AdminCategories.dc.html */
+
+/* Oynalar (Drawer, Modal) portal orqali sahifadan tashqarida chiziladi — ranglar ularda ham bo'lsin */
+.adm-cat,
+.adm-cat-sheet,
+.adm-cat-dialog {
+  --adm-cat-line: #eceae4;
+  --adm-cat-soft: #f4f3ef;
+  --adm-cat-selected: #f3f7f4;
+  --adm-cat-grip: #a4a7ae;
+  --adm-cat-hidden: #4e535e;
+  --adm-cat-hidden-soft: #eceae4;
+  --adm-cat-danger-line: #f0c9bb;
+  --adm-cat-danger-soft: #fbede8;
+}
+
+.adm-cat {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.adm-cat-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.adm-cat-tree {
+  flex: 999 1 520px;
+  min-width: 0;
+  padding: 8px 0;
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+}
+
+.adm-cat-panel {
+  position: sticky;
+  top: 16px;
+  flex: 1 1 340px;
+  min-width: 0;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 20px;
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+}
+
+.adm-cat-panel__empty {
+  margin: 0;
+  color: var(--adm-muted);
+}
+
+.adm-cat-loading,
+.adm-cat-failed,
+.adm-cat-empty {
+  padding: 16px 20px;
+}
+
+.adm-cat-failed p,
+.adm-cat-empty p {
+  margin: 0 0 12px;
+  color: var(--adm-muted);
+}
+
+/* --- daraxt --- */
+
+.adm-cat-list,
+.adm-cat-children {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-cat-group + .adm-cat-group > .adm-cat-row {
+  border-top: 1px solid var(--adm-cat-line);
+}
+
+.adm-cat-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 4px 16px;
+}
+
+.adm-cat-row--child {
+  padding-left: 72px;
+}
+
+.adm-cat-row.is-selected {
+  background: var(--adm-cat-selected);
+  box-shadow: inset 3px 0 0 var(--adm-primary);
+}
+
+.adm-cat-row.is-dragging {
+  opacity: 0.45;
+}
+
+.adm-cat-grip {
+  display: flex;
+  flex: none;
+  padding: 6px 2px;
+  margin: -6px -2px;
+  color: var(--adm-cat-grip);
+  cursor: grab;
+}
+
+.adm-cat-grip:hover {
+  color: var(--adm-muted);
+}
+
+.adm-cat-list.is-dragging,
+.adm-cat-list.is-dragging .adm-cat-pick {
+  cursor: grabbing;
+}
+
+.adm-cat-thumb {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--adm-cat-soft);
+  color: var(--adm-primary);
+}
+
+.adm-cat-thumb--32 {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+.adm-cat-thumb--64 {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+}
+
+.adm-cat-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.adm-cat-pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--adm-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.adm-cat-pick:focus-visible,
+.adm-cat-step:focus-visible {
+  outline: 2px solid var(--adm-primary);
+  outline-offset: 2px;
+}
+
+.adm-cat-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.adm-cat-row--parent .adm-cat-name {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.adm-cat-meta {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.adm-cat-count {
+  font-size: 13px;
+  color: var(--adm-muted);
+  white-space: nowrap;
+}
+
+.adm-cat-status {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.adm-cat-status.is-shown {
+  background: var(--adm-success-soft);
+  color: var(--adm-success);
+}
+
+.adm-cat-status.is-hidden {
+  background: var(--adm-cat-hidden-soft);
+  color: var(--adm-cat-hidden);
+}
+
+/* ↑/↓ — klaviatura va sichqoncha uchun; kompyuterda qator ustiga kelganda yoki fokusda ko'rinadi */
+.adm-cat-steps {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.adm-cat-row:hover .adm-cat-steps,
+.adm-cat-row:focus-within .adm-cat-steps {
+  opacity: 1;
+}
+
+.adm-cat-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--adm-muted);
+  cursor: pointer;
+}
+
+.adm-cat-step:hover:not(:disabled) {
+  background: var(--adm-cat-soft);
+  color: var(--adm-ink);
+}
+
+.adm-cat-step:disabled {
+  color: var(--adm-border-strong);
+  cursor: default;
+}
+
+/* --- sudrab qo'yish joyi --- */
+
+.adm-cat-row.is-drop-before::before,
+.adm-cat-row.is-drop-after::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  z-index: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--adm-primary);
+  pointer-events: none;
+}
+
+.adm-cat-row.is-drop-before::before {
+  top: -2px;
+}
+
+.adm-cat-row.is-drop-after::after {
+  bottom: -2px;
+}
+
+/* Bola darajasi; ochiq ota qatorining pasti — birinchi bola oldiga: chiziq bola chekinishidan */
+.adm-cat-row--child.is-drop-before::before,
+.adm-cat-row--child.is-drop-after::after,
+.adm-cat-row--open.is-drop-after::after {
+  left: 72px;
+}
+
+.adm-cat-row--child.is-drop-root::after {
+  left: 16px;
+}
+
+.adm-cat-row.is-drop-into {
+  background: var(--adm-primary-soft);
+  box-shadow: inset 0 0 0 2px var(--adm-primary);
+}
+
+.adm-cat-row.is-drop-denied::before,
+.adm-cat-row.is-drop-denied::after {
+  background: var(--adm-danger);
+}
+
+.adm-cat-row.is-drop-denied.is-drop-into {
+  background: var(--adm-cat-danger-soft);
+  box-shadow: inset 0 0 0 2px var(--adm-danger);
+}
+
+.adm-cat-drop-tip {
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  z-index: 2;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--adm-danger);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* --- tahrirlash paneli --- */
+
+.adm-cat-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.adm-cat-editor__head {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.adm-cat-overline {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--adm-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.adm-cat-editor__title {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  font-family: var(--adm-font-display);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 26px;
+}
+
+.adm-cat-editor__count {
+  font-size: 13px;
+  color: var(--adm-muted);
+}
+
+.adm-cat-editor__close.ant-btn {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 44px;
+  height: 44px;
+}
+
+.adm-cat-editor__head:has(.adm-cat-editor__close) {
+  padding-right: 40px;
+}
+
+.adm-cat-form .ant-form-item {
+  margin-bottom: 14px;
+}
+
+.adm-cat-form .ant-form-item-label {
+  padding-bottom: 6px;
+}
+
+.adm-cat-form .ant-form-item-label > label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-cat-form .ant-form-item-extra {
+  font-size: 12px;
+}
+
+.adm-cat-form__names {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  column-gap: 10px;
+}
+
+.adm-cat-form .ant-space-addon {
+  background: var(--adm-cat-soft);
+  color: var(--adm-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.adm-cat-iconfield {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.adm-cat-iconfield__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.adm-cat-iconfield__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.adm-cat-hint {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--adm-muted);
+}
+
+.adm-cat-error {
+  font-size: 13px;
+  color: var(--adm-danger);
+}
+
+.adm-cat-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.adm-cat-toggle[hidden] {
+  display: none;
+}
+
+.adm-cat-toggle input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--adm-primary);
+  cursor: pointer;
+}
+
+.adm-cat-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--adm-cat-line);
+}
+
+.adm-cat-delete.ant-btn {
+  width: 42px;
+  border-color: var(--adm-cat-danger-line);
+}
+
+.adm-cat-add-child.ant-btn {
+  align-self: flex-start;
+  height: auto;
+  padding: 0;
+}
+
+.adm-cat-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--adm-muted);
+}
+
+.adm-cat-missing p {
+  margin: 6px 0 12px;
+  color: var(--adm-muted);
+}
+
+/* --- mahsulotlarni ko'chirib o'chirish --- */
+
+.adm-cat-move {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.adm-cat-move__label {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* --- telefon: pastdan ochiladigan panel --- */
+
+.adm-cat-sheet .ant-drawer-content-wrapper {
+  max-height: calc(100dvh - 24px);
+}
+
+.adm-cat-sheet .ant-drawer-section {
+  border-radius: 20px 20px 0 0;
+}
+
+.adm-cat-sheet .ant-drawer-body {
+  padding: 20px calc(16px + var(--adm-safe-right)) calc(20px + var(--adm-safe-bottom)) calc(16px + var(--adm-safe-left));
+}
+
+/* Sensorli ekran: ↑/↓ doim ko'rinadi, bosish uchun 44 px */
+@media (pointer: coarse) {
+  .adm-cat-steps {
+    opacity: 1;
+  }
+
+  .adm-cat-step {
+    width: 44px;
+    height: 44px;
+  }
+
+  .adm-cat-toggle {
+    min-height: 44px;
+  }
+
+  .adm-cat-delete.ant-btn {
+    width: 44px;
+  }
+}
+
+@media (max-width: 899px) {
+  .adm-cat-tree {
+    flex-basis: 100%;
+    padding: 4px 0;
+  }
+
+  .adm-cat-row {
+    gap: 8px;
+    min-height: 60px;
+    padding: 6px 6px 6px 12px;
+  }
+
+  .adm-cat-row--child {
+    padding-left: 32px;
+  }
+
+  .adm-cat-row.is-selected {
+    box-shadow: inset 3px 0 0 var(--adm-primary);
+  }
+
+  .adm-cat-pick {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 2px;
+    height: auto;
+    min-height: 44px;
+  }
+
+  .adm-cat-name {
+    flex: none;
+  }
+
+  .adm-cat-meta {
+    gap: 8px;
+  }
+
+  .adm-cat-steps {
+    opacity: 1;
+  }
+
+  .adm-cat-step {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-cat-steps {
+    transition: none;
+  }
+}

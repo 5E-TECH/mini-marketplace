@@ -1,11 +1,309 @@
-import { SectionPlaceholder } from '@/components/SectionPlaceholder';
+import { App, Button, Drawer, Skeleton } from 'antd';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { ApiError, errorMessage, isAbortError } from '@/api/client';
+import {
+  CategoryErrorCode,
+  fetchCategories,
+  reorderCategories,
+  updateCategory,
+  type AdminCategory,
+} from '@/api/categories';
+import { ErrorCode } from '@/api/types';
+import { PageHeader } from '@/components/PageHeader';
+import { useIsMobile } from '@/hooks/useMediaQuery';
+import { CategoryEditor } from './CategoryEditor';
+import { CategoryTree, type MoveVia } from './CategoryTree';
+import { PlusIcon } from './icons';
+import { applyPlacement, findCategory, locate, saveSteps, type Placement } from './tree';
+import './categories.css';
 
-/** Vaqtinchalik sahifa — bo'limning o'z kartasida almashtiriladi. */
+type Load = { status: 'loading' } | { status: 'error'; error: unknown } | { status: 'ready' };
+
+/** Telefonda panel `history` ga yozuv qo'shib ochiladi — «Orqaga» uni yopadi */
+interface SheetState {
+  categorySheet?: true;
+}
+
+function moveError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === ErrorCode.Validation && error.fields.some((field) => field.field === 'ids')) {
+      return 'Kategoriyalar boshqa oynada oʻzgargan — roʻyxat yangilandi. Qayta urinib koʻring';
+    }
+    if (error.code === CategoryErrorCode.HasChildren || error.code === CategoryErrorCode.InvalidParent) {
+      return error.message;
+    }
+  }
+  return `Tartib saqlanmadi: ${errorMessage(error)}`;
+}
+
+/**
+ * Kategoriyalar (ADM-07, maket: AdminCategories). Chapda 2 darajali daraxt — sudrab yoki ↑/↓ bilan tartiblanadi,
+ * o'ngda tanlangan kategoriyani tahrirlash paneli (telefonda pastdan ochiladi). Tanlangan kategoriya manzilda:
+ * `?id=6`, yangi — `?new=root` yoki `?new=<ota id>`.
+ */
 export default function CategoriesPage() {
+  const { message } = App.useApp();
+  const mobile = useIsMobile();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const titleId = useId();
+
+  const [tree, setTreeState] = useState<AdminCategory[]>([]);
+  const [load, setLoad] = useState<Load>({ status: 'loading' });
+  const [announcement, setAnnouncement] = useState('');
+  const treeRef = useRef<AdminCategory[]>([]);
+  const setTree = (next: AdminCategory[]) => {
+    treeRef.current = next;
+    setTreeState(next);
+  };
+
+  // Tartib o'zgarishlari navbat bilan yuboriladi; xato bo'lsa navbatdagilar bekor, ro'yxat serverdan olinadi
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const pending = useRef(0);
+  const generation = useRef(0);
+  const reloadAfterQueue = useRef(false);
+
+  const fetchTree = useCallback(async (signal?: AbortSignal) => {
+    const data = await fetchCategories(signal);
+    // Navbatda yuborilmagan o'zgarish bo'lsa — eski ro'yxat ularni o'chirib qo'ymasin, navbat tugagach yana o'qiladi
+    if (pending.current > 0) {
+      reloadAfterQueue.current = true;
+      return;
+    }
+    treeRef.current = data.items;
+    setTreeState(data.items);
+    setLoad({ status: 'ready' });
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchTree(controller.signal).catch((error: unknown) => {
+      if (!isAbortError(error)) setLoad({ status: 'error', error });
+    });
+    return () => controller.abort();
+  }, [fetchTree]);
+
+  /** Saqlagandan keyin: sonlar va tartib serverdan (xato bo'lsa — eski ro'yxat qoladi) */
+  const reload = useCallback(async () => {
+    try {
+      await fetchTree();
+    } catch (error) {
+      message.error(`Roʻyxat yangilanmadi: ${errorMessage(error)}`);
+    }
+  }, [fetchTree, message]);
+
+  const retry = () => {
+    setLoad({ status: 'loading' });
+    fetchTree().catch((error: unknown) => setLoad({ status: 'error', error }));
+  };
+
+  // --- tanlov (manzilda) ---------------------------------------------------------
+  const idParam = Number(searchParams.get('id')) || null;
+  const newParam = searchParams.get('new');
+  const creating = newParam !== null;
+  const createParentId = creating && newParam !== 'root' ? Number(newParam) || null : null;
+  const validCreateParent =
+    createParentId !== null && tree.some((root) => root.id === createParentId) ? createParentId : null;
+  const selected = idParam === null ? null : findCategory(tree, idParam);
+  const sheetEntry = (location.state as SheetState | null)?.categorySheet === true;
+
+  const open = useCallback(
+    (target: number | null | { newIn: number | null }) => {
+      if (target === null && sheetEntry) {
+        navigate(-1);
+        return;
+      }
+      const search =
+        target === null
+          ? ''
+          : typeof target === 'number'
+            ? `?id=${target}`
+            : `?new=${target.newIn === null ? 'root' : target.newIn}`;
+      // Telefonda birinchi ochilish — tarixga yozuv («Orqaga» panelni yopadi), qolgani o'rnini almashtiradi
+      if (mobile && target !== null && !sheetEntry) {
+        navigate({ search }, { state: { categorySheet: true } satisfies SheetState });
+      } else {
+        navigate({ search }, { replace: true, state: sheetEntry && target !== null ? location.state : null });
+      }
+    },
+    [mobile, navigate, sheetEntry, location.state],
+  );
+
+  const close = () => {
+    if (sheetEntry) navigate(-1);
+    else navigate({ search: '' }, { replace: true });
+  };
+
+  // Kompyuterda panel bo'sh turmasin — birinchi kategoriya ochiladi (maketdagidek)
+  const firstId = tree[0]?.id;
+  useEffect(() => {
+    if (load.status !== 'ready' || mobile || creating || idParam !== null || firstId === undefined) return;
+    navigate({ search: `?id=${firstId}` }, { replace: true });
+  }, [load.status, mobile, creating, idParam, firstId, navigate]);
+
+  // --- tartib ----------------------------------------------------------------------
+  const announce = (text: string) => setAnnouncement((previous) => (previous === text ? `${text} ` : text));
+
+  const move = (id: number, placement: Placement, via: MoveVia) => {
+    const before = treeRef.current;
+    const after = applyPlacement(before, id, placement);
+    const steps = saveSteps(before, after, id);
+    if (steps.length === 0) return;
+    setTree(after);
+
+    const at = locate(after, id)!;
+    const where = at.parent ? `«${at.parent.nameUz}» ichida` : 'asosiy kategoriyalar orasida';
+    const verb = via === 'drag' ? 'koʻchirildi' : 'surildi';
+    announce(`«${at.node.nameUz}» ${verb}: ${where}, ${at.index + 1}-oʻrin (${at.siblings.length} tadan)`);
+
+    const gen = generation.current;
+    pending.current += 1;
+    const task = async () => {
+      if (gen !== generation.current) return;
+      try {
+        for (const step of steps) {
+          if (step.kind === 'parent') await updateCategory(step.id, { parentId: step.parentId });
+          else await reorderCategories(step.parentId, step.ids);
+        }
+        message.success({ content: 'Tartib saqlandi', key: 'category-order', duration: 1.5 });
+        // Boshqa otaga ko'chdi — otalardagi mahsulot soni serverdan (TC3)
+        if (steps.some((item) => item.kind === 'parent')) reloadAfterQueue.current = true;
+      } catch (error) {
+        generation.current += 1;
+        reloadAfterQueue.current = true;
+        message.error({ content: moveError(error), key: 'category-order', duration: 5 });
+      }
+    };
+    queue.current = queue.current.then(task).finally(async () => {
+      pending.current -= 1;
+      if (pending.current === 0 && reloadAfterQueue.current) {
+        reloadAfterQueue.current = false;
+        await reload();
+      }
+    });
+  };
+
+  const forbidden = (reason: string) => message.warning({ content: reason, key: 'category-drop', duration: 4 });
+
+  // --- chizish ----------------------------------------------------------------------
+  const parents = tree.length;
+  const children = tree.reduce((sum, root) => sum + root.children.length, 0);
+  const description =
+    load.status === 'ready'
+      ? `${parents} ta asosiy, ${children} ta ichki · tartibni ${mobile ? '↑ ↓ tugmalari bilan' : 'sudrab'} oʻzgartiring`
+      : undefined;
+
+  const addButton = (
+    <Button type="primary" icon={<PlusIcon />} onClick={() => open({ newIn: null })}>
+      Kategoriya qoʻshish
+    </Button>
+  );
+
+  const editorKey = creating ? `new:${validCreateParent ?? 'root'}` : `id:${idParam}`;
+  const editor =
+    load.status !== 'ready' ? null : creating ? (
+      <CategoryEditor
+        key={editorKey}
+        tree={tree}
+        node={null}
+        createParentId={validCreateParent}
+        reload={reload}
+        open={open}
+        onCancel={close}
+        onClose={mobile ? close : undefined}
+        titleId={titleId}
+      />
+    ) : selected ? (
+      <CategoryEditor
+        key={editorKey}
+        tree={tree}
+        node={selected}
+        createParentId={null}
+        reload={reload}
+        open={open}
+        onCancel={close}
+        onClose={mobile ? close : undefined}
+        titleId={titleId}
+      />
+    ) : idParam !== null ? (
+      <div className="adm-cat-missing" role="status">
+        <h2 id={titleId} className="adm-cat-editor__title">
+          Kategoriya topilmadi
+        </h2>
+        <p>Oʻchirilgan boʻlishi mumkin. Roʻyxatdan boshqasini tanlang.</p>
+        <Button onClick={close}>Yopish</Button>
+      </div>
+    ) : null;
+
+  let body;
+  if (load.status === 'loading') {
+    body = (
+      <div className="adm-cat-loading" aria-busy="true" aria-label="Kategoriyalar yuklanmoqda">
+        <Skeleton active title={false} paragraph={{ rows: 8 }} />
+      </div>
+    );
+  } else if (load.status === 'error') {
+    body = (
+      <div className="adm-cat-failed" role="alert">
+        <p>Kategoriyalar yuklanmadi: {errorMessage(load.error)}</p>
+        <Button onClick={retry}>Qayta yuklash</Button>
+      </div>
+    );
+  } else if (tree.length === 0) {
+    body = (
+      <div className="adm-cat-empty">
+        <p>Hali kategoriya yoʻq. Birinchisini qoʻshing — saytda menyu shu yerdan quriladi.</p>
+      </div>
+    );
+  } else {
+    body = (
+      <CategoryTree
+        tree={tree}
+        selectedId={creating ? null : idParam}
+        draggable={!mobile}
+        onSelect={(id) => open(id)}
+        onMove={move}
+        onForbidden={forbidden}
+      />
+    );
+  }
+
   return (
-    <SectionPlaceholder
-      section="categories"
-      features={['Ikki darajali daraxt', 'Rasm yoki ikonka', 'Tartibni sudrab oʻzgartirish']}
-    />
+    <div className="adm-cat">
+      <PageHeader title="Kategoriyalar" description={description} actions={addButton} />
+      <div className="adm-cat-layout">
+        <section className="adm-cat-tree" aria-label="Kategoriyalar daraxti">
+          {body}
+        </section>
+        {mobile ? null : (
+          <aside className="adm-cat-panel" aria-labelledby={editor ? titleId : undefined}>
+            {editor ?? (
+              <p className="adm-cat-panel__empty">
+                {load.status === 'ready' ? 'Tahrirlash uchun kategoriyani tanlang' : 'Yuklanmoqda…'}
+              </p>
+            )}
+          </aside>
+        )}
+      </div>
+      {mobile ? (
+        <Drawer
+          open={editor !== null}
+          placement="bottom"
+          size="auto"
+          onClose={close}
+          aria-labelledby={titleId}
+          rootClassName="adm-cat-sheet"
+          closable={false}
+          destroyOnHidden
+        >
+          {editor}
+        </Drawer>
+      ) : null}
+      <div className="sr-only" aria-live="polite">
+        {announcement}
+      </div>
+    </div>
   );
 }

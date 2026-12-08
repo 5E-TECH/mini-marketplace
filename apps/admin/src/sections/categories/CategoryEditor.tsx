@@ -1,0 +1,371 @@
+import { App, Button, Form, Input, Select, Space } from 'antd';
+import { useEffect, useRef, useState } from 'react';
+import type { BlockerFunction } from 'react-router';
+import { ApiError, errorMessage } from '@/api/client';
+import {
+  CATEGORY_NAME_MAX,
+  createCategory,
+  updateCategory,
+  type AdminCategory,
+  type CategoryInput,
+} from '@/api/categories';
+import { apiFieldName, useScrollToField } from '@/hooks/useScrollToField';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
+import { IconField, type IconValue } from './IconField';
+import { CloseIcon, PlusIcon, TrashIcon } from './icons';
+import { normalizeSlugInput, slugify, slugProblem } from './slug';
+import { slugOwner } from './tree';
+import { useDeleteCategory } from './useDeleteCategory';
+
+/** «Ota kategoriya» ro'yxatida asosiy (1-daraja) */
+const ROOT = 0;
+
+interface FormValues {
+  nameUz: string;
+  nameRu: string;
+  slug: string;
+  parent: number;
+  icon: IconValue;
+  isVisible: boolean;
+  showOnHome: boolean;
+}
+
+/** API maydoni → forma maydoni */
+const FIELD_OF: Record<string, string> = { parentId: 'parent', iconId: 'icon' };
+const FORM_FIELDS = new Set(['nameUz', 'nameRu', 'slug', 'parent', 'icon', 'isVisible', 'showOnHome']);
+const formField = (field: string) => FIELD_OF[field] ?? field;
+
+/** Tahrirlanayotgan kategoriya `?id=` yoki `?new=` da — boshqasiga o'tish ham «saqlanmagan o'zgarish» so'raydi */
+export const selectionChanged: BlockerFunction = ({ currentLocation, nextLocation }) => {
+  if (currentLocation.pathname !== nextLocation.pathname) return true;
+  const key = (search: string) => {
+    const params = new URLSearchParams(search);
+    return `${params.get('id')}|${params.get('new')}`;
+  };
+  return key(currentLocation.search) !== key(nextLocation.search);
+};
+
+function valuesOf(node: AdminCategory | null, parentId: number | null): FormValues {
+  return {
+    nameUz: node?.nameUz ?? '',
+    nameRu: node?.nameRu ?? '',
+    slug: node?.slug ?? '',
+    parent: (node ? node.parentId : parentId) ?? ROOT,
+    icon: node?.icon ?? null,
+    isVisible: node?.isVisible ?? true,
+    showOnHome: node?.showOnHome ?? true,
+  };
+}
+
+/** Faqat o'zgargan maydonlar (PATCH) */
+function changesOf(values: FormValues, base: FormValues): Partial<CategoryInput> {
+  const changes: Partial<CategoryInput> = {};
+  if (values.nameUz.trim() !== base.nameUz.trim()) changes.nameUz = values.nameUz.trim();
+  const ru = values.nameRu.trim() || null;
+  if (ru !== (base.nameRu.trim() || null)) changes.nameRu = ru;
+  if (values.slug !== base.slug) changes.slug = values.slug;
+  if (values.parent !== base.parent) changes.parentId = values.parent === ROOT ? null : values.parent;
+  if ((values.icon?.id ?? null) !== (base.icon?.id ?? null)) changes.iconId = values.icon?.id ?? null;
+  if (values.isVisible !== base.isVisible) changes.isVisible = values.isVisible;
+  if (values.showOnHome !== base.showOnHome) changes.showOnHome = values.showOnHome;
+  return changes;
+}
+
+interface CategoryEditorProps {
+  tree: AdminCategory[];
+  /** `null` — yangi kategoriya */
+  node: AdminCategory | null;
+  /** Yangi kategoriya qaysi ota ichida (`null` — asosiy) */
+  createParentId: number | null;
+  /** Ro'yxatni serverdan qayta o'qish (saqlangach — sonlar, tartib) */
+  reload(): Promise<void>;
+  /** Boshqa kategoriyani ochish (`null` — hech biri); yangi ichki kategoriya — `{ newIn }` */
+  open(target: number | null | { newIn: number | null }): void;
+  /** Yangi kategoriya formasini yopish */
+  onCancel(): void;
+  /** Telefonda: panelni yopish tugmasi */
+  onClose?: () => void;
+  titleId: string;
+}
+
+/**
+ * Tahrirlash paneli (maket: AdminCategories, o'ngda; telefonda — pastdan ochiladigan oyna): uz/ru nom, ota,
+ * havola (nomdan o'zi, band bo'lsa — maydonda xabar), rasm yoki ikonka, saytda ko'rinishi; o'chirish.
+ */
+export function CategoryEditor({
+  tree,
+  node,
+  createParentId,
+  reload,
+  open,
+  onCancel,
+  onClose,
+  titleId,
+}: CategoryEditorProps) {
+  const { message } = App.useApp();
+  const [form] = Form.useForm<FormValues>();
+  const scrollToField = useScrollToField(form);
+  const creating = node === null;
+  const [base, setBase] = useState(() => valuesOf(node, createParentId));
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  // Yangi kategoriyada havola nomdan yoziladi, foydalanuvchi o'zi o'zgartirmaguncha
+  const slugEdited = useRef(false);
+  const { remove, dialog } = useDeleteCategory(tree);
+
+  const values = Form.useWatch([], form) as FormValues | undefined;
+  const dirty = values !== undefined && Object.keys(changesOf({ ...base, ...values }, base)).length > 0;
+  const { allowLeave } = useUnsavedChangesGuard(dirty, { shouldBlock: selectionChanged });
+
+  // Ro'yxat yangilansa (sudrab boshqa otaga, boshqa oynada saqlangan): o'zgartirilmagan forma yangi qiymatlarni oladi
+  const freshKey = JSON.stringify(valuesOf(node, createParentId));
+  const [syncedKey, setSyncedKey] = useState(freshKey);
+  if (syncedKey !== freshKey && !creating && !dirty) {
+    setSyncedKey(freshKey);
+    setBase(JSON.parse(freshKey) as FormValues);
+  }
+  useEffect(() => {
+    form.setFieldsValue(base);
+  }, [form, base]);
+
+  const parent = values?.parent ?? base.parent;
+  const hasChildren = (node?.children.length ?? 0) > 0;
+  const parentOptions = [
+    { value: ROOT, label: '— Asosiy kategoriya —' },
+    ...tree.filter((root) => root.id !== node?.id).map((root) => ({ value: root.id, label: root.nameUz })),
+  ];
+
+  const onValuesChange = (changed: Partial<FormValues>) => {
+    if (!creating) return;
+    if ('slug' in changed) slugEdited.current = Boolean(changed.slug);
+    if ('nameUz' in changed && !slugEdited.current) {
+      const slug = slugify(changed.nameUz ?? '');
+      form.setFieldValue('slug', slug);
+      if (slug) void form.validateFields(['slug']).catch(() => undefined);
+    }
+  };
+
+  const showApiError = (error: unknown) => {
+    if (error instanceof ApiError && error.fields.length > 0) {
+      const known = error.fields.filter(({ field }) => FORM_FIELDS.has(formField(field)));
+      if (known.length > 0) {
+        const name = (field: string) => apiFieldName(formField(field)) as [keyof FormValues];
+        form.setFields(known.map(({ field, message: text }) => ({ name: name(field), errors: [text] })));
+        scrollToField(name(known[0]!.field));
+        return;
+      }
+    }
+    if (error instanceof ApiError && error.status === 404) {
+      message.error('Kategoriya topilmadi — boshqa oynada oʻchirilgan boʻlishi mumkin. Roʻyxat yangilandi');
+      void reload();
+      return;
+    }
+    message.error(errorMessage(error));
+  };
+
+  const submit = async (input: FormValues) => {
+    const current = { ...base, ...input };
+    setSaving(true);
+    try {
+      if (creating) {
+        const created = await createCategory({
+          nameUz: current.nameUz.trim(),
+          nameRu: current.nameRu.trim() || null,
+          slug: current.slug,
+          parentId: current.parent === ROOT ? null : current.parent,
+          iconId: current.icon?.id ?? null,
+          isVisible: current.isVisible,
+          showOnHome: current.showOnHome,
+        });
+        setBase(current);
+        message.success(`«${created.nameUz}» qoʻshildi`);
+        await reload();
+        allowLeave();
+        open(created.id);
+        return;
+      }
+      const changes = changesOf(current, base);
+      if (Object.keys(changes).length === 0) {
+        message.info('Oʻzgarish yoʻq');
+        return;
+      }
+      const saved = await updateCategory(node.id, changes);
+      const next = { ...current, nameUz: saved.nameUz, nameRu: saved.nameRu ?? '', slug: saved.slug };
+      setBase(next);
+      form.setFieldsValue(next);
+      message.success('Saqlandi');
+      await reload();
+    } catch (error) {
+      showApiError(error);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onDelete = async () => {
+    if (!node) return;
+    const deleted = await remove(node);
+    if (!deleted) return;
+    await reload();
+    allowLeave();
+    open(node.parentId);
+  };
+
+  const shownCount = node ? `${node.productCount} ta mahsulot · ${node.publishedCount} tasi saytda` : null;
+
+  return (
+    <div className="adm-cat-editor">
+      <div className="adm-cat-editor__head">
+        <span className="adm-cat-overline">{creating ? 'Yangi kategoriya' : 'Tahrirlash'}</span>
+        <h2 id={titleId} className="adm-cat-editor__title">
+          {creating
+            ? createParentId === null
+              ? 'Asosiy kategoriya'
+              : `«${tree.find((root) => root.id === createParentId)?.nameUz ?? ''}» ichida`
+            : node.nameUz}
+        </h2>
+        {shownCount ? <span className="adm-cat-editor__count">{shownCount}</span> : null}
+        {onClose ? (
+          <Button
+            type="text"
+            className="adm-cat-editor__close"
+            icon={<CloseIcon size={20} />}
+            aria-label="Yopish"
+            onClick={onClose}
+          />
+        ) : null}
+      </div>
+
+      <Form<FormValues>
+        form={form}
+        name={creating ? 'category-new' : `category-${node.id}`}
+        layout="vertical"
+        requiredMark={false}
+        initialValues={base}
+        onValuesChange={onValuesChange}
+        onFinish={submit}
+        disabled={saving}
+        className="adm-cat-form"
+      >
+        <div className="adm-cat-form__names">
+          <Form.Item
+            name="nameUz"
+            label="Nomi (UZ)"
+            rules={[
+              { required: true, whitespace: true, message: 'Nomini kiriting' },
+              { max: CATEGORY_NAME_MAX, message: `Koʻpi bilan ${CATEGORY_NAME_MAX} belgi` },
+            ]}
+          >
+            <Input autoComplete="off" maxLength={CATEGORY_NAME_MAX + 20} />
+          </Form.Item>
+          <Form.Item
+            name="nameRu"
+            label="Nomi (RU)"
+            rules={[{ max: CATEGORY_NAME_MAX, message: `Koʻpi bilan ${CATEGORY_NAME_MAX} belgi` }]}
+            extra="Boʻsh boʻlsa, rus saytida oʻzbekcha nomi chiqadi"
+          >
+            <Input autoComplete="off" lang="ru" maxLength={CATEGORY_NAME_MAX + 20} />
+          </Form.Item>
+        </div>
+
+        <Form.Item
+          name="parent"
+          label="Ota kategoriya"
+          extra={hasChildren ? 'Ichida kategoriyalar bor — faqat asosiy boʻla oladi (2 daraja)' : undefined}
+        >
+          <Select options={parentOptions} disabled={hasChildren} />
+        </Form.Item>
+
+        <Form.Item
+          label="Havola (URL)"
+          htmlFor={`${creating ? 'category-new' : `category-${node.id}`}_slug`}
+          extra={
+            creating
+              ? 'Nomdan oʻzi yoziladi, oʻzgartirish mumkin'
+              : values && values.slug !== base.slug
+                ? 'Eski havola saytda yangisiga yoʻnaltiriladi'
+                : undefined
+          }
+          required
+        >
+          <Space.Compact block>
+            <Space.Addon>/catalog/</Space.Addon>
+            <Form.Item
+              name="slug"
+              noStyle
+              normalize={normalizeSlugInput}
+              rules={[
+                {
+                  validator: (_rule, value: string = '') => {
+                    const problem = slugProblem(value);
+                    if (problem) return Promise.reject(new Error(problem));
+                    const owner = slugOwner(tree, value, node?.id ?? null);
+                    if (owner) {
+                      const old = owner.slug !== value;
+                      return Promise.reject(
+                        new Error(`Bu havola band: «${owner.nameUz}» kategoriyasi${old ? 'ning eski havolasi' : 'da'}`),
+                      );
+                    }
+                    return Promise.resolve();
+                  },
+                },
+              ]}
+            >
+              <Input autoComplete="off" spellCheck={false} inputMode="url" />
+            </Form.Item>
+          </Space.Compact>
+        </Form.Item>
+
+        <Form.Item name="icon" label="Rasm yoki ikonka">
+          <IconField name={values?.nameUz || base.nameUz} onUploadingChange={setUploading} />
+        </Form.Item>
+
+        <label className="adm-cat-toggle">
+          <span>Saytda koʻrsatish</span>
+          <Form.Item name="isVisible" valuePropName="checked" noStyle>
+            <input type="checkbox" />
+          </Form.Item>
+        </label>
+        <label className="adm-cat-toggle" hidden={parent !== ROOT}>
+          <span>Bosh sahifadagi kategoriyalar qatorida</span>
+          <Form.Item name="showOnHome" valuePropName="checked" noStyle>
+            <input type="checkbox" />
+          </Form.Item>
+        </label>
+
+        <div className="adm-cat-actions">
+          <Button type="primary" htmlType="submit" loading={saving} disabled={uploading} block>
+            {creating ? 'Qoʻshish' : 'Saqlash'}
+          </Button>
+          {creating ? (
+            <Button onClick={onCancel} disabled={saving}>
+              Bekor qilish
+            </Button>
+          ) : (
+            <Button
+              className="adm-cat-delete"
+              danger
+              icon={<TrashIcon size={18} />}
+              aria-label="Kategoriyani oʻchirish"
+              title="Kategoriyani oʻchirish"
+              onClick={onDelete}
+              disabled={saving}
+            />
+          )}
+        </div>
+      </Form>
+
+      {!creating && node.parentId === null ? (
+        <Button type="link" className="adm-cat-add-child" icon={<PlusIcon />} onClick={() => open({ newIn: node.id })}>
+          Ichki kategoriya qoʻshish
+        </Button>
+      ) : null}
+      {!creating ? (
+        <p className="adm-cat-note">
+          Mahsulotlari bor kategoriyani oʻchirishdan oldin ularni boshqa kategoriyaga koʻchirish soʻraladi.
+        </p>
+      ) : null}
+      {dialog}
+    </div>
+  );
+}
