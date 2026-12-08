@@ -4,6 +4,7 @@ import { OrderThanks } from '@/components/order-page/OrderThanks';
 import { getT, isLocale } from '@/i18n';
 import { getOrderPage, getOrderThankYou } from '@/lib/order-page/load';
 import { ORDER_TOKEN, ORDER_TOKEN_PARAM, orderPath } from '@/lib/order-page/paths';
+import { privateMetadata } from '@/lib/seo/metadata';
 
 type Params = Promise<{ locale: string; slug: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -11,12 +12,8 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
-  // `alternates: {}` — ildiz layout'dagi kanonik (bosh sahifa) va hreflang meros qolmasin
-  return {
-    title: getT(locale)('orderPage.success.metaTitle'),
-    robots: { index: false, follow: false },
-    alternates: {},
-  };
+  // Shaxsiy sahifa: noindex, kanonik va hreflang yo'q
+  return privateMetadata(getT(locale)('orderPage.success.metaTitle'));
 }
 
 /**

@@ -172,6 +172,8 @@ export function Toaster() {
   /*
    * Ko'tarilish: chizilganda, scroll, o'lcham, klaviatura (visualViewport) va to'siq o'zgarganda — suzuvchi tugma
    * yoki pastki panel o'zi (IntersectionObserver, CSS animatsiya) chiqib qolsa ham (atribut va `transitionend`).
+   * Yangi to'siq paydo bo'lsa ham (`childList`): bildirishnoma turgan paytda oynada savol, xato yoki tasdiq bloki
+   * chiziladi — hech narsa surilmaydi, atribut ham o'zgarmaydi (FE-09). Kadrga bir marta (`requestAnimationFrame`).
    */
   useLayoutEffect(() => {
     const stack = stackRef.current;
@@ -197,7 +199,12 @@ export function Toaster() {
     };
     update();
     const observer = new MutationObserver(schedule);
-    observer.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: AVOID_ATTRIBUTES });
+    observer.observe(document.documentElement, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: AVOID_ATTRIBUTES,
+    });
     // `capture` — sahifa ham, oyna ichidagi suriladigan qism ham (pastki tugma u bilan siljiydi)
     document.addEventListener('scroll', schedule, { capture: true, passive: true });
     window.addEventListener('resize', schedule);

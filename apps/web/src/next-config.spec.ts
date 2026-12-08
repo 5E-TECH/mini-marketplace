@@ -27,4 +27,26 @@ describe('next.config: tilsiz manzil → global 404', () => {
       expect(match(path), path).toBe(false);
     }
   });
+
+  it('FE-14: sitemap fayllari (/sitemap/<fayl>.xml) dinamik route ga yetadi; /sitemapx — 404', async () => {
+    const { match } = await notFoundRewrite();
+    for (const path of ['/sitemap/pages.xml', '/sitemap/products-12.xml']) expect(match(path), path).toBe(false);
+    // /sitemap.xml va /robots.txt — statik route (afterFiles dan oldin), boshqa nomlar global 404 ga
+    for (const path of ['/sitemapx/a.xml', '/sitemaps/a.xml', '/sitemap/a/b.xml', '/sitemap/pages', '/sitemap'])
+      expect(match(path), path).toBeTruthy();
+  });
+});
+
+describe('next.config: metadata <head> da (FE-14)', () => {
+  it('har qanday User-Agent (brauzer, Googlebot, Telegram) — metadata oqim bilan <body> ga emas, <head> ga', () => {
+    const bots = nextConfig.htmlLimitedBots;
+    expect(bots).toBeInstanceOf(RegExp);
+    for (const ua of [
+      'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36',
+      'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+      'TelegramBot (like TwitterBot)',
+    ]) {
+      expect(bots?.test(ua), ua).toBe(true);
+    }
+  });
 });

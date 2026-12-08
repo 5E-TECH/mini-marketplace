@@ -35,6 +35,13 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
   reactStrictMode: true,
+  /*
+   * Metadata (title, kanonik, hreflang, og:*) har doim `<head>` da (FE-14). Standartda Next uni `generateMetadata`
+   * sahifadan kech tugasa `<body>` ga oqim bilan yuboradi — Googlebot ham shunday oladi, `<body>` dagi kanonikni esa
+   * Google hisobga olmaydi. Sahifalarda `loading.tsx` yo'q: javob baribir sahifa ma'lumotini kutadi, metadata
+   * o'sha so'rovlardan (React `cache`) — kutish deyarli qo'shilmaydi.
+   */
+  htmlLimitedBots: /.*/,
   // `next dev` repoga AGENTS.md yozmasin
   agentRules: false,
   experimental: {
@@ -50,9 +57,14 @@ const nextConfig: NextConfig = {
        * Proxy o'tkazib yuboradigan manzil (/foo.png, /favicon.ico, /api/x) [locale] ga tushsa, ildiz layout
        * notFound() chaqiradi va Next bo'sh xato qobig'ini qaytaradi. Shuning uchun birinchi bo'lagi til
        * bo'lmagan har qanday manzil to'g'ridan-to'g'ri global 404 ga (global-not-found.tsx, status 404) boradi.
+       * Istisno: aynan `/sitemap/<fayl>.xml` (FE-14) — dinamik route, afterFiles undan oldin tekshiriladi;
+       * `/sitemap/a/b.xml` kabi chuqurroq manzil global 404 ga.
        */
       afterFiles: [
-        { source: `/:first((?!(?:${LOCALES.join('|')}|_next)(?:/|$))[^/]+)/:rest*`, destination: '/_not-found' },
+        {
+          source: `/:first((?!(?:${LOCALES.join('|')}|_next)(?:/|$)|sitemap/[^/]+\\.xml$)[^/]+)/:rest*`,
+          destination: '/_not-found',
+        },
       ],
       fallback: [],
     };

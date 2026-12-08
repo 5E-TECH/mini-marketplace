@@ -1071,22 +1071,25 @@ describe('Buyurtma qabul qilindi', () => {
     const meta = (token: string, locale: Locale = 'uz') =>
       thankYouMetadata({ params: Promise.resolve({ locale, token }) });
     api.thankYou = thankYou(true);
+    // Kanonik/hreflang yo'q — bosh sahifaniki meros qolmaydi (FE-14: `alternates: {}`)
     expect(await meta(TOKEN)).toEqual({
       title: 'Buyurtmangiz qabul qilindi',
       robots: { index: false, follow: false },
+      alternates: {},
     });
     expect((await meta(TOKEN, 'ru')).title).toBe('Ваш заказ принят');
 
     expect(await meta('not-a-token')).toEqual({
       title: 'Bu sahifa topilmadi',
       robots: { index: false, follow: false },
+      alternates: {},
     });
     expect(calls('/orders/thank-you/not-a-token')).toHaveLength(0);
     api.thankYou = 404;
     expect((await meta(TOKEN, 'ru')).title).toBe('Страница не найдена');
     // API ishlamasa sahifa xato ko'rsatadi — sarlavha saytning umumiysi (layout'dan)
     api.thankYou = 500;
-    expect(await meta(TOKEN)).toEqual({ robots: { index: false, follow: false } });
+    expect(await meta(TOKEN)).toEqual({ robots: { index: false, follow: false }, alternates: {} });
   });
 });
 
