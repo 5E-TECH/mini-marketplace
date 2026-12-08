@@ -1,0 +1,659 @@
+/*
+ * Saytdagi muharrir matni (apps/web RichText, FE-12) — Tailwind klasslarining oddiy CSS nusxasi. Ranglar va
+ * o'lchamlar apps/web/src/app/globals.css tokenlaridan. `[data-mode='desktop']` — saytning `md:` holati (≥ 900 px),
+ * `mobile` — telefon (390 px, `max-sm:` ham shu). Faqat `.nf-site` ichida — admin panel uslublariga tegmaydi.
+ */
+.nf-site {
+  --nf-brand: #1f3a2e;
+  --nf-ink: #16181d;
+  --nf-ink-2: #2c3038;
+  --nf-muted: #5b6070;
+  --nf-surface: #f4f3ef;
+  --nf-line: #e4e2dc;
+  --nf-line-soft: #eceae4;
+  --nf-field: #dad7cf;
+  --nf-placeholder: #ede7df;
+  --nf-ok: #1f7a4d;
+  --nf-ok-soft: #e6f2eb;
+  --nf-warn-ink: #7a4b00;
+  --nf-warn-soft: #fbf1dc;
+  --nf-sale: #c73e15;
+  --nf-sale-soft: #fbede7;
+  font-family: var(--adm-font);
+  color: var(--nf-ink);
+  font-size: 15px;
+  line-height: 24px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.nf-site *,
+.nf-site *::before,
+.nf-site *::after {
+  box-sizing: border-box;
+}
+
+.nf-site :where(p, h2, h3, h4, h5, ul, ol, blockquote, figure, hr) {
+  margin: 0;
+}
+
+/* --- Bo'lim (mahsulot sahifasi) --- */
+.nf-section--product {
+  margin-top: 28px;
+  border-top: 8px solid var(--nf-surface);
+  padding: 24px 16px 0;
+}
+.nf-section--delivery {
+  padding: 24px 16px 0;
+}
+.nf-section__title {
+  font-family: var(--adm-font-display);
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 800;
+  margin-bottom: 12px;
+}
+[data-mode='desktop'] .nf-section--product {
+  margin-top: 0;
+  border-top: 0;
+  padding: 0;
+  max-width: 780px;
+}
+[data-mode='desktop'] .nf-section--product .nf-section__title {
+  font-size: 28px;
+  line-height: 34px;
+  margin-bottom: 16px;
+}
+[data-mode='desktop'] .nf-section--delivery {
+  padding: 0;
+}
+[data-mode='desktop'] .nf-section--delivery .nf-section__title {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
+}
+
+/* --- Ildiz --- */
+.nf-rt {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 15px;
+  line-height: 24px;
+  overflow-wrap: break-word;
+  color: var(--nf-ink-2);
+}
+[data-mode='desktop'] .nf-rt {
+  font-size: 16px;
+  line-height: 26px;
+}
+.nf-rt--page {
+  max-width: none;
+}
+[data-mode='desktop'] .nf-rt--page {
+  max-width: 760px;
+}
+.nf-rt--delivery {
+  border-radius: 16px;
+  background: var(--nf-surface);
+  padding: 16px;
+  font-size: 14px;
+  line-height: 21px;
+}
+[data-mode='desktop'] .nf-rt--delivery {
+  border: 1px solid var(--nf-line);
+  background: #fff;
+  font-size: 15px;
+  line-height: 23px;
+}
+
+.nf-blank {
+  min-height: 24px;
+}
+.nf-al {
+  text-align: left;
+}
+.nf-ac {
+  text-align: center;
+}
+.nf-ar {
+  text-align: right;
+}
+.nf-aj {
+  text-align: justify;
+}
+.nf-minw0 {
+  min-width: 0;
+}
+.nf-break {
+  overflow-wrap: break-word;
+}
+.nf-shrink0 {
+  flex-shrink: 0;
+}
+.nf-w-full {
+  width: 100%;
+}
+
+/* --- Matn belgilari --- */
+.nf-b {
+  font-weight: 600;
+}
+.nf-b--ink {
+  color: var(--nf-ink);
+}
+.nf-mark {
+  border-radius: 2px;
+  background: var(--nf-warn-soft);
+  padding: 0 2px;
+  color: inherit;
+}
+.nf-link {
+  font-weight: 500;
+  color: var(--nf-brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.nf-link:hover {
+  color: var(--nf-ink);
+}
+
+/* --- Sarlavhalar --- */
+.nf-h {
+  font-family: var(--adm-font-display);
+  color: var(--nf-ink);
+}
+.nf-h:first-child {
+  margin-top: 0;
+}
+.nf-h--page {
+  font-weight: 800;
+}
+.nf-h--page-2 {
+  margin-top: 12px;
+  font-size: 20px;
+  line-height: 26px;
+}
+.nf-h--page-3 {
+  margin-top: 8px;
+  font-size: 17px;
+  line-height: 24px;
+}
+.nf-h--page-4 {
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 700;
+}
+[data-mode='desktop'] .nf-h--page-2 {
+  font-size: 24px;
+  line-height: 30px;
+}
+[data-mode='desktop'] .nf-h--page-3 {
+  font-size: 18px;
+  line-height: 26px;
+}
+[data-mode='desktop'] .nf-h--page-4 {
+  font-size: 16px;
+  line-height: 24px;
+}
+.nf-h--product {
+  font-weight: 700;
+  margin-bottom: -6px;
+}
+.nf-h--product-2 {
+  margin-top: 4px;
+  font-size: 17px;
+  line-height: 24px;
+}
+.nf-h--product-3 {
+  margin-top: 4px;
+  font-size: 16px;
+  line-height: 24px;
+}
+.nf-h--product-4 {
+  font-size: 15px;
+  line-height: 24px;
+}
+[data-mode='desktop'] .nf-h--product-2 {
+  font-size: 20px;
+  line-height: 28px;
+}
+[data-mode='desktop'] .nf-h--product-3 {
+  font-size: 17px;
+}
+.nf-h:first-child {
+  margin-top: 0;
+}
+
+/* --- Ro'yxatlar, iqtibos, chiziq --- */
+.nf-ul,
+.nf-ol {
+  display: flex;
+  flex-direction: column;
+}
+.nf-ul {
+  list-style: disc;
+  gap: 6px;
+  padding-left: 20px;
+}
+.nf-ol {
+  gap: 8px;
+  padding-left: 22px;
+}
+.nf-ul ::marker,
+.nf-ol ::marker {
+  color: var(--nf-muted);
+}
+.nf-li {
+  padding-left: 2px;
+}
+.nf-li > * + * {
+  margin-top: 6px;
+}
+.nf-quote {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-left: 3px solid var(--nf-brand);
+  padding-left: 16px;
+  color: var(--nf-ink);
+}
+.nf-hr {
+  margin: 4px 0;
+  height: 0;
+  border: 0;
+  border-top: 1px solid var(--nf-line-soft);
+}
+
+/* --- Eslatma --- */
+.nf-callout {
+  display: flex;
+  gap: 10px;
+  border-radius: 12px;
+  padding: 14px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--nf-ink);
+}
+[data-mode='desktop'] .nf-callout {
+  gap: 12px;
+  padding: 14px 16px;
+  font-size: 15px;
+  line-height: 23px;
+}
+[data-mode='desktop'] .nf-section .nf-callout {
+  border-radius: 14px;
+  padding: 16px 18px;
+  font-size: 16px;
+  line-height: 24px;
+}
+.nf-callout__icon {
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+.nf-callout__body {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+.nf-callout--info {
+  background: var(--nf-surface);
+}
+.nf-callout--info > svg {
+  color: var(--nf-brand);
+}
+.nf-callout--success {
+  background: var(--nf-ok-soft);
+}
+.nf-callout--success > svg {
+  color: var(--nf-ok);
+}
+.nf-callout--warning {
+  background: var(--nf-warn-soft);
+}
+.nf-callout--warning > svg {
+  color: var(--nf-warn-ink);
+}
+.nf-callout--danger {
+  background: var(--nf-sale-soft);
+}
+.nf-callout--danger > svg {
+  color: var(--nf-sale);
+}
+
+/* --- Savol-javob --- */
+.nf-faq-group {
+  display: flex;
+  flex-direction: column;
+}
+.nf-faq {
+  border-bottom: 1px solid var(--nf-line-soft);
+}
+.nf-faq__q {
+  display: flex;
+  min-height: 52px;
+  cursor: pointer;
+  list-style: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--nf-ink);
+}
+.nf-faq__q::-webkit-details-marker {
+  display: none;
+}
+[data-mode='desktop'] .nf-faq__q {
+  min-height: 56px;
+  gap: 16px;
+  font-size: 16px;
+}
+.nf-faq__chevron {
+  flex-shrink: 0;
+  transition: transform 0.15s;
+}
+.nf-faq[open] .nf-faq__chevron {
+  transform: rotate(180deg);
+}
+.nf-faq__a {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 14px;
+  font-size: 14px;
+  line-height: 22px;
+}
+[data-mode='desktop'] .nf-faq__a {
+  max-width: 680px;
+  padding-bottom: 16px;
+  font-size: 15px;
+  line-height: 24px;
+}
+
+/* --- Jadval: telefonda gorizontal suriladi --- */
+.nf-table-wrap {
+  position: relative;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: 12px;
+  border: 1px solid var(--nf-line);
+}
+[data-mode='desktop'] .nf-section .nf-table-wrap {
+  border-radius: 14px;
+}
+.nf-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-style: hidden;
+  font-size: 14px;
+  line-height: 20px;
+}
+.nf-table--product {
+  width: max-content;
+  min-width: 100%;
+}
+[data-mode='desktop'] .nf-table--product {
+  font-size: 15px;
+  line-height: 22px;
+}
+.nf-cell {
+  min-width: 96px;
+  border-top: 1px solid var(--nf-line);
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+}
+.nf-cell > * + * {
+  margin-top: 8px;
+}
+[data-mode='desktop'] .nf-table--product .nf-cell {
+  padding: 12px 16px;
+}
+.nf-cell--head {
+  background: var(--nf-surface);
+  font-weight: 600;
+  color: var(--nf-ink);
+}
+.nf-cell__inner {
+  max-width: 288px;
+}
+.nf-cell__inner > * + * {
+  margin-top: 8px;
+}
+
+/* --- Rasm va galereya --- */
+.nf-fig {
+  display: flex;
+  max-width: 100%;
+  flex-direction: column;
+  gap: 6px;
+}
+.nf-fig--left {
+  margin-right: auto;
+  width: fit-content;
+}
+.nf-fig--center {
+  margin-left: auto;
+  margin-right: auto;
+  width: fit-content;
+}
+.nf-fig--right {
+  margin-left: auto;
+  width: fit-content;
+}
+.nf-fig--caption {
+  min-width: min(100%, 15rem);
+}
+.nf-items-start {
+  align-items: flex-start;
+}
+.nf-items-center {
+  align-items: center;
+}
+.nf-items-end {
+  align-items: flex-end;
+}
+.nf-img {
+  display: block;
+  height: auto;
+  max-width: 100%;
+  border-radius: 14px;
+  background: var(--nf-placeholder);
+}
+.nf-img--tile {
+  aspect-ratio: 1;
+  width: 100%;
+  object-fit: cover;
+}
+.nf-img--fill {
+  width: 100%;
+  height: 100%;
+}
+.nf-tile {
+  display: block;
+  aspect-ratio: 1;
+  width: 100%;
+  border-radius: 14px;
+  background: var(--nf-placeholder);
+}
+.nf-tile > .nf-img {
+  width: 100%;
+  height: 100%;
+}
+.nf-sized {
+  display: block;
+  max-width: 100%;
+  border-radius: 14px;
+  background: var(--nf-placeholder);
+}
+.nf-caption {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--nf-muted);
+}
+.nf-caption--wrap {
+  width: min-content;
+  min-width: 100%;
+  max-width: 100%;
+}
+.nf-gallery {
+  display: grid;
+  gap: 8px;
+}
+[data-mode='desktop'] .nf-gallery {
+  gap: 12px;
+}
+.nf-gallery--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.nf-gallery--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+[data-mode='desktop'] .nf-gallery--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* --- Video --- */
+.nf-video,
+.nf-yt {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  border-radius: 14px;
+  background: var(--nf-ink);
+}
+.nf-yt--frame {
+  border: 0;
+}
+.nf-video__file {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.nf-yt__thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.9;
+}
+.nf-play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.nf-play__circle {
+  display: flex;
+  width: 64px;
+  height: 64px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgb(22 24 29 / 0.75);
+  color: #fff;
+}
+.nf-play__icon {
+  transform: translateX(2px);
+}
+.nf-ig {
+  width: 100%;
+  max-width: 400px;
+}
+.nf-ig__cover {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--nf-ink);
+  color: #fff;
+  padding-bottom: calc(125% + 208px);
+}
+.nf-ig__frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--nf-line);
+  background: #fff;
+  padding-bottom: calc(125% + 208px);
+}
+.nf-ig__frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.nf-ig__label {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* --- Tugma --- */
+.nf-btn {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 12px;
+  padding: 8px 16px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+  user-select: none;
+}
+.nf-self-start {
+  align-self: flex-start;
+}
+.nf-self-center {
+  align-self: center;
+  margin-left: auto;
+  margin-right: auto;
+}
+.nf-self-end {
+  align-self: flex-end;
+  margin-left: auto;
+}
+.nf-btn--primary {
+  background: var(--nf-brand);
+  color: #fff;
+}
+.nf-btn--outline {
+  border: 1.5px solid var(--nf-brand);
+  background: #fff;
+  color: var(--nf-brand);
+}
+.nf-btn--product {
+  border: 1px solid var(--nf-field);
+  background: #fff;
+  color: var(--nf-ink);
+}
+[data-mode='mobile'] .nf-btn--product {
+  width: 100%;
+  align-self: stretch;
+}
