@@ -22,7 +22,8 @@ interface OrderStickyBarProps {
  * ustiga tushmaydi, klaviatura ochilganda ham chiqmaydi. Desktopda yo'q (forma o'ng ustunda doim ko'rinadi).
  *
  * Sahifa oxirida `sticky` — footer ustiga tushmaydi, iPhone pastki chizig'i (safe area) uchun joy qoldiriladi.
- * Klaviatura bilan fokuslangan element panel ostida qolmaydi (`scroll-padding-bottom` panel balandligicha).
+ * Klaviatura bilan fokuslangan element panel ostida qolmaydi (`scroll-padding-bottom` panel balandligicha). Formaning
+ * ixcham «Buyurtma berish» i (`useKeepSubmitVisible`, `data-pinned`) ko'ringanda panel yashirinadi.
  * JS yuklanmaguncha yashirin (forma ekranda bo'lsa birdan chiqib-yo'qolmasin) — faqat CSS bilan (`visibility`), `inert`
  * server HTML ida yo'q: JS o'chiq bo'lsa panel doim ko'rinadi va oddiy `#buyurtma` havolasi bo'lib ishlaydi.
  */
@@ -89,6 +90,8 @@ export function OrderStickyBar({ formId, focusId, price, oldPrice }: OrderSticky
         'sticky bottom-0 z-30 flex items-center gap-3 border-t border-line bg-white px-4 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] transition-[translate,opacity,visibility] duration-200 motion-reduce:transition-none md:hidden',
         hidden ? 'invisible pointer-events-none translate-y-full opacity-0' : 'visible translate-y-0 opacity-100',
         '[@media(scripting:none)]:pointer-events-auto [@media(scripting:none)]:visible [@media(scripting:none)]:translate-y-0 [@media(scripting:none)]:opacity-100',
+        // Klaviatura ustida formaning ixcham «Buyurtma berish» i ko'rinsa — bir vaqtda bitta panel
+        '[:root:has([data-pinned])_&]:invisible',
       )}
     >
       <p className="flex shrink-0 flex-col">

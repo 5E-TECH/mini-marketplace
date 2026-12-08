@@ -273,6 +273,71 @@ const formVisible = (visible: boolean) =>
       observer.callback([{ isIntersecting: visible, target: observer.targets[0]! }]);
   });
 
+/**
+ * Telefon (sensorli ekran, 360×640) va klaviatura: ko'rinadigan qism (`visualViewport`), sahifa surilishi va
+ * elementlar joylashuvi (sahifadagi tepa va balandlik, id bo'yicha; `submit` — «Buyurtma berish»).
+ */
+async function touchPhone(layout: Record<string, [number, number]>) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(pointer: coarse)',
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  vi.stubGlobal('innerHeight', 640);
+  const viewport = Object.assign(new EventTarget(), { offsetTop: 0, width: 360, scale: 1, height: 640 });
+  vi.stubGlobal('visualViewport', viewport);
+  const observed: { callback: () => void; target: Element }[] = [];
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly callback: () => void) {}
+      observe(target: Element) {
+        observed.push({ callback: this.callback, target });
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  let scrolled = 0;
+  const scrollBy = vi.fn(({ top = 0 }: ScrollToOptions) => {
+    scrolled += top;
+  });
+  vi.stubGlobal('scrollBy', scrollBy);
+  await renderOrder();
+  const submit = submitButton();
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const box = this === submit ? layout.submit : layout[this.id];
+    const [top, height] = box ?? [0, 0];
+    return { top: top - scrolled, bottom: top + height - scrolled } as DOMRect;
+  });
+  vi.useFakeTimers({
+    now: NOW,
+    toFake: ['Date', 'setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'],
+  });
+  const pinnedButton = within(form())
+    .getAllByRole('button', { name: 'Buyurtma berish', hidden: true })
+    .find((button) => button !== submit)!;
+  const pinned = pinnedButton.parentElement!;
+  Object.defineProperty(pinned, 'offsetHeight', { configurable: true, get: () => 64 });
+  const settle = () => act(() => vi.advanceTimersByTime(200));
+  return {
+    pinned,
+    pinnedButton,
+    scrollBy,
+    settle,
+    /** Klaviatura ochildi/yopildi: ko'rinadigan qism balandligi */
+    keyboard: async (height: number) => {
+      viewport.height = height;
+      act(() => viewport.dispatchEvent(new Event('resize')));
+      await settle();
+    },
+    /** Forma balandligi o'zgardi (ResizeObserver) */
+    formResized: () =>
+      act(() => observed.filter(({ target }) => target.tagName === 'FORM').forEach(({ callback }) => callback())),
+  };
+}
+
 const fbq = vi.fn();
 const scrollIntoView = vi.fn();
 
@@ -886,76 +951,79 @@ describe('Buyurtma formasi', () => {
   });
 
   it('S: kichik telefon (klaviatura bilan 340 px) — ism va tugma sig‘maydi: pastda ixcham «Buyurtma berish», maydon ochiq', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(pointer: coarse)',
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
-    const viewport = Object.assign(new EventTarget(), { offsetTop: 0, height: 340 });
-    vi.stubGlobal('visualViewport', viewport);
-    let scrolled = 0;
-    const scrollBy = vi.fn(({ top = 0 }: ScrollToOptions) => {
-      scrolled += top;
-    });
-    vi.stubGlobal('scrollBy', scrollBy);
-    await renderOrder();
+    const phone = await touchPhone({ 'order-name': [230, 50], 'order-phone': [316, 50], submit: [498, 56] });
     fill('FE08 Test', '900000813');
-    vi.useFakeTimers({
-      now: NOW,
-      toFake: ['Date', 'setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'],
-    });
-    // Sahifadagi joylashuv (360 px kenglik): ism maydoni tepasidan tugma pastigacha 324 px > 340 − 2×12
-    const place = (element: Element, top: number, height: number) =>
-      vi
-        .spyOn(element, 'getBoundingClientRect')
-        .mockImplementation(() => ({ top: top - scrolled, bottom: top + height - scrolled }) as DOMRect);
-    place(nameInput(), 230, 50);
-    place(phoneInput(), 316, 50);
-    place(submitButton(), 498, 56);
     // Ekran o'quvchi va Tab uchun bitta «Buyurtma berish»; ixcham nusxa — yashirin
     expect(within(form()).getAllByRole('button', { name: 'Buyurtma berish' })).toEqual([submitButton()]);
-    const pinnedButton = within(form())
-      .getAllByRole('button', { name: 'Buyurtma berish', hidden: true })
-      .find((button) => button !== submitButton())!;
-    const pinned = pinnedButton.parentElement!;
-    Object.defineProperty(pinned, 'offsetHeight', { configurable: true, get: () => 64 });
-    const settle = () => act(() => vi.advanceTimersByTime(200));
 
+    // Ism maydoni tepasidan tugma pastigacha 324 px > 340 − 2×12
     act(() => nameInput().focus());
-    await settle();
-    expect(pinned).toHaveAttribute('data-pinned');
+    await phone.keyboard(340);
+    expect(phone.pinned).toHaveAttribute('data-pinned');
     // Ko'rinadigan qism pastida (klaviatura ustida)
-    expect(pinned.style.transform).toBe('translateY(276px)');
+    expect(phone.pinned.style.transform).toBe('translateY(276px)');
     // Ixcham tugma maydonni yopmasin: maydon 16 px yuqoriga
-    expect(scrollBy).toHaveBeenCalledTimes(1);
-    expect(scrollBy).toHaveBeenCalledWith({ top: 16 });
+    expect(phone.scrollBy).toHaveBeenCalledTimes(1);
+    expect(phone.scrollBy).toHaveBeenCalledWith({ top: 16 });
 
     // Maydondan chiqildi — yashirinadi
     act(() => nameInput().blur());
-    await settle();
-    expect(pinned).not.toHaveAttribute('data-pinned');
+    await phone.settle();
+    expect(phone.pinned).not.toHaveAttribute('data-pinned');
 
     // Sig'adigan holat (telefon maydoni, 420 px) — sahifa suriladi, ixcham tugma kerak emas
-    viewport.height = 420;
     act(() => phoneInput().focus());
-    await settle();
-    expect(scrollBy).toHaveBeenLastCalledWith({ top: 130 });
+    await phone.keyboard(420);
+    expect(phone.scrollBy).toHaveBeenLastCalledWith({ top: 130 });
     expect(submitButton().getBoundingClientRect().bottom).toBeLessThanOrEqual(420);
-    expect(pinned).not.toHaveAttribute('data-pinned');
+    expect(phone.pinned).not.toHaveAttribute('data-pinned');
 
     // Yana 340 px, ism — ixcham tugma bosilsa forma yuboriladi, fokus maydonda qoladi (klaviatura yopilmaydi)
-    viewport.height = 340;
     act(() => nameInput().focus());
-    await settle();
-    expect(pinned).toHaveAttribute('data-pinned');
-    expect(fireEvent.mouseDown(pinnedButton)).toBe(false);
+    await phone.keyboard(340);
+    expect(phone.pinned).toHaveAttribute('data-pinned');
+    expect(fireEvent.mouseDown(phone.pinnedButton)).toBe(false);
     vi.useRealTimers();
     await act(async () => {
-      fireEvent.click(pinnedButton);
+      fireEvent.click(phone.pinnedButton);
     });
     expect(document.activeElement).toBe(nameInput());
     expect(orderPosts()).toHaveLength(1);
+  });
+
+  it('S: ixcham tugma bo‘sh ism bilan bosildi — xato matni ixcham tugma ostida qolmaydi', async () => {
+    const phone = await touchPhone({ 'order-name': [208, 50], 'order-name-message': [264, 18], submit: [498, 56] });
+    act(() => nameInput().focus());
+    await phone.keyboard(340);
+    expect(phone.pinned).toHaveAttribute('data-pinned');
+    expect(phone.scrollBy).not.toHaveBeenCalled();
+    fireEvent.mouseDown(phone.pinnedButton);
+    await act(async () => {
+      fireEvent.click(phone.pinnedButton);
+    });
+    expect(nameInput()).toHaveAttribute('aria-invalid', 'true');
+    expect(document.activeElement).toBe(nameInput());
+    // Fokus o'sha maydonda qoldi (`focusin` yo'q) — xato matni chiqib forma balandligi o'zgardi
+    phone.formResized();
+    await phone.settle();
+    expect(phone.scrollBy).toHaveBeenCalledWith({ top: 18 });
+    const message = document.getElementById('order-name-message')!;
+    expect(message).toHaveTextContent('Ismingizni kiriting');
+    expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(340 - 12 - 64);
+    expect(orderPosts()).toHaveLength(0);
+  });
+
+  it('S: klaviatura yopilib maydon fokusda qoldi (Android «Orqaga») — ixcham tugma yo‘q, pastki panel bilan ustma-ust emas', async () => {
+    const phone = await touchPhone({ 'order-name': [208, 50], submit: [900, 56] });
+    act(() => nameInput().focus());
+    await phone.keyboard(340);
+    expect(phone.pinned).toHaveAttribute('data-pinned');
+    await phone.keyboard(640);
+    expect(document.activeElement).toBe(nameInput());
+    expect(phone.pinned).not.toHaveAttribute('data-pinned');
+    // Ixcham tugma ko'rinsa pastki doimiy panel yashirinadi — bir vaqtda bittasi
+    const bar = screen.getByRole('link', { name: 'Buyurtma berish', hidden: true }).parentElement!;
+    expect(bar.className).toContain('[:root:has([data-pinned])_&]:invisible');
   });
 
   it('S: telefon — raqamli klaviatura, ism — avtoto‘ldirish', async () => {

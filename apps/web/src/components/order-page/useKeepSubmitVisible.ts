@@ -6,8 +6,13 @@ import { useEffect, type RefObject } from 'react';
 const SETTLE_MS = 150;
 /** Maydon va tugma ekran chetiga yopishmasin */
 const GAP = 12;
-/** Ixcham tugma ko'rsatilganda unga `data-pinned` qo'yiladi (CSS shu bilan ko'rsatadi) */
+/** Ixcham tugma ko'rsatilganda unga `data-pinned` qo'yiladi (CSS shu bilan ko'rsatadi, pastki panel yashirinadi) */
 const PINNED = 'data-pinned';
+/**
+ * Klaviatura ochiq: ko'rinadigan qism eng katta balandligidan kamida shuncha past (manzil satri ~56 px). Klaviatura
+ * yopilib maydon fokusda qolsa (Android «Orqaga») — ixcham tugma kerak emas, pastki panel o'z ishini qiladi.
+ */
+const KEYBOARD_MIN = 120;
 
 /**
  * Telefonda maydon bosilib klaviatura ochilganda faol maydon ham, «Buyurtma berish» tugmasi ham ko'rinib tursin
@@ -17,7 +22,10 @@ const PINNED = 'data-pinned';
  * - Ikkalasi sig'sa — sahifa tugma ko'rinadigan qilib suriladi.
  * - Sig'masa (kichik telefon: iPhone SE da klaviatura bilan ~340 px, ism maydonidan tugmagacha esa ~346 px) —
  *   ko'rinadigan qismning pastida ixcham «Buyurtma berish» (`pinnedRef`) chiqadi; u maydonni yopsa, maydon
- *   undan yuqoriga suriladi. Maydondan chiqilsa yoki asl tugma ko'rinsa — yashiriladi.
+ *   va xato matni undan yuqoriga suriladi. Maydondan chiqilsa, klaviatura yopilsa yoki asl tugma ko'rinsa —
+ *   yashiriladi. U ko'ringanda pastki doimiy panel (`OrderStickyBar`) yashirinadi — bir vaqtda bittasi.
+ * - Forma balandligi o'zgarsa (yuborishda xato chiqdi) — qayta tekshiriladi: fokus o'sha maydonda qolganda
+ *   `focusin` bo'lmaydi.
  *
  * Faqat sensorli ekranlarda: desktopda maydonni bosganda sahifa o'z-o'zidan surilmasin.
  */
@@ -33,6 +41,20 @@ export function useKeepSubmitVisible(
     if (!form || !viewport || !window.matchMedia?.('(pointer: coarse)').matches) return;
     let timer: number | undefined;
     let frame = 0;
+    // To'liq (klaviaturasiz) balandlik; burilishda (kenglik o'zgarsa) qaytadan
+    let fullWidth = viewport.width * viewport.scale;
+    let fullHeight = Math.max(window.innerHeight, viewport.height * viewport.scale);
+    /** O'lchaydi (har `resize` da ham — burilishni o'tkazib yubormaslik uchun) va klaviatura ochiqmi */
+    const keyboardOpen = () => {
+      const width = viewport.width * viewport.scale;
+      const height = viewport.height * viewport.scale;
+      if (Math.abs(width - fullWidth) > 1) {
+        fullWidth = width;
+        fullHeight = height;
+      }
+      fullHeight = Math.max(fullHeight, height);
+      return fullHeight - height > KEYBOARD_MIN;
+    };
 
     /** Formadagi faol maydon (tugma yoki tasdiq oynasi emas) */
     const focusedField = () => {
@@ -49,7 +71,7 @@ export function useKeepSubmitVisible(
       const visibleTop = viewport.offsetTop;
       const visibleBottom = viewport.offsetTop + viewport.height;
       const submitHidden = rect.top < visibleTop || rect.bottom > visibleBottom;
-      if (focusedField() && submitHidden) {
+      if (focusedField() && submitHidden && keyboardOpen()) {
         pinned.setAttribute(PINNED, '');
         // `fixed top-0` — layout viewport ga nisbatan; klaviatura faqat visual viewport ni kichraytiradi
         pinned.style.transform = `translateY(${visibleBottom - pinned.offsetHeight}px)`;
@@ -71,9 +93,11 @@ export function useKeepSubmitVisible(
       if (fieldRect.top < top || fieldRect.bottom > bottom) return place();
       if (overflow > 0 && submitRect.bottom - fieldRect.top <= bottom - top) window.scrollBy({ top: overflow });
       place();
-      // Ixcham tugma maydonni yopmasin
+      // Ixcham tugma maydonni va uning xato matnini yopmasin
       if (!pinned?.hasAttribute(PINNED)) return;
-      const cover = field.getBoundingClientRect().bottom - (bottom - pinned.offsetHeight);
+      const message = field.id ? document.getElementById(`${field.id}-message`) : null;
+      const fieldBottom = Math.max(field.getBoundingClientRect().bottom, message?.getBoundingClientRect().bottom ?? 0);
+      const cover = fieldBottom - (bottom - pinned.offsetHeight);
       if (cover > 0) {
         window.scrollBy({ top: cover });
         place();
@@ -89,17 +113,25 @@ export function useKeepSubmitVisible(
       frame = requestAnimationFrame(place);
     };
 
+    // Xato matni chiqdi yoki yo'qoldi — forma balandligi o'zgaradi
+    const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+    resized?.observe(form);
     form.addEventListener('focusin', schedule);
     form.addEventListener('focusout', follow);
-    viewport.addEventListener('resize', schedule);
+    const onResize = () => {
+      keyboardOpen();
+      schedule();
+    };
+    viewport.addEventListener('resize', onResize);
     viewport.addEventListener('scroll', follow);
     window.addEventListener('scroll', follow, { passive: true });
     return () => {
       window.clearTimeout(timer);
       cancelAnimationFrame(frame);
+      resized?.disconnect();
       form.removeEventListener('focusin', schedule);
       form.removeEventListener('focusout', follow);
-      viewport.removeEventListener('resize', schedule);
+      viewport.removeEventListener('resize', onResize);
       viewport.removeEventListener('scroll', follow);
       window.removeEventListener('scroll', follow);
       pinned?.removeAttribute(PINNED);
