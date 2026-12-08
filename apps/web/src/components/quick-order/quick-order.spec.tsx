@@ -539,9 +539,13 @@ describe('«Bir klikda buyurtma» oynasi', () => {
 
 describe('Oynani yopish (TC7) va «Orqaga» (S)', () => {
   const closed = async () => {
-    await waitFor(() => expect(dialogElement()).not.toHaveAttribute('open'));
+    // Oynaning yopilishi va tarix qadami — alohida vazifalar: × oynani darhol yopishi mumkin, avvalgi Esc ning `back()`
+    // i esa hali navbatda (jsdom uni ikki `setImmediate` da bajaradi). Ikkalasi ham tugashi kutiladi
+    await waitFor(() => {
+      expect(dialogElement()).not.toHaveAttribute('open');
+      expect(Object.keys(window.history.state ?? {})).not.toContain('nafisQuickOrder');
+    });
     expect(document.activeElement).toBe(trigger());
-    expect(Object.keys(window.history.state ?? {})).not.toContain('nafisQuickOrder');
   };
 
   it('Esc — yopiladi, fokus tugmaga qaytadi, tarix yozuvi olib tashlanadi', async () => {
