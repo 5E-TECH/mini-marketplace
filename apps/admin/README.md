@@ -107,6 +107,8 @@ await api.patch(`/admin/orders/${id}`, { status: 'CONFIRMED' });
 - `/login/reset` — 3 qadam: login → Telegram'dagi 6 xonali kod (nusxadan qo'yish, «Qayta yuborish» 0:45 dan keyin) →
   yangi parol (talablar ko'rinib turadi, bajarilmaguncha tugma faol emas) → «Parol yangilandi» → kirish sahifasi.
   Kod faqat Telegram'ga keladi: lokalda bot tokeni bo'sh bo'lsa, kod kelmaydi — oqim testlarda soxta API bilan.
+  Kod yuborilgan login varaqning `sessionStorage`'ida (kod amal qilguncha, `pages/auth/sent-code.ts`): sahifa qayta
+  yuklansa va «Kod yuborish» 429 bersa — yangi kod so'ralmaydi, yuborilgan kodni kiritishga o'tiladi.
 - Tugmani bir necha marta bosish yoki Enter — bitta so'rov (`useSingleFlight`). Telefonda maydon bosilganda tugma
   klaviatura ostida qolmaydi (`useKeepSubmitVisible`).
 
