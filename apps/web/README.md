@@ -269,6 +269,71 @@ va 404 da.
 - **Statistika:** natijalar sahifasi brauzerda ochilganda `POST /track/search` (har so'rov uchun bir marta, SSR'da
   emas); `sessionId` — umumiy `analyticsSessionId()` (`lib/analytics/track.ts`), mahsulot ko'rishlari bilan bitta.
 
+## Muharrir bloklari (FE-12)
+
+`components/rich-text/` — admin muharriri (TZ 6.1, docs/editor.md) ning har bir bloki saytda: `RichText` (server
+komponent, statik sahifalar) va mahsulotda `ProductRichText` (`variant="product"`). Sof yordamchilar — `media.ts`.
+Mahsulotdagi client qismlar (`VideoEmbed`, `DeferredMedia`, `EditorZoom`) `ProductMedia` prop orqali beriladi:
+`RichText` ularni import qilmaydi, shuning uchun statik sahifalarning HTML'i va JS'i FE-11 dagidek (tekshirildi:
+5 sahifa × 2 til `<main>` bayt-bayt bir xil, JS bo'laklari ham).
+
+| Blok                                              | Statik sahifa                                  | Mahsulot                                                        |
+| ------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------- |
+| Sarlavha H2–H4, matn belgilari, rang, tekislash   | `h2`–`h4`                                      | bir daraja pastga (`h3`–`h5`), maket o'lchamlari                |
+| Ro'yxat, iqtibos, chiziq                          | ✓                                              | ✓                                                               |
+| Callout (info/success/warning/danger)             | rang + ikonka, `role="note"`                   | ✓                                                               |
+| Jadval (birlashgan kataklar)                      | `w-full`, o'z ichida suriladi                  | kenglik mazmunga qarab, suriladi                                |
+| Rasm                                              | lazy, `alt` → izoh                             | `DeferredMedia`, joyi oldindan ajratiladi, bosilsa kattalashadi |
+| Galereya 2/3/4                                    | 2/3/2 ustun, bosilsa asl fayl yangi oynada     | 2/3/2 (desktopda 4), bosilsa `GalleryLightbox`                  |
+| YouTube                                           | lazy `youtube-nocookie` iframe                 | muqova → pleyer                                                 |
+| Instagram Reels / post                            | lazy Instagram embed iframe                    | muqova → Instagram pleyeri                                      |
+| Video fayl                                        | `preload="metadata"`                           | `preload="none"`, muqova                                        |
+| Savol-javob                                       | `details`/`summary` (klaviatura — brauzerniki) | ✓                                                               |
+| Tugmalar (Telegram, qo'ng'iroq, WhatsApp, havola) | brend tugma                                    | oq, chegarali (maket), telefonda to'liq kenglik                 |
+
+- **Xavfsizlik:** faqat docs/editor.md dagi tugunlar chiziladi; `script`, `iframe`, `svg`, `form` va shu kabilar matni
+  bilan birga tashlanadi. Havola va media manzillari yana tekshiriladi (`safeHref`: http(s), `/yo'l`, `tel:`, `mailto:`),
+  YouTube/Instagram manzili faqat videoning ID sidan yasaladi. Muharrir qo'ygan `nofollow`/`ugc`/`sponsored` saqlanadi.
+- **Bo'sh tavsif:** `hasRichContent` faqat ko'rinadigan narsa bo'lsa `true` (bo'sh paragraf, sarlavha, ro'yxat, noto'g'ri
+  manzilli rasm yoki video hisobga olinmaydi) — bo'lim chizilmaydi. Boshidagi va oxiridagi bo'sh qatorlar olib tashlanadi.
+- **Jadval:** tashqi chiziqni ramka chizadi, ichida faqat qatorlar orasida chiziq (maketlarda tik chiziq yo'q). Chiziq
+  `<tr>` da emas, har katakda (`border-t`, jadvalda `border-hidden`) — pastga birlashgan katak ustidan chiziq o'tmaydi.
+  Birinchi qatorda `rowspan` bo'lsa, `<thead>` qilinmaydi (aks holda katak `tbody` ga o'tolmaydi). Mahsulot desktopda —
+  maket DesktopProduct: matn 15/22, katak 12×16 px, radius 14.
+- **Savol-javob:** ketma-ket savollar bitta o'ramda — oralig'i yo'q, faqat pastki chiziq (maket Product, MobileInfo).
+- **Tugma:** matn kesilmaydi (API 80 belgigacha) — telefonda qatorga o'tadi, balandligi kamida 44 px.
+- **Eslatma:** mahsulot desktopda — 16×18 px, radius 14, matn 16/24, ikonka 22 (DesktopProduct); statik sahifada FE-11 o'lchami.
+- **Rasm:** alt → izoh → mahsulot nomi. O'lcham — API qabul qiladigan shakllar: son yoki «300px» (px), «50%» (ustun
+  enining yarmi). Mahsulotda eni va bo'yi ma'lum rasmga joy oldindan ajratiladi (CLS yo'q), keng rasm ustundan chiqmaydi
+  (`max-w-full`). Tekislangan rasm va tugma ro'yxat bandi va jadval katagida ham tekislanadi (`w-fit` + `auto` margin).
+  Kattalashtirish — galereyadagi `GalleryLightbox` (muharrir o'lchami oynaga faqat ikkalasi bo'lsa beriladi — bittasi
+  bo'lsa ×2.5 da rasm cho'zilardi); Ctrl/⌘-bosish — asl fayl.
+- **Rasm joylashuvi:** figure ichi ham `align` bo'yicha tekislanadi (`items-start|center|end`, tekislanmagan — chapda):
+  flex ustunning `stretch` i o'lchamsiz rasmni ustun eniga kattalashtirmaydi (statik sahifada xira bo'lardi) va
+  mahsulotda kattalashtirish havolasi rasm eniga teng (yonidagi bo'sh joy oynani ochmaydi). Tekislangan rasmda izoh
+  figure'ni faqat eng uzun so'zigacha kengaytiradi (`w-min min-w-full max-w-full` — rasm eniga o'raladi, kamida
+  240 px), aks holda uzun izoh markaz/o'ngdagi rasmni chap chetga surardi; `w-0` emas — jadval katagida ustunni rasm
+  eniga siqib, so'zlarni bo'lardi. Tekislanmagan, foizli va galereyadagi rasm izohi — oddiy blok. Foizli rasm figure
+  enini to'ldiradi.
+- **Marklar tartibi** natijaga ta'sir qilmaydi (API HTML importi `[bold, textStyle]`, `[underline, textStyle]` beradi,
+  TipTap — `[textStyle, bold]`). Ichkaridan tashqariga: kursiv/tagi/ustidan chiziq → rang/fon → qalin → havola. Shuning
+  uchun tagi/ustidan chiziq matn rangida, rangli qalin matn rangini yo'qotmaydi. Qalin matn `text-ink` (asosiy matn
+  `text-ink-2`), havola ichida — havola rangida.
+- **Video fayl muqovasi (mahsulot tavsifi):** serverda yozilmaydi — gidratsiyadan keyin, video ekranga ~800 px
+  yaqinlashganda (`lazyPoster`): asosiy rasm (LCP) bilan tarmoqni bo'lishmaydi. Galereyadagi video — FE-07 dagidek.
+- **Jadval sarlavhasi:** `scope` qatorga qarab — faqat sarlavha kataklaridan iborat qator `col` (ikki qavatli
+  sarlavhaning ikkinchi qatori ham), ma'lumot bilan aralash qator — `row`.
+- **Ro'yxat:** raqamli ro'yxatda bo'sh band qoladi (raqamlar muharrirdagidek), belgili ro'yxatda — tashlanadi.
+- **Ro'yxat qiymatlari** (`textAlign`, `variant`, `kind`, `align`, `type`) faqat o'z kaliti bilan olinadi
+  (`Object.hasOwn`) — `constructor` kabi qiymat sahifani yiqitmaydi.
+- **Instagram:** embed balandligi ≈ en × 1.25 + 208 px (`INSTAGRAM_FRAME`). Padding foizi ota-element eniga nisbatan,
+  shuning uchun en cheklovi (400 px) tashqi qutida, foiz ichkisida. Mahsulotda pleyer ochilgach Instagram `MEASURE`
+  xabaridagi aniq balandlik olinadi (faqat `https://www.instagram.com` va o'sha iframe'dan).
+- **O'chirilgan video:** YouTube muqovasi o'rniga 120×90 rasm kelsa yoki fayl topilmasa/o'qilmasa
+  (`MEDIA_ERR_SRC_NOT_SUPPORTED`, `MEDIA_ERR_DECODE`) — «Video mavjud emas» xabari, sahifa buzilmaydi (faqat mahsulotda —
+  statik sahifada JS yo'q). Fokus pleyerda bo'lsa — xabarga o'tadi. Muqova umuman yuklanmasa yoki tarmoq uzilsa
+  (`MEDIA_ERR_NETWORK`) — bu o'chirilgani emas: muqova/pleyer qoladi. O'chirilgan Reels — Instagram'ning o'z xabari.
+
 ## Buyurtma sahifasi (FE-08)
 
 `app/[locale]/order/[slug]/page.tsx` (reklama havolasi) va `…/success/page.tsx` (rahmat sahifasi) — `(site)` guruhidan

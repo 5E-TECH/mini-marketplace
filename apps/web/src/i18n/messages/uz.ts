@@ -448,6 +448,12 @@ export const uz = {
     helpTextMore: 'Rasm yoki artikul yuborsangiz, tezroq topamiz.',
     startTitle: 'Nima qidiryapsiz?',
   },
+  /** Muharrir bloklari saytda (FE-12, `components/rich-text`) */
+  richText: {
+    videoUnavailable: 'Video mavjud emas',
+    videoUnavailableHint: 'Video oʻchirilgan yoki yopilgan boʻlishi mumkin.',
+    instagramReels: 'Instagram Reels',
+  },
   /** Reklama buyurtma sahifasi (FE-08): bitta mahsulot, forma, rahmat va «Tugadi» holatlari */
   orderPage: {
     call: 'Qoʻngʻiroq',

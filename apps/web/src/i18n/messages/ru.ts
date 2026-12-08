@@ -404,6 +404,12 @@ export const ru: PartialMessages = {
     helpTextMore: 'Пришлите фото или артикул — найдём быстрее.',
     startTitle: 'Что вы ищете?',
   },
+  /** Muharrir bloklari saytda (FE-12) */
+  richText: {
+    videoUnavailable: 'Видео недоступно',
+    videoUnavailableHint: 'Возможно, видео удалено или скрыто.',
+    instagramReels: 'Instagram Reels',
+  },
   orderPage: {
     call: 'Позвонить',
     form: {
