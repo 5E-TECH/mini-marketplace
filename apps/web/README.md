@@ -32,7 +32,7 @@ src/
   app/
     globals.css       dizayn tokenlari: ranglar, shriftlar, radiuslar — faqat shu yerda
     fonts.ts          Manrope (sarlavha, narx) va Inter (matn), lotin + kirill
-    [locale]/         har bir sahifa til ichida; layout <html lang> va hreflang qo'yadi
+    [locale]/         har bir sahifa til ichida; layout <html lang> qo'yadi (kanonik/hreflang — sahifalarda)
       (site)/         sayt sahifalari: layout — e'lon qatori, sarlavha, menyu, footer, suzuvchi aloqa tugmasi
         ui-kit/       komponentlar sahifasi (noindex) — maket bilan solishtirish uchun
       error.tsx       sahifa xatosi (API o'chgan va h.k.)
@@ -71,6 +71,10 @@ src/
   ro'yxatga moslab yig'iladi (Next'ning standarti Safari 16.4+ edi — iOS 15 da gidratsiya buzilardi). Cheklov:
   iOS 15.0–15.3 Safari CSS `@layer` ni bilmaydi (15.4 da qo'shilgan), Tailwind 4 stillari esa qatlamlarda —
   u yerda sahifa stilsiz ochiladi. iOS 15.4+ da ishlaydi.
+- **Bildirishnoma** faqat `showToast()` orqali (`components/feedback/toast.ts`) — o'z `fixed` toast'ingizni yozmang.
+  Pastda qotib turadigan tugma yoki panelga `data-toast-avoid` qo'ying — bildirishnoma uni yopmaydi (modal `<dialog>`
+  ichida — oyna pastidagi tugmalarga: oyna ochiq paytda faqat uning ichidagilari hisobga olinadi). Xato holatidagi
+  so'rov `useRetryOnReconnect(isError, retry)` bilan ro'yxatga yoziladi — internet qaytganda o'zi qayta yuboriladi.
 
 ## Bosh sahifa (FE-03)
 
@@ -495,3 +499,104 @@ ulashish. Ikkala oyna bitta asosda: `components/quick-order/SheetDialog.tsx` (br
   `qr` paketi (bog'liqliksiz), xatoni tuzatish `medium`, 4 katak oq hoshiya. Ekranda SVG, yuklab olinadigani PNG
   (≥ 1024 px, `nafis-<slug>-qr.png`), canvas bo'lmasa SVG. QR qismi ishlamay qolsa (`QrBoundary`) faqat shu bo'lim
   yo'qoladi.
+
+## Holatlar va bildirishnomalar (FE-13)
+
+Maket: `docs/design/SiteStates.dc.html`. Hamma sahifa uchun bitta tizim — `components/feedback/`, `lib/network/`.
+
+- **Bildirishnomalar** (`toast.ts`, `Toaster.tsx`): modul ichidagi navbat (kontekstsiz, istalgan joydan
+  `showToast({ title, description?, kind?, action?, id? })`). Muvaffaqiyat/info — 4 s da o'zi yopiladi, xato — yo'q
+  («Yopish» bor). Bir xil `id` o'sha joyida yangilanadi (5 marta «Savatga qo'shish» = bitta). Ekranda ≤ 3 ta, 12 px
+  oraliq bilan qator — ustma-ust tushmaydi; ortig'ida eng eski o'zi yopiladigani chiqadi. Mobil — pastda, ekran enida,
+  desktop — o'ng pastda, 400 px. `FeedbackLayer` `[locale]` layoutida bir marta.
+- **Ekran o'quvchi:** ikki doimiy live region — `status` (muvaffaqiyat) va `alert` (xato), `aria-atomic="false"`, har e'lon
+  yangi tugun: «Savatga qoʻshildi. <nom>». Aynan oldingi e'lon bilan bir xil matn 1 s ichida qayta kelsa — bir marta
+  (oraliqda boshqa e'lon bo'lsa — yana o'qiladi; `repeat: true` — mijoz o'zi qayta urindi, har doim). Kartochkalarning
+  o'zida rol yo'q (ikki marta o'qilmasin); `announce(text, { assertive })` — bildirishnomasiz e'lon (sahifa xatosi).
+- **Vaqt (WCAG 2.2.1):** sichqoncha ustida, fokus ichida va sahifa yashirin turganda (fon tabda ochilganda ham)
+  to'xtaydi; Esc fokusdagini yopadi (ochiq modal oynani emas), fokus u kelgan joyga qaytadi. Klaviaturadan chaqirilgan
+  harakatli bildirishnoma («Savatga oʻtish») o'zi yopilmaydi va «Yopish» oladi — u sahifa oxirida, Tab bilan yetib
+  borguncha yo'qolmasin. Havola tugmasi bosilsa yoki boshqa sahifaga (yoki tilga) o'tilsa — bildirishnoma yopiladi
+  (oflayn xabaridan tashqari; `enterPage`).
+- **Modal oyna** (mobil menyu, filtr, rasm oynasi, buyurtma/ulashish oynalari) ochiq bo'lsa qator va e'lon hududlarining
+  nusxasi oyna ichiga ko'chadi (`createPortal`): aks holda ular oyna ostida `inert` bo'lib, oflayn xabari ko'rinmas va
+  o'qilmas edi. Ko'tarilish faqat oyna ichidagi `data-toast-avoid` lardan — oyna pastidagi tugmalarga qo'ying
+  (filtr oynasining pastki tugmalari — shunday). E'lon nusxalari faqat o'z joyi «jonli» bo'lgandan keyingi e'lonlarni
+  chizadi: oyna ochilganda yangi `alert` eski xato bilan yaratilmaydi (qayta o'qilmaydi), yopilganda sahifadagisi ham.
+- **Pastki tugmalar:** `data-toast-avoid` elementlar (suzuvchi Telegram, «Savatga qo'shish», savat va buyurtma
+  sahifasidagi «Buyurtma berish», buyurtma sahifasining pastki paneli) bildirishnoma joyiga tushsa, u ularning ustiga
+  ko'tariladi (`--toast-lift`, zanjir bilan; ekranning yuqori 45 % idagilar hisobga olinmaydi). Asl joy animatsiyasiz
+  yashirin elementdan o'lchanadi (qator `bottom` animatsiyasi paytida sakramaydi); to'siq o'zi chiqib qolsa ham
+  (IntersectionObserver, CSS animatsiya) qayta hisoblanadi (`MutationObserver`, `transitionend`). Klaviatura ochiq
+  bo'lsa — uning ustiga (`visualViewport`); buyurtma formasidagi klaviatura ustidagi ixcham tugma ham to'siq.
+- **Internet uzilsa** (`FeedbackLayer`, `lib/network/online.ts`): «Internet aloqasi yoʻq» (o'zi yopilmaydi) va
+  «Qayta urinish» — har doim `/healthz` so'rovi («Tekshirilmoqda…», kamida 600 ms; natija har bosishda o'qiladi).
+  Brauzer «oflayn» desa-yu `/healthz` javob bersa (ba'zi Linux/VPN tarmoqlari) — sayt keyingi `offline` hodisasigacha
+  onlayn hisoblanadi (havola va qidiruv bloklanmaydi). `online` hodisasida ham avval `/healthz`: o'tsa — «Internet
+  aloqasi tiklandi» va xato bergan so'rovlar qayta yuboriladi (`lib/network/retry.ts`: «Yana yuklash», savat narxi,
+  sahifa xatosi); o'tmasa — xabar qoladi, har 5 s da (≤ 6 marta) jimgina qayta tekshiriladi.
+  Sahifa qayta yuklanmaydi, forma va savat joyida. Oflayn paytda sayt ichidagi havola va qidiruv formasi sahifadan
+  chiqarmaydi (brauzerning «Internet yo'q» sahifasi o'rniga xabar qayta chiqadi); tashqi havolalar (`tel:`, Telegram),
+  yangi tab va `#` havolalar tegilmaydi.
+- **Sahifa xatosi** (`ErrorState`): `(site)/error.tsx` — sayt sarlavhasi va futeri joyida, `[locale]/error.tsx` — layout
+  xatosi (sozlamalar kelmadi), oddiy sarlavha bilan. «Qayta urinish» — avval `/healthz`, o'tsa Next 16 `retry()`
+  (segment serverdan qayta), javob kelguncha «Yuklanmoqda…» (15 s dan keyin yana faol); o'tmasa — `retry()` yo'q
+  (aks holda Next brauzerning oflayn sahifasiga o'tib ketardi), oflayn xabari qayta o'qiladi (`showOfflineNotice`);
+  brauzer «onlayn» desa (server qayta ishga tushyapti, 502) — qatlam o'zi qayta tekshiradi va tiklansa xabarni yopib,
+  sahifani qayta so'raydi. Tekshiruv o'tsa — ko'rsatilgan oflayn xabari ham «tiklandi» ga almashadi (`confirmOnline`).
+  Qatlam aloqani tasdiqlasa, sahifaning javobsiz tekshiruvi kutilmaydi (kech kelgan xato hisobga olinmaydi).
+  Oflayn bo'lsa — «Internet aloqasi yoʻq» va qaytganda (tekshiruvdan keyin) o'zi qayta urinadi. Xato kodi (`digest`).
+- **Buyurtma formasi (`OrderForm`):** javob (xato yoki savol) chizilguncha yangi yuborish bloklanadi va fokus
+  `useLayoutEffect` da ko'chadi — 409 kelgan payt Enter bosib turilsa ikkinchi POST ketmaydi, fokus `<body>` ga
+  tushmaydi. Savol ochiq turganda maydonda Enter yoki asosiy tugma qayta yubormaydi — fokus savolga qaytadi. Bosib
+  turilgan Enter (klaviatura avtotakrori, `event.repeat`) formani ham, «Qayta urinish» ni ham bosmaydi — 400/503/429
+  dan keyin fokus maydonga yoki «Qayta urinish» ga o'tganda POST qayta-qayta ketmaydi; qo'yib yuborib bosilsa — ketadi.
+- **Skeletonlar:** sahifalardagi `Suspense` fallback'lari kartochka o'lchamida (390 px da piksel-piksel, Slow 4G da CLS 0), `animate-shimmer` — harakatni
+  kamaytirish yoqilgan bo'lsa to'xtaydi (`globals.css`: `animation-iteration-count: 1`), toast animatsiyasi `motion-safe`.
+  Tor kartochkada (< 162 px: mobil qatorlar 156 px, 360 px dagi to'r) narx joyi doim 2 qator (40 px) — chegirmali
+  narx (bir qatorga 147–162 px kerak) u yerda 2 qatorga o'tadi; kartochka balandligi narxga bog'liq emas va skeleton
+  bilan bir xil (`ProductCard` va `ProductCardSkeleton` — `@container`, `NARROW_CARD_PRICE`). 375 px dan kengida
+  (kartochka ≥ 166 px) — 1 qator.
+- **Bo'sh savat:** «Siz koʻrgan mahsulotlar» (`lib/viewed/store.ts`) — mahsulot sahifasi ochilganda `localStorage` ga
+  (`nafis:viewed:v1`, ≤ 8 ta, 30 kun) nom, slug, kichik rasm, narx va aksiya muddati yoziladi; API so'rovisiz chiziladi,
+  aksiya muddati o'tgan bo'lsa oddiy narx. Nom har til uchun (`names`): joriy tildagisi, bu tilda hali ochilmagan
+  bo'lsa — oxirgi ko'rilgani. Mobil — 2 ta, kengroq — 4 ta.
+- **Holatlar jadvali** (sahifa × holat): bosh sahifa — blok skeletonlari, xato bo'lgan blok yashiriladi; katalog —
+  `CatalogSkeleton`, `CatalogEmpty`, xato, «Yana yuklash» xatosi; aksiyalar — skeleton, bo'sh; mahsulot — o'xshashlar
+  skeletoni, «Tugagan» + «Telegramda soʻrash»; qidiruv — skeleton, «Hech narsa topilmadi»; savat — skeleton, bo'sh savat,
+  narx xatosi; buyurtma sahifasi — tugagan, forma xatolari; hammasi — xato sahifasi, oflayn xabari, bildirishnomalar.
+
+## SEO va tezlik (FE-14)
+
+- **Bitta yordamchi — `lib/seo/`:** har sahifaning `generateMetadata` i `pageMetadata({ locale, path, title, description,
+languages, robots, canonicalPath, og })` orqali: sarlavha, tavsif, kanonik, hreflang (`uz`, `ru`, `x-default`), `og:*` (url —
+  kanonik yoki `og.url`). Ildiz layout'da kanonik/hreflang yo'q — aks holda sozlamagan sahifa (qidiruv, 404, rahmat) bosh
+  sahifaning kanonikini meros olardi. 404 (`notFoundMetadata`, `(site)/not-found.tsx`) — faqat «Bu sahifa topilmadi»
+  sarlavhasi; shaxsiy sahifalar (`privateMetadata`) — `noindex`, kanoniksiz.
+- **Tillar:** ruscha tarjimasi yo'q sahifa faqat `uz` da — `/ru/…` kanonik bilan `/uz/…` ga, hreflang `ru` berilmaydi.
+  Mahsulot (`productLanguages`): API tarjima yo'q maydonni o'zbekchadan oladi, shuning uchun nom, qisqa tavsif va tavsif —
+  uchalasi ham o'zbekchasi bilan bir xil bo'lsagina tarjimasiz. Brend/model nomi ikki tilda bir xil, tavsifi ruscha — ikkala
+  tilda. Statik sahifa: API `fallback: true`. Admin rus tilini o'chirsa (`site/config` → `languages.available`) — hamma
+  joyda faqat `uz`. Til tekshiruvi faqat slug'ga bog'liq — sahifaning asosiy so'rovi bilan bir vaqtda boshlanadi
+  (topilgan matn Next keshida 5 daqiqa). Yo'q manzil (404/400: yo'q mahsulot yoki sahifa, sotuvdan olingan mahsulotning
+  buyurtma sahifasi) 1 daqiqa eslab qolinadi (`lib/seo/probe-misses.ts`) — Next keshi 404 ni saqlamaydi, busiz bunday
+  manzilga har bot tashrifi API ga 1 o'rniga 3 so'rov bo'lardi. Bazadagi slug formatiga mos kelmaydigan slug (katta
+  harf, kirill, 200 belgidan uzun) uchun til tekshiruvi umuman yuborilmaydi — bunday mahsulot bo'lmaydi: katta harfli
+  manzil sahifada kichik harfliga 308 bilan yo'naltiriladi, qolgani 404. Ruscha statik sahifa tillarni o'z javobidan oladi (eslab qolinmaydi).
+- **Kanonik qoidalari:** filtr/saralash/sahifa raqamli katalog → asosiy kategoriya; qidiruv → `noindex, follow`;
+  buyurtma sahifasi (`/order/<slug>`) → kanonik mahsulot sahifasiga, `og:url` — buyurtma sahifasining o'zi.
+- **schema.org Product (`productJsonLd`, `components/seo/JsonLd.tsx`):** mahsulot va buyurtma sahifasida — nom, rasm, sku,
+  brend, kategoriya, `Offer` (UZS, joriy narx, mavjudlik, `NewCondition`). Mavjudlik — faqat Google qo'llaydigan qiymatlar:
+  buyurtma asosida → `InStock` (`MadeToOrder` ni Google tanimaydi). Aksiya paytida eski narx
+  `priceSpecification: StrikethroughPrice` va `priceValidUntil`; aksiya tugagach sahifa yangilanadi — narx ham.
+- **sitemap:** `/sitemap.xml` — indeks, `/sitemap/pages.xml` (bosh sahifa, katalog, aksiyalar, kategoriyalar, footer
+  sahifalari) va `/sitemap/products-N.xml` (1 000 tadan mahsulot × 2 til). Faqat API ochiq ro'yxatidagilar (nashr qilingan);
+  faqat ro'yxat so'rovlari (fayl uchun tilga ~20 ta), mahsulot boshiga so'rov yo'q. Ro'yxatda faqat nom bor, shuning
+  uchun sitemap'da nomi ikki tilda bir xil mahsulot faqat `/uz/…` bilan. Sahifaning o'zi nom, qisqa tavsif va tavsifni
+  solishtiradi: brend/model nomli, tavsifi ruscha mahsulotning `/ru/…` sahifasi sitemap'da yo'q, lekin o'z kanonigi va
+  `/uz/…` dagi hreflang orqali topiladi. Javob 15 daqiqa keshlanadi, API xatosida 503 (`Retry-After`).
+- **Indekslash — `SITE_INDEXING=true` (runtime env, faqat productionda):** bo'lmasa (staging, lokal) `robots.txt` —
+  `Disallow: /`, har sahifada `noindex, nofollow`. Productionda `robots.txt` savat, qidiruv, ui-kit va rahmat sahifalarini
+  yopadi va sitemap manzilini beradi.
+- **Rasmlar:** kartochka (`ProductImage`) API siqqan AVIF/WebP (`sources`) bo'lsa `<picture>`, bo'lmasa next/image; birinchi
+  ekrandagisi `priority` (lazy emas, `fetchpriority=high`), qolganlari lazy, `sizes` va `width/height` bilan.

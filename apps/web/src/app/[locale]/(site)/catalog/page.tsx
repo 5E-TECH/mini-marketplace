@@ -4,7 +4,8 @@ import { Suspense } from 'react';
 import { CatalogSkeleton } from '@/components/catalog/CatalogSkeleton';
 import { CatalogView } from '@/components/catalog/CatalogView';
 import { getT, isLocale } from '@/i18n';
-import { localeAlternates } from '@/lib/site-url';
+import { siteLanguages } from '@/lib/seo/languages';
+import { pageMetadata } from '@/lib/seo/metadata';
 
 type Params = Promise<{ locale: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -14,11 +15,13 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   if (!isLocale(locale)) return {};
   const t = getT(locale);
   // Kanonik havola filtrsiz: `?sort=cheap&page=2` alohida sahifa sifatida indekslanmaydi
-  return {
+  return pageMetadata({
+    locale,
+    path: '/catalog',
     title: t('catalog.title'),
     description: t('catalog.description'),
-    alternates: localeAlternates(locale, '/catalog'),
-  };
+    languages: await siteLanguages(locale),
+  });
 }
 
 /**

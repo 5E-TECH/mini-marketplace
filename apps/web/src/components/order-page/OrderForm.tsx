@@ -118,6 +118,9 @@ const stepButton =
  * - Muvaffaqiyat — rahmat sahifasi alohida manzilda (`/success`), `replace` bilan: «Orqaga» to'ldirilgan formaga
  *   qaytarmaydi.
  */
+/** Yuborish boshlangan joy: fokusdagi element, maydon qiymati va fokus asosiy tugmaga ataylab qo'yilganmi */
+type SentFrom = { element: Element | null; value: string | null; keptFocus: boolean };
+
 export function OrderForm({
   productId,
   slug,
@@ -156,7 +159,20 @@ export function OrderForm({
    * savolga faqat mijoz o'sha joyda, hech narsani o'zgartirmay turgan bo'lsa ko'chiriladi. `keptFocus` — bosilgan
    * tugma («Qayta urinish», savol tugmalari) o'zi bilan yo'qoladi, fokus ataylab asosiy tugmaga qo'yilgan.
    */
-  const sentFrom = useRef<{ element: Element | null; value: string | null; keptFocus: boolean } | null>(null);
+  const sentFrom = useRef<SentFrom | null>(null);
+  /**
+   * Javob (xato yoki savol) keldi, lekin hali chizilmadi: `sentFrom` shu yerga olinadi va fokus effekti uni ishlatguncha
+   * yangi yuborish yo'q. Aks holda 409 kelgan payt Enter bosib turilsa — eski holatdagi forma yana oddiy POST
+   * yuborardi, yangi `sentFrom` ni esa eski javobning effekti ishlatib yuborardi (fokus savolga, savol yo'qoladi —
+   * fokus `<body>` ga tushardi).
+   */
+  const settling = useRef<SentFrom | null>(null);
+  /**
+   * Enter bosib turilibdi (klaviaturaning avtomatik takrori): xato yoki maydon xatosidan keyin fokus «Qayta urinish»
+   * ga yoki maydonga o'tadi va takrorlangan Enter formani qayta-qayta yuborardi (400, 503, 429 — har biri yangi
+   * POST). Yuborish faqat Enter qo'yib yuborilib, qayta bosilganda.
+   */
+  const heldEnter = useRef(false);
   /** Buyurtma urinishi (InitiateCheckout belgisi va Idempotency-Key) — qoralama bilan `sessionStorage` da */
   const attempt = useRef<OrderAttempt | null>(null);
   const started = useRef(false);
@@ -182,11 +198,32 @@ export function OrderForm({
   // Sahifadan chiqilganda keshdagi qoralama unutiladi — qaytilganda (oferta sahifasidan) yangisi o'qiladi
   useEffect(() => () => forgetDraftSnapshot(productId), [productId]);
 
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      heldEnter.current = event.key === 'Enter' && event.repeat;
+    };
+    const onKeyUp = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Enter') heldEnter.current = false;
+    };
+    const onPointer = () => {
+      heldEnter.current = false;
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('pointerdown', onPointer, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+      window.removeEventListener('pointerdown', onPointer, true);
+    };
+  }, []);
+
   // Brauzer keshidan qaytilganda (bfcache) forma «yuborilmoqda» holatida qotib qolmasin
   useEffect(() => {
     const onShow = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
       inFlight.current = false;
+      settling.current = null;
       setStatus({ kind: 'idle' });
     };
     window.addEventListener('pageshow', onShow);
@@ -205,14 +242,17 @@ export function OrderForm({
    *   klaviatura va ixcham tugma ostida qolmasin: fokus xabardagi birinchi tugma yoki havolaga («Qayta urinish»;
    *   tugaganda — «Telegramda yozish»), ular bo'lmasa xabarning o'ziga; klaviatura yopiladi. Asl tugma bosilganda fokus tugmada qoladi — xabar uning ustida.
    * - «Qayta urinish» yoki savol tugmasidan yuborilgan bo'lsa (fokus shu paytda asosiy tugmada) — yangi xabarga.
+   * `useLayoutEffect`: fokus javob chizilgan commit'ning o'zida ko'chadi — bosib turilgan Enter oraliqda formani yana
+   * yubora olmaydi.
    */
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const from = settling.current;
+    if (!from) return;
+    settling.current = null;
     if (!question && status.kind !== 'error') return;
-    const from = sentFrom.current;
-    sentFrom.current = null;
     const active = document.activeElement;
     const form = formRef.current;
-    if (!from || !form || !active || active !== from.element) return;
+    if (!form || !active || active !== from.element) return;
     if (active !== document.body && !form.contains(active)) return;
     const field = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
     if (field && active.value !== from.value) return;
@@ -279,7 +319,14 @@ export function OrderForm({
     input?.focus();
   };
 
+  /** Javob holati chizilguncha yuborish bloklanadi; fokus effekti yuborilgan joyni shu yerdan oladi */
+  const settle = () => {
+    settling.current = sentFrom.current ?? { element: null, value: null, keptFocus: false };
+    sentFrom.current = null;
+  };
+
   const fail = (error: unknown, sentPrice: number) => {
+    settle();
     const failure = orderFailure(error);
     switch (failure.kind) {
       case 'fields': {
@@ -347,7 +394,13 @@ export function OrderForm({
   };
 
   const send = async (options: { confirmDuplicate?: boolean; price?: number; keptFocus?: boolean } = {}) => {
-    if (inFlight.current || status.kind === 'done') return;
+    if (inFlight.current || settling.current || heldEnter.current || status.kind === 'done') return;
+    // Savol ochiq (takroriy buyurtma, yangi narx): maydonda Enter yoki asosiy tugma qayta yubormaydi (javob yana 409) —
+    // savolga qaytaradi, ixcham tugmadagi «Savolni koʻrish» kabi. Tasdiq va «Bekor qilish» — savol tugmalarida.
+    if (question && !options.keptFocus) {
+      dialogRef.current?.focus();
+      return;
+    }
     const invalid = validateOrderForm(values);
     const first = firstInvalidField(invalid);
     if (first) {
@@ -367,6 +420,7 @@ export function OrderForm({
     const price = options.price ?? agreedPrice;
     // Sahifa ochiq turganda narx yangilangan (aksiya tugadi) — avval mijozdan so'raladi
     if (options.price === undefined && price !== unitPrice) {
+      settle();
       setStatus({ kind: 'priceChanged', was: price, now: unitPrice, total });
       return;
     }
@@ -563,6 +617,8 @@ export function OrderForm({
                   <button
                     type="button"
                     onClick={() => {
+                      // Bosib turilgan Enter (fokus xatodan keyin shu tugmaga keldi) — bosish emas
+                      if (heldEnter.current) return;
                       // Yuborilayotganda fokus asosiy tugmada («Yuborilmoqda…»), yana xato — yangi shu tugmada
                       keepFocus();
                       void send({ keptFocus: true });
@@ -594,6 +650,7 @@ export function OrderForm({
       <button
         ref={submitRef}
         type={hydrated ? 'submit' : 'button'}
+        data-toast-avoid
         aria-disabled={busy || undefined}
         className={buttonClass(
           { block: true },
@@ -619,6 +676,7 @@ export function OrderForm({
       <div
         ref={pinnedRef}
         aria-hidden
+        data-toast-avoid
         className="fixed inset-x-0 top-0 z-40 hidden border-t border-line bg-white px-4 py-2 data-pinned:block"
       >
         <button

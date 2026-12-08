@@ -697,4 +697,14 @@ export const uz = {
     qrHint: 'Telefon kamerasi bilan skanerlang — mahsulot sahifasi ochiladi. Doʻkon vitrinasi yoki flayer uchun qulay.',
     qrDownload: 'QR-kodni yuklab olish',
   },
+  /** Holatlar va bildirishnomalar (FE-13) */
+  feedback: {
+    region: 'Bildirishnomalar',
+    backOnline: 'Internet aloqasi tiklandi',
+    retrying: 'Yuklanmoqda…',
+    checking: 'Tekshirilmoqda…',
+    viewed: 'Siz koʻrgan mahsulotlar',
+    /** UI-kit: jonli navbat namunasi */
+    toastDemo: '5 ta bildirishnoma ketma-ket',
+  },
 } as const;

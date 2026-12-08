@@ -6,7 +6,7 @@ import './globals.css';
  * Eng oxirgi himoya: layout'ning o'zi yiqilsa ham oq ekran chiqmaydi.
  * Bu yerda lug'at yo'q, shuning uchun matn ikki tilda.
  */
-export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function GlobalError({ retry }: { error: Error & { digest?: string }; retry: () => void }) {
   return (
     <html lang="uz">
       <body className="flex min-h-dvh items-center justify-center p-6">
@@ -22,7 +22,7 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
           <div className="mt-3 flex gap-2.5">
             <button
               type="button"
-              onClick={reset}
+              onClick={() => retry()}
               className="h-[52px] rounded-btn bg-brand px-6 text-base font-semibold text-white"
             >
               Qayta urinish

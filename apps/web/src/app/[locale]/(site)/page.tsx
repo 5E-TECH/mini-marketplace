@@ -1,9 +1,29 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { HomeContent } from '@/components/home/HomeContent';
 import { HomeSkeleton } from '@/components/home/HomeSkeleton';
 import { SearchForm } from '@/components/layout/SearchForm';
 import { getT, isLocale } from '@/i18n';
+import { siteLanguages } from '@/lib/seo/languages';
+import { pageMetadata } from '@/lib/seo/metadata';
+
+type Params = Promise<{ locale: string }>;
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+  const t = getT(locale);
+  // Sarlavhada sayt nomi bor — shablonsiz
+  return pageMetadata({
+    locale,
+    path: '/',
+    title: t('meta.defaultTitle'),
+    absoluteTitle: true,
+    description: t('meta.description'),
+    languages: await siteLanguages(locale),
+  });
+}
 
 /**
  * Bosh sahifa (FE-03): banner, aksiyalar, kategoriyalar, yangi va xit bloklari admin tartibida, oxirida
@@ -13,7 +33,7 @@ import { getT, isLocale } from '@/i18n';
  * `loading.tsx` ataylab yo'q — u (site) guruhidagi boshqa sahifalarga ham tushardi. Eslatma: layout'ning o'z
  * so'rovlari (sozlamalar, kategoriyalar, aksiyalar) qobiqni baribir kutdiradi — bu FE-03 doirasidan tashqarida.
  */
-export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function HomePage({ params }: { params: Params }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const t = getT(locale);

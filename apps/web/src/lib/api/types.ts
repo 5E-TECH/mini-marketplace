@@ -62,6 +62,8 @@ export interface ProductImage {
   alt: string | null;
   width: number | null;
   height: number | null;
+  /** AVIF/WebP `srcset` (API siqgandan keyin; siqilguncha bo'sh) — `<picture>` uchun */
+  sources?: SiteImage['sources'];
 }
 
 /** Katalog, qidiruv va bloklardagi mahsulot kartochkasi. */
