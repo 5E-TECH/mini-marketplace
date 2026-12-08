@@ -636,9 +636,10 @@ describe('TC7: filtr bilan 2-sahifa, tahrirlab qaytish', () => {
     expect(screen.getByRole('tab', { name: 'Nashr etilgan 45' })).toHaveAttribute('aria-selected', 'true');
     expect(tableRows()[0]).toHaveTextContent(first);
 
-    // Tahrirlash sahifasidagi «Roʻyxatga qaytish» ham shu manzilga
+    // Tahrirlash sahifasidagi «Mahsulotlar» (yo'l satri) ham shu manzilga
     await user.click(within(tableRows()[1]!).getByRole('link', { name: /^Tahrirlash: / }));
-    await user.click(await screen.findByRole('link', { name: 'Roʻyxatga qaytish' }));
+    const crumbs = await screen.findByRole('navigation', { name: 'Joylashuv' }, { timeout: 5000 });
+    await user.click(within(crumbs).getByRole('link', { name: 'Mahsulotlar' }));
     await waitFor(() => expect(location()).toBe('/products?status=published&page=2'));
   });
 });
