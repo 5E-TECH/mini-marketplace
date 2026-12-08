@@ -1,0 +1,65 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
+import { Breadcrumbs } from '@/components/catalog/CatalogHeader';
+import { SearchPageBar } from '@/components/search/SearchPageBar';
+import { SearchResultsView, SearchStart } from '@/components/search/SearchResultsView';
+import { SearchSkeleton } from '@/components/search/SearchSkeleton';
+import { getT, isLocale } from '@/i18n';
+import { localePath } from '@/i18n/config';
+import { parseSearchParams } from '@/lib/search/params';
+
+type Params = Promise<{ locale: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+  const t = getT(locale);
+  const { state } = parseSearchParams(await searchParams);
+  return {
+    title: state.q ? t('search.metaTitle', { query: state.q }) : t('search.title'),
+    description: t('search.description'),
+    // Qidiruv natijalari qidiruv tizimlarida alohida sahifa bo'lib chiqmasin; havolalar bo'yicha yurilaveradi
+    robots: { index: false, follow: true },
+  };
+}
+
+/**
+ * Qidiruv (FE-05): `/uz/search?q=futbolka` — natijalar, tablar, saralash; `?q` siz — «Nima qidiryapsiz?».
+ * Mobilda sahifa tepasida «Orqaga» va qidiruv maydoni (MobileSearch), desktopda — sarlavhadagi maydon.
+ * Natijalar oqimda keladi: yangi so'rovda skeleton, saralash/tab almashganda eski ro'yxat xiralashadi.
+ */
+export default async function SearchPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+  const { locale } = await params;
+  if (!isLocale(locale)) notFound();
+  const t = getT(locale);
+  const { state, page } = parseSearchParams(await searchParams);
+
+  return (
+    <>
+      <SearchPageBar query={state.q} label={t('header.searchPlaceholder')} />
+      <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col pt-2 pb-12 md:gap-0 md:px-8 md:pt-5 md:pb-16">
+        <div className="hidden md:block">
+          <Breadcrumbs
+            items={[{ name: t('common.home'), href: localePath(locale) }, { name: t('search.title') }]}
+            label={t('catalog.breadcrumbs')}
+          />
+        </div>
+        {state.q ? (
+          <Suspense key={state.q} fallback={<SearchSkeleton />}>
+            <SearchResultsView locale={locale} state={state} page={page} />
+          </Suspense>
+        ) : (
+          <SearchStart locale={locale} />
+        )}
+      </main>
+    </>
+  );
+}

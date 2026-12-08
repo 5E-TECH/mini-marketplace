@@ -29,6 +29,17 @@ const SIZES = '(min-width: 1200px) 300px, (min-width: 900px) 30vw, (min-width: 6
 /** Mobil ekranda birinchi ko'rinadigan 2 ta rasm darhol yuklanadi (LCP) */
 const EAGER_CARDS = 2;
 
+/**
+ * Katalogdan boshqa ro'yxat (qidiruv natijalari, FE-05): kartochkalar va URL'dagi `?page=` havolasi shu yerdan.
+ * Berilsa `query` va `filters` ishlatilmaydi, filtr oynasi uchun «Orqaga» tuzatishi ham o'chadi.
+ */
+export interface ProductGridSource {
+  /** Tartiblangan ro'yxatdan `[offset, offset + limit)` va jami son */
+  load: (offset: number, limit: number, signal: AbortSignal) => Promise<{ items: ProductCardData[]; total: number }>;
+  /** `pages` sahifa yuklangan ro'yxat havolasi */
+  href: (pages: number) => string;
+}
+
 export interface ProductGridProps {
   /** API so'rovi (`page`/`pageSize`siz) — «Yana yuklash» shu bilan keyingi sahifani oladi */
   query: CatalogQuery;
@@ -41,6 +52,8 @@ export interface ProductGridProps {
   initialPages: number;
   /** Server chizgan vaqt (epoch ms) — chegirma muddati tugaganda yangilash uchun */
   renderedAt: number;
+  /** Katalogdan boshqa ro'yxat (FE-05 qidiruv) */
+  source?: ProductGridSource;
 }
 
 type LoadState = { status: 'idle' | 'loading' } | { status: 'error'; offline: boolean };
@@ -93,6 +106,7 @@ export function ProductGrid({
   total: initialTotal,
   initialPages,
   renderedAt,
+  source,
 }: ProductGridProps) {
   const t = useT();
   const locale = useLocale();
@@ -133,12 +147,14 @@ export function ProductGrid({
         linkClicks.current !== started.clicks ||
         currentUrl() !== started.url;
       try {
-        const slice = await loadCatalogSlice(
-          browserFetchList(locale, controller.signal),
-          query,
-          fromPage * CATALOG_PAGE_SIZE,
-          count * CATALOG_PAGE_SIZE,
-        );
+        const slice = source
+          ? await source.load(fromPage * CATALOG_PAGE_SIZE, count * CATALOG_PAGE_SIZE, controller.signal)
+          : await loadCatalogSlice(
+              browserFetchList(locale, controller.signal),
+              query,
+              fromPage * CATALOG_PAGE_SIZE,
+              count * CATALOG_PAGE_SIZE,
+            );
         if (stale()) {
           setLoad({ status: 'idle' });
           return 'cancelled';
@@ -151,7 +167,11 @@ export function ProductGrid({
         setLoad({ status: 'idle' });
         // Next yangi URL'ni biladi (router.refresh shu sahifani oladi); javob filtr oynasi ochiq turganda kelsa —
         // oynaning tarix belgisi saqlanadi (× / «Orqaga» bitta bosishda yopadi)
-        window.history.replaceState(customHistoryState(), '', catalogHref(path, filters, loaded));
+        window.history.replaceState(
+          customHistoryState(),
+          '',
+          source ? source.href(loaded) : catalogHref(path, filters, loaded),
+        );
         return 'done';
       } catch {
         if (stale()) {
@@ -165,7 +185,7 @@ export function ProductGrid({
         if (inFlight.current === controller) inFlight.current = null;
       }
     },
-    [locale, query, path, filters, navigationCount],
+    [locale, query, path, filters, navigationCount, source],
   );
 
   // Sahifadan chiqilsa — so'rov to'xtatiladi; istalgan havola bosilsa — kech kelgan javob tashlanadi
@@ -207,6 +227,7 @@ export function ProductGrid({
   // Filtr oynasi «Yana yuklash» javobidan keyin yopilsa, tarix oyna ochilishidan oldingi yozuvga (`page`siz)
   // qaytadi, ro'yxat esa joyida — URL'dagi `page` yuklanganiga tenglashtiriladi (yangilash o'sha ro'yxatni beradi)
   useEffect(() => {
+    if (source) return;
     const onPopState = () => {
       if (window.location.pathname !== path) return;
       const current = parseCatalogParams(new URLSearchParams(window.location.search));
@@ -215,7 +236,7 @@ export function ProductGrid({
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [path, filters, pages]);
+  }, [path, filters, pages, source]);
 
   // «Orqaga» qaytilganda: yetishmagan sahifalar va scroll joyi. Faqat birinchi chizilganda — ro'yxat (filtr,
   // server yangilanishi) o'zgarsa komponent kalit bilan qayta yaratiladi

@@ -238,6 +238,37 @@ admin aksiyani o'chirsa yoki to'xtatsa, keyingi ochilishda yo'q (TC3).
 - **«Tez orada»** (`UpcomingPromotions`): rejalashtirilganlar boshlanish sanasi bilan («10-dekabrdan boshlanadi»),
   pastida do'kon Telegram kanali (sozlamalarda bo'lsa). Faol aksiya yo'q — bo'sh holat va katalogga havola.
 
+## Qidiruv (FE-05)
+
+`app/[locale]/(site)/search/page.tsx` → `components/search/`, yordamchilar `lib/search/`. Qidiruv maydoni bitta
+(`SearchBox`): sarlavhada (`layout/SearchForm`), qidiruv sahifasining mobil qatorida (`SearchPageBar`, «Orqaga» bilan)
+va 404 da.
+
+| URL kaliti | API (`/catalog/search`)                             | Izoh                                                        |
+| ---------- | --------------------------------------------------- | ----------------------------------------------------------- |
+| `q`        | `q`                                                 | bo'sh joylar qisqaradi, 200 belgigacha; bo'sh — so'rov yo'q |
+| `category` | `category`                                          | tab; yo'q/yashirilgan kategoriya (API 404) — kategoriyasiz  |
+| `onSale`   | `true`                                              | «Aksiyadagilar» tabi, URL'da `1`                            |
+| `sort`     | `relevance` (standart), `cheap`, `expensive`, `new` | standart qiymat URL'ga yozilmaydi                           |
+| `page`     | — (`page`/`pageSize` o'zi)                          | «Yana yuklash» (katalogdagi `ProductGrid`, `source` prop)   |
+
+- **Takliflar** (`/catalog/search/suggest`): yozish to'xtagach 150 ms da bitta so'rov, oldingisi bekor qilinadi.
+  Javobdagi `query` joriy matnga teng bo'lmasa tashlanadi — eski takliflar miltillamaydi; yangisi kelguncha eski ro'yxat
+  xira holda turadi (davomi, Backspace, xato tuzatish) — oyna va xira fon o'chib-yonmaydi, eski «Barcha natijalar»
+  soni ko'rsatilmaydi; matn tozalansa yoki oyna boshqa matn bilan yopilsa — eski javob unutiladi. 1 harfda API mahsulot
+  qidirmaydi: mos so'rov/kategoriya bo'lmasa oyna ochilmaydi («topilmadi» deyilmaydi). Mos qism qalin
+  (`lib/search/key.ts` — API `searchKey` qoidasi: kirill/lotin, apostrof, tire farq qilmaydi). ARIA combobox: ↑ ↓ variantlar, Enter — tanlangani yoki qidiruv, Esc — yopadi (ikkinchi
+  Esc — tozalaydi), × — tozalaydi.
+- **Telefonda** takliflar oynasi ekran enida (chetlarida 16 px), balandligi `visualViewport` bo'yicha — klaviatura
+  ochiq bo'lsa ham oxirigacha suriladi. Ochiq oyna suzuvchi aloqa tugmasidan yuqorida, sarlavhadan pastda. Xira fon
+  `body` da (z-21) — sarlavha xiralashmaydi, undagi havolalar birinchi bosishda ishlaydi.
+- **So'rov uzunligi:** maydon ham, URL'dagi `q` ham 200 belgigacha (`SUGGEST_QUERY_MAX`), emoji o'rtasidan kesilmaydi.
+- **Natijalar:** birinchi `page` × 12 serverda, yangi so'rovda skeleton (`Suspense key={q}`), tab va saralash
+  almashganda eski ro'yxat xiralashadi. Hech narsa topilmasa — maslahatlar, ommabop kategoriyalar, mashhur so'rovlar va
+  Telegram kartasi. `/search` (`q` siz) — «Nima qidiryapsiz?». Qidiruv sahifasi `noindex, follow`.
+- **Statistika:** natijalar sahifasi brauzerda ochilganda `POST /track/search` (har so'rov uchun bir marta, SSR'da
+  emas); `sessionId` — umumiy `analyticsSessionId()` (`lib/analytics/track.ts`), mahsulot ko'rishlari bilan bitta.
+
 ## Muharrir bloklari (FE-12)
 
 `components/rich-text/` — admin muharriri (TZ 6.1, docs/editor.md) ning har bir bloki saytda: `RichText` (server
