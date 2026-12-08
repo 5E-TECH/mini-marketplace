@@ -133,7 +133,7 @@ export function OrderForm({
   const ids = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
-  const confirmRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const pinnedRef = useRef<HTMLDivElement>(null);
   const alertRef = useRef<HTMLDivElement>(null);
 
@@ -152,10 +152,11 @@ export function OrderForm({
 
   const inFlight = useRef(false);
   /**
-   * Yuborish qayerdan boshlangan: fokusdagi element va (maydon bo'lsa) uning qiymati. Xato kelganda fokus xabarga
-   * faqat mijoz o'sha joyda, hech narsani o'zgartirmay turgan bo'lsa ko'chiriladi.
+   * Yuborish qayerdan boshlangan: fokusdagi element va (maydon bo'lsa) uning qiymati. Javob kelganda fokus xabar yoki
+   * savolga faqat mijoz o'sha joyda, hech narsani o'zgartirmay turgan bo'lsa ko'chiriladi. `keptFocus` — bosilgan
+   * tugma («Qayta urinish», savol tugmalari) o'zi bilan yo'qoladi, fokus ataylab asosiy tugmaga qo'yilgan.
    */
-  const sentFrom = useRef<{ element: Element | null; value: string | null; fromAlert: boolean } | null>(null);
+  const sentFrom = useRef<{ element: Element | null; value: string | null; keptFocus: boolean } | null>(null);
   /** Buyurtma urinishi (InitiateCheckout belgisi va Idempotency-Key) — qoralama bilan `sessionStorage` da */
   const attempt = useRef<OrderAttempt | null>(null);
   const started = useRef(false);
@@ -190,31 +191,34 @@ export function OrderForm({
     return () => window.removeEventListener('pageshow', onShow);
   }, []);
 
-  // Tasdiq so'ralganda fokus «Ha» tugmasiga (klaviatura va ekran o'quvchi uchun)
-  useEffect(() => {
-    if (status.kind === 'duplicate' || status.kind === 'priceChanged') confirmRef.current?.focus();
-  }, [status.kind]);
-
   /*
-   * Yuborish xatosi maydon fokusda turganda (telefonda klaviatura ochiq: ixcham «Buyurtma berish» yoki Enter) —
-   * xabar klaviatura va ixcham tugma ostida qolmasin: fokus xabardagi birinchi tugmaga («Qayta urinish»), u bo'lmasa
-   * xabarning o'ziga. Klaviatura yopiladi, brauzer xabarni ko'rsatadi.
-   * Faqat yuborilgan maydon hali fokusda va qiymati o'zgarmagan bo'lsa: so'rov ketayotganda mijoz boshqa maydonga
-   * o'tib (yoki o'sha maydonda davom etib) yozayotgan bo'lsa fokus tortib olinmaydi — belgilar tugmaga ketib, yarim
-   * ma'lumot bilan qayta yuborilmasin. Xabarni `role="alert"` baribir o'qitadi.
-   * «Qayta urinish» dan yuborilgan bo'lsa (fokus shu paytda asosiy tugmada) — yangi «Qayta urinish» ga.
+   * Javob kelganda fokus faqat mijoz yuborilgan joyda, hech narsani o'zgartirmay turgan bo'lsa ko'chiriladi
+   * (`sentFrom`). So'rov ketayotganda boshqa maydonga o'tib (yoki o'sha maydonda davom etib) yozayotgan bo'lsa — fokus
+   * joyida qoladi: aks holda belgilar tugmaga ketadi, bo'shliq yoki Enter yarim ma'lumot bilan qayta yuboradi yoki
+   * savolni (takroriy buyurtma, yangi narx) mijoz ko'rmasdan tasdiqlaydi. Xabarni `role="alert"` baribir o'qitadi.
+   * - Savol — fokus savolning o'ziga (`alertdialog`), «Ha» tugmasiga emas: tasodifiy Enter yoki bo'shliq hech narsani
+   *   tasdiqlamaydi (savatdagidek). Ekran o'quvchi sarlavha va matnni o'qiydi.
+   * - Xato maydondan yuborilganda (telefonda klaviatura ochiq: ixcham «Buyurtma berish» yoki Enter) — xabar
+   *   klaviatura va ixcham tugma ostida qolmasin: fokus xabardagi birinchi tugmaga («Qayta urinish»), u bo'lmasa
+   *   xabarning o'ziga; klaviatura yopiladi. Asl tugma bosilganda fokus tugmada qoladi — xabar uning ustida.
+   * - «Qayta urinish» yoki savol tugmasidan yuborilgan bo'lsa (fokus shu paytda asosiy tugmada) — yangi xabarga.
    */
   useEffect(() => {
-    if (status.kind !== 'error') return;
+    const question = status.kind === 'duplicate' || status.kind === 'priceChanged';
+    if (!question && status.kind !== 'error') return;
     const from = sentFrom.current;
     sentFrom.current = null;
     const active = document.activeElement;
     const form = formRef.current;
-    if (!from || !form || !(active instanceof HTMLElement) || active !== from.element || !form.contains(active)) return;
-    if (!from.fromAlert) {
-      if (!(active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement)) return;
-      if (active.value !== from.value) return;
+    if (!from || !form || !active || active !== from.element) return;
+    if (active !== document.body && !form.contains(active)) return;
+    const field = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
+    if (field && active.value !== from.value) return;
+    if (question) {
+      dialogRef.current?.focus();
+      return;
     }
+    if (!field && !from.keptFocus) return;
     const box = alertRef.current;
     (box?.querySelector<HTMLElement>('button, a[href]') ?? box)?.focus();
   }, [status]);
@@ -340,7 +344,7 @@ export function OrderForm({
     }
   };
 
-  const send = async (options: { confirmDuplicate?: boolean; price?: number; fromAlert?: boolean } = {}) => {
+  const send = async (options: { confirmDuplicate?: boolean; price?: number; keptFocus?: boolean } = {}) => {
     if (inFlight.current || status.kind === 'done') return;
     const invalid = validateOrderForm(values);
     const first = firstInvalidField(invalid);
@@ -350,6 +354,12 @@ export function OrderForm({
       focusField(first);
       return;
     }
+    const active = document.activeElement;
+    sentFrom.current = {
+      element: active,
+      value: active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ? active.value : null,
+      keptFocus: options.keptFocus ?? false,
+    };
     // Forma tahrir qilinmay yuborilsa ham (gidratsiyagacha yozilgan, avtoto'ldirish) — urinish uchun bir marta
     begin(quantity);
     const price = options.price ?? agreedPrice;
@@ -375,12 +385,6 @@ export function OrderForm({
     saveAttempt(productId, current);
 
     inFlight.current = true;
-    const active = document.activeElement;
-    sentFrom.current = {
-      element: active,
-      value: active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ? active.value : null,
-      fromAlert: options.fromAlert ?? false,
-    };
     setErrors({});
     setStatus({ kind: 'submitting' });
     try {
@@ -407,9 +411,21 @@ export function OrderForm({
     focusField('phone');
   };
 
+  /**
+   * Bosilgan tugma o'zi bilan yo'qoladi («Qayta urinish», savol tugmalari) — fokus `<body>` ga tushmasin (ekran
+   * o'quvchi joyini yo'qotmaydi): asosiy tugmaga («Yuborilmoqda…»), savatdagi `keepFocus` kabi
+   */
+  const keepFocus = () => submitRef.current?.focus({ preventScroll: true });
+
   const confirmPrice = (now: number) => {
+    keepFocus();
     setAgreedPrice(now);
-    void send({ price: now });
+    void send({ price: now, keptFocus: true });
+  };
+
+  const cancelQuestion = () => {
+    keepFocus();
+    setStatus({ kind: 'idle' });
   };
 
   return (
@@ -506,9 +522,12 @@ export function OrderForm({
           text={t('orderPage.duplicate.text')}
           confirmLabel={t('orderPage.duplicate.confirm')}
           cancelLabel={t('orderPage.duplicate.cancel')}
-          confirmRef={confirmRef}
-          onConfirm={() => void send({ confirmDuplicate: true })}
-          onCancel={() => setStatus({ kind: 'idle' })}
+          dialogRef={dialogRef}
+          onConfirm={() => {
+            keepFocus();
+            void send({ confirmDuplicate: true, keptFocus: true });
+          }}
+          onCancel={cancelQuestion}
         />
       )}
       {status.kind === 'priceChanged' && (
@@ -527,9 +546,9 @@ export function OrderForm({
           }
           confirmLabel={t('orderPage.priceChanged.confirm')}
           cancelLabel={t('orderPage.priceChanged.cancel')}
-          confirmRef={confirmRef}
+          dialogRef={dialogRef}
           onConfirm={() => confirmPrice(status.now)}
-          onCancel={() => setStatus({ kind: 'idle' })}
+          onCancel={cancelQuestion}
         />
       )}
       {status.kind === 'error' && (
@@ -542,10 +561,9 @@ export function OrderForm({
                   <button
                     type="button"
                     onClick={() => {
-                      // Tugma xabar bilan birga yo'qoladi — fokus `<body>` ga tushmasin (ekran o'quvchi joyini
-                      // yo'qotmaydi): yuborilayotganda asosiy tugmada («Yuborilmoqda…»), yana xato — yangi shu tugmada
-                      submitRef.current?.focus({ preventScroll: true });
-                      void send({ fromAlert: true });
+                      // Yuborilayotganda fokus asosiy tugmada («Yuborilmoqda…»), yana xato — yangi shu tugmada
+                      keepFocus();
+                      void send({ keptFocus: true });
                     }}
                     className="flex min-h-11 items-center rounded-[10px] border border-sale bg-white px-3 text-[13px] font-semibold text-sale hover:bg-sale-soft"
                   >
@@ -590,6 +608,8 @@ export function OrderForm({
         Kichik telefonda klaviatura «Buyurtma berish» ni yopsa — ko'rinadigan qism pastida ixcham nusxasi
         (`useKeepSubmitVisible` ko'rsatadi va joylaydi). Asl tugmani bosadi; bosilganda fokus maydonda qoladi
         (klaviatura yopilib-ochilmaydi). Ekran o'quvchi va Tab uchun asl tugma bor — nusxa ulardan yashirin.
+        Yuborish xatosidan keyin — «Qayta urinish»: mijoz boshqa maydonda yozayotgan bo'lsa fokus olinmaydi, xabar
+        esa klaviatura va shu panel ostida qolishi mumkin — buyurtma ketmagani panelning o'zida ko'rinsin.
       */}
       <div
         ref={pinnedRef}
@@ -607,7 +627,11 @@ export function OrderForm({
             'h-12 aria-disabled:cursor-progress aria-disabled:bg-brand aria-disabled:text-white aria-disabled:opacity-80',
           )}
         >
-          {busy ? t('orderPage.form.submitting') : t('orderPage.form.submit')}
+          {busy
+            ? t('orderPage.form.submitting')
+            : status.kind === 'error' && status.retry
+              ? t('orderPage.errors.retry')
+              : t('orderPage.form.submit')}
         </button>
       </div>
     </form>
@@ -649,21 +673,24 @@ interface ConfirmProps {
   text: ReactNode;
   confirmLabel: string;
   cancelLabel: string;
-  confirmRef: RefObject<HTMLButtonElement | null>;
+  /** Savolning o'zi (fokus shunga: «Ha» tugmasiga emas — tasodifiy Enter tasdiqlamasin) */
+  dialogRef: RefObject<HTMLDivElement | null>;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
 /** Formadagi savol: takroriy buyurtma yoki yangi narx (SiteStates xato bloki ko'rinishida, ikki tugma bilan) */
-function Confirm({ title, text, confirmLabel, cancelLabel, confirmRef, onConfirm, onCancel }: ConfirmProps) {
+function Confirm({ title, text, confirmLabel, cancelLabel, dialogRef, onConfirm, onCancel }: ConfirmProps) {
   const titleId = useId();
   const textId = useId();
   return (
     <div
+      ref={dialogRef}
       role="alertdialog"
       aria-labelledby={titleId}
       aria-describedby={textId}
-      className="flex flex-col gap-3 rounded-field border border-sale-line bg-sale-soft px-3.5 py-3 text-sm leading-5 text-sale-ink"
+      tabIndex={-1}
+      className="flex flex-col gap-3 rounded-field border border-sale-line bg-sale-soft px-3.5 py-3 text-sm leading-5 text-sale-ink outline-none"
     >
       <div>
         <p id={titleId} className="font-semibold">
@@ -675,7 +702,6 @@ function Confirm({ title, text, confirmLabel, cancelLabel, confirmRef, onConfirm
       </div>
       <div className="flex flex-col gap-2 sm:flex-row">
         <button
-          ref={confirmRef}
           type="button"
           onClick={onConfirm}
           className={buttonClass({ size: 'md' }, 'h-auto min-h-11 py-2 whitespace-normal')}

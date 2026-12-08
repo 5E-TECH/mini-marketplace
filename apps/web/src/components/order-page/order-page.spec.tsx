@@ -240,6 +240,7 @@ const phoneInput = () => within(form()).getByLabelText('Telefon raqam') as HTMLI
 const submitButton = () => within(form()).getByRole('button', { name: 'Buyurtma berish' });
 /** Asosiy «Buyurtma berish» (yuborilayotganda yozuvi «Yuborilmoqda…») */
 const mainButton = () => form().querySelector<HTMLButtonElement>('button[type="submit"]');
+const addressInput = () => within(form()).getByLabelText(/Manzil/) as HTMLInputElement;
 const totalText = () => plain(within(form()).getByText('Jami').parentElement?.textContent);
 
 function fill(name = 'FE08 Test', phone = '900000801') {
@@ -250,6 +251,24 @@ function fill(name = 'FE08 Test', phone = '900000801') {
 async function submit() {
   await act(async () => {
     fireEvent.click(submitButton());
+  });
+}
+
+/** Brauzer kabi Enter: tugma — bosiladi; forma maydoni — forma yuboriladi (implicit submission); boshqasi — hech narsa */
+async function pressEnter() {
+  const active = document.activeElement;
+  await act(async () => {
+    if (active instanceof HTMLButtonElement) active.click();
+    else if (active instanceof HTMLInputElement && active.form) fireEvent.submit(active.form);
+  });
+}
+
+/** Brauzer kabi bo'shliq: tugma — bosiladi; maydon — bo'shliq yoziladi; boshqasi — hech narsa */
+async function pressSpace() {
+  const active = document.activeElement;
+  await act(async () => {
+    if (active instanceof HTMLButtonElement) active.click();
+    else if (active instanceof HTMLInputElement) fireEvent.change(active, { target: { value: `${active.value} ` } });
   });
 }
 
@@ -829,13 +848,14 @@ describe('Buyurtma formasi', () => {
     const dialog = screen.getByRole('alertdialog', { name: 'Narx oʻzgardi' });
     expect(plain(dialog.textContent)).toContain('Endi 189 000 soʻm (151 000 soʻm edi).');
     expect(plain(dialog.textContent)).toContain('Yangi jami: 189 000 soʻm');
-    // Ekran o'quvchi yangi narxni ham eshitadi (fokus tasdiq tugmasida)
+    // Ekran o'quvchi yangi narxni ham eshitadi (fokus savolning o'zida — «Ha» tugmasida emas: tasodifiy Enter
+    // yangi narxni tasdiqlamasin)
     const description = document.getElementById(dialog.getAttribute('aria-describedby') ?? '');
     expect(plain(description?.textContent)).toContain('Endi 189 000 soʻm (151 000 soʻm edi).');
     expect(navigation.refresh).toHaveBeenCalled();
     expect(navigation.replace).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(dialog);
     const confirm = within(dialog).getByRole('button', { name: 'Yangi narx bilan buyurtma berish' });
-    expect(document.activeElement).toBe(confirm);
     await act(async () => {
       fireEvent.click(confirm);
     });
@@ -898,6 +918,77 @@ describe('Buyurtma formasi', () => {
     const posts = orderPosts();
     expect(posts.map((post) => post.body.confirmDuplicate)).toEqual([undefined, true]);
     expect(navigation.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('savol (409) kelganda mijoz boshqa maydonda yozayotgan bo‘lsa — fokus o‘sha maydonda, bo‘shliq savolni tasdiqlamaydi', async () => {
+    const priceChanged = apiError(409, 'PRICE_CHANGED', {
+      details: {
+        priceChanges: [{ productId: 7, name: NAME, was: 151_000, now: 189_000 }],
+        subtotal: 189_000,
+        deliveryFee: null,
+        total: 189_000,
+      },
+    });
+    await renderOrder(orderPage(product({ salePrice: 151_000, discountPercent: 20, saleEndsAt: iso(5 * HOUR) })));
+    fill('FE08 Test', '900000819');
+    for (const [reply, title] of [
+      [apiError(409, 'DUPLICATE_ORDER'), 'Bu raqamdan hozirgina buyurtma berilgan'],
+      [priceChanged, 'Narx oʻzgardi'],
+    ] as const) {
+      let answer: () => void = () => {};
+      api.order = () =>
+        new Promise<Response>((resolve) => {
+          answer = () => resolve(reply.clone());
+        });
+      const before = orderPosts().length;
+      // Telefonda Enter → so'rov ketdi; mijoz manzilga o'tib yozmoqda
+      act(() => phoneInput().focus());
+      await pressEnter();
+      act(() => addressInput().focus());
+      fireEvent.change(addressInput(), { target: { value: 'Chilonzor 5' } });
+      await act(async () => answer());
+      expect(screen.getByRole('alertdialog', { name: title })).toBeInTheDocument();
+      expect(document.activeElement).toBe(addressInput());
+      // Keyingi bo'shliq manzilga yoziladi — savol tasdiqlanmaydi, ikkinchi so'rov yo'q (ma'lumot o'zgardi — savol
+      // yopiladi, avvalgidek)
+      await pressSpace();
+      expect(addressInput().value).toBe('Chilonzor 5 ');
+      expect(document.activeElement).toBe(addressInput());
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(orderPosts()).toHaveLength(before + 1);
+    }
+    expect(orderPosts().map((post) => post.body.confirmDuplicate)).toEqual([undefined, undefined]);
+  });
+
+  it('Enter-Enter (takroriy bosish) takroriy buyurtmani tasdiqlamaydi: fokus savolning o‘zida, «Ha» da emas', async () => {
+    await renderOrder();
+    fill('FE08 Test', '900000820');
+    let answer: () => void = () => {};
+    api.order = (body, key) =>
+      body.confirmDuplicate
+        ? createOk(body, key)
+        : new Promise<Response>((resolve) => {
+            answer = () => resolve(apiError(409, 'DUPLICATE_ORDER'));
+          });
+    act(() => phoneInput().focus());
+    await pressEnter();
+    // Ikkinchi Enter so'rov ketayotganda — e'tiborsiz
+    await pressEnter();
+    expect(orderPosts()).toHaveLength(1);
+    await act(async () => answer());
+    const dialog = screen.getByRole('alertdialog', { name: 'Bu raqamdan hozirgina buyurtma berilgan' });
+    // Hech narsa o'zgarmagan — fokus savolga (ekran o'quvchi o'qiydi), lekin «Ha» tugmasiga emas
+    expect(document.activeElement).toBe(dialog);
+    await pressEnter();
+    await pressSpace();
+    expect(orderPosts()).toHaveLength(1);
+    expect(screen.getByRole('alertdialog')).toBe(dialog);
+    // «Ha» ni ataylab bosish — tasdiqlanadi; bosilgan tugma yo'qolganda fokus asosiy tugmada («Yuborilmoqda…»)
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Ha, yana buyurtma berish' }));
+    });
+    expect(orderPosts().map((post) => post.body.confirmDuplicate)).toEqual([undefined, true]);
+    expect(document.activeElement).toBe(mainButton());
   });
 
   it('qoldiq kamaydi (CART_PROBLEMS) — miqdor kamaytiriladi, xabar; tugagan — sahifa yangilanadi', async () => {
@@ -1099,6 +1190,36 @@ describe('Buyurtma formasi', () => {
       await new Promise((resolve) => requestAnimationFrame(resolve));
     });
     expect(phone.pinned).not.toHaveAttribute('data-pinned');
+  });
+
+  it('S: ixcham tugma bosildi, mijoz boshqa maydonda yozmoqda — xato kelsa fokus o‘sha maydonda, ixcham tugmada «Qayta urinish»', async () => {
+    const phone = await touchPhone({ 'order-name': [208, 50], submit: [498, 56] });
+    fill('FE08 Test', '900000821');
+    act(() => nameInput().focus());
+    await phone.keyboard(340);
+    expect(phone.pinned).toHaveAttribute('data-pinned');
+    let fail: () => void = () => {};
+    api.order = () =>
+      new Promise<Response>((_resolve, reject) => {
+        fail = () => reject(new TypeError('Failed to fetch'));
+      });
+    fireEvent.mouseDown(phone.pinnedButton);
+    vi.useRealTimers();
+    await act(async () => {
+      fireEvent.click(phone.pinnedButton);
+    });
+    expect(phone.pinnedButton).toHaveTextContent('Yuborilmoqda…');
+    act(() => phoneInput().focus());
+    fireEvent.change(phoneInput(), { target: { value: '900000822' } });
+    await act(async () => fail());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    });
+    // Fokus yozilayotgan maydonda; xabar klaviatura ostida bo'lishi mumkin — buyurtma ketmagani panelda ko'rinadi
+    expect(document.activeElement).toBe(phoneInput());
+    expect(phone.pinned).toHaveAttribute('data-pinned');
+    expect(phone.pinnedButton).toHaveTextContent('Qayta urinish');
+    expect(orderPosts()).toHaveLength(1);
   });
 
   it('yuborish xatosi tugma bosib yuborilganda — fokus o‘sha tugmada qoladi (xabar uning ustida ko‘rinadi)', async () => {

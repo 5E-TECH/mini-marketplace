@@ -383,13 +383,20 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   tugmasi ham ko'rinsin (`useKeepSubmitVisible`, `visualViewport`): sig'sa sahifa suriladi, sig'masa (iPhone SE da
   ~340 px) ko'rinadigan qism pastida ixcham «Buyurtma berish» chiqadi — asl tugmani bosadi, fokus maydonda qoladi,
   maydon va xato matni undan yuqorida. Faqat klaviatura ochiq paytda (har kenglik uchun to'liq balandlik eslab
-  qolinadi — klaviatura ochiq holda burilsa ham); u ko'ringanda pastki panel yashirinadi. Cheklovlar: split-screen/ko'p
-  oynada (oyna avval ko'rilgan kenglikda pasaytirilsa) ixcham tugma klaviaturasiz ham chiqishi mumkin; landshaftda
-  klaviatura `innerHeight` ni ham qisqartiradigan brauzerlarda (resizes-content WebView) u chiqmaydi.
+  qolinadi — klaviatura ochiq holda burilsa ham); u ko'ringanda pastki panel yashirinadi. Cheklovlar:
+  - split-screen/ko'p oynada (oyna avval ko'rilgan kenglikda pasaytirilsa) ixcham tugma klaviaturasiz ham chiqishi mumkin;
+  - klaviatura `innerHeight` ni ham qisqartiradigan brauzerlarda (resizes-content WebView) kenglik birinchi marta
+    klaviatura ochiq holda ko'rilsa (masalan, klaviatura bilan burilganda) — o'sha kenglikda ixcham tugma chiqmaydi;
+    avval klaviaturasiz ko'rilgan kenglikda (landshaftda ham) chiqadi;
+  - ixcham tugma bilan yuborilib, mijoz javob kelguncha boshqa maydonda yozayotgan bo'lsa (fokus undan olinmaydi),
+    kichik telefonda xato xabari klaviatura va ixcham panel ostida qoladi — buni ixcham tugmaning «Qayta urinish»
+    yozuvi ko'rsatadi, klaviatura yopilgach xabar ko'rinadi.
   Yuborish xatosi maydon fokusda turganda bo'lsa — fokus xabardagi «Qayta urinish» ga (klaviatura yopiladi, xabar
   ko'rinadi), faqat yuborilgan maydon hali fokusda va qiymati o'zgarmagan bo'lsa: so'rov ketayotganda yozilayotgan
-  maydondan fokus tortib olinmaydi. «Qayta urinish» bosilsa fokus asosiy tugmaga («Yuborilmoqda…»), yana xato bo'lsa —
-  yangi «Qayta urinish» ga (`<body>` ga tushmaydi). Desktopda forma o'ng ustunda yopishib turadi (`StickyAside`): ustun
+  maydondan fokus tortib olinmaydi. Savol (takroriy buyurtma, yangi narx) ham shu qoida bilan, fokus savolning o'ziga
+  (`alertdialog`), «Ha» tugmasiga emas — tasodifiy Enter yoki bo'shliq tasdiqlamaydi. «Qayta urinish» yoki savol
+  tugmasi bosilsa fokus asosiy tugmaga («Yuborilmoqda…»), yana xato bo'lsa — yangi «Qayta urinish» ga (`<body>` ga
+  tushmaydi). Desktopda forma o'ng ustunda yopishib turadi (`StickyAside`): ustun
   ekrandan baland bo'lsa `top` manfiy — tugma doim ko'rinadi.
 - **Rahmat sahifasi:** `/uz/order/<slug>/success?t=<publicToken>` — `GET /orders/thank-you/:token` so'rovda bir marta
   (API birinchi ochilishni belgilaydi). Pixel `Purchase` faqat `purchase.alreadySent === false` bo'lsa, server Conversions
