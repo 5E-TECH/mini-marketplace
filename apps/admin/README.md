@@ -53,16 +53,19 @@ src/
     roles.ts            rollar, nomlari, canAccess
     redirect.ts         /login?next=…&reason=…, xavfsiz `next`
     broadcast.ts        boshqa oynada kirish/chiqish (BroadcastChannel, bo'lmasa localStorage)
+    password-rules.ts   yangi parol talablari (API bilan bir xil: 8+ belgi, harf va raqam, ≤ 128)
   layout/               qobiq: AdminLayout, Sidebar, MobileHeader, BottomNav, SessionLost, ConnectionBanner,
                         new-orders (menyudagi yangi buyurtmalar soni), UserCard, useLogout
   sections/<bo'lim>/    har bir bo'lim o'z papkasida: routes.tsx + sahifalar (ADM-02…13 shu yerda ishlaydi)
-  pages/                LoginPage (vaqtinchalik, dizayni ADM-02), MorePage («Yana»), ForbiddenPage, NotFoundPage,
-                        RouteError, UiKitPage (/ui-kit — komponentlar namunasi)
-  components/           PageHeader, ResponsiveTable, CountBadge, SectionPlaceholder, ApiUnavailablePage, icons, Logo
+  pages/                MorePage («Yana»), ForbiddenPage, NotFoundPage, RouteError, UiKitPage (/ui-kit — namuna)
+    auth/               kirish (/login) va parolni tiklash (/login/reset: login → Telegram kodi → yangi parol)
+  components/           PageHeader, ResponsiveTable, CountBadge, SectionPlaceholder, ApiUnavailablePage, icons, Logo,
+                        PasswordInput («Parolni koʻrsatish» tugmasi bilan), PasswordRules (talablar ro'yxati)
   hooks/                useUnsavedChangesGuard (+ UnsavedChangesBlocker — router'dagi yagona blocker), useIsMobile,
                         useDocumentTitle
   styles/global.css     --adm-* tokenlari, qobiq, menyu, telefon
-  test/                 testlar uchun: soxta API, renderApp, ekran kengligi
+  test/                 testlar uchun: soxta API (+ fake-auth-api: blok, parolni tiklash), renderApp, ekran kengligi,
+                        timers (teskari sanoqni surish)
 ```
 
 ## Yangi sahifa qo'shish
@@ -95,6 +98,17 @@ await api.patch(`/admin/orders/${id}`, { status: 'CONFIRMED' });
 - 401 — sessiya tugagan: sahifa ochiq qoladi, «Sessiya tugadi» oynasi chiqadi, keyingi o'tishda kirish sahifasi,
   kirgach o'sha sahifaga qaytadi. Kirish so'rovlari uchun `ignoreUnauthorized: true`.
 - Ilova ochilganda API ishlamasa — «Server bilan aloqa yoʻq» sahifasi, 15 s da bir o'zi qayta uriniladi.
+
+## Kirish va parolni tiklash
+
+- `/login` — xato parolda «Login yoki parol xato» va qolgan urinishlar, login maydoni joyida qoladi. 5 xatodan keyin
+  API shu loginni 15 daqiqaga bloklaydi (429, `retryAfterSeconds`) — sahifada qolgan vaqt jonli sanaladi, boshqa
+  login bilan kirish mumkin. «Eslab qolish» — cookie 30 kun (aks holda brauzer yopilganda o'chadi), uni API qo'yadi.
+- `/login/reset` — 3 qadam: login → Telegram'dagi 6 xonali kod (nusxadan qo'yish, «Qayta yuborish» 0:45 dan keyin) →
+  yangi parol (talablar ko'rinib turadi, bajarilmaguncha tugma faol emas) → «Parol yangilandi» → kirish sahifasi.
+  Kod faqat Telegram'ga keladi: lokalda bot tokeni bo'sh bo'lsa, kod kelmaydi — oqim testlarda soxta API bilan.
+- Tugmani bir necha marta bosish yoki Enter — bitta so'rov (`useSingleFlight`). Telefonda maydon bosilganda tugma
+  klaviatura ostida qolmaydi (`useKeepSubmitVisible`).
 
 ## Sessiya
 
