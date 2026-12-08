@@ -1098,6 +1098,106 @@ describe('ErrorState — API 500 / javob kelmadi', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Internet aloqasi yoʻq' })).toBeInTheDocument();
   });
 
+  /** Sahifa xatosi va qatlam birga (ildiz layout'dagidek) */
+  const renderPageError = (retry: () => void) =>
+    render(
+      wrap(
+        <>
+          <ErrorState error={new Error('500')} retry={retry} />
+          <FeedbackLayer />
+        </>,
+      ),
+    );
+  /** Sahifadagi (bildirishnomadagi emas) «Qayta urinish» */
+  const pageRetry = () =>
+    screen
+      .getAllByRole('button', { name: /^(Qayta urinish|Yuklanmoqda…)$/ })
+      .find((button) => !queryRegion()?.contains(button))!;
+
+  it('brauzer onlayn, /healthz o‘tmadi (server qayta ishga tushyapti) — oflayn xabari o‘zi qayta tekshiradi; tiklansa yopiladi, sahifa qayta so‘raladi', async () => {
+    let healthy = false;
+    const fetchSpy = stubHealthz(() => healthy);
+    const retry = vi.fn();
+    renderPageError(retry);
+    fireEvent.click(pageRetry());
+    await settle();
+    expect(retry).not.toHaveBeenCalled();
+    expect(titles()).toEqual(['Internet aloqasi yoʻq']);
+    // `online` hodisasi kelmaydi — qatlam o'zi qayta tekshiradi (har biri ~5 s dan keyin)
+    await settle(RECHECK_MS + 5);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(titles()).toEqual(['Internet aloqasi yoʻq']);
+    healthy = true;
+    await settle(RECHECK_MS + 5);
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    expect(titles()).toEqual(['Internet aloqasi tiklandi']);
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Sahifani ochib boʻlmadi' })).toBeInTheDocument();
+  });
+
+  it('sahifadagi tekshiruv o‘tdi — ko‘rsatilgan oflayn xabari yopiladi («tiklandi»), retry() bir marta', async () => {
+    let healthy = false;
+    const fetchSpy = stubHealthz(() => healthy);
+    const retry = vi.fn();
+    renderPageError(retry);
+    fireEvent.click(pageRetry());
+    await settle();
+    expect(titles()).toEqual(['Internet aloqasi yoʻq']);
+    // Qatlamning qayta tekshiruvidan (5 s) oldin mijoz o'zi yana bosdi
+    healthy = true;
+    fireEvent.click(pageRetry());
+    await settle();
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(titles()).toEqual(['Internet aloqasi tiklandi']);
+    // Sahifaning o'zi va qatlamning `retryAll` i — bitta qayta so'rov
+    expect(retry).toHaveBeenCalledTimes(1);
+    // Qayta tekshiruvlar to'xtadi
+    await settle(RECHECK_MS * 2);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('poyga: sahifa tekshiruvi javobsiz turganda qatlam aloqani tasdiqladi — sahifa qayta so‘raladi, kech kelgan xato oflayn xabarini qaytarmaydi', async () => {
+    let calls = 0;
+    let failFirst!: (error: unknown) => void;
+    const fetchSpy = vi.fn((_url: string, _init?: RequestInit) => {
+      calls += 1;
+      if (calls === 1) {
+        return new Promise<Response>((_resolve, reject) => {
+          failFirst = reject;
+        });
+      }
+      return Promise.resolve(new Response('ok'));
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+    const retry = vi.fn();
+    renderPageError(retry);
+    setOnline(false);
+    // Sahifaning tekshiruvi (1-so'rov) osilib turibdi
+    fireEvent.click(pageRetry());
+    await settle();
+    expect(pageRetry()).toHaveAttribute('aria-busy', 'true');
+    // Internet qaytdi: qatlam tekshiruvi (2-so'rov) o'tdi — tasdiqlangan tiklanish ustun
+    setOnline(true);
+    await settle();
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(titles()).toEqual(['Internet aloqasi tiklandi']);
+    expect(retry).toHaveBeenCalledTimes(1);
+    const announced = getToastState().assertive.length;
+    // Endi 1-so'rov xato bilan tugadi — eskirgan, e'tiborsiz
+    await act(async () => {
+      failFirst(new TypeError('Failed to fetch'));
+    });
+    await settle();
+    expect(titles()).toEqual(['Internet aloqasi tiklandi']);
+    expect(getToastState().assertive).toHaveLength(announced);
+    // Keyin ham (qayta tekshiruvlar yo'q) — oflayn xabari qaytmaydi
+    await settle(RECHECK_MS * 2);
+    expect(titles()).not.toContain('Internet aloqasi yoʻq');
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
   it('internet uzilgan — «Internet aloqasi yoʻq»; qaytganda (aloqa tekshirilgach) sahifa o‘zi qayta urinadi', async () => {
     stubHealthz(true);
     const retry = vi.fn();

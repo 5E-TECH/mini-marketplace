@@ -503,7 +503,10 @@ Maket: `docs/design/SiteStates.dc.html`. Hamma sahifa uchun bitta tizim — `com
 - **Sahifa xatosi** (`ErrorState`): `(site)/error.tsx` — sayt sarlavhasi va futeri joyida, `[locale]/error.tsx` — layout
   xatosi (sozlamalar kelmadi), oddiy sarlavha bilan. «Qayta urinish» — avval `/healthz`, o'tsa Next 16 `retry()`
   (segment serverdan qayta), javob kelguncha «Yuklanmoqda…» (15 s dan keyin yana faol); o'tmasa — `retry()` yo'q
-  (aks holda Next brauzerning oflayn sahifasiga o'tib ketardi), oflayn xabari qayta o'qiladi (`showOfflineNotice`).
+  (aks holda Next brauzerning oflayn sahifasiga o'tib ketardi), oflayn xabari qayta o'qiladi (`showOfflineNotice`);
+  brauzer «onlayn» desa (server qayta ishga tushyapti, 502) — qatlam o'zi qayta tekshiradi va tiklansa xabarni yopib,
+  sahifani qayta so'raydi. Tekshiruv o'tsa — ko'rsatilgan oflayn xabari ham «tiklandi» ga almashadi (`confirmOnline`).
+  Qatlam aloqani tasdiqlasa, sahifaning javobsiz tekshiruvi kutilmaydi (kech kelgan xato hisobga olinmaydi).
   Oflayn bo'lsa — «Internet aloqasi yoʻq» va qaytganda (tekshiruvdan keyin) o'zi qayta urinadi. Xato kodi (`digest`).
 - **Buyurtma formasi (`OrderForm`):** javob (xato yoki savol) chizilguncha yangi yuborish bloklanadi va fokus
   `useLayoutEffect` da ko'chadi — 409 kelgan payt Enter bosib turilsa ikkinchi POST ketmaydi, fokus `<body>` ga

@@ -42,13 +42,24 @@ export function blockedOfflineLink(event: MouseEvent): boolean {
 
 /** Ochiq `FeedbackLayer` ning oflayn xabari (sahifa xatosidagi «Qayta urinish» aloqa yo'q paytda chaqiradi) */
 let offlineNotice: (() => void) | null = null;
+/** Ochiq `FeedbackLayer`: aloqa boshqa joyda tasdiqlandi */
+let onlineConfirmed: (() => void) | null = null;
 
 /**
  * «Internet aloqasi yoʻq» xabarini (qayta) ko'rsatadi va o'qitadi: mijoz biror narsani qayta urindi, lekin aloqa
- * tekshiruvi (`checkConnection`) o'tmadi.
+ * tekshiruvi (`checkConnection`) o'tmadi. Brauzer «onlayn» desa (server qayta ishga tushyapti, sekin aloqa) —
+ * `online` hodisasi kelmaydi: qatlam o'zi bir necha marta qayta tekshiradi, o'tsa — «tiklandi» va qayta urinishlar.
  */
 export function showOfflineNotice(): void {
   offlineNotice?.();
+}
+
+/**
+ * Aloqa tekshiruvi (`checkConnection`) boshqa joyda o'tdi: oflayn xabari ko'rsatilgan bo'lsa — «Internet aloqasi
+ * tiklandi» va xato bergan so'rovlar qayta yuboriladi (kutilayotgan tekshiruv natijasi endi hisobga olinmaydi).
+ */
+export function confirmOnline(): void {
+  onlineConfirmed?.();
 }
 
 /**
@@ -57,7 +68,8 @@ export function showOfflineNotice(): void {
  * - internet uzilsa — «Internet aloqasi yoʻq» va «Qayta urinish» (SiteStates; xato — o'zi yopilmaydi). Qaytsa —
  *   avval aloqa tekshiriladi (`/healthz`), o'tsa — xato bergan so'rovlar qayta yuboriladi (`lib/network/retry`),
  *   xabar «Internet aloqasi tiklandi» ga almashadi; sahifa qayta yuklanmaydi, kiritilgan ma'lumot joyida qoladi.
- *   Tekshiruv o'tmasa — xabar qoladi, bir necha marta o'zi qayta tekshiradi;
+ *   Tekshiruv o'tmasa — xabar qoladi, bir necha marta o'zi qayta tekshiradi (sahifa xatosidagi «Qayta urinish»
+ *   tekshiruvi o'tmaganda ham — `showOfflineNotice`; o'tganda — `confirmOnline`);
  * - «Qayta urinish» — har doim `/healthz` so'rovi: brauzer noto'g'ri «oflayn» desa ham (tarmoq ishlaydi) javob
  *   kelsa, sayt keyingi `offline` hodisasigacha onlayn hisoblanadi (`lib/network/online`);
  * - oflayn paytda sayt ichidagi havola va qidiruv sahifadan chiqarib yubormaydi — xabar qayta o'qiladi;
@@ -90,6 +102,14 @@ export function FeedbackLayer() {
   const stopRecheck = useCallback(() => {
     clearTimeout(recheck.current.timer);
     recheck.current = { count: 0 };
+  }, []);
+
+  /** `RECHECK_MS` dan keyin jimgina yana tekshiradi (ketma-ket ko'pi bilan `RECHECK_LIMIT` marta; taymer — bitta) */
+  const scheduleRecheck = useCallback(() => {
+    clearTimeout(recheck.current.timer);
+    if (recheck.current.count >= RECHECK_LIMIT) return;
+    recheck.current.count += 1;
+    recheck.current.timer = setTimeout(() => verifyRef.current(false), RECHECK_MS);
   }, []);
 
   const restored = useCallback(() => {
@@ -157,13 +177,10 @@ export function FeedbackLayer() {
         if (!isOnline()) return;
         // Tekshiruv paytida `online` keldi (natija eski) — darhol; aks holda biroz kutib, bir necha marta
         if (!onlineAtStart) verifyRef.current(false);
-        else if (recheck.current.count < RECHECK_LIMIT) {
-          recheck.current.count += 1;
-          recheck.current.timer = setTimeout(() => verifyRef.current(false), RECHECK_MS);
-        }
+        else scheduleRecheck();
       });
     };
-  }, [offlineToast, restored, showOffline]);
+  }, [offlineToast, restored, scheduleRecheck, showOffline]);
 
   useEffect(() => {
     if (!online) {
@@ -178,12 +195,27 @@ export function FeedbackLayer() {
   }, [online, showOffline, stopRecheck]);
 
   useEffect(() => {
-    offlineNotice = () => showOffline(true);
+    offlineNotice = () => {
+      showOffline(true);
+      // Brauzer «onlayn» (masalan, server 502 — qayta ishga tushyapti): `online` hodisasi kelmaydi, xabar o'z-o'zidan
+      // yopilmasdi — yangi qayta tekshiruvlar seriyasi
+      if (!isOnline()) return;
+      stopRecheck();
+      scheduleRecheck();
+    };
+    onlineConfirmed = () => {
+      if (!shownOffline.current || !isOnline()) return;
+      // Kutilayotgan tekshiruv natijasi endi eskirgan
+      checkRun.current += 1;
+      manualCheck.current = false;
+      restored();
+    };
     return () => {
       offlineNotice = null;
+      onlineConfirmed = null;
       stopRecheck();
     };
-  }, [showOffline, stopRecheck]);
+  }, [restored, scheduleRecheck, showOffline, stopRecheck]);
 
   // Yangi sahifa (yoki til — bu qatlam qayta chiziladi, `toast.ts` esa eslab qoladi): eski bildirishnomalar
   // (savat xatosi, «Savatga qoʻshildi») unga ergashmaydi
