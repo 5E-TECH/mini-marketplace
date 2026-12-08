@@ -32,7 +32,7 @@ src/
   app/
     globals.css       dizayn tokenlari: ranglar, shriftlar, radiuslar — faqat shu yerda
     fonts.ts          Manrope (sarlavha, narx) va Inter (matn), lotin + kirill
-    [locale]/         har bir sahifa til ichida; layout <html lang> va hreflang qo'yadi
+    [locale]/         har bir sahifa til ichida; layout <html lang> qo'yadi (kanonik/hreflang — sahifalarda)
       (site)/         sayt sahifalari: layout — e'lon qatori, sarlavha, menyu, footer, suzuvchi aloqa tugmasi
         ui-kit/       komponentlar sahifasi (noindex) — maket bilan solishtirish uchun
       error.tsx       sahifa xatosi (API o'chgan va h.k.)
@@ -462,6 +462,55 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   buyurtmasi uchun yangi urinish (va yangi `InitiateCheckout`) oladi. `Purchase` — rahmat sahifasi birinchi ochilganda (API `alreadySent: false`), faqat Pixel,
   buyurtmaning `eventId` si bilan (server nusxasini API yuboradi); qayta ochilsa yuborilmaydi (`localStorage` belgisi ham).
 
+## Bir klikda buyurtma va ulashish (FE-09)
+
+Mahsulot sahifasida (`ProductActions` ning `quickOrder` va `share` joylari) — savatga o'tmasdan buyurtma va mahsulotni
+ulashish. Ikkala oyna bitta asosda: `components/quick-order/SheetDialog.tsx` (brauzerning `<dialog>` + `showModal()`).
+
+- **Oyna:** telefonda pastdan chiqadi, ≥ 900 px da markazdagi modal (520 px buyurtma, 760 px ulashish). Orqadagi sahifa
+  `inert` va qotirilgan (iOS'da ham), yopilganda o'sha joyga qaytadi. Yopish — ×, Esc, qoraytirilgan fon; fokus oynani
+  ochgan tugmaga qaytadi. Ochilganda tarixga shu sahifaning o'zi qo'shiladi (`historyKey` belgisi bilan) — telefonning
+  «Orqaga» tugmasi oynani yopadi, sahifani emas (katalog filtri bilan bir xil usul). Oyna ochiq turganda sahifa qayta
+  yuklansa (tab tashlab yuborilsa) — ortiqcha yozuvdan bir qadam orqaga qaytiladi, keyingi «Orqaga» sahifadan chiqaradi.
+  Ochuvchi tugmani ikki marta bosish oynani ochib-yopib yubormaydi (ikkinchi bosish — `detail > 1` yoki ochilganiga
+  350 ms bo'lmagan — fonga tushsa ham e'tiborsiz). Oddiy skrollbarli desktopda skrollbar o'rniga sahifaga shu kenglikdagi
+  chekinish beriladi (fon to'liq qoraytiriladi, sahifa surilmaydi). Klaviatura ochilganda oyna
+  `visualViewport` ning ko'rinadigan qismiga sig'adi, faol maydon (va ostidagi xato) ko'rinadigan joyga suriladi
+  (`lib/quick-order/viewport.ts`). Telefonda maydon shrifti 16 px — iOS kattalashtirmaydi.
+- **Bir klikda buyurtma** (`QuickOrder`, `QuickOrderForm`): ism, telefon (`PhoneField`) va miqdor (qoldiqqacha), tugmada
+  jami. Forma birinchi bosilganda chiziladi (server HTML ida yashirin forma yo'q), yopilsa ham holati saqlanadi —
+  yuborilayotgan buyurtma oyna yopilsa ham tugaydi. `POST /orders` (`source: 'ONE_CLICK'`, umumiy klient
+  `lib/api/orders.ts`), tekshiruv va xatolar FE-08 formasinikidek (`lib/order-page/form.ts`). `Idempotency-Key` mazmunga
+  bog'liq (`lib/quick-order/form.ts`, `sessionStorage`): ikki marta tez bosish, internet uzilib qayta yuborish — bitta
+  buyurtma; ism, telefon yoki miqdor o'zgarsa — yangi kalit. Narx — API buyurtmada oladigani (`salePrice ?? price`),
+  `onPriceChange: 'ask'`. 409: sotuvdan olingan — «Hozircha sotuvda yoʻq» va Telegram, qoldiq kam — miqdor tushiriladi,
+  takroriy — «Yana buyurtma berasizmi?», narx o'zgargan — yangi narx so'raladi; 429 — necha soniyadan keyin. Savol ochiq
+  turganda Enter va asosiy tugma qayta yubormaydi — fokus savolga qaytadi. «Ha, yana buyurtma» tasdig'i keyingi
+  so'rovlarda ham (yangi narx, «Qayta urinish») `confirmDuplicate` bilan ketadi — ism yoki raqam o'zgarguncha. Oyna ochiq
+  paytda mahsulot holati o'zgarsa sahifa oyna yopilgach yangilanadi (`router.refresh`). Tasdiq oynaning o'zida: raqam,
+  mahsulot × miqdor — jami, «Xaridni davom ettirish», Telegram (buyurtma raqami bilan xabar). Meta: `InitiateCheckout` —
+  oyna ochilganda, urinishga bir marta; `Purchase` — tasdiqda bir marta (`PurchaseTracker`, buyurtmaning `eventId` si).
+- **Ulashish** (`components/share/*`, `lib/share/*`): telefonda «Ulashish» tugmasi va oyna (havola ko'rinishi, havola va
+  «Havolani nusxalash», Telegram, WhatsApp, brauzer bilsa — «Boshqa ilovalar» `navigator.share`). Desktopda maketdagi
+  qator («Ulashish» yozuvi ustida): «Havolani nusxalash» shu yerning o'zida («Nusxalandi» 3 s), Telegram, WhatsApp va QR
+  ikonkasi — oyna (Facebook va QR). 523 px ustunga (≥ 1280 px) ruschada ham bitta qator bo'lib sig'adi. Havola, QR va
+  nusxa — sahifaning kanonik manzili (FE-14 `canonicalLocale` + `productPageLanguages`, utm'siz): ruscha matni
+  kiritilmagan mahsulot `/ru/…` da ochilsa ham `/uz/…` — sahifadagi `canonical` va `og:url` bilan bir xil
+  (`shareProduct`). Nusxalash: `navigator.clipboard`, ruxsat bo'lmasa
+  `execCommand('copy')`, u ham ishlamasa havola maydonda belgilanadi va izoh chiqadi (`lib/share/clipboard.ts`).
+- **QR-kod** (faqat desktop, `QrPanel` dinamik yuklanadi — kodlovchi mahsulot sahifasining JS'iga qo'shilmaydi):
+  `qr` paketi (bog'liqliksiz), xatoni tuzatish `medium`, 4 katak oq hoshiya. Ekranda SVG, yuklab olinadigani PNG
+  (≥ 1024 px, `nafis-<slug>-qr.png`), canvas bo'lmasa SVG. QR qismi ishlamay qolsa (`QrBoundary`) faqat shu bo'lim
+  yo'qoladi.
+- **Bildirishnomalar oyna ichida** (FE-13): oyna ochiq bo'lsa bildirishnomalar uning ichiga ko'chadi va faqat oynadagi
+  `data-toast-avoid` to'siqlar ustiga ko'tariladi. Belgilanganlar: «Buyurtma berish» va oferta qatori, savol
+  («Yana buyurtma berasizmi?») va xato bloklari matni bilan — tugmalar qatori ham alohida (blok ekranning yuqori yarmiga
+  chiqib, to'siq hisoblanmay qolsa ham tugmalar ochiq), tasdiq ekranidagi tugmalar; ulashishda —
+  havola va «Havolani nusxalash» qatori, Telegram/WhatsApp tugmalari va QR yuklab olish. Bildirishnoma ekranda turgan
+  paytda savol, xato yoki tasdiq bloki chizilsa ham u qayta ko'tariladi (Toaster yangi tugunlarni ham kuzatadi —
+  `childList`). Esc fokusdagi bildirishnomani
+  yopadi, oyna ochiq qoladi (tarix yozuvi ham); oflayn xabarida («Yopish» yo'q) Esc odatdagidek oynani yopadi.
+
 ## Holatlar va bildirishnomalar (FE-13)
 
 Maket: `docs/design/SiteStates.dc.html`. Hamma sahifa uchun bitta tizim — `components/feedback/`, `lib/network/`.
@@ -489,7 +538,8 @@ Maket: `docs/design/SiteStates.dc.html`. Hamma sahifa uchun bitta tizim — `com
   sahifasidagi «Buyurtma berish», buyurtma sahifasining pastki paneli) bildirishnoma joyiga tushsa, u ularning ustiga
   ko'tariladi (`--toast-lift`, zanjir bilan; ekranning yuqori 45 % idagilar hisobga olinmaydi). Asl joy animatsiyasiz
   yashirin elementdan o'lchanadi (qator `bottom` animatsiyasi paytida sakramaydi); to'siq o'zi chiqib qolsa ham
-  (IntersectionObserver, CSS animatsiya) qayta hisoblanadi (`MutationObserver`, `transitionend`). Klaviatura ochiq
+  (IntersectionObserver, CSS animatsiya) yoki keyin chizilsa ham (yangi tugun) qayta hisoblanadi (`MutationObserver`
+  atributlar va `childList` bilan, `transitionend`; kadrga bir marta). Klaviatura ochiq
   bo'lsa — uning ustiga (`visualViewport`); buyurtma formasidagi klaviatura ustidagi ixcham tugma ham to'siq.
 - **Internet uzilsa** (`FeedbackLayer`, `lib/network/online.ts`): «Internet aloqasi yoʻq» (o'zi yopilmaydi) va
   «Qayta urinish» — har doim `/healthz` so'rovi («Tekshirilmoqda…», kamida 600 ms; natija har bosishda o'qiladi).
@@ -527,3 +577,38 @@ Maket: `docs/design/SiteStates.dc.html`. Hamma sahifa uchun bitta tizim — `com
   `CatalogSkeleton`, `CatalogEmpty`, xato, «Yana yuklash» xatosi; aksiyalar — skeleton, bo'sh; mahsulot — o'xshashlar
   skeletoni, «Tugagan» + «Telegramda soʻrash»; qidiruv — skeleton, «Hech narsa topilmadi»; savat — skeleton, bo'sh savat,
   narx xatosi; buyurtma sahifasi — tugagan, forma xatolari; hammasi — xato sahifasi, oflayn xabari, bildirishnomalar.
+
+## SEO va tezlik (FE-14)
+
+- **Bitta yordamchi — `lib/seo/`:** har sahifaning `generateMetadata` i `pageMetadata({ locale, path, title, description,
+languages, robots, canonicalPath, og })` orqali: sarlavha, tavsif, kanonik, hreflang (`uz`, `ru`, `x-default`), `og:*` (url —
+  kanonik yoki `og.url`). Ildiz layout'da kanonik/hreflang yo'q — aks holda sozlamagan sahifa (qidiruv, 404, rahmat) bosh
+  sahifaning kanonikini meros olardi. 404 (`notFoundMetadata`, `(site)/not-found.tsx`) — faqat «Bu sahifa topilmadi»
+  sarlavhasi; shaxsiy sahifalar (`privateMetadata`) — `noindex`, kanoniksiz.
+- **Tillar:** ruscha tarjimasi yo'q sahifa faqat `uz` da — `/ru/…` kanonik bilan `/uz/…` ga, hreflang `ru` berilmaydi.
+  Mahsulot (`productLanguages`): API tarjima yo'q maydonni o'zbekchadan oladi, shuning uchun nom, qisqa tavsif va tavsif —
+  uchalasi ham o'zbekchasi bilan bir xil bo'lsagina tarjimasiz. Brend/model nomi ikki tilda bir xil, tavsifi ruscha — ikkala
+  tilda. Statik sahifa: API `fallback: true`. Admin rus tilini o'chirsa (`site/config` → `languages.available`) — hamma
+  joyda faqat `uz`. Til tekshiruvi faqat slug'ga bog'liq — sahifaning asosiy so'rovi bilan bir vaqtda boshlanadi
+  (topilgan matn Next keshida 5 daqiqa). Yo'q manzil (404/400: yo'q mahsulot yoki sahifa, sotuvdan olingan mahsulotning
+  buyurtma sahifasi) 1 daqiqa eslab qolinadi (`lib/seo/probe-misses.ts`) — Next keshi 404 ni saqlamaydi, busiz bunday
+  manzilga har bot tashrifi API ga 1 o'rniga 3 so'rov bo'lardi. Bazadagi slug formatiga mos kelmaydigan slug (katta
+  harf, kirill, 200 belgidan uzun) uchun til tekshiruvi umuman yuborilmaydi — bunday mahsulot bo'lmaydi: katta harfli
+  manzil sahifada kichik harfliga 308 bilan yo'naltiriladi, qolgani 404. Ruscha statik sahifa tillarni o'z javobidan oladi (eslab qolinmaydi).
+- **Kanonik qoidalari:** filtr/saralash/sahifa raqamli katalog → asosiy kategoriya; qidiruv → `noindex, follow`;
+  buyurtma sahifasi (`/order/<slug>`) → kanonik mahsulot sahifasiga, `og:url` — buyurtma sahifasining o'zi.
+- **schema.org Product (`productJsonLd`, `components/seo/JsonLd.tsx`):** mahsulot va buyurtma sahifasida — nom, rasm, sku,
+  brend, kategoriya, `Offer` (UZS, joriy narx, mavjudlik, `NewCondition`). Mavjudlik — faqat Google qo'llaydigan qiymatlar:
+  buyurtma asosida → `InStock` (`MadeToOrder` ni Google tanimaydi). Aksiya paytida eski narx
+  `priceSpecification: StrikethroughPrice` va `priceValidUntil`; aksiya tugagach sahifa yangilanadi — narx ham.
+- **sitemap:** `/sitemap.xml` — indeks, `/sitemap/pages.xml` (bosh sahifa, katalog, aksiyalar, kategoriyalar, footer
+  sahifalari) va `/sitemap/products-N.xml` (1 000 tadan mahsulot × 2 til). Faqat API ochiq ro'yxatidagilar (nashr qilingan);
+  faqat ro'yxat so'rovlari (fayl uchun tilga ~20 ta), mahsulot boshiga so'rov yo'q. Ro'yxatda faqat nom bor, shuning
+  uchun sitemap'da nomi ikki tilda bir xil mahsulot faqat `/uz/…` bilan. Sahifaning o'zi nom, qisqa tavsif va tavsifni
+  solishtiradi: brend/model nomli, tavsifi ruscha mahsulotning `/ru/…` sahifasi sitemap'da yo'q, lekin o'z kanonigi va
+  `/uz/…` dagi hreflang orqali topiladi. Javob 15 daqiqa keshlanadi, API xatosida 503 (`Retry-After`).
+- **Indekslash — `SITE_INDEXING=true` (runtime env, faqat productionda):** bo'lmasa (staging, lokal) `robots.txt` —
+  `Disallow: /`, har sahifada `noindex, nofollow`. Productionda `robots.txt` savat, qidiruv, ui-kit va rahmat sahifalarini
+  yopadi va sitemap manzilini beradi.
+- **Rasmlar:** kartochka (`ProductImage`) API siqqan AVIF/WebP (`sources`) bo'lsa `<picture>`, bo'lmasa next/image; birinchi
+  ekrandagisi `priority` (lazy emas, `fetchpriority=high`), qolganlari lazy, `sizes` va `width/height` bilan.

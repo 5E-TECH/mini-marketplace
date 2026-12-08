@@ -31,8 +31,10 @@ if (!('ResizeObserver' in window)) {
   Object.defineProperty(window, 'ResizeObserver', { writable: true, value: ResizeObserverStub });
 }
 
-// jsdom'da yo'q (ScrollRestoration chaqiradi) — konsolni «Not implemented» bilan to'ldirmasin
+// jsdom'da yo'q (ScrollRestoration, forma xatosiga surish chaqiradi) — konsolni «Not implemented» bilan to'ldirmasin
 Object.defineProperty(window, 'scrollTo', { writable: true, value: () => {} });
+Object.defineProperty(window, 'scroll', { writable: true, value: () => {} });
+Object.defineProperty(Element.prototype, 'scroll', { writable: true, value: () => {} });
 
 afterEach(() => {
   cleanup();

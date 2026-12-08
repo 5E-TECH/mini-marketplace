@@ -7,6 +7,7 @@ import { ApiError } from '@/lib/api/client';
 import { getThankYouFor, isThankYouToken, type ThankYou } from '@/lib/api/orders';
 import { getSiteConfig } from '@/lib/api/site';
 import { clientIpHeaders } from '@/lib/api/client-ip';
+import { privateMetadata } from '@/lib/seo/metadata';
 
 type Params = Promise<{ locale: string; token: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -33,11 +34,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const t = getT(locale);
   // API xatosi — sahifa xato ko'rsatadi; sarlavha saytning umumiysi
   const order = await loadThankYou(token).catch(() => undefined);
-  return {
-    // Token topilmasa sahifa 404: sarlavha «qabul qilindi» demasin
-    ...(order ? { title: t('thankYou.title') } : order === null ? { title: t('notFound.title') } : {}),
-    robots: { index: false, follow: false },
-  };
+  // Token topilmasa sahifa 404: sarlavha «qabul qilindi» demasin. Kanonik/hreflang yo'q — shaxsiy sahifa
+  return privateMetadata(order ? t('thankYou.title') : order === null ? t('notFound.title') : undefined);
 }
 
 /**

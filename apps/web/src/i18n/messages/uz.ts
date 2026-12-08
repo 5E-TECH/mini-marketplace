@@ -660,6 +660,43 @@ export const uz = {
     step3Text: 'Naqd yoki karta orqali — mahsulot qoʻlingizga yetganda.',
     continue: 'Xaridni davom ettirish',
   },
+  /** «Bir klikda buyurtma» oynasi (FE-09). Maydonlar, xatolar va savollar — `orderPage.*`, tasdiq — `thankYou.*` */
+  quickOrder: {
+    open: 'Bir klikda buyurtma',
+    title: 'Bir klikda buyurtma',
+    subtitle: 'Ism va telefoningizni qoldiring — menejer qoʻngʻiroq qilib, buyurtmani tasdiqlaydi.',
+    noPayment: 'Saytda toʻlov olinmaydi — menejer bogʻlanib, toʻlov va yetkazishni kelishadi.',
+    submit: 'Buyurtma berish · {total}',
+    /** Tasdiq: «Paxta futbolka × 2 — 378 000 soʻm. Menejer …» */
+    doneText:
+      '{name} × {count} — {total}. Menejer tez orada siz bilan bogʻlanib, toʻlov va yetkazishni kelishib oladi.',
+    telegramMessage: 'Assalomu alaykum! #{number} buyurtmam boʻyicha yozyapman: {name}',
+    /** Oyna ochiq paytda mahsulot sotuvdan olindi (API: CART_PROBLEMS, UNAVAILABLE) */
+    unavailable: 'Bu mahsulot hozircha sotuvda yoʻq.',
+    soldOutHint: 'Qachon kelishini Telegramda soʻrang — aytib beramiz.',
+  },
+  /** «Ulashish» (FE-09): nusxalash, Telegram, WhatsApp, Facebook va desktopda QR-kod */
+  share: {
+    open: 'Ulashish',
+    title: 'Ulashish',
+    previewMobile: 'Messenjerda havola shunday koʻrinadi',
+    previewDesktop: 'Telegram va Facebookda havola shunday koʻrinadi',
+    /** Havola ko'rinishidagi sarlavha: «Paxta futbolka — 189 000 soʻm» */
+    previewTitle: '{name} — {price}',
+    linkLabel: 'Mahsulot havolasi',
+    copyLink: 'Havolani nusxalash',
+    copy: 'Nusxalash',
+    copied: 'Nusxalandi',
+    /** Brauzer buferga yozishga ruxsat bermadi — havola maydonda belgilangan */
+    copyFailed: 'Brauzer nusxalashga ruxsat bermadi — havola belgilandi, uni oʻzingiz nusxalang.',
+    send: 'Yuborish',
+    more: 'Boshqa ilovalar',
+    newWindow: '(yangi oynada ochiladi)',
+    qr: 'QR-kod',
+    qrAlt: 'Mahsulot havolasining QR-kodi',
+    qrHint: 'Telefon kamerasi bilan skanerlang — mahsulot sahifasi ochiladi. Doʻkon vitrinasi yoki flayer uchun qulay.',
+    qrDownload: 'QR-kodni yuklab olish',
+  },
   /** Holatlar va bildirishnomalar (FE-13) */
   feedback: {
     region: 'Bildirishnomalar',

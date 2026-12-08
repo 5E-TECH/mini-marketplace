@@ -43,13 +43,13 @@ src/
     sections.ts         bo'limlar ro'yxati: yo'l, nom, ikonka, rollar; yon menyu, pastki menyu va «Yana» tartibi
     theme.ts            Ant Design tokenlari (ranglar, shrift, telefonda 44 px balandlik)
   api/
-    client.ts           request / api.get…, ApiError, NetworkError, apiEvents (401, aloqa)
+    client.ts           request / api.get…, ApiError, NetworkError, apiEvents (401, 403, aloqa)
     types.ts            Admin, rollar, xato javobi, xato kodlari
     auth.ts, orders.ts, promotions.ts
   auth/
     session.tsx         SessionProvider, useSession(), useAdmin()
     RequireAuth.tsx     kirmagan → /login?next=…; sessiya yo'qolsa keyingi o'tishda kirish sahifasi
-    RequireRole.tsx     ruxsat yo'q → «Ruxsat yoʻq» sahifasi
+    RequireRole.tsx     ruxsat yo'q → «Ruxsat yoʻq» sahifasi (rol ish paytida o'zgarsa — saqlanmagan forma yopilmaydi)
     roles.ts            rollar, nomlari, canAccess
     redirect.ts         /login?next=…&reason=…, xavfsiz `next`
     broadcast.ts        boshqa oynada kirish/chiqish (BroadcastChannel, bo'lmasa localStorage)
@@ -62,7 +62,7 @@ src/
   components/           PageHeader, ResponsiveTable, CountBadge, SectionPlaceholder, ApiUnavailablePage, icons, Logo,
                         PasswordInput («Parolni koʻrsatish» tugmasi bilan), PasswordRules (talablar ro'yxati)
   hooks/                useUnsavedChangesGuard (+ UnsavedChangesBlocker — router'dagi yagona blocker), useIsMobile,
-                        useDocumentTitle
+                        useDocumentTitle, useScrollToField
   styles/global.css     --adm-* tokenlari, qobiq, menyu, telefon
   test/                 testlar uchun: soxta API (+ fake-auth-api: blok, parolni tiklash), renderApp, ekran kengligi,
                         timers (teskari sanoqni surish)
@@ -92,12 +92,21 @@ const page = await api.get<OrderList>('/admin/orders', { query: { status: 'NEW',
 await api.patch(`/admin/orders/${id}`, { status: 'CONFIRMED' });
 ```
 
-- Cookie sessiya bilan (`credentials: 'include'`); javob 30 s kelmasa `NetworkError` (`timedOut`).
+- Cookie sessiya bilan (`credentials: 'include'`); javob 30 s kelmasa `NetworkError` (`timedOut`). Fayl yuklash
+  (`FormData`/`Blob`) va yuklab olish (`responseType: 'blob'`) uchun chegara 10 daqiqa (vaqtga fayl yuborilishi ham
+  kiradi), ularning vaqti tugashi «Server bilan aloqa yoʻq» bannerini chiqarmaydi. Boshqa chegara kerak bo'lsa —
+  `timeoutMs`.
 - Xato: `ApiError` — `code` (`VALIDATION_ERROR`, `FORBIDDEN`, …), `fields` (`form.setFields` uchun), `message`
   o'zbekcha. Tarmoq yoki 502/503/504 — `NetworkError` / `isUnavailable()`, qobiq tepasida «Server bilan aloqa yoʻq».
 - 401 — sessiya tugagan: sahifa ochiq qoladi, «Sessiya tugadi» oynasi chiqadi, keyingi o'tishda kirish sahifasi,
   kirgach o'sha sahifaga qaytadi. Kirish so'rovlari uchun `ignoreUnauthorized: true`.
+- 403 `FORBIDDEN` — rolga ruxsat yo'q. Amal (saqlash, o'chirish) xatosini sahifa o'zi ko'rsatadi; sessiya qatlami esa
+  rolni qayta o'qiydi (rol o'zgargan bo'lsa menyu va sahifa ruxsatlari yangilanadi). Ochiq sahifada saqlanmagan
+  o'zgarish bo'lsa, u yopilmaydi — tepada «Bu boʻlim siz uchun yopildi» (matnni nusxalab olish uchun), keyingi o'tishda
+  «Ruxsat yoʻq». Sahifa yuklanishida (loader) `ApiError` 403 tashlansa — menyu bilan «Ruxsat yoʻq».
 - Ilova ochilganda API ishlamasa — «Server bilan aloqa yoʻq» sahifasi, 15 s da bir o'zi qayta uriniladi.
+- Bo'lim bo'lagi yuklanmasa: fayl serverda yo'q (404) — «Panel yangilandi»; internet yo'q — «Internet aloqasi yoʻq»
+  (yangilash ulanish tiklangach); boshqa holat — «Sahifa yuklanmadi».
 
 ## Kirish va parolni tiklash
 
@@ -117,8 +126,9 @@ await api.patch(`/admin/orders/${id}`, { status: 'CONFIRMED' });
 ## Sessiya
 
 - `useSession()` — `state`, `login`, `logout`, `revalidate`; himoyalangan sahifada `useAdmin()` (ism, rol).
-- Boshqa oynada «Chiqish» — bu oynada «Siz tizimdan chiqdingiz», keyingi amalda kirish so'raladi. Boshqa oynada qayta
-  kirilsa — bu oyna o'zi tiklanadi.
+- Boshqa oynada «Chiqish» — bu oynada «Siz tizimdan chiqdingiz», keyingi amalda kirish so'raladi. Boshqa oynada o'sha
+  admin qayta kirsa — bu oyna o'zi tiklanadi; boshqa admin kirsa — tiklanmaydi (sahifadagi ma'lumot avvalgi adminniki).
+- Ochilganda sessiya muddati tugagan bo'lsa (`SESSION_EXPIRED`) — `/login?…&reason=expired`, «Sessiya tugagan».
 - Oyna fokusga qaytganda `/admin/auth/me` (15 s da bir martadan ko'p emas).
 
 ## Saqlanmagan forma
@@ -126,11 +136,20 @@ await api.patch(`/admin/orders/${id}`, { status: 'CONFIRMED' });
 ```tsx
 const [form] = Form.useForm();
 const values = Form.useWatch([], form);
-useUnsavedChangesGuard(values !== undefined && form.isFieldsTouched());
+const { allowLeave } = useUnsavedChangesGuard(values !== undefined && form.isFieldsTouched());
+
+const onFinish = async (data: ProductInput) => {
+  await api.post('/admin/products', data);
+  allowLeave(); // saqlandi — shu o'tish to'xtatilmaydi
+  navigate('/products');
+};
 ```
 
-Menyu, orqaga tugmasi va «Chiqish» — «Saqlanmagan oʻzgarishlar bor» oynasi; sahifani yangilash/yopish — brauzer
-ogohlantirishi. Saqlagandan keyin boshqa sahifaga o'tishdan oldin holatni «toza» qiling (aks holda oyna chiqadi).
+Menyu, orqaga tugmasi va «Chiqish» — «Saqlanmagan oʻzgarishlar bor» oynasi (fokus «Qolish» da); sahifani
+yangilash/yopish — brauzer ogohlantirishi. Saqlab, darhol boshqa sahifaga (yoki `navigate(-1)` bilan orqaga) o'tilsa —
+`navigate()` dan oldin `allowLeave()`: `form.resetFields()` himoyani faqat keyingi chizishda o'chiradi, `navigate()` esa
+shu zahoti tekshiradi (brauzerning «sahifadan chiqasizmi» so'rovi ham chiqmaydi). O'tish bo'lmasa, himoya 1 s ichida qaytadi. Saqlab, sahifada qolinsa — formani toza qilish
+(`resetFields`) yetadi.
 
 React Router bitta blocker'ni qo'llaydi, shuning uchun sahifalarda `useBlocker` ni o'zingiz chaqirmang: hook formani
 umumiy ro'yxatga yozadi, marshrutlar ildizidagi `UnsavedChangesBlocker` esa hammasini tekshiradi (bir sahifada
@@ -139,7 +158,19 @@ bir nechta forma bo'lsa ham). Shu sahifadagi `?tab=` kabi o'zgarishni ham to'xta
 ## Jadvallar
 
 `<ResponsiveTable columns={…} dataSource={…} renderCard={(row) => …} />` — kompyuterda Ant Design jadvali
-(sig'masa gorizontal scroll), telefonda kartochkalar ro'yxati.
+(sig'masa gorizontal scroll), telefonda kartochkalar ro'yxati. Kartochkalarda ham `pagination` (server yoki klient
+sahifalashi, berilmasa 10 tadan), `onChange` va `locale.emptyText` jadvaldagidek ishlaydi. Ustunlardagi saralash va
+filtr (`sortOrder` / `filteredValue` yoki `defaultSortOrder` / `defaultFilteredValue`, `sorter` / `onFilter`) kartalarga
+ham qo'llanadi va `onChange` ga boradi; kartalarda ularni o'zgartiradigan tugma yo'q — telefonda sahifa o'zi beradi.
+
+## Formalar
+
+Saqlashda xato bo'lsa birinchi xato maydonga o'tiladi va fokus qo'yiladi (`ConfigProvider`, hamma formaga). Telefonda
+maydon ekran o'rtasiga suriladi — tepadagi qator va pastki menyu ostida qolmaydi; oyna (Modal) yoki panel (Drawer)
+tanasidagi forma orqadagi sahifani siljitmaydi. Server xatosi `form.setFields` bilan qo'yilsa, o'zi surilmaydi:
+komponent tepasida `const scrollToField = useScrollToField(form)`, xato kelganda — `name: apiFieldName(field)` bilan
+`setFields`, keyin `scrollToField(apiFieldName(error.fields[0].field))` (API `attributes.0.value` kabi yozadi). Sensorli ekranda matn maydonlari 16 px
+(iOS fokusda sahifani kattalashtirmaydi), balandligi 44 px.
 
 ## Qoidalar
 

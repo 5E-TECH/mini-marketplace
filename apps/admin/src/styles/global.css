@@ -788,7 +788,11 @@ body {
 }
 
 @media (max-width: 899px) {
-  /* Tab bilan yoki forma xatosiga o'tilganda element sarlavha yoki pastki menyu ostida qolmasin */
+  /*
+   * Tab bilan o'tilganda (brauzer fokusga surganda) element sarlavha yoki pastki menyu ostida qolmasin.
+   * Forma xatosiga o'tish (antd scrollToField) buni hisobga olmaydi — u maydonni ekran o'rtasiga suradi
+   * (`fieldScrollOptions`, `useScrollToField`).
+   */
   html {
     scroll-padding-top: calc(var(--adm-header-h) + var(--adm-safe-top) + 8px);
     scroll-padding-bottom: calc(var(--adm-tabbar-h) + var(--adm-safe-bottom) + 8px);
@@ -808,6 +812,12 @@ body {
 @media (pointer: coarse) {
   .adm-nav__link {
     height: 44px;
+  }
+
+  .adm-sidebar__logo {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
   }
 
   .adm-user__logout {

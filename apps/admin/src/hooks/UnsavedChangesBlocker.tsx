@@ -1,7 +1,7 @@
 import { App } from 'antd';
 import { useEffect } from 'react';
 import { useBlocker } from 'react-router';
-import { LEAVE_TEXT, shouldBlockNavigation } from './leave-guard';
+import { LEAVE_CONFIRM, shouldBlockNavigation } from './leave-guard';
 
 /**
  * Router'dagi yagona blocker (marshrutlar ildizida bir marta): saqlanmagan forma bo'lsa ilova ichidagi
@@ -13,14 +13,27 @@ export function UnsavedChangesBlocker() {
 
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
+    // Oyna yopilgach fokus: «Qolish» — bosilgan havolaga qaytadi; «Chiqish» — yangi sahifada qoladi
+    // (antd odatda havolaga qaytarardi va asosiy qismga ko'chgan fokusni menyuga olib ketardi)
+    const active = document.activeElement;
+    const trigger = active instanceof HTMLElement && active !== document.body ? active : null;
+    let proceeded = false;
     const dialog = modal.confirm({
-      title: LEAVE_TEXT.title,
-      content: LEAVE_TEXT.content,
-      okText: LEAVE_TEXT.leave,
-      cancelText: LEAVE_TEXT.stay,
-      okButtonProps: { danger: true },
-      onOk: () => blocker.proceed(),
+      ...LEAVE_CONFIRM,
+      focusable: { ...LEAVE_CONFIRM.focusable, focusTriggerAfterClose: false },
+      onOk: () => {
+        proceeded = true;
+        blocker.proceed();
+      },
       onCancel: () => blocker.reset(),
+      afterClose: () => {
+        if (!proceeded) {
+          if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+          return;
+        }
+        const main = document.getElementById('main');
+        if (main && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
+      },
     });
     return () => dialog.destroy();
   }, [blocker, modal]);
