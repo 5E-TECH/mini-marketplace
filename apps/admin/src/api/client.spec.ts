@@ -122,6 +122,24 @@ describe('request', () => {
     expect(isUnavailable(error)).toBe(true);
   });
 
+  it('API o‘zi bergan 502 (tashqi xizmat, masalan Telegram) — «aloqa yo‘q» bannerisiz', async () => {
+    const reachability = vi.fn();
+    const unsubscribe = apiEvents.reachability.subscribe(reachability);
+    fetchMock.mockResolvedValueOnce(
+      json(502, { statusCode: 502, code: 'TELEGRAM_UNAVAILABLE', message: 'Telegram bilan aloqa yoʻq' }),
+    );
+    await expect(api.post('/admin/settings/telegram/test', {})).rejects.toMatchObject({
+      status: 502,
+      code: 'TELEGRAM_UNAVAILABLE',
+    });
+    expect(reachability).not.toHaveBeenCalled();
+    // API'ning umumiy 503 kodi va kodsiz javob (nginx) — server ishlamayapti
+    fetchMock.mockResolvedValueOnce(json(503, { statusCode: 503, code: 'SERVICE_UNAVAILABLE', message: 'x' }));
+    await expect(api.get('/admin/orders')).rejects.toBeInstanceOf(ApiError);
+    expect(reachability.mock.calls).toEqual([[false]]);
+    unsubscribe();
+  });
+
   it('chaqiruvchi bekor qilsa — AbortError (NetworkError emas)', async () => {
     fetchMock.mockImplementation(
       (_url: string, init: RequestInit) =>
