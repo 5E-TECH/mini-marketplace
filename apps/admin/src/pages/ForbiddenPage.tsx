@@ -1,0 +1,21 @@
+import { Button, Result } from 'antd';
+import { useNavigate } from 'react-router';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+
+/** Rolga yopiq bo'lim (menyu bilan). API 403 qaytarganda ham shu ko'rsatiladi. */
+export function ForbiddenPage() {
+  useDocumentTitle('Ruxsat yoʻq');
+  const navigate = useNavigate();
+  return (
+    <Result
+      status="403"
+      title={<h1 className="adm-result-title">Ruxsat yoʻq</h1>}
+      subTitle="Bu boʻlim faqat Administrator uchun. Kerak boʻlsa, Administratorga murojaat qiling."
+      extra={
+        <Button type="primary" onClick={() => navigate('/')}>
+          Dashboardga qaytish
+        </Button>
+      }
+    />
+  );
+}

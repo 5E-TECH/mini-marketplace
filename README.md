@@ -42,4 +42,8 @@ docker compose up -d --build
 curl localhost:4000/health
 ```
 
-API, PostgreSQL, Redis va MinIO ko'tariladi. Batafsil va kundalik ish tartibi — [apps/api/README.md](apps/api/README.md).
+API, PostgreSQL, Redis, MinIO, sayt va admin panel ko'tariladi. Batafsil va kundalik ish tartibi — [apps/api/README.md](apps/api/README.md).
+
+Sayt — http://localhost:3000 ([apps/web/README.md](apps/web/README.md)), admin panel — http://localhost:5173
+([apps/admin/README.md](apps/admin/README.md)). Sayt yoki admin panelni `npm run dev` bilan ishlatsangiz, avval
+konteynerini to'xtating (port bir xil): `docker compose stop web admin`.
