@@ -75,6 +75,8 @@ function changesOf(values: FormValues, base: FormValues): Partial<CategoryInput>
 export interface OpenOptions {
   /** Ochilgan panelga fokus (bosilgan tugma panel bilan birga yo'qoladi) */
   focus?: boolean;
+  /** Faqat manzil hali shu bo'lsa (so'rov javobi kutilganda foydalanuvchi boshqa joyga o'tmagan) */
+  ifStill?: string;
 }
 
 interface CategoryEditorProps {
@@ -95,6 +97,8 @@ interface CategoryEditorProps {
   onDirtyChange?: (dirty: boolean) => void;
   /** Ochilganda fokus sarlavhaga (yangi kategoriyada doim «Nomi (UZ)» ga) */
   focusOnMount?: boolean;
+  /** Shu panel ochilgan manzil (`?id=6`, `?new=root`) — javobdan keyin foydalanuvchi hali shu yerdami */
+  selectionKey: string;
   titleId: string;
 }
 
@@ -112,6 +116,7 @@ export function CategoryEditor({
   onClose,
   onDirtyChange,
   focusOnMount = false,
+  selectionKey,
   titleId,
 }: CategoryEditorProps) {
   const { message } = App.useApp();
@@ -124,15 +129,6 @@ export function CategoryEditor({
   // Yangi kategoriyada havola nomdan yoziladi, foydalanuvchi o'zi o'zgartirmaguncha
   const slugEdited = useRef(false);
   const { remove, dialog } = useDeleteCategory(tree);
-  // So'rov kutilayotganda foydalanuvchi boshqa kategoriyaga/bo'limga o'tgan bo'lsa — javobdan keyin qaytarilmaydi
-  const alive = useRef(false);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
-
   // Panel qayta yaratiladi (tugma bilan birga) — fokus yo'qolmasin: yangisida nomga, qolganida sarlavhaga
   const titleRef = useRef<HTMLHeadingElement>(null);
   const focusTitle = useRef(focusOnMount);
@@ -213,6 +209,9 @@ export function CategoryEditor({
 
   const submit = async (input: FormValues) => {
     const current = { ...base, ...input };
+    // Javob kutilganda boshqa kategoriyaga/bo'limga o'tilsa — javobdan keyin qaytarilmaydi. Panel faqat qayta yaratilgan
+    // bo'lsa (oyna kengligi o'zgarib, o'ngdagi panel ↔ oyna), manzil o'sha — yaratilgan kategoriya ochiladi
+    const from = selectionKey;
     setSaving(true);
     try {
       if (creating) {
@@ -228,9 +227,8 @@ export function CategoryEditor({
         setBase(current);
         message.success(`«${created.nameUz}» qoʻshildi`);
         await reload();
-        if (!alive.current) return;
         allowLeave();
-        open(created.id, { focus: true });
+        open(created.id, { focus: true, ifStill: from });
         return;
       }
       const changes = changesOf(current, base);
@@ -255,13 +253,14 @@ export function CategoryEditor({
 
   const onDelete = async () => {
     if (!node) return;
+    const from = selectionKey;
     const outcome = await remove(node);
     if (outcome === 'cancelled') return;
     // Boshqa oynada o'zgargan (ichiga kategoriya qo'shilgan) — ro'yxat yangilanadi, panel joyida qoladi
     await reload();
-    if (outcome !== 'deleted' || !alive.current) return;
+    if (outcome !== 'deleted') return;
     allowLeave();
-    open(node.parentId, { focus: true });
+    open(node.parentId, { focus: true, ifStill: from });
   };
 
   const shownCount = node ? `${node.productCount} ta mahsulot · ${node.publishedCount} tasi saytda` : null;

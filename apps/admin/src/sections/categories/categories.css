@@ -230,8 +230,14 @@
   transition: opacity 0.12s;
 }
 
-/* Fokus faqat klaviaturadan (:focus-visible): sichqoncha bilan bosilgan qatorda son va holat ochiq qoladi */
+/* Sichqoncha bilan bosilgan qatorda (fokus nomda) son va holat ochiq qoladi: ↑/↓ — ustiga kelganda, fokus ularning
+   o'zida yoki klaviatura fokusi qatorda bo'lsa. :has() li selektor alohida qoidada — uni bilmaydigan brauzer
+   (Firefox < 121, Safari < 15.4) faqat shu qoidani tashlaydi, qolganlari ishlaydi */
 .adm-cat-row:hover .adm-cat-steps,
+.adm-cat-steps:focus-within {
+  opacity: 1;
+}
+
 .adm-cat-row:has(:focus-visible) .adm-cat-steps {
   opacity: 1;
 }
@@ -619,6 +625,10 @@
   }
 
   .adm-cat-row:hover .adm-cat-steps,
+  .adm-cat-steps:focus-within {
+    pointer-events: auto;
+  }
+
   .adm-cat-row:has(:focus-visible) .adm-cat-steps {
     pointer-events: auto;
   }

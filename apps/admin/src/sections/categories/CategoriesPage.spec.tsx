@@ -775,6 +775,33 @@ describe('chekka holatlar (mustaqil review)', () => {
     await waitFor(() => expect(mutations(fake)).toHaveLength(2));
   });
 
+  it('↑/↓ klaviaturada — ko‘chgan qator ko‘rinishga olib kelinadi; sichqonchada — yo‘q (sahifa o‘zi suriladi)', async () => {
+    const { fake } = setup();
+    await openPage();
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { value: scrollIntoView, configurable: true });
+    vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    try {
+      // «Kiyim» 6 ta bolasi bilan «Poyabzal» guruhidan keyinga — qator ekrandan chiqib ketishi mumkin
+      fireEvent.click(stepButton('Kiyim', 'Pastga'), { detail: 0 });
+      expect(names()[0]).toBe('Poyabzal');
+      expect(stepButton('Kiyim', 'Pastga')).toHaveFocus();
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+      expect(scrollIntoView.mock.contexts[0]).toBe(rowOf('Kiyim'));
+
+      scrollIntoView.mockClear();
+      fireEvent.click(stepButton('Kiyim', 'Pastga'), { detail: 1 });
+      expect(names().indexOf('Kiyim')).toBeGreaterThan(names().indexOf('Sumkalar'));
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      if (original) Object.defineProperty(Element.prototype, 'scrollIntoView', original);
+      else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+    await waitFor(() => expect(mutations(fake)).toHaveLength(2));
+  });
+
   it('tartib saqlanmasa va ro‘yxat ham o‘qilmasa — oxirgi saqlangan tartib qaytadi, aytiladi, fokus tugmada', async () => {
     const { fake } = setup();
     const user = userEvent.setup();
@@ -824,6 +851,27 @@ describe('chekka holatlar (mustaqil review)', () => {
     await waitFor(() => expect(names()).toContain('Sport'));
     await act(async () => {});
     expect(location()).toBe('/categories?id=7');
+  });
+
+  it('yozilayotganda oyna toraysa va saqlashda panel oynaga ko‘chsa — yaratilgan kategoriya ochiladi, bo‘sh forma qolmaydi', async () => {
+    const { fake } = setup();
+    const user = userEvent.setup();
+    const { location } = await openPage('/categories?new=root');
+    await user.type(await within(panel()).findByLabelText('Nomi (UZ)'), 'Sport');
+    // Yozilgan paytda ko'rinish almashmaydi; saqlash boshlanib forma «toza» bo'lgach — oynaga o'tadi (panel qayta yaratiladi)
+    setViewportWidth(1024);
+    const release = holdNext(fake, treeGet);
+    await user.click(within(panel()).getByRole('button', { name: 'Qoʻshish' }));
+    expect(await screen.findByRole('dialog', { name: 'Asosiy kategoriya' })).toBeInTheDocument();
+    release();
+    const id = await waitFor(() => {
+      const row = fake.rows.find((item) => item.slug === 'sport');
+      expect(row).toBeDefined();
+      return row!.id;
+    });
+    await waitFor(() => expect(location()).toBe(`/categories?id=${id}`));
+    expect(await screen.findByRole('dialog', { name: 'Sport' })).toBeInTheDocument();
+    expect(fake.calls.filter((call) => call.startsWith('POST'))).toHaveLength(1);
   });
 
   it('panel qayta yaratilganda fokus yo‘qolmaydi: yangisida — nomga, qo‘shilgach, bekor qilinganda, o‘chirilganda — sarlavhaga', async () => {

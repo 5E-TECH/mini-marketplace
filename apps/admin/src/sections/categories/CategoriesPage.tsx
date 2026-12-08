@@ -1,5 +1,5 @@
 import { App, Button, Drawer, Skeleton } from 'antd';
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, errorMessage, isAbortError } from '@/api/client';
 import {
@@ -142,8 +142,21 @@ export default function CategoriesPage() {
   const autoSelected = route.autoSelected === true;
   const focusEditor = route.focusEditor === true;
 
+  // `open` so'rov javobidan keyin ham chaqiriladi (qo'shish, o'chirish) — shu paytdagi holatni ko'rsin, eski chizishni
+  // emas: ko'rinish (panel ↔ oyna) orada almashgan bo'lishi mumkin. Sahifa yopilgan bo'lsa — `search: null`
+  const latest = useRef({ sheet, sheetEntry, search: location.search as string | null });
+  useLayoutEffect(() => {
+    latest.current = { sheet, sheetEntry, search: location.search };
+    return () => {
+      latest.current = { ...latest.current, search: null };
+    };
+  }, [sheet, sheetEntry, location.search]);
+
   const open = useCallback(
-    (target: number | null | { newIn: number | null }, { focus = false }: OpenOptions = {}) => {
+    (target: number | null | { newIn: number | null }, { focus = false, ifStill }: OpenOptions = {}) => {
+      const { sheet, sheetEntry, search: current } = latest.current;
+      // Javob kutilganda foydalanuvchi boshqa kategoriyaga yoki bo'limga o'tgan — uni qaytarib olib kelinmaydi
+      if (ifStill !== undefined && current !== ifStill) return;
       if (target === null && sheetEntry) {
         navigate(-1);
         return;
@@ -163,7 +176,7 @@ export default function CategoriesPage() {
         navigate({ search }, { replace: true, state: Object.keys(state).length > 0 ? state : null });
       }
     },
-    [sheet, navigate, sheetEntry],
+    [navigate],
   );
 
   const close = () => {
@@ -279,6 +292,7 @@ export default function CategoriesPage() {
         onClose={sheet ? close : undefined}
         onDirtyChange={setEditorDirty}
         focusOnMount={focusEditor}
+        selectionKey={location.search}
         titleId={titleId}
       />
     ) : selected ? (
@@ -293,6 +307,7 @@ export default function CategoriesPage() {
         onClose={sheet ? close : undefined}
         onDirtyChange={setEditorDirty}
         focusOnMount={focusEditor}
+        selectionKey={location.search}
         titleId={titleId}
       />
     ) : idParam !== null ? (

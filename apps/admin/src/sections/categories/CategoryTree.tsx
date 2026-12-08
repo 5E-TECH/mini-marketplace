@@ -46,12 +46,17 @@ function zoneOf(event: DragEvent<HTMLElement>, child: boolean): { zone: DropZone
   return { zone, rootLevel: child && event.clientX - rect.left < ROOT_LEVEL_X };
 }
 
-/** Kategoriyaning ↑/↓ tugmasiga fokus; chetga yetgan bo'lsa (tugma o'chdi) — qarama-qarshisiga, u ham bo'lmasa — nomga */
-function focusStep(list: HTMLElement | null, id: number, dir: StepDir) {
+/**
+ * Kategoriyaning ↑/↓ tugmasiga fokus; chetga yetgan bo'lsa (tugma o'chdi) — qarama-qarshisiga, u ham bo'lmasa — nomga.
+ * `reveal` — qator ko'rinishga olib kelinadi (klaviatura: qator bolalari bilan birga ekrandan chiqib ketishi mumkin);
+ * sichqoncha/barmoqda sahifa o'zi suriladi va qator barmoq ostida qoladi
+ */
+function focusStep(list: HTMLElement | null, id: number, dir: StepDir, reveal: boolean) {
   const find = (side: StepDir) => list?.querySelector<HTMLButtonElement>(`[data-step="${id}:${side}"]:not(:disabled)`);
   const button =
     find(dir) ?? find(dir === 'up' ? 'down' : 'up') ?? list?.querySelector<HTMLButtonElement>(`[data-pick="${id}"]`);
   button?.focus({ preventScroll: true });
+  if (reveal) button?.closest('.adm-cat-row')?.scrollIntoView?.({ block: 'nearest' });
 }
 
 const sameOver = (a: Over | null, b: Over | null) =>
@@ -98,7 +103,7 @@ export function CategoryTree({
     const target = focusAfterMove.current;
     if (!target) return;
     focusAfterMove.current = null;
-    focusStep(listRef.current, target.id, target.dir);
+    focusStep(listRef.current, target.id, target.dir, keep === null);
   }, [tree]);
 
   // Saqlanmay joyiga qaytdi: qator ko'chganda fokus yo'qolgan bo'lsa (yoki ro'yxat ichida) — yana uning tugmasiga
@@ -107,7 +112,7 @@ export function CategoryTree({
     const active = document.activeElement;
     if (active && active !== document.body && !listRef.current?.contains(active)) return;
     const last = lastStep.current;
-    focusStep(listRef.current, restoreFocus.id, last?.id === restoreFocus.id ? last.dir : 'up');
+    focusStep(listRef.current, restoreFocus.id, last?.id === restoreFocus.id ? last.dir : 'up', true);
   }, [restoreFocus]);
 
   const setOverState = (next: Over | null) => {
