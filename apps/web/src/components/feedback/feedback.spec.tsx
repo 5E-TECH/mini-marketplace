@@ -5,13 +5,15 @@ import SiteError from '@/app/[locale]/(site)/error';
 import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
+import { isOnline, resetVerifiedOnline } from '@/lib/network/online';
 import { pendingRetries, registerRetry, retryAll } from '@/lib/network/retry';
 import { ErrorState } from './ErrorState';
-import { blockedOfflineLink, FeedbackLayer, OFFLINE_TOAST_ID } from './FeedbackLayer';
+import { blockedOfflineLink, FeedbackLayer, OFFLINE_TOAST_ID, RECHECK_LIMIT, RECHECK_MS } from './FeedbackLayer';
 import {
   ANNOUNCEMENT_MS,
   announce,
   dismissToast,
+  enterPage,
   getToastState,
   pauseToasts,
   resetToasts,
@@ -50,16 +52,35 @@ function setOnline(value: boolean) {
   });
 }
 
+/** `/healthz` (aloqa tekshiruvi): `true` — javob beradi, `false` — tarmoq xatosi */
+function stubHealthz(ok: boolean | (() => boolean)) {
+  const spy = vi.fn(async (_url: string, _init?: RequestInit) => {
+    if (typeof ok === 'function' ? ok() : ok) return new Response('ok');
+    throw new TypeError('Failed to fetch');
+  });
+  vi.stubGlobal('fetch', spy);
+  return spy;
+}
+
+/** Tekshiruv (fetch va `setTimeout(0)`) tugashini kutadi */
+async function settle(ms = 1) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: false });
   online = true;
   nav.pathname = '/uz/catalog';
   vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);
   resetToasts();
+  resetVerifiedOnline();
 });
 
 afterEach(() => {
   act(() => resetToasts());
+  resetVerifiedOnline();
   // Testdan qolgan qayta urinishlar keyingisiga o'tmasin
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -127,6 +148,36 @@ describe('bildirishnomalar navbati', () => {
     expect(getToastState().polite).toHaveLength(2);
     vi.advanceTimersByTime(ANNOUNCEMENT_MS);
     expect(getToastState().polite).toEqual([]);
+  });
+
+  it('takror bostirish: oraliqda boshqa e’lon bo‘lsa (oflayn → tiklandi → oflayn) — yana o‘qiladi; `repeat` — har doim', () => {
+    showToast({ id: 'offline', kind: 'error', title: 'Internet aloqasi yoʻq' });
+    vi.advanceTimersByTime(300);
+    showToast({ id: 'online', title: 'Internet aloqasi tiklandi' });
+    vi.advanceTimersByTime(300);
+    showToast({ id: 'offline', kind: 'error', title: 'Internet aloqasi yoʻq' });
+    expect(getToastState().assertive.map((item) => item.text)).toEqual([
+      'Internet aloqasi yoʻq',
+      'Internet aloqasi yoʻq',
+    ]);
+    // Mijoz o'zi qayta urindi — natija 1 s ichida bo'lsa ham o'qiladi
+    vi.advanceTimersByTime(300);
+    showToast({ id: 'offline', kind: 'error', title: 'Internet aloqasi yoʻq', repeat: true });
+    expect(getToastState().assertive).toHaveLength(3);
+    // Oddiy tez takror — baribir bir marta
+    showToast({ id: 'offline', kind: 'error', title: 'Internet aloqasi yoʻq' });
+    expect(getToastState().assertive).toHaveLength(3);
+  });
+
+  it('enterPage: boshqa sahifa yoki til — eski bildirishnomalar yopiladi (`keep` dan tashqari); birinchi chaqiruv — yo‘q', () => {
+    showToast({ id: 'cart', title: 'Savatga qoʻshildi' });
+    enterPage('/uz/product/sviter');
+    expect(getToastState().toasts).toHaveLength(1);
+    showToast({ id: 'offline', kind: 'error', title: 'Internet aloqasi yoʻq' });
+    enterPage('/uz/product/sviter', new Set(['offline']));
+    expect(getToastState().toasts).toHaveLength(2);
+    enterPage('/ru/product/sviter', new Set(['offline']));
+    expect(getToastState().toasts.map((toast) => toast.id)).toEqual(['offline']);
   });
 
   it('silent — ko‘rinadi, lekin o‘qilmaydi; announce — bildirishnomasiz e’lon', () => {
@@ -303,6 +354,21 @@ describe('Toaster', () => {
     expect(titles()).toEqual(['Internet aloqasi yoʻq']);
   });
 
+  it('til almashtirildi (qatlam qayta chiziladi) — eski tildagi bildirishnoma /ru sahifada qolmaydi', () => {
+    nav.pathname = '/uz/product/sviter';
+    const { unmount } = render(wrap(<FeedbackLayer />));
+    act(() => {
+      showToast({ title: 'Savatga qoʻshildi', action: { label: 'Savatga oʻtish', href: '/uz/cart' } });
+    });
+    expect(region()).toHaveTextContent('Savatga qoʻshildi');
+    // `[locale]` layout yangi til bilan qaytadan chiziladi — `FeedbackLayer` ham yangi
+    unmount();
+    nav.pathname = '/ru/product/sviter';
+    render(wrap(<FeedbackLayer />, 'ru'));
+    expect(screen.queryByRole('region', { name: 'Уведомления' })).not.toBeInTheDocument();
+    expect(getToastState().toasts).toEqual([]);
+  });
+
   it('WCAG 2.2.1: klaviaturadan chaqirilgan harakatli bildirishnoma o‘zi yopilmaydi («Yopish» bor); sichqonchadan — 4 s', () => {
     render(wrap(<FeedbackLayer />));
     fireEvent.keyDown(window, { key: 'Enter' });
@@ -433,6 +499,154 @@ describe('Toaster', () => {
     expect(dialog.querySelector('[role="alert"]')).toBeNull();
   });
 
+  /** jsdom'da `showModal()` yo'q — `open` atributi bilan ochilgan oyna modal deb olinadi */
+  async function openModal(dialog: HTMLDialogElement) {
+    const matches = Element.prototype.matches;
+    dialog.matches = ((selector: string) =>
+      selector === ':modal' ? dialog.open : matches.call(dialog, selector)) as typeof dialog.matches;
+    await act(async () => {
+      dialog.setAttribute('open', '');
+      await Promise.resolve();
+    });
+  }
+
+  it('modal oynada Esc — faqat bildirishnoma yopiladi, oyna (cancel) ochiq qoladi', async () => {
+    const onCancel = vi.fn();
+    render(
+      wrap(
+        <>
+          <dialog aria-label="Bir klikda buyurtma" onCancel={onCancel}>
+            <input aria-label="Telefon" />
+          </dialog>
+          <FeedbackLayer />
+        </>,
+      ),
+    );
+    const dialog = screen.getByRole('dialog', { hidden: true }) as HTMLDialogElement;
+    await openModal(dialog);
+    const phone = screen.getByRole('textbox', { name: 'Telefon', hidden: true });
+    phone.focus();
+    act(() => {
+      showToast({ kind: 'error', title: 'Savat toʻla' });
+    });
+    const close = within(region()).getByRole('button', { name: 'Yopish' });
+    fireEvent.focusIn(close, { relatedTarget: phone });
+    close.focus();
+    // Esc ning standart harakati (oynani yopish) bekor qilinadi
+    expect(fireEvent.keyDown(close, { key: 'Escape' })).toBe(false);
+    expect(queryRegion()).not.toBeInTheDocument();
+    // Standart harakatni e'tiborsiz qoldiradigan brauzer baribir `cancel` yuborsa ham — oyna yopilmaydi
+    const cancel = new Event('cancel', { cancelable: true });
+    dialog.dispatchEvent(cancel);
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(dialog.open).toBe(true);
+    expect(phone).toHaveFocus();
+    // Keyingi Esc (bildirishnomasiz) — oynaniki
+    act(() => vi.advanceTimersByTime(1));
+    dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('oflayn xabari («Yopish» yo‘q, o‘zi yopilmaydi) Esc bilan yopilmaydi — Esc odatdagidek oynaniki', async () => {
+    render(
+      wrap(
+        <>
+          <dialog aria-label="Menyu">
+            <a href="/uz/catalog/kiyim">Kiyim</a>
+          </dialog>
+          <FeedbackLayer />
+        </>,
+      ),
+    );
+    const dialog = screen.getByRole('dialog', { hidden: true }) as HTMLDialogElement;
+    await openModal(dialog);
+    setOnline(false);
+    const retry = within(region()).getByRole('button', { name: 'Qayta urinish' });
+    retry.focus();
+    expect(fireEvent.keyDown(retry, { key: 'Escape' })).toBe(true);
+    expect(titles()).toEqual(['Internet aloqasi yoʻq']);
+  });
+
+  it('modal oyna ochiq — ko‘tarilish faqat oyna ichidagi to‘siqlardan (orqadagi sahifa inert)', async () => {
+    render(
+      wrap(
+        <>
+          <div data-toast-avoid data-testid="page-button" />
+          <dialog aria-label="Bir klikda buyurtma">
+            <div data-toast-avoid data-testid="sheet-submit" />
+          </dialog>
+          <FeedbackLayer />
+        </>,
+      ),
+    );
+    // 390×844: bildirishnoma pastdan 16 px, balandligi 60 (768–828)
+    const rects: Record<string, [number, number]> = { 'page-button': [700, 800], 'sheet-submit': [738, 794] };
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const id = this.getAttribute('data-testid');
+      // Yopiq oyna ichidagisi chizilmaydi (o'lchami 0)
+      if (this.closest('dialog:not([open])'))
+        return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 } as DOMRect;
+      const [top, bottom] = id && rects[id] ? rects[id] : [828, 828];
+      return { top, bottom, left: 16, right: 374, width: 358, height: bottom - top, x: 16, y: top } as DOMRect;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(60);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(844);
+    const lift = () => region().style.getPropertyValue('--toast-lift');
+
+    act(() => {
+      showToast({ title: 'Savatga qoʻshildi' });
+    });
+    // Oyna yopiq: sahifadagi to'siq
+    expect(lift()).toBe(`${828 - 700 + 12}px`);
+    act(() => dismissToast(getToastState().toasts[0]!.id));
+
+    const dialog = screen.getByRole('dialog', { hidden: true }) as HTMLDialogElement;
+    await openModal(dialog);
+    act(() => {
+      showToast({ title: 'Savatga qoʻshildi' });
+    });
+    expect(dialog).toContainElement(region());
+    // Oyna ochiq: faqat oynadagi «Buyurtma berish» (orqadagi sahifa tugmasi bildirishnomani oshirib yubormaydi)
+    expect(lift()).toBe(`${828 - 738 + 12}px`);
+  });
+
+  it('modal oyna ochilganda — oynadagi `alert` nusxasi eski xatosiz (qayta o‘qilmaydi); yopilganda sahifadagisi ham', async () => {
+    render(
+      wrap(
+        <>
+          <dialog aria-label="Menyu">
+            <a href="/uz/catalog/kiyim">Kiyim</a>
+          </dialog>
+          <FeedbackLayer />
+        </>,
+      ),
+    );
+    const dialog = screen.getByRole('dialog', { hidden: true }) as HTMLDialogElement;
+    act(() => {
+      showToast({ kind: 'error', title: 'Savat toʻla' });
+    });
+    expect(alertRegion()).toHaveTextContent('Savat toʻla');
+    act(() => vi.advanceTimersByTime(600));
+    await openModal(dialog);
+    const inDialog = () => dialog.querySelector<HTMLElement>('div[role="alert"]')!;
+    expect(inDialog()).toBeEmptyDOMElement();
+    // Sahifadagi nusxa oyna ochiq paytda bo'sh (`inert` dan qaytganda eski matn bilan qaytmasin)
+    expect(alertRegion()).toBeEmptyDOMElement();
+    act(() => vi.advanceTimersByTime(10));
+    act(() => {
+      showToast({ kind: 'error', title: 'Narx oʻzgardi' });
+    });
+    expect(inDialog()).toHaveTextContent('Narx oʻzgardi');
+    expect(inDialog()).not.toHaveTextContent('Savat toʻla');
+    act(() => vi.advanceTimersByTime(10));
+    await act(async () => {
+      dialog.removeAttribute('open');
+      await Promise.resolve();
+    });
+    expect(alertRegion()).toBeEmptyDOMElement();
+  });
+
   it('harakatni kamaytirish: kirish animatsiyasi faqat motion-safe', () => {
     render(wrap(<FeedbackLayer />));
     act(() => {
@@ -513,7 +727,8 @@ describe('avoidLift — bildirishnoma pastki tugma ustiga ko‘tariladi', () => 
 /* ---------- Internet uzilishi (TC3) ---------- */
 
 describe('FeedbackLayer — internet uzilsa', () => {
-  it('TC3: «Internet aloqasi yoʻq» (o‘zi yopilmaydi, alert); qaytsa — «tiklandi» va xato so‘rovlar qayta yuboriladi', () => {
+  it('TC3: «Internet aloqasi yoʻq» (o‘zi yopilmaydi, alert); qaytsa — «tiklandi» va xato so‘rovlar qayta yuboriladi', async () => {
+    const fetchSpy = stubHealthz(true);
     const retry = vi.fn();
     const unregister = registerRetry(retry);
     render(wrap(<FeedbackLayer />));
@@ -528,6 +743,10 @@ describe('FeedbackLayer — internet uzilsa', () => {
     expect(retry).not.toHaveBeenCalled();
 
     setOnline(true);
+    // Avval aloqa tekshiriladi (`online` — internet borligi kafolat emas)
+    expect(retry).not.toHaveBeenCalled();
+    await settle();
+    expect(fetchSpy).toHaveBeenCalledWith('/healthz', expect.objectContaining({ cache: 'no-store' }));
     expect(retry).toHaveBeenCalledTimes(1);
     expect(titles()).toEqual(['Internet aloqasi tiklandi']);
     expect(politeRegion()).toHaveTextContent('Internet aloqasi tiklandi');
@@ -536,19 +755,20 @@ describe('FeedbackLayer — internet uzilsa', () => {
     unregister();
   });
 
-  it('ru: «Нет подключения к интернету» → «Подключение восстановлено»', () => {
+  it('ru: «Нет подключения к интернету» → «Подключение восстановлено»', async () => {
+    stubHealthz(true);
     render(wrap(<FeedbackLayer />, 'ru'));
     const ru = () => screen.getByRole('region', { name: 'Уведомления' });
     setOnline(false);
     expect(within(ru()).getByRole('button', { name: 'Повторить' })).toBeInTheDocument();
     expect(ru()).toHaveTextContent('Нет подключения к интернету');
     setOnline(true);
+    await settle();
     expect(ru()).toHaveTextContent('Подключение восстановлено');
   });
 
-  it('«Qayta urinish» hali oflayn — «Tekshirilmoqda…» (o‘qilmaydi), keyin xabar qayta o‘qiladi', async () => {
-    const fetchSpy = vi.fn();
-    vi.stubGlobal('fetch', fetchSpy);
+  it('«Qayta urinish» hali oflayn — «Tekshirilmoqda…» (o‘qilmaydi), keyin xabar qayta o‘qiladi (har bosishda)', async () => {
+    const fetchSpy = stubHealthz(false);
     render(wrap(<FeedbackLayer />));
     setOnline(false);
     act(() => vi.advanceTimersByTime(2000));
@@ -565,8 +785,100 @@ describe('FeedbackLayer — internet uzilsa', () => {
       'Internet aloqasi yoʻq',
       'Internet aloqasi yoʻq',
     ]);
-    // `navigator.onLine === false` — so'rov yuborilmaydi
-    expect(fetchSpy).not.toHaveBeenCalled();
+    // `navigator.onLine === false` bo'lsa ham so'raladi (haqiqatan oflayn — darhol xato); bitta bosish — bitta so'rov
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    // Yana bosildi (0,6 s o'tmay) — natija baribir o'qiladi
+    fireEvent.click(within(region()).getByRole('button', { name: 'Qayta urinish' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600);
+    });
+    expect(getToastState().assertive).toHaveLength(3);
+    // Oflayn — o'z-o'zidan qayta tekshiruv yo'q
+    await settle(RECHECK_MS * 2);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('soxta oflayn (brauzer «oflayn», tarmoq ishlaydi): «Qayta urinish» /healthz javobi bilan tiklaydi — keyingi `offline` gacha', async () => {
+    const fetchSpy = stubHealthz(true);
+    const retry = vi.fn();
+    const unregister = registerRetry(retry);
+    render(
+      wrap(
+        <>
+          <a href="/uz/product/kuzgi-kurtka">Kurtka</a>
+          <FeedbackLayer />
+        </>,
+      ),
+    );
+    setOnline(false);
+    /** Havola bosildi: `true` — oflayn qo'riqchisi to'xtatdi (hodisa sahifaga yetmadi) */
+    const blocked = () => {
+      let reached = false;
+      const onClick = (event: Event) => {
+        reached = true;
+        // jsdom sahifa almashtirmaydi
+        event.preventDefault();
+      };
+      document.addEventListener('click', onClick);
+      act(() => {
+        screen
+          .getByRole('link', { name: 'Kurtka' })
+          .dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+      });
+      document.removeEventListener('click', onClick);
+      return !reached;
+    };
+    expect(blocked()).toBe(true);
+    fireEvent.click(within(region()).getByRole('button', { name: 'Qayta urinish' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600);
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(navigator.onLine).toBe(false);
+    expect(isOnline()).toBe(true);
+    expect(titles()).toEqual(['Internet aloqasi tiklandi']);
+    expect(retry).toHaveBeenCalledTimes(1);
+    // Havola va qidiruv endi bloklanmaydi
+    expect(blocked()).toBe(false);
+    // Haqiqiy uzilish — yana oflayn
+    setOnline(false);
+    expect(isOnline()).toBe(false);
+    expect(titles()).toEqual(['Internet aloqasi yoʻq']);
+    expect(blocked()).toBe(true);
+    unregister();
+  });
+
+  it('internet qaytdi, lekin aloqa hali yo‘q (/healthz javob bermadi) — «tiklandi» ham, qayta urinish ham yo‘q; keyin o‘zi qayta tekshiradi', async () => {
+    let reachable = false;
+    const fetchSpy = stubHealthz(() => reachable);
+    const retry = vi.fn();
+    const unregister = registerRetry(retry);
+    render(wrap(<FeedbackLayer />));
+    setOnline(false);
+    setOnline(true);
+    await settle();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(retry).not.toHaveBeenCalled();
+    expect(titles()).toEqual(['Internet aloqasi yoʻq']);
+    // Jimgina: xabar qayta o'qilmaydi
+    expect(getToastState().assertive).toHaveLength(1);
+    reachable = true;
+    await settle(RECHECK_MS);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(titles()).toEqual(['Internet aloqasi tiklandi']);
+    expect(retry).toHaveBeenCalledTimes(1);
+    unregister();
+  });
+
+  it(`o‘z-o‘zidan qayta tekshiruv — ko‘pi bilan ${RECHECK_LIMIT} marta, keyin «Qayta urinish»`, async () => {
+    const fetchSpy = stubHealthz(false);
+    render(wrap(<FeedbackLayer />));
+    setOnline(false);
+    setOnline(true);
+    await settle();
+    for (let i = 0; i < RECHECK_LIMIT + 2; i++) await settle(RECHECK_MS);
+    expect(fetchSpy).toHaveBeenCalledTimes(1 + RECHECK_LIMIT);
+    expect(within(region()).getByRole('button', { name: 'Qayta urinish' })).toBeInTheDocument();
   });
 
   it('«Qayta urinish»: brauzer onlayn deydi va /healthz javob beradi — tiklandi, qayta urinishlar ishga tushadi', async () => {
@@ -726,7 +1038,8 @@ describe('ErrorState — API 500 / javob kelmadi', () => {
     expect(console.error).toHaveBeenCalledWith(error);
   });
 
-  it('«Qayta urinish» — retry() bir marta, javob kelguncha «Yuklanmoqda…» (qayta bosish e’tiborsiz)', () => {
+  it('«Qayta urinish» — avval aloqa, keyin retry() bir marta; javob kelguncha «Yuklanmoqda…» (qayta bosish e’tiborsiz)', async () => {
+    const fetchSpy = stubHealthz(true);
     const retry = vi.fn();
     const first = new Error('500');
     const { rerender } = render(wrap(<ErrorState error={first} retry={retry} />));
@@ -734,22 +1047,59 @@ describe('ErrorState — API 500 / javob kelmadi', () => {
     const busy = screen.getByRole('button', { name: 'Yuklanmoqda…' });
     expect(busy).toHaveAttribute('aria-busy', 'true');
     fireEvent.click(busy);
+    await settle();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(retry).toHaveBeenCalledTimes(1);
     // Yana xato — yangi `error` obyekti: tugma qaytadi
     rerender(wrap(<ErrorState error={new Error('500')} retry={retry} />));
     expect(screen.getByRole('button', { name: 'Qayta urinish' })).not.toHaveAttribute('aria-busy');
   });
 
-  it('javob umuman kelmasa — 15 s dan keyin tugma yana faol', () => {
+  it('javob umuman kelmasa — 15 s dan keyin tugma yana faol', async () => {
+    stubHealthz(true);
     const retry = vi.fn();
     render(wrap(<ErrorState error={new Error('timeout')} retry={retry} />));
     fireEvent.click(screen.getByRole('button', { name: 'Qayta urinish' }));
+    await settle();
     act(() => vi.advanceTimersByTime(15_000));
     fireEvent.click(screen.getByRole('button', { name: 'Qayta urinish' }));
+    await settle();
     expect(retry).toHaveBeenCalledTimes(2);
   });
 
-  it('internet uzilgan — «Internet aloqasi yoʻq»; qaytganda sahifa o‘zi qayta urinadi', () => {
+  it('oflayn paytda «Qayta urinish» — sahifa qayta olinmaydi (brauzerning oflayn sahifasi yo‘q), oflayn xabari qayta o‘qiladi', async () => {
+    const fetchSpy = stubHealthz(false);
+    const retry = vi.fn();
+    render(
+      wrap(
+        <>
+          <ErrorState error={new Error('fetch failed')} retry={retry} />
+          <FeedbackLayer />
+        </>,
+      ),
+    );
+    setOnline(false);
+    act(() => vi.advanceTimersByTime(300));
+    const before = getToastState().assertive.length;
+    /** Sahifadagi (bildirishnomadagi emas) «Qayta urinish» */
+    const pageRetry = () =>
+      screen
+        .getAllByRole('button', { name: /^(Qayta urinish|Yuklanmoqda…)$/ })
+        .find((button) => !region().contains(button))!;
+    fireEvent.click(pageRetry());
+    expect(pageRetry()).toHaveAttribute('aria-busy', 'true');
+    await settle();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(retry).not.toHaveBeenCalled();
+    expect(getToastState().assertive).toHaveLength(before + 1);
+    expect(getToastState().assertive.at(-1)!.text).toBe('Internet aloqasi yoʻq');
+    expect(pageRetry()).toHaveTextContent('Qayta urinish');
+    expect(pageRetry()).not.toHaveAttribute('aria-busy');
+    expect(screen.getByRole('heading', { level: 1, name: 'Internet aloqasi yoʻq' })).toBeInTheDocument();
+  });
+
+  it('internet uzilgan — «Internet aloqasi yoʻq»; qaytganda (aloqa tekshirilgach) sahifa o‘zi qayta urinadi', async () => {
+    stubHealthz(true);
     const retry = vi.fn();
     render(
       wrap(
@@ -762,6 +1112,7 @@ describe('ErrorState — API 500 / javob kelmadi', () => {
     setOnline(false);
     expect(screen.getByRole('heading', { level: 1, name: 'Internet aloqasi yoʻq' })).toBeInTheDocument();
     setOnline(true);
+    await settle();
     expect(retry).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('heading', { level: 1, name: 'Sahifani ochib boʻlmadi' })).toBeInTheDocument();
   });
@@ -773,12 +1124,14 @@ describe('ErrorState — API 500 / javob kelmadi', () => {
     expect(screen.getByRole('link', { name: 'На главную' })).toHaveAttribute('href', '/ru');
   });
 
-  it('(site)/error.tsx — sayt sarlavhasi joyida, kontent o‘rnida xato; [locale]/error.tsx — oddiy sarlavha bilan', () => {
+  it('(site)/error.tsx — sayt sarlavhasi joyida, kontent o‘rnida xato; [locale]/error.tsx — oddiy sarlavha bilan', async () => {
+    stubHealthz(true);
     const retry = vi.fn();
     const { unmount } = render(wrap(<SiteError error={new Error('500')} retry={retry} />));
     expect(screen.getByRole('main')).toContainElement(screen.getByRole('heading', { level: 1 }));
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Qayta urinish' }));
+    await settle();
     expect(retry).toHaveBeenCalledTimes(1);
     unmount();
     render(wrap(<LocaleError error={new Error('layout')} retry={retry} />));

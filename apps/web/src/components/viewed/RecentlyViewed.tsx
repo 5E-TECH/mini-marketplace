@@ -8,16 +8,16 @@ import { cn } from '@/lib/cn';
 import { formatNumber } from '@/lib/format';
 import { productPath } from '@/lib/product';
 import { isSaleActive } from '@/lib/sale';
-import { recentViewed, useViewed, type ViewedProduct } from '@/lib/viewed/store';
+import { recentViewed, useViewed, viewedName, type ViewedProduct } from '@/lib/viewed/store';
 
 /** Mobilda 2 ta (maket), kengroq ekranda 4 ta */
 const SHOWN = 4;
 const MOBILE_SHOWN = 2;
 
-function ViewedThumb({ item }: { item: ViewedProduct }) {
+function ViewedThumb({ item, name }: { item: ViewedProduct; name: string }) {
   const t = useT();
   const [broken, setBroken] = useState(false);
-  const label = t('common.productImage', { name: item.name });
+  const label = t('common.productImage', { name });
   return (
     <span className="flex h-[54px] w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-placeholder text-placeholder-ink">
       {item.image && !broken ? (
@@ -71,9 +71,9 @@ export function RecentlyViewed({ className }: { className?: string }) {
                 href={productPath(locale, item.slug)}
                 className="flex min-h-11 items-center gap-2 rounded-lg text-ink no-underline hover:text-brand"
               >
-                <ViewedThumb item={item} />
+                <ViewedThumb item={item} name={viewedName(item, locale)} />
                 <span className="flex min-w-0 flex-col text-xs leading-4">
-                  <span className="line-clamp-2 break-words">{item.name}</span>
+                  <span className="line-clamp-2 break-words">{viewedName(item, locale)}</span>
                   <b className={cn('font-bold', sale ? 'text-sale' : 'text-ink')}>
                     {formatNumber(price)}
                     <span className="sr-only"> {t('common.currency')}</span>

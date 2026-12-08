@@ -29,6 +29,11 @@ export interface ToastOptions {
   dismissible?: boolean;
   /** `true` — e'lon qilinmaydi (bildirishnoma faqat ko'rinishda yangilanadi, masalan «Tekshirilmoqda…») */
   silent?: boolean;
+  /**
+   * `true` — bir xil matn 1 s ichida qayta kelsa ham o'qiladi: mijoz o'zi qayta urindi (oflayn xabaridagi «Qayta
+   * urinish») va natijani eshitishi kerak. Standart: tez takror (5 marta «Savatga qo'shish») — bir marta.
+   */
+  repeat?: boolean;
 }
 
 export interface ToastItem {
@@ -84,6 +89,10 @@ interface Timer {
 const timers = new Map<string, Timer>();
 /** Nima uchun to'xtatilgan: sichqoncha ustida, fokus ichida, sahifa yashirin */
 const pauseReasons = new Set<string>();
+/** Oxirgi e'lon (ikkala hududdan): oraliqda boshqa matn bo'lsa, takror bostirilmaydi (oflayn → onlayn → oflayn) */
+let lastAnnouncement: { text: string; at: number } | null = null;
+/** Bildirishnomalar qaysi sahifaniki (`FeedbackLayer` — til almashganda u qayta chiziladi, bu esa saqlanadi) */
+let shownPath: string | null = null;
 /** Oxirgi harakat klaviaturadanmi (`FeedbackLayer` kuzatadi: tugma bosish — `false`, klavish — `true`) */
 let keyboardInput = false;
 
@@ -132,10 +141,11 @@ function setTimer(id: string, duration: number | null) {
   if (!pauseReasons.size) runTimer(id, timer);
 }
 
-function addAnnouncement(list: readonly Announcement[], text: string): readonly Announcement[] {
+function addAnnouncement(list: readonly Announcement[], text: string, repeat = false): readonly Announcement[] {
   const now = Date.now();
-  const last = list.at(-1);
-  if (last && last.text === text && now - last.at < ANNOUNCEMENT_REPEAT_MS) return list;
+  const last = lastAnnouncement;
+  if (!repeat && last && last.text === text && now - last.at < ANNOUNCEMENT_REPEAT_MS) return list;
+  lastAnnouncement = { text, at: now };
   const key = ++nextKey;
   setTimeout(() => {
     const prune = (items: readonly Announcement[]) => items.filter((item) => item.key !== key);
@@ -146,8 +156,8 @@ function addAnnouncement(list: readonly Announcement[], text: string): readonly 
 }
 
 /**
- * Ekran o'quvchiga e'lon (bildirishnomasiz ham — masalan sahifa xatosi). Har chaqiruv — yangi tugun: bir xil
- * matn ketma-ket kelsa ham qayta o'qiladi.
+ * Ekran o'quvchiga e'lon (bildirishnomasiz ham — masalan sahifa xatosi). Har chaqiruv — yangi tugun; faqat aynan
+ * oldingi e'lon bilan bir xil matn 1 s ichida qayta kelsa — bir marta.
  */
 export function announce(text: string, { assertive = false }: { assertive?: boolean } = {}): void {
   if (!text) return;
@@ -204,8 +214,8 @@ export function showToast(options: ToastOptions): string {
   const text = announcementText(toast);
   emit(
     kind === 'error'
-      ? { ...state, toasts, assertive: addAnnouncement(state.assertive, text) }
-      : { ...state, toasts, polite: addAnnouncement(state.polite, text) },
+      ? { ...state, toasts, assertive: addAnnouncement(state.assertive, text, options.repeat) }
+      : { ...state, toasts, polite: addAnnouncement(state.polite, text, options.repeat) },
   );
   return id;
 }
@@ -233,11 +243,25 @@ export function resumeToasts(reason: string): void {
   for (const [id, timer] of timers) runTimer(id, timer);
 }
 
+/**
+ * Sahifa o'zgardi (boshqa sahifa yoki til): oldingisining bildirishnomalari (savat xatosi, «Savatga qoʻshildi» —
+ * eski tilda, eski tildagi havola bilan) yopiladi, `keep` dagilardan (oflayn xabari) tashqari. Birinchi chaqiruv —
+ * faqat eslab qoladi.
+ */
+export function enterPage(pathname: string, keep: ReadonlySet<string> = new Set()): void {
+  const previous = shownPath;
+  shownPath = pathname;
+  if (previous === null || previous === pathname) return;
+  for (const toast of state.toasts) if (!keep.has(toast.id)) dismissToast(toast.id);
+}
+
 /** Testlar uchun: navbat, vaqtlar va to'xtatish sabablari tozalanadi */
 export function resetToasts(): void {
   for (const timer of timers.values()) clearTimeout(timer.handle);
   timers.clear();
   pauseReasons.clear();
   keyboardInput = false;
+  lastAnnouncement = null;
+  shownPath = null;
   emit(EMPTY);
 }

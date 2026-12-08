@@ -130,6 +130,51 @@ describe('viewed store', () => {
   });
 });
 
+describe('nom — har til uchun (uz sahifada ruscha nom chiqmaydi)', () => {
+  it('rememberViewed: tillar bo‘yicha nomlar yig‘iladi, oxirgi ko‘rilgani — `name`; buzilgan nomlar tashlanadi', () => {
+    rememberViewed({ ...product(1, { name: 'Jun sviter, kulrang' }), locale: 'uz' }, NOW);
+    rememberViewed({ ...product(1, { name: 'Шерстяной свитер, серый' }), locale: 'ru' }, NOW + 1);
+    expect(getViewed()[0]).toMatchObject({
+      name: 'Шерстяной свитер, серый',
+      names: { uz: 'Jun sviter, kulrang', ru: 'Шерстяной свитер, серый' },
+    });
+    // Yana uz da ochildi — ruschasi saqlanadi
+    rememberViewed({ ...product(1, { name: 'Jun sviter (yangi)' }), locale: 'uz' }, NOW + 2);
+    expect(getViewed()[0]!.names).toEqual({ uz: 'Jun sviter (yangi)', ru: 'Шерстяной свитер, серый' });
+    const items = parseViewed(
+      JSON.stringify({ items: [{ ...product(2), names: { uz: '  ', ru: 5, en: 'Sweater' }, viewedAt: NOW }] }),
+    );
+    expect(items[0]!.names).toBeUndefined();
+  });
+
+  it('joriy tildagi nom; bu tilda hali ochilmagan — boshqa tildagisi; eski yozuv (names yo‘q) — `name`', () => {
+    stored([
+      {
+        ...product(1),
+        name: 'Шерстяной свитер',
+        names: { uz: 'Jun sviter', ru: 'Шерстяной свитер' },
+        viewedAt: NOW - 1,
+      },
+      { ...product(2), name: 'Классические часы', names: { ru: 'Классические часы' }, viewedAt: NOW - 2 },
+      { ...product(3), name: 'Kurtka', viewedAt: NOW - 3 },
+    ]);
+    const { unmount } = render(wrap(<RecentlyViewed />));
+    expect(screen.getAllByRole('link').map((link) => link.querySelector('.line-clamp-2')!.textContent)).toEqual([
+      'Jun sviter',
+      'Классические часы',
+      'Kurtka',
+    ]);
+    expect(screen.getByRole('img', { name: /Jun sviter/ })).toBeInTheDocument();
+    unmount();
+    render(wrap(<RecentlyViewed />, 'ru'));
+    expect(screen.getAllByRole('link').map((link) => link.querySelector('.line-clamp-2')!.textContent)).toEqual([
+      'Шерстяной свитер',
+      'Классические часы',
+      'Kurtka',
+    ]);
+  });
+});
+
 describe('RecentlyViewed / bo‘sh savat (TC6)', () => {
   it('ko‘rilgan mahsulot yo‘q — blok chiqmaydi', () => {
     const { container } = render(wrap(<RecentlyViewed />));
@@ -196,12 +241,13 @@ describe('RecentlyViewed / bo‘sh savat (TC6)', () => {
     render(
       wrap(
         <>
-          <RememberViewed product={product(7)} />
+          <RememberViewed product={{ ...product(7), locale: 'uz' }} />
           <RecentlyViewed />
         </>,
       ),
     );
     expect(getViewed().map((item) => item.productId)).toEqual([7]);
+    expect(getViewed()[0]!.names).toEqual({ uz: 'Mahsulot 7' });
     expect(screen.getByRole('link', { name: /Mahsulot 7/ })).toBeInTheDocument();
     act(() => {
       stored([{ ...product(8), viewedAt: NOW }]);

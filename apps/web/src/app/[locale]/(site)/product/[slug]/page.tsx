@@ -16,6 +16,7 @@ import { hasRichContent } from '@/components/rich-text/RichText';
 import { Badge } from '@/components/ui/Badge';
 import { RememberViewed } from '@/components/viewed/RememberViewed';
 import { getT, isLocale } from '@/i18n';
+import type { Locale } from '@/i18n/config';
 import { getProduct } from '@/lib/api/product';
 import { getSiteConfig } from '@/lib/api/site';
 import type { ProductDetail, ProductPhoto } from '@/lib/api/types';
@@ -25,7 +26,7 @@ import { formatDiscount } from '@/lib/format';
 import { currentPrice, GALLERY_MAIN_SIZES, parseVideo, productPath, toQueryString } from '@/lib/product';
 import { isSaleActive, nextExpiry } from '@/lib/sale';
 import { localeAlternates } from '@/lib/site-url';
-import type { ViewedProduct } from '@/lib/viewed/store';
+import type { ViewedInput } from '@/lib/viewed/store';
 
 type Params = Promise<{ locale: string; slug: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -189,7 +190,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
       </Suspense>
 
       <ProductViewTracker productId={product.id} value={price} />
-      <RememberViewed product={viewedEntry(product)} />
+      <RememberViewed product={viewedEntry(product, locale)} />
       <RefreshOnExpiry at={nextExpiry([product.saleEndsAt, product.promotion?.endsAt], now)} renderedAt={now} />
     </main>
   );
@@ -223,11 +224,12 @@ function preloadMainImage(image: ProductPhoto | undefined) {
 }
 
 /** «Siz koʻrgan mahsulotlar» yozuvi (bo'sh savatda ko'rinadi, FE-13) */
-function viewedEntry(product: ProductDetail): Omit<ViewedProduct, 'viewedAt'> {
+function viewedEntry(product: ProductDetail, locale: Locale): ViewedInput {
   return {
     productId: product.id,
     slug: product.slug,
     name: product.name,
+    locale,
     price: product.price,
     salePrice: product.salePrice ?? undefined,
     saleEndsAt: product.saleEndsAt ?? undefined,

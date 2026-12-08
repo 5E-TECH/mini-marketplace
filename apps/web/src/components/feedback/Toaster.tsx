@@ -124,10 +124,20 @@ function topModalDialog(): HTMLDialogElement | null {
   return null;
 }
 
-function useModalHost() {
-  const [host, setHost] = useState<HTMLDialogElement | null>(null);
+/** E'lonlar qayerda o'qiladi: ochiq modal oyna (yoki sahifa — `dialog: null`) va u qachondan beri shu joy */
+interface LiveHost {
+  dialog: HTMLDialogElement | null;
+  /** Shu paytdan keyingi e'lonlar shu joyda chiziladi (epoch ms) */
+  since: number;
+}
+
+function useModalHost(): LiveHost {
+  const [host, setHost] = useState<LiveHost>({ dialog: null, since: 0 });
   useEffect(() => {
-    const update = () => setHost(topModalDialog());
+    const update = () => {
+      const dialog = topModalDialog();
+      setHost((previous) => (previous.dialog === dialog ? previous : { dialog, since: Date.now() }));
+    };
     update();
     const observer = new MutationObserver(update);
     observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
@@ -142,9 +152,10 @@ function useModalHost() {
  * - Ekran o'quvchi: ikki doimiy live region (`status` — muvaffaqiyat, `alert` — xato), har e'lon — yangi tugun.
  *   Kartochkalarning o'zida rol yo'q (ikki marta o'qilmasin); qator — «Bildirishnomalar» nomli hudud.
  * - Modal oyna ochiq bo'lsa (mobil menyu, filtr) — qator va e'lon hududlarining nusxasi oyna ichida: aks holda
- *   ular oyna ostida qolib, `inert` bo'lardi (oflayn xabari ko'rinmas va o'qilmas edi).
- * - Vaqt: sichqoncha ustida yoki fokus ichida turganda to'xtaydi; Esc — fokusdagi bildirishnomani yopadi, fokus
- *   u kelgan joyga qaytadi.
+ *   ular oyna ostida qolib, `inert` bo'lardi (oflayn xabari ko'rinmas va o'qilmas edi). Ko'tarilish — shu oyna
+ *   ichidagi `data-toast-avoid` lardan (oyna pastidagi tugmalar).
+ * - Vaqt: sichqoncha ustida yoki fokus ichida turganda to'xtaydi; Esc — fokusdagi bildirishnomani yopadi (ochiq
+ *   oynani emas), fokus u kelgan joyga qaytadi.
  * - Harakat: chiqish animatsiyasi faqat `motion-safe` (harakatni kamaytirish yoqilgan bo'lsa — yo'q).
  * - Pastki tugmalarni yopmaydi: `data-toast-avoid` elementlar ustiga ko'tariladi (`--toast-lift`); ochiq klaviatura
  *   ustiga ham.
@@ -152,7 +163,8 @@ function useModalHost() {
 export function Toaster() {
   const t = useT();
   const { toasts, polite, assertive } = useToastState();
-  const host = useModalHost();
+  const live = useModalHost();
+  const host = live.dialog;
   const stackRef = useRef<HTMLElement>(null);
   /** Ko'tarilmagan joy (animatsiyasiz): qator `bottom` animatsiyasi paytida ham hisob shundan */
   const baseRef = useRef<HTMLDivElement>(null);
@@ -176,7 +188,8 @@ export function Toaster() {
       const visibleBottom =
         viewport && Math.abs(viewport.scale - 1) < 0.01 ? viewport.offsetTop + viewport.height : window.innerHeight;
       const keyboard = Math.max(0, Math.ceil(base.bottom - (visibleBottom - EDGE_GAP)));
-      const lift = `${avoidLift(rect as DOMRect, keyboard, visibleBottom)}px`;
+      // Modal oyna ochiq — faqat uning ichidagi to'siqlar: orqadagi sahifa `inert` (atributsiz), ko'rinmaydi ham
+      const lift = `${avoidLift(rect as DOMRect, keyboard, visibleBottom, host ?? document)}px`;
       if (stack.style.getPropertyValue('--toast-lift') !== lift) stack.style.setProperty('--toast-lift', lift);
     };
     const schedule = () => {
@@ -185,7 +198,8 @@ export function Toaster() {
     update();
     const observer = new MutationObserver(schedule);
     observer.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: AVOID_ATTRIBUTES });
-    window.addEventListener('scroll', schedule, { passive: true });
+    // `capture` — sahifa ham, oyna ichidagi suriladigan qism ham (pastki tugma u bilan siljiydi)
+    document.addEventListener('scroll', schedule, { capture: true, passive: true });
     window.addEventListener('resize', schedule);
     window.visualViewport?.addEventListener('resize', schedule);
     window.visualViewport?.addEventListener('scroll', schedule);
@@ -194,7 +208,7 @@ export function Toaster() {
     return () => {
       window.cancelAnimationFrame(frame);
       observer.disconnect();
-      window.removeEventListener('scroll', schedule);
+      document.removeEventListener('scroll', schedule, true);
       window.removeEventListener('resize', schedule);
       window.visualViewport?.removeEventListener('resize', schedule);
       window.visualViewport?.removeEventListener('scroll', schedule);
@@ -244,8 +258,25 @@ export function Toaster() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       const id = (event.target as Element | null)?.closest<HTMLElement>('[data-toast-id]')?.dataset.toastId;
-      if (!id) return;
+      const toast = getToastState().toasts.find((item) => item.id === id);
+      // Yopib bo'lmaydigan doimiy xabar (oflayn — «Yopish» yo'q, yagona belgi) Esc bilan ham yopilmaydi: Esc odatdagidek
+      // (ochiq oynani yopadi)
+      if (!id || !toast || (toast.duration === null && !toast.dismissible)) return;
+      // Esc faqat bildirishnomani yopadi. Modal oyna (menyu, filtr, buyurtma oynasi) Esc ning standart harakati bilan
+      // yopiladi (`cancel`) — `stopPropagation` uni to'xtatmaydi. `cancel` ni shu bosish uchun ham bekor qilamiz
+      // (standart harakatni bekor qilishni e'tiborsiz qoldiradigan brauzer uchun); bildirishnoma o'chib, effekt
+      // tozalansa ham ishlashi uchun — oynaning o'ziga, bir martalik
+      event.preventDefault();
       event.stopPropagation();
+      const dialog = stack.closest('dialog');
+      if (dialog) {
+        const onCancel = (cancel: Event) => {
+          cancel.preventDefault();
+          cancel.stopImmediatePropagation();
+        };
+        dialog.addEventListener('cancel', onCancel, { capture: true, once: true });
+        setTimeout(() => dialog.removeEventListener('cancel', onCancel, true));
+      }
       dismissToast(id);
     };
     stack.addEventListener('pointerenter', onEnter);
@@ -301,18 +332,20 @@ export function Toaster() {
       </section>
     </>
   );
-  const regions = (
+  /**
+   * E'lon hududlari. Faqat `since` dan keyingi e'lonlar: oyna ochilganda uning ichidagi nusxa bo'sh yaratiladi, oyna
+   * yopilganda sahifadagisi bo'sh qaytadi — aks holda yangi (yoki `inert` dan qaytgan) `alert` ichidagi eski xato
+   * qayta o'qilardi.
+   */
+  const regions = (since: number | null) => (
     <>
       {/* `aria-atomic=false`: `status`/`alert` da standart `true` — yangi e'lon bilan oldingilari ham qayta o'qilardi */}
       <div role="status" aria-atomic="false" className="sr-only">
-        {polite.map((item) => (
-          <p key={item.key}>{item.text}</p>
-        ))}
+        {since !== null && polite.filter((item) => item.at >= since).map((item) => <p key={item.key}>{item.text}</p>)}
       </div>
       <div role="alert" aria-atomic="false" className="sr-only">
-        {assertive.map((item) => (
-          <p key={item.key}>{item.text}</p>
-        ))}
+        {since !== null &&
+          assertive.filter((item) => item.at >= since).map((item) => <p key={item.key}>{item.text}</p>)}
       </div>
     </>
   );
@@ -320,9 +353,9 @@ export function Toaster() {
   return (
     <>
       {host ? stack && createPortal(stack, host) : stack}
-      {/* Doimiy hududlar sahifada; modal oyna ochiq paytda ular `inert` — nusxasi oyna ichida o'qiladi */}
-      {regions}
-      {host && createPortal(regions, host)}
+      {/* Doimiy hududlar sahifada; modal oyna ochiq paytda ular `inert` (bo'sh) — nusxasi oyna ichida o'qiladi */}
+      {regions(host ? null : live.since)}
+      {host && createPortal(regions(live.since), host)}
     </>
   );
 }

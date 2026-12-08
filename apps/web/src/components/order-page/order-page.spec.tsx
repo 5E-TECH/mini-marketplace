@@ -1053,6 +1053,42 @@ describe('Buyurtma formasi', () => {
     }
   });
 
+  it('FE-13: 400 (maydon xatosi), 503, 429 dan keyin Enter bosib turilsa — POST qayta-qayta ketmaydi; qo‘yib yuborib bosilsa — ketadi', async () => {
+    await renderOrder();
+    fill('FE08 Test', '900000831');
+    /** Fokusdagi elementda Enter: `repeat` — klaviaturaning avtomatik takrori (bosib turilibdi) */
+    const enter = async (repeat = false) => {
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Enter', repeat });
+      await pressEnter();
+    };
+    for (const [reply, focused] of [
+      [
+        () => apiError(400, 'VALIDATION_ERROR', { fields: [{ field: 'phone', message: 'Telefon notoʻgʻri' }] }),
+        'phone',
+      ],
+      [() => apiError(503, 'SERVICE_UNAVAILABLE'), 'retry'],
+      [() => apiError(429, 'TOO_MANY_REQUESTS', { details: { retryAfterSeconds: 42 } }), 'retry'],
+    ] as const) {
+      api.order = reply;
+      const before = orderPosts().length;
+      act(() => phoneInput().focus());
+      await enter();
+      expect(orderPosts()).toHaveLength(before + 1);
+      // Xatodan keyin fokus maydonda yoki «Qayta urinish»da — bosib turilgan Enter uni bosmaydi
+      expect(document.activeElement).toBe(
+        focused === 'phone' ? phoneInput() : within(form()).getByRole('button', { name: 'Qayta urinish' }),
+      );
+      for (let i = 0; i < 5; i++) await enter(true);
+      expect(orderPosts()).toHaveLength(before + 1);
+      if (focused === 'phone') expect(phoneInput()).toHaveAccessibleDescription(/notoʻgʻri/);
+      fireEvent.keyUp(document.activeElement ?? document.body, { key: 'Enter' });
+    }
+    // Qo'yib yuborildi va qayta bosildi — ataylab qayta urinish ishlaydi («Qayta urinish»da)
+    const before = orderPosts().length;
+    await enter();
+    expect(orderPosts()).toHaveLength(before + 1);
+  });
+
   it('qoldiq kamaydi (CART_PROBLEMS) — miqdor kamaytiriladi, xabar; tugagan — sahifa yangilanadi', async () => {
     await renderOrder();
     fill('FE08 Test', '900000808');

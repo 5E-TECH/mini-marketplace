@@ -736,6 +736,8 @@ describe('Mahsulot sahifasi: savat va hodisalar', () => {
       productId: 7,
       slug: 'paxta-futbolka',
       name: NAME,
+      // Nom sahifa tilida — boshqa tilda (bo'sh savat /ru) aralash chiqmasin
+      names: { uz: NAME },
       price: 189_000,
       salePrice: 151_000,
       saleEndsAt: iso(2 * 24 * 60 * MINUTE),

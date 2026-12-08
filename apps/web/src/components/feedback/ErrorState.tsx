@@ -6,8 +6,9 @@ import { Button, ButtonLink } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { localePath } from '@/i18n/config';
 import { useLocale, useT } from '@/i18n/provider';
-import { useOnline } from '@/lib/network/online';
+import { checkConnection, useOnline } from '@/lib/network/online';
 import { useRetryOnReconnect } from '@/lib/network/retry';
+import { showOfflineNotice } from './FeedbackLayer';
 import { announce } from './toast';
 
 /** «Qayta urinish» javobsiz qolsa (so'rov osilib qoldi) — tugma shuncha vaqtdan keyin yana faol */
@@ -51,12 +52,30 @@ export function ErrorState({ error, retry, className }: ErrorStateProps) {
     return () => clearTimeout(timer);
   }, [pending]);
 
-  const run = () => {
+  // Internet qaytdi — `FeedbackLayer` aloqani tekshirib bo'ldi: darhol
+  const retryNow = () => {
     if (pending !== null && pending === error) return;
     setPending(error);
     retry();
   };
-  useRetryOnReconnect(true, run);
+  useRetryOnReconnect(true, retryNow);
+
+  /*
+   * Tugma: avval aloqa tekshiriladi (`/healthz`). Aloqa yo'q paytda Next ning `retry()` i sahifani ololmay brauzerning
+   * oflayn sahifasiga o'tib ketardi — buning o'rniga «Internet aloqasi yoʻq» xabari qayta o'qiladi, sahifa joyida.
+   */
+  const run = () => {
+    if (pending !== null && pending === error) return;
+    setPending(error);
+    void checkConnection().then((ok) => {
+      if (ok) {
+        retry();
+        return;
+      }
+      setPending(null);
+      showOfflineNotice();
+    });
+  };
 
   const busy = pending !== null && pending === error;
   const digest = error && typeof error === 'object' && 'digest' in error ? String(error.digest) : null;

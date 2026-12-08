@@ -167,6 +167,12 @@ export function OrderForm({
    * fokus `<body>` ga tushardi).
    */
   const settling = useRef<SentFrom | null>(null);
+  /**
+   * Enter bosib turilibdi (klaviaturaning avtomatik takrori): xato yoki maydon xatosidan keyin fokus «Qayta urinish»
+   * ga yoki maydonga o'tadi va takrorlangan Enter formani qayta-qayta yuborardi (400, 503, 429 — har biri yangi
+   * POST). Yuborish faqat Enter qo'yib yuborilib, qayta bosilganda.
+   */
+  const heldEnter = useRef(false);
   /** Buyurtma urinishi (InitiateCheckout belgisi va Idempotency-Key) — qoralama bilan `sessionStorage` da */
   const attempt = useRef<OrderAttempt | null>(null);
   const started = useRef(false);
@@ -191,6 +197,26 @@ export function OrderForm({
 
   // Sahifadan chiqilganda keshdagi qoralama unutiladi — qaytilganda (oferta sahifasidan) yangisi o'qiladi
   useEffect(() => () => forgetDraftSnapshot(productId), [productId]);
+
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      heldEnter.current = event.key === 'Enter' && event.repeat;
+    };
+    const onKeyUp = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Enter') heldEnter.current = false;
+    };
+    const onPointer = () => {
+      heldEnter.current = false;
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('pointerdown', onPointer, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+      window.removeEventListener('pointerdown', onPointer, true);
+    };
+  }, []);
 
   // Brauzer keshidan qaytilganda (bfcache) forma «yuborilmoqda» holatida qotib qolmasin
   useEffect(() => {
@@ -368,7 +394,7 @@ export function OrderForm({
   };
 
   const send = async (options: { confirmDuplicate?: boolean; price?: number; keptFocus?: boolean } = {}) => {
-    if (inFlight.current || settling.current || status.kind === 'done') return;
+    if (inFlight.current || settling.current || heldEnter.current || status.kind === 'done') return;
     // Savol ochiq (takroriy buyurtma, yangi narx): maydonda Enter yoki asosiy tugma qayta yubormaydi (javob yana 409) —
     // savolga qaytaradi, ixcham tugmadagi «Savolni koʻrish» kabi. Tasdiq va «Bekor qilish» — savol tugmalarida.
     if (question && !options.keptFocus) {
@@ -591,6 +617,8 @@ export function OrderForm({
                   <button
                     type="button"
                     onClick={() => {
+                      // Bosib turilgan Enter (fokus xatodan keyin shu tugmaga keldi) — bosish emas
+                      if (heldEnter.current) return;
                       // Yuborilayotganda fokus asosiy tugmada («Yuborilmoqda…»), yana xato — yangi shu tugmada
                       keepFocus();
                       void send({ keptFocus: true });
