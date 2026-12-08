@@ -1,0 +1,486 @@
+/* Harakatlar jurnali (maket: AdminLog.dc.html). Ranglar — global.css dagi --adm-* tokenlari. */
+
+.adm-lg-crumbs {
+  /* maketda sarlavhadan 6 px yuqorida */
+  margin-bottom: -14px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--adm-muted);
+}
+
+.adm-lg-crumbs a {
+  color: var(--adm-muted);
+  text-decoration: none;
+}
+
+.adm-lg-crumbs a:hover {
+  color: var(--adm-ink);
+  text-decoration: underline;
+}
+
+.adm-lg-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  padding: 16px;
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+}
+
+.adm-lg-field {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adm-lg-field--who {
+  flex: 1 1 240px;
+}
+
+.adm-lg-field--section {
+  flex: 1 1 180px;
+}
+
+.adm-lg-field--dates {
+  flex: 1 1 260px;
+}
+
+.adm-lg-label {
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--adm-ink);
+}
+
+.adm-lg-field .ant-select,
+.adm-lg-field .ant-picker {
+  width: 100%;
+  height: 44px;
+}
+
+.adm-lg-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.adm-lg-dates .ant-input {
+  height: 44px;
+}
+
+.adm-lg-date {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.adm-lg-date__label {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--adm-muted);
+}
+
+.adm-lg-count {
+  flex: 0 0 auto;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--adm-muted);
+}
+
+.adm-lg-meta-error {
+  flex: 1 1 100%;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 13px;
+  color: var(--adm-danger-ink);
+}
+
+.adm-lg-list {
+  min-width: 0;
+  scroll-margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.adm-lg-skeleton {
+  padding: 16px;
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+}
+
+.adm-lg-scroll {
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+  overflow-x: auto;
+  transition: opacity 0.15s;
+}
+
+.adm-lg-scroll--stale {
+  opacity: 0.6;
+}
+
+.adm-lg-table {
+  min-width: 940px;
+}
+
+.adm-lg-head,
+.adm-lg-row__button {
+  display: grid;
+  grid-template-columns: 128px 168px 160px minmax(170px, 1fr) minmax(240px, 1.4fr) 40px;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.adm-lg-head {
+  background: #fbfaf8;
+  border-radius: 16px 16px 0 0;
+  color: var(--adm-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.adm-lg-row {
+  border-top: 1px solid var(--adm-divider);
+  background: var(--adm-surface);
+}
+
+.adm-lg-row--open {
+  background: #f3f7f4;
+}
+
+.adm-lg-row__button {
+  width: 100%;
+  align-items: center;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--adm-ink);
+  cursor: pointer;
+}
+
+.adm-lg-row__button:hover {
+  background: #fbfaf8;
+}
+
+.adm-lg-row--open .adm-lg-row__button:hover {
+  background: transparent;
+}
+
+.adm-lg-row__button:focus-visible {
+  outline: 2px solid var(--adm-primary);
+  outline-offset: -2px;
+}
+
+.adm-lg-time {
+  color: var(--adm-muted);
+  white-space: nowrap;
+}
+
+.adm-lg-who {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-lg-who__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-lg-avatar {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--adm-primary);
+  color: #ffffff;
+}
+
+.adm-lg-avatar--system {
+  background: #e7eef8;
+  color: #24477a;
+}
+
+.adm-lg-avatar--guest {
+  background: #fbede7;
+  color: var(--adm-danger-ink);
+}
+
+.adm-lg-action {
+  min-width: 0;
+}
+
+.adm-lg-object {
+  min-width: 0;
+}
+
+.adm-lg-section {
+  display: block;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--adm-muted);
+}
+
+.adm-lg-entity {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.adm-lg-detail {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: #2c3038;
+  overflow-wrap: anywhere;
+}
+
+.adm-lg-chevron {
+  display: flex;
+  justify-content: center;
+  color: var(--adm-muted);
+}
+
+.adm-lg-row--open .adm-lg-chevron svg {
+  transform: rotate(180deg);
+}
+
+.adm-lg-panel {
+  /* maketda: Vaqt ustunidan keyin (16 + 128 + 12) */
+  padding: 4px 16px 16px 156px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.adm-lg-changes,
+.adm-lg-facts {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adm-lg-changes > div,
+.adm-lg-facts > div {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.adm-lg-panel dt {
+  color: var(--adm-muted);
+}
+
+.adm-lg-panel dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--adm-ink);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.adm-lg-change dd {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.adm-lg-old,
+.adm-lg-new {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.adm-lg-old {
+  color: var(--adm-muted);
+}
+
+.adm-lg-tag {
+  flex: 0 0 44px;
+  font-size: 12px;
+  color: var(--adm-muted);
+}
+
+.adm-lg-new .adm-lg-tag {
+  color: var(--adm-success);
+  font-weight: 600;
+}
+
+.adm-lg-empty {
+  margin: 0;
+  padding: 32px 16px;
+  border-top: 1px solid var(--adm-divider);
+  text-align: center;
+  color: var(--adm-muted);
+}
+
+.adm-lg-pagination {
+  display: flex;
+  justify-content: center;
+}
+
+.adm-lg-note {
+  margin: 0;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--adm-muted);
+}
+
+.adm-lg-note svg {
+  flex: 0 0 16px;
+  margin-top: 1px;
+}
+
+/* telefon va planshet (< 900 px): jadval o'rniga kartochkalar */
+@media (max-width: 899px) {
+  .adm-lg-crumbs {
+    /* havola 44 px (barmoq uchun), matn sarlavhaga yaqin qoladi */
+    margin: -12px 0 -20px;
+  }
+
+  .adm-lg-crumbs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .adm-lg-count .ant-btn,
+  .adm-lg-meta-error .ant-btn {
+    min-height: 44px;
+  }
+
+  .adm-lg-filters {
+    padding: 14px;
+  }
+
+  .adm-lg-list {
+    /* telefonda tepadagi qotirilgan sarlavha ostida qolmasin */
+    scroll-margin-top: calc(var(--adm-header-h) + var(--adm-safe-top) + 12px);
+  }
+
+  .adm-lg-field--who,
+  .adm-lg-field--section,
+  .adm-lg-field--dates {
+    flex-basis: 100%;
+  }
+
+  .adm-lg-count {
+    min-height: 0;
+  }
+
+  .adm-lg-table {
+    min-width: 0;
+  }
+
+  .adm-lg-scroll {
+    /* gorizontal aylantirish kerak emas; burchaklar yumaloq qolsin */
+    overflow: hidden;
+  }
+
+  .adm-lg-row:first-child {
+    border-top: 0;
+  }
+
+  .adm-lg-row__button {
+    grid-template-columns: minmax(0, 1fr) 24px;
+    grid-template-areas:
+      'who chevron'
+      'action chevron'
+      'object chevron'
+      'detail chevron'
+      'time chevron';
+    gap: 4px 8px;
+    padding: 14px;
+  }
+
+  .adm-lg-who {
+    grid-area: who;
+    font-weight: 600;
+  }
+
+  .adm-lg-avatar {
+    flex-basis: 24px;
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
+  }
+
+  .adm-lg-action {
+    grid-area: action;
+  }
+
+  .adm-lg-object {
+    grid-area: object;
+  }
+
+  .adm-lg-section {
+    display: inline;
+  }
+
+  .adm-lg-section::after {
+    content: ' · ';
+  }
+
+  .adm-lg-entity {
+    display: inline;
+  }
+
+  .adm-lg-detail {
+    grid-area: detail;
+  }
+
+  .adm-lg-time {
+    grid-area: time;
+    font-size: 12px;
+  }
+
+  .adm-lg-chevron {
+    grid-area: chevron;
+    align-self: center;
+  }
+
+  .adm-lg-panel {
+    padding: 0 14px 14px;
+  }
+
+  .adm-lg-changes > div,
+  .adm-lg-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

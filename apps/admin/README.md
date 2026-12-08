@@ -100,6 +100,8 @@ await api.patch(`/admin/orders/${id}`, { status: 'CONFIRMED' });
   `timeoutMs`.
 - Xato: `ApiError` — `code` (`VALIDATION_ERROR`, `FORBIDDEN`, …), `fields` (`form.setFields` uchun), `message`
   o'zbekcha. Tarmoq yoki 502/503/504 — `NetworkError` / `isUnavailable()`, qobiq tepasida «Server bilan aloqa yoʻq».
+  API'ning o'zi bergan 502/503 (tashqi xizmat javob bermadi, masalan `TELEGRAM_UNAVAILABLE`) banner chiqarmaydi —
+  xatoni sahifa o'zi ko'rsatadi.
 - 401 — sessiya tugagan: sahifa ochiq qoladi, «Sessiya tugadi» oynasi chiqadi, keyingi o'tishda kirish sahifasi,
   kirgach o'sha sahifaga qaytadi. Kirish so'rovlari uchun `ignoreUnauthorized: true`.
 - 403 `FORBIDDEN` — rolga ruxsat yo'q. Amal (saqlash, o'chirish) xatosini sahifa o'zi ko'rsatadi; sessiya qatlami esa
@@ -124,6 +126,19 @@ await api.patch(`/admin/orders/${id}`, { status: 'CONFIRMED' });
   Server rad etgan kod (yoki parol) o'zgartirilmaguncha qayta yuborilmaydi — har yuborish API'dagi urinishni yeydi.
 - Tugmani bir necha marta bosish yoki Enter — bitta so'rov (`useSingleFlight`). Telefonda maydon bosilganda tugma
   klaviatura ostida qolmaydi (`useKeepSubmitVisible`).
+
+## Sozlamalar va jurnal
+
+- `/settings` (faqat Administrator) — bitta forma, ichida API bo'limlari (`shop.phone`, `delivery.tashkentCity`…):
+  saqlashda faqat o'zgargan bo'lim va maydonlar `PATCH /admin/settings/:section` (Telegram — alohida) bilan
+  yuboriladi; bir bo'lim saqlanmasa, qolganlari saqlanadi va qaysi biri qolgani aytiladi. Server maydon xatosi o'sha
+  maydon ostida. Tokenlar (Conversions API, Telegram bot) hech qachon ko'rsatilmaydi — oxirgi 4 belgisi va
+  «Almashtirish». «Test hodisa» — `POST /track/meta` (PageView) va `GET /admin/meta/capi` holati; «Test xabar» —
+  saqlanmagan token/guruh bilan ham sinaydi. Umumiy to'lov matni hozircha oddiy matn maydoni
+  (`sections/settings/RichTextField.tsx`, muharrir hujjati sifatida saqlanadi) — ADM-06 muharriri shu joyga qo'yiladi.
+- `/settings/log` — filtr (kim, bo'lim, sana) va sahifa manzilda (`?who=admin:2&section=setting&from=…&to=…&page=2`),
+  qator bosilsa eski → yangi qiymat, IP, qurilma; «Excel'ga eksport» — o'sha filtr bilan.
+- Testlar: `src/test/fake-settings.ts` (`installFakeSettings(api)`, `makeAudit(id, patch)`).
 
 ## Sessiya
 
