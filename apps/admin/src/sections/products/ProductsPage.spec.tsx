@@ -328,6 +328,37 @@ describe('ommaviy amallar', () => {
     await waitFor(() => expect(listCalls(fake).length).toBeGreaterThan(before));
   });
 
+  it('natija noma’lum (5xx), server bir qismini o‘chirgan — o‘chganlari tanlovdan olinadi, qayta amal faqat qolganiga', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup(makeProducts(5));
+    renderApp('/products');
+    await waitRows(5);
+    for (const id of [1, 2, 3]) {
+      await user.click(screen.getByRole('checkbox', { name: `Tanlash: Mahsulot ${id}` }));
+    }
+    await user.click(within(bulkBar()).getByRole('button', { name: 'Boshqa amallar' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Oʻchirish' }));
+    const dialog = await openDialog('3 ta mahsulotni oʻchirasizmi?');
+    const held = holdNextRequest((url) => url.pathname === '/admin/products/bulk');
+    await user.click(within(dialog).getByRole('button', { name: 'Oʻchirish' }));
+    await waitFor(() => expect(held.isHeld()).toBe(true));
+    // Server 1 va 2 ni o'chirib ulgurdi, keyin javob 500 bilan uzildi
+    fake.products.splice(0, fake.products.length, ...fake.products.filter((product) => product.id > 2));
+    act(() => held.respond(serverError()));
+
+    await waitRows(3);
+    await waitFor(() => expect(within(bulkBar()).getByText('1 ta tanlandi')).toBeInTheDocument());
+    expect(screen.getByRole('checkbox', { name: 'Tanlash: Mahsulot 3' })).toBeChecked();
+    expect(screen.getByText('Tanlovdan roʻyxatda yoʻq 2 ta mahsulot olib tashlandi')).toBeInTheDocument();
+
+    await user.click(within(bulkBar()).getByRole('button', { name: 'Boshqa amallar' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Oʻchirish' }));
+    const again = await openDialog('«Mahsulot 3»ni oʻchirasizmi?');
+    await user.click(within(again).getByRole('button', { name: 'Oʻchirish' }));
+    expect(await screen.findByText('«Mahsulot 3» oʻchirildi')).toBeInTheDocument();
+    expect(fake.calls).toContain('POST /admin/products/bulk {"ids":[3],"action":"delete"}');
+  });
+
   it('«Tanlovni bekor qilish» va «Tozalash» o‘zini yashirsa — fokus body’ga emas, ro‘yxatga', async () => {
     const user = userEvent.setup();
     setup(makeProducts(3, (id) => (id === 1 ? { salePrice: 50_000 } : {})));

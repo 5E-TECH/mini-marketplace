@@ -126,11 +126,12 @@ function unreachable(element: Element): boolean {
 }
 
 /**
- * Ommaviy amallar, nusxa olish — tasdiq va natija xabarlari bilan. `onChanged` — ro'yxatni yangilash.
+ * Ommaviy amallar, nusxa olish — tasdiq va natija xabarlari bilan. `onChanged` — ro'yxatni yangilash; `uncertain` —
+ * so'rov tarmoq/5xx bilan tugadi, server bir qismini bajargan bo'lishi mumkin (tanlovni yangi ro'yxat bilan tekshirish kerak).
  * `onFocusLost` — oyna yopilganda fokus qaytadigan tugma yo'qolgan bo'lsa (amaldan keyin tanlov paneli yoki qator
  * ro'yxatdan chiqib ketdi) — fokus `body` ga tushib, klaviatura foydalanuvchisi sahifa boshiga qaytmasin.
  */
-export function useProductActions(onChanged: () => void, onFocusLost?: () => void): ProductActions {
+export function useProductActions(onChanged: (uncertain?: boolean) => void, onFocusLost?: () => void): ProductActions {
   const { modal, message } = App.useApp();
 
   /**
@@ -214,7 +215,7 @@ export function useProductActions(onChanged: () => void, onFocusLost?: () => voi
                 : errorMessage(error),
               unknownOutcome ? 6 : undefined,
             );
-            if (unknownOutcome) onChanged();
+            if (unknownOutcome) onChanged(true);
             resolve(null);
           }
         },

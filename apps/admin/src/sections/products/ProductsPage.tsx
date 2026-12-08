@@ -99,7 +99,35 @@ export default function ProductsPage() {
     () => (mobile ? mobileListRef : panelRef).current?.focus({ preventScroll: true }),
     [mobile],
   );
-  const actions = useProductActions(list.reload, focusList);
+  // Tanlov (kompyuter): sahifalar orasida saqlanadi, filtr o'zgarsa tozalanadi
+  const [selection, setSelection] = useState({ key: '', items: NO_SELECTION });
+  const selectionRef = useRef(selection);
+  useEffect(() => {
+    selectionRef.current = selection;
+  });
+  const { reload } = list;
+  const onActionsChanged = useCallback(
+    (uncertain?: boolean) => {
+      const loaded = reload();
+      if (!uncertain) return;
+      // Natija noma'lum (tarmoq/5xx): server o'chirgan/o'tkazgan mahsulotlar tanlovda «arvoh» bo'lib qolmasin (soni
+      // tasdiq matniga kirib, qayta amalda «Mahsulot topilmadi» bo'lardi) — yangi ro'yxatda yo'qlari olib tashlanadi
+      void loaded.then((reloaded) => {
+        const current = selectionRef.current;
+        if (!reloaded || current.key !== reloaded.key || !current.items.size) return;
+        const present = new Map(reloaded.items.map((item) => [item.id, item]));
+        const kept = [...current.items].filter(([id]) => present.has(id));
+        if (kept.length === current.items.size) return;
+        setSelection({ key: current.key, items: new Map(kept.map(([id, target]) => [id, present.get(id) ?? target])) });
+        void message.info(
+          `Tanlovdan roʻyxatda yoʻq ${formatNumber(current.items.size - kept.length)} ta mahsulot olib tashlandi`,
+          6,
+        );
+      });
+    },
+    [reload, message],
+  );
+  const actions = useProductActions(onActionsChanged, focusList);
   const categories = useCategoryOptions();
   const { search } = useLocation();
   const listId = useId();
@@ -168,8 +196,6 @@ export default function ProductsPage() {
     update({ page: Math.max(1, Math.ceil(total / state.pageSize)) }, { replace: true });
   }, [mobile, fresh, list.loading, items.length, total, state.page, state.pageSize, update]);
 
-  // Tanlov (kompyuter): sahifalar orasida saqlanadi, filtr o'zgarsa tozalanadi
-  const [selection, setSelection] = useState({ key: '', items: NO_SELECTION });
   const selected = selection.key === list.key ? selection.items : NO_SELECTION;
   const selectedList = [...selected.values()];
   const onSelect = (ids: number[], rows: ProductListItem[]) => {
@@ -216,7 +242,7 @@ export default function ProductsPage() {
       version: product.version,
     });
     // Tab sonlari va holat filtri yangilansin
-    list.reload();
+    void list.reload();
     const current = editingId.current === product.id;
     // Ogohlantirish varaqda ko'rinib turibdi
     if (keepOpen && current) return;
@@ -264,7 +290,7 @@ export default function ProductsPage() {
           className="adm-pl-alert"
           title={errorMessage(list.error)}
           action={
-            <Button size="small" onClick={list.reload}>
+            <Button size="small" onClick={() => void list.reload()}>
               Qayta urinish
             </Button>
           }
@@ -275,7 +301,7 @@ export default function ProductsPage() {
           title={<h2 className="adm-result-title">Mahsulotlarni yuklab boʻlmadi</h2>}
           subTitle={errorMessage(list.error)}
           extra={
-            <Button type="primary" onClick={list.reload}>
+            <Button type="primary" onClick={() => void list.reload()}>
               Qayta urinish
             </Button>
           }

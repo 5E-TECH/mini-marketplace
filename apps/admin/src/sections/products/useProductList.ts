@@ -29,8 +29,11 @@ export interface ProductListResult {
   key: string;
   loading: boolean;
   error: unknown;
-  /** Hamma sahifalarni qayta so'rash (amaldan keyin) */
-  reload(): void;
+  /**
+   * Hamma sahifalarni qayta so'rash (amaldan keyin). Yangi ro'yxat kelganda (yoki xato bo'lsa — `null`) bajariladi —
+   * masalan, natija noma'lum amaldan keyin tanlovni yangi ro'yxat bilan tekshirish uchun.
+   */
+  reload(): Promise<ListData | null>;
   /** Yetishmagan sahifalarni so'rash — yuklanganlari joyida qoladi (xatodan keyin, qaytgandagi qolgan sahifalar) */
   retry(): void;
   /** Bitta qatorni darhol yangilash (server javobi bilan, qayta yuklash kutilmasin) */
@@ -69,6 +72,9 @@ export function useProductList(state: ListState, accumulate: boolean): ProductLi
   /** `generation` — hamma sahifa qayta so'raladi; `attempt` — faqat yetishmaganlari */
   const [generation, setGeneration] = useState(0);
   const [attempt, setAttempt] = useState(0);
+  const lastGeneration = useRef(0);
+  /** `reload()` kutayotganlar: o'z avlodi (yoki keyingisi) yuklanganda javob oladi */
+  const waiters = useRef<{ generation: number; resolve(data: ListData | null): void }[]>([]);
   /** Qaysi so'rov tugagan: hozirgisidan farq qilsa — yuklanmoqda (eski ro'yxat joyida qoladi) */
   const request = `${key}|${page}|${generation}|${attempt}`;
   const [result, setResult] = useState<{ request: string; data: ListData | null; error: unknown }>({
@@ -84,6 +90,11 @@ export function useProductList(state: ListState, accumulate: boolean): ProductLi
 
   useEffect(() => {
     const controller = new AbortController();
+    const settle = (data: ListData | null) => {
+      const ready = waiters.current.filter((waiter) => waiter.generation <= generation);
+      waiters.current = waiters.current.filter((waiter) => waiter.generation > generation);
+      for (const waiter of ready) waiter.resolve(data);
+    };
     if (cache.current.key !== key || cache.current.generation !== generation) {
       const previous = cache.current.key === key ? cache.current.pages : null;
       cache.current = { key, generation, pages: new Map() };
@@ -118,29 +129,36 @@ export function useProductList(state: ListState, accumulate: boolean): ProductLi
         // Sonlar — eng oxirgi javobdan (boshqa admin orada qo'shgan bo'lsa ham to'g'ri)
         const lastFetched = missing.at(-1);
         const latest = (lastFetched === undefined ? undefined : store.pages.get(lastFetched)) ?? lists.at(-1);
-        if (!latest) return;
-        setResult({
-          request,
-          data: {
-            key,
-            items: dedupe(lists.flatMap((list) => list.items)),
-            total: latest.total,
-            statusCounts: latest.statusCounts,
-            page: Math.max(shown, 1),
-            lastPage: Math.max(1, Math.ceil(latest.total / pageSize)),
-          },
-          error: null,
-        });
+        if (!latest) {
+          settle(null);
+          return;
+        }
+        const data: ListData = {
+          key,
+          items: dedupe(lists.flatMap((list) => list.items)),
+          total: latest.total,
+          statusCounts: latest.statusCounts,
+          page: Math.max(shown, 1),
+          lastPage: Math.max(1, Math.ceil(latest.total / pageSize)),
+        };
+        setResult({ request, data, error: null });
+        settle(data);
       },
       (error: unknown) => {
         if (controller.signal.aborted || isAbortError(error)) return;
         setResult((previous) => ({ ...previous, request, error }));
+        settle(null);
       },
     );
     return () => controller.abort();
   }, [request, key, q, status, categoryId, stock, onSale, sort, pageSize, page, accumulate, generation]);
 
-  const reload = useCallback(() => setGeneration((value) => value + 1), []);
+  const reload = useCallback(() => {
+    lastGeneration.current += 1;
+    const target = lastGeneration.current;
+    setGeneration(target);
+    return new Promise<ListData | null>((resolve) => waiters.current.push({ generation: target, resolve }));
+  }, []);
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
 
   const patchItem = useCallback((id: number, patch: Partial<ProductListItem>) => {
