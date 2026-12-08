@@ -320,6 +320,64 @@ describe('TC6 va tahrirlash', () => {
     await user.click(within(await dialogWith('Saqlanmagan oʻzgarishlar bor')).getByRole('button', { name: 'Chiqish' }));
     await waitFor(() => expect(within(panel()).getByLabelText('Nomi (UZ)')).toHaveValue('Shimlar'));
   });
+
+  it('saqlanmagan o‘zgarish: oyna telefon kengligiga torayganda ham yozilgan matn qoladi', async () => {
+    const { fake } = setup();
+    const user = userEvent.setup();
+    await openPage('/categories?id=6');
+    await user.type(await within(panel()).findByLabelText('Nomi (RU)'), ' летние');
+    setViewportWidth(390);
+    // Sahifa qayta chiziladi (testdagi matchMedia `change` chiqarmaydi — tartib o'zgarishi bilan)
+    await user.click(within(rowOf('Tuflilar')).getByRole('button', { name: 'Yuqoriga: Tuflilar' }));
+    await waitFor(() => expect(fake.calls).toContain('PUT /admin/categories/order {"parentId":2,"ids":[13,12]}'));
+    expect(within(panel()).getByLabelText('Nomi (RU)')).toHaveValue('Футболки летние');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Saqlangach — telefon ko'rinishi (pastki oyna)
+    await user.click(within(panel()).getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(fake.calls).toContain('PATCH /admin/categories/6 {"nameRu":"Футболки летние"}'));
+    await waitFor(() => expect(document.querySelector('.adm-cat-panel')).toBeNull());
+    expect(await screen.findByRole('dialog', { name: 'Futbolkalar' })).toBeInTheDocument();
+  });
+
+  it('«Bekor qilish» (yangi) — ichki bo‘lsa otasiga, asosiy bo‘lsa oldin ochilgan kategoriyaga qaytadi', async () => {
+    setup();
+    const user = userEvent.setup();
+    await openPage('/categories?id=4');
+    await user.click(await within(panel()).findByRole('button', { name: 'Ichki kategoriya qoʻshish' }));
+    await waitFor(() =>
+      expect(within(panel()).getByRole('heading', { level: 2 })).toHaveTextContent('«Aksessuarlar» ichida'),
+    );
+    await user.click(within(panel()).getByRole('button', { name: 'Bekor qilish' }));
+    await waitFor(() => expect(within(panel()).getByRole('heading', { level: 2 })).toHaveTextContent(/^Aksessuarlar$/));
+
+    await user.click(pick('Sumkalar'));
+    await user.click(screen.getByRole('button', { name: 'Kategoriya qoʻshish' }));
+    await waitFor(() =>
+      expect(within(panel()).getByRole('heading', { level: 2 })).toHaveTextContent('Asosiy kategoriya'),
+    );
+    await user.click(within(panel()).getByRole('button', { name: 'Bekor qilish' }));
+    await waitFor(() => expect(within(panel()).getByRole('heading', { level: 2 })).toHaveTextContent(/^Sumkalar$/));
+  });
+
+  it('yangi ichki kategoriya yozilayotganda otasi boshqasining ichiga sudralsa — yozilgan qoladi, ota maydonida xabar', async () => {
+    const { fake } = setup();
+    const user = userEvent.setup();
+    await openPage('/categories?id=5');
+    await user.click(await within(panel()).findByRole('button', { name: 'Ichki kategoriya qoʻshish' }));
+    await waitFor(() =>
+      expect(within(panel()).getByRole('heading', { level: 2 })).toHaveTextContent('«Uy uchun» ichida'),
+    );
+    await user.type(within(panel()).getByLabelText('Nomi (UZ)'), 'Choyshablar');
+    dragTo('Uy uchun', 'Sumkalar', 'into');
+    await waitFor(() => expect(fake.calls).toContain('PATCH /admin/categories/5 {"parentId":3}'));
+    expect(within(panel()).getByLabelText('Nomi (UZ)')).toHaveValue('Choyshablar');
+    expect(
+      await within(panel()).findByText('«Uy uchun» endi asosiy kategoriya emas — boshqa otani tanlang'),
+    ).toBeInTheDocument();
+    await user.click(within(panel()).getByRole('button', { name: 'Qoʻshish' }));
+    await act(async () => {});
+    expect(fake.calls.filter((call) => call.startsWith('POST'))).toEqual([]);
+  });
 });
 
 describe('TC2: tartib — tugmalar va klaviatura', () => {
@@ -458,6 +516,25 @@ describe('sudrab tartiblash', () => {
     dragEvent('dragEnd', grip);
     expect(rowOf('Krossovkalar')).not.toHaveClass('is-drop-after');
   });
+
+  it('ota darajasi chizig‘i faqat oxirgi bola pastida; o‘rtadagi bola pastiga — o‘sha guruh ichiga', async () => {
+    const { fake } = setup();
+    await openPage();
+    const grip = rowOf('Uy uchun').querySelector('.adm-cat-grip')!;
+    dragEvent('dragStart', grip);
+    dragEvent('dragOver', rowOf('Hudilar'), ROW_HEIGHT - 5, 10);
+    expect(rowOf('Hudilar')).toHaveClass('is-drop-after', 'is-drop-root');
+    dragEvent('dragOver', rowOf('Shimlar'), ROW_HEIGHT - 5, 10);
+    expect(rowOf('Shimlar')).toHaveClass('is-drop-after');
+    expect(rowOf('Shimlar')).not.toHaveClass('is-drop-root');
+    dragEvent('drop', rowOf('Shimlar'), ROW_HEIGHT - 5, 10);
+    dragEvent('dragEnd', grip);
+    await waitFor(() => expect(fake.calls).toContain('PATCH /admin/categories/5 {"parentId":1}'));
+    await waitFor(() =>
+      expect(names().slice(0, 5)).toEqual(['Kiyim', 'Futbolkalar', 'Shimlar', 'Uy uchun', 'Sviterlar']),
+    );
+    expect(rowOf('Uy uchun')).toHaveClass('adm-cat-row--child');
+  });
 });
 
 describe('TC4: o‘chirish', () => {
@@ -523,6 +600,43 @@ describe('TC4: o‘chirish', () => {
     expect(fake.calls).toContain('DELETE /admin/categories/5');
     // Asosiy o'chdi — birinchisi ochiladi
     await waitFor(() => expect(within(panel()).getByRole('heading', { level: 2 })).toHaveTextContent('Kiyim'));
+  });
+
+  it('boshqa oynada ichiga kategoriya qo‘shilgan yoki o‘chirilgan — ro‘yxat yangilanadi', async () => {
+    const { fake } = setup();
+    const user = userEvent.setup();
+    await openPage('/categories?id=5');
+    await within(panel()).findByLabelText('Havola (URL)');
+    fake.rows.push({
+      id: 50,
+      parentId: 5,
+      slug: 'choyshablar',
+      nameUz: 'Choyshablar',
+      nameRu: null,
+      position: 0,
+      isVisible: true,
+      showOnHome: true,
+      icon: null,
+      oldSlugs: [],
+      own: { all: 0, published: 0 },
+    });
+    await user.click(within(panel()).getByRole('button', { name: 'Kategoriyani oʻchirish' }));
+    await user.click(within(await dialogWith('«Uy uchun» oʻchirilsinmi?')).getByRole('button', { name: 'Oʻchirish' }));
+    const refuse = await dialogWith('«Uy uchun» ni oʻchirib boʻlmaydi');
+    expect(refuse).toHaveTextContent('Ichida 1 ta kategoriya bor.');
+    await waitFor(() => expect(names()).toContain('Choyshablar'));
+    await user.click(within(refuse).getByRole('button', { name: 'Tushunarli' }));
+    expect(within(panel()).getByRole('heading', { level: 2 })).toHaveTextContent('Uy uchun');
+
+    await user.click(pick('Sharflar'));
+    await waitFor(() => expect(within(panel()).getByRole('heading', { level: 2 })).toHaveTextContent('Sharflar'));
+    fake.rows = fake.rows.filter((row) => row.id !== 15);
+    await user.click(within(panel()).getByRole('button', { name: 'Kategoriyani oʻchirish' }));
+    const move = await dialogWith('«Sharflar» ni oʻchirish');
+    await user.click(within(move).getByRole('button', { name: 'Koʻchirib, oʻchirish' }));
+    expect(await screen.findByText('«Sharflar» boshqa oynada oʻchirilgan — roʻyxat yangilandi')).toBeInTheDocument();
+    await waitFor(() => expect(names()).not.toContain('Sharflar'));
+    await waitFor(() => expect(within(panel()).getByRole('heading', { level: 2 })).toHaveTextContent(/^Aksessuarlar$/));
   });
 });
 

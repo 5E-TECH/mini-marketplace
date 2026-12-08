@@ -504,11 +504,10 @@
 
 /* --- telefon: pastdan ochiladigan panel --- */
 
-.adm-cat-sheet .ant-drawer-content-wrapper {
-  max-height: calc(100dvh - 24px);
-}
-
+/* Balandlik chegarasi aylantiriladigan qismda: forma ekrandan uzun bo'lsa ichida suriladi («Saqlash» ham yetiladi) */
 .adm-cat-sheet .ant-drawer-section {
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
   border-radius: 20px 20px 0 0;
 }
 
@@ -533,6 +532,10 @@
 
   .adm-cat-delete.ant-btn {
     width: 44px;
+  }
+
+  .adm-cat-add-child.ant-btn {
+    min-height: 44px;
   }
 }
 
@@ -580,6 +583,40 @@
   .adm-cat-step {
     width: 44px;
     height: 44px;
+  }
+
+  .adm-cat-add-child.ant-btn {
+    min-height: 44px;
+  }
+}
+
+/* Kompyuter (sichqoncha): ↑/↓ joy egallamaydi — son va holat maketdagidek o'ng chetda, tugmalar ustiga
+   kelganda yoki fokusda ularning ustida chiqadi */
+@media (pointer: fine) and (min-width: 900px) {
+  .adm-cat-steps {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    padding: 2px;
+    border-radius: 10px;
+    background: var(--adm-surface);
+    box-shadow: 0 0 0 1px var(--adm-border);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .adm-cat-row.is-selected .adm-cat-steps {
+    background: var(--adm-cat-selected);
+  }
+
+  .adm-cat-row:hover .adm-cat-steps,
+  .adm-cat-row:focus-within .adm-cat-steps {
+    pointer-events: auto;
+  }
+
+  .adm-cat-list.is-dragging .adm-cat-steps {
+    opacity: 0;
+    pointer-events: none;
   }
 }
 

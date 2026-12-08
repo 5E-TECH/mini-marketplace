@@ -4,21 +4,30 @@ import { ApiError, errorMessage } from '@/api/client';
 import { CategoryErrorCode, deleteCategory, type AdminCategory } from '@/api/categories';
 import { flatten } from './tree';
 
+/**
+ * `deleted` — o'chirildi (yoki boshqa oynada allaqachon o'chirilgan); `stale` — o'chmadi, lekin ro'yxat eskirgan
+ * (orada ichiga kategoriya qo'shilgan) — qayta o'qish kerak; `cancelled` — hech narsa o'zgarmadi.
+ */
+export type DeleteOutcome = 'deleted' | 'stale' | 'cancelled';
+
 interface Moving {
   node: AdminCategory;
   count: number;
-  resolve(deleted: boolean): void;
+  resolve(outcome: DeleteOutcome): void;
 }
 
 const childrenText = (count: number) =>
   `Ichida ${count} ta kategoriya bor. Avval ularni oʻchiring yoki boshqa otaga koʻchiring.`;
+
+const goneText = (node: AdminCategory) => `«${node.nameUz}» boshqa oynada oʻchirilgan — roʻyxat yangilandi`;
+const isGone = (error: unknown) => error instanceof ApiError && error.status === 404;
 
 /**
  * Kategoriyani o'chirish (karta TC4, «Band kategoriya himoyalangan»):
  * - ichida kategoriya bor — o'chirilmaydi, nima qilish kerakligi aytiladi;
  * - mahsulotlari bor — ularni qaysi kategoriyaga ko'chirish so'raladi, keyin o'chiriladi;
  * - bo'sh — tasdiqlab o'chiriladi.
- * `remove(node)` — `true`, agar o'chirildi.
+ * `remove(node)` — natija: {@link DeleteOutcome}.
  */
 export function useDeleteCategory(tree: AdminCategory[]) {
   const { modal, message } = App.useApp();
@@ -33,10 +42,10 @@ export function useDeleteCategory(tree: AdminCategory[]) {
   };
 
   const remove = (node: AdminCategory) =>
-    new Promise<boolean>((resolve) => {
+    new Promise<DeleteOutcome>((resolve) => {
       if (node.children.length > 0) {
         refuseChildren(node, node.children.length);
-        resolve(false);
+        resolve('cancelled');
         return;
       }
       if (node.productCount > 0) {
@@ -50,13 +59,18 @@ export function useDeleteCategory(tree: AdminCategory[]) {
         okButtonProps: { danger: true },
         cancelText: 'Bekor qilish',
         focusable: { autoFocusButton: 'cancel' },
-        onCancel: () => resolve(false),
+        onCancel: () => resolve('cancelled'),
         onOk: async () => {
           try {
             await deleteCategory(node.id);
             message.success(`«${node.nameUz}» oʻchirildi`);
-            resolve(true);
+            resolve('deleted');
           } catch (error) {
+            if (isGone(error)) {
+              message.info(goneText(node));
+              resolve('deleted');
+              return;
+            }
             // Orada mahsulot yoki ichki kategoriya qo'shilgan bo'lishi mumkin
             if (error instanceof ApiError && error.code === CategoryErrorCode.NotEmpty) {
               const count = Number(error.details.productCount) || node.productCount || 1;
@@ -65,10 +79,11 @@ export function useDeleteCategory(tree: AdminCategory[]) {
             }
             if (error instanceof ApiError && error.code === CategoryErrorCode.HasChildren) {
               refuseChildren(node, Number(error.details.childCount) || 1);
-            } else {
-              message.error(errorMessage(error));
+              resolve('stale');
+              return;
             }
-            resolve(false);
+            message.error(errorMessage(error));
+            resolve('cancelled');
           }
         },
       });
@@ -79,8 +94,8 @@ export function useDeleteCategory(tree: AdminCategory[]) {
       key={moving.node.id}
       tree={tree}
       moving={moving}
-      onDone={(deleted) => {
-        moving.resolve(deleted);
+      onDone={(outcome) => {
+        moving.resolve(outcome);
         setMoving(null);
       }}
     />
@@ -92,7 +107,7 @@ export function useDeleteCategory(tree: AdminCategory[]) {
 interface MoveProductsDialogProps {
   tree: AdminCategory[];
   moving: Moving;
-  onDone(deleted: boolean): void;
+  onDone(outcome: DeleteOutcome): void;
 }
 
 /** «Mahsulotlari bor kategoriya»: mahsulotlarni boshqa kategoriyaga ko'chirib o'chirish */
@@ -104,7 +119,7 @@ function MoveProductsDialog({ tree, moving, onDone }: MoveProductsDialogProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(true);
-  const deleted = useRef(false);
+  const outcome = useRef<DeleteOutcome>('cancelled');
 
   const options = tree
     .filter((root) => root.id !== node.id)
@@ -127,11 +142,16 @@ function MoveProductsDialog({ tree, moving, onDone }: MoveProductsDialogProps) {
     setError(null);
     try {
       await deleteCategory(node.id, target);
-      deleted.current = true;
+      outcome.current = 'deleted';
       message.success(`«${node.nameUz}» oʻchirildi, ${count} ta mahsulot «${targetName(target)}» ga koʻchirildi`);
       setOpen(false);
     } catch (failure) {
-      if (failure instanceof ApiError && failure.code === CategoryErrorCode.HasChildren) {
+      if (isGone(failure)) {
+        outcome.current = 'deleted';
+        message.info(goneText(node));
+        setOpen(false);
+      } else if (failure instanceof ApiError && failure.code === CategoryErrorCode.HasChildren) {
+        outcome.current = 'stale';
         setError(childrenText(Number(failure.details.childCount) || 1));
       } else {
         setError(failure instanceof ApiError ? (failure.fields[0]?.message ?? failure.message) : errorMessage(failure));
@@ -151,7 +171,7 @@ function MoveProductsDialog({ tree, moving, onDone }: MoveProductsDialogProps) {
       cancelButtonProps={{ disabled: saving }}
       onOk={submit}
       onCancel={() => !saving && setOpen(false)}
-      afterClose={() => onDone(deleted.current)}
+      afterClose={() => onDone(outcome.current)}
       mask={{ closable: !saving }}
       destroyOnHidden
       rootClassName="adm-cat-dialog"

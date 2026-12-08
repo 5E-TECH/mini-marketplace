@@ -15,7 +15,7 @@ import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { IconField, type IconValue } from './IconField';
 import { CloseIcon, PlusIcon, TrashIcon } from './icons';
 import { normalizeSlugInput, slugify, slugProblem } from './slug';
-import { slugOwner } from './tree';
+import { flatten, slugOwner } from './tree';
 import { useDeleteCategory } from './useDeleteCategory';
 
 /** «Ota kategoriya» ro'yxatida asosiy (1-daraja) */
@@ -86,6 +86,8 @@ interface CategoryEditorProps {
   onCancel(): void;
   /** Telefonda: panelni yopish tugmasi */
   onClose?: () => void;
+  /** Saqlanmagan o'zgarish bor-yo'qligi (sahifa shu paytda ko'rinishni almashtirmaydi) */
+  onDirtyChange?: (dirty: boolean) => void;
   titleId: string;
 }
 
@@ -101,6 +103,7 @@ export function CategoryEditor({
   open,
   onCancel,
   onClose,
+  onDirtyChange,
   titleId,
 }: CategoryEditorProps) {
   const { message } = App.useApp();
@@ -117,6 +120,10 @@ export function CategoryEditor({
   const values = Form.useWatch([], form) as FormValues | undefined;
   const dirty = values !== undefined && Object.keys(changesOf({ ...base, ...values }, base)).length > 0;
   const { allowLeave } = useUnsavedChangesGuard(dirty, { shouldBlock: selectionChanged });
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   // Ro'yxat yangilansa (sudrab boshqa otaga, boshqa oynada saqlangan): o'zgartirilmagan forma yangi qiymatlarni oladi
   const freshKey = JSON.stringify(valuesOf(node, createParentId));
@@ -131,10 +138,26 @@ export function CategoryEditor({
 
   const parent = values?.parent ?? base.parent;
   const hasChildren = (node?.children.length ?? 0) > 0;
-  const parentOptions = [
+  const rootOptions = [
     { value: ROOT, label: '— Asosiy kategoriya —' },
     ...tree.filter((root) => root.id !== node?.id).map((root) => ({ value: root.id, label: root.nameUz })),
   ];
+  // Tanlangan ota daraxt o'zgargach (boshqasining ichiga sudraldi, o'chirildi) asosiy emas — maydonda aytiladi
+  const parentName = (id: number) => flatten(tree).find((item) => item.id === id)?.nameUz;
+  const parentProblem = (id: number) => {
+    if (rootOptions.some((option) => option.value === id)) return null;
+    const name = parentName(id);
+    return name
+      ? `«${name}» endi asosiy kategoriya emas — boshqa otani tanlang`
+      : 'Bu kategoriya oʻchirilgan — boshqa otani tanlang';
+  };
+  const parentInvalid = parentProblem(parent) !== null;
+  const parentOptions = parentInvalid
+    ? [...rootOptions, { value: parent, label: parentName(parent) ?? 'Oʻchirilgan kategoriya' }]
+    : rootOptions;
+  useEffect(() => {
+    if (parentInvalid) void form.validateFields(['parent']).catch(() => undefined);
+  }, [form, parentInvalid]);
 
   const onValuesChange = (changed: Partial<FormValues>) => {
     if (!creating) return;
@@ -207,9 +230,11 @@ export function CategoryEditor({
 
   const onDelete = async () => {
     if (!node) return;
-    const deleted = await remove(node);
-    if (!deleted) return;
+    const outcome = await remove(node);
+    if (outcome === 'cancelled') return;
+    // Boshqa oynada o'zgargan (ichiga kategoriya qo'shilgan) — ro'yxat yangilanadi, panel joyida qoladi
     await reload();
+    if (outcome !== 'deleted') return;
     allowLeave();
     open(node.parentId);
   };
@@ -221,11 +246,7 @@ export function CategoryEditor({
       <div className="adm-cat-editor__head">
         <span className="adm-cat-overline">{creating ? 'Yangi kategoriya' : 'Tahrirlash'}</span>
         <h2 id={titleId} className="adm-cat-editor__title">
-          {creating
-            ? createParentId === null
-              ? 'Asosiy kategoriya'
-              : `«${tree.find((root) => root.id === createParentId)?.nameUz ?? ''}» ichida`
-            : node.nameUz}
+          {creating ? (parent === ROOT ? 'Asosiy kategoriya' : `«${parentName(parent) ?? ''}» ichida`) : node.nameUz}
         </h2>
         {shownCount ? <span className="adm-cat-editor__count">{shownCount}</span> : null}
         {onClose ? (
@@ -275,6 +296,14 @@ export function CategoryEditor({
           name="parent"
           label="Ota kategoriya"
           extra={hasChildren ? 'Ichida kategoriyalar bor — faqat asosiy boʻla oladi (2 daraja)' : undefined}
+          rules={[
+            {
+              validator: (_rule, value: number = ROOT) => {
+                const problem = parentProblem(value);
+                return problem ? Promise.reject(new Error(problem)) : Promise.resolve();
+              },
+            },
+          ]}
         >
           <Select options={parentOptions} disabled={hasChildren} />
         </Form.Item>
@@ -326,13 +355,13 @@ export function CategoryEditor({
         <label className="adm-cat-toggle">
           <span>Saytda koʻrsatish</span>
           <Form.Item name="isVisible" valuePropName="checked" noStyle>
-            <input type="checkbox" />
+            <input type="checkbox" disabled={saving} />
           </Form.Item>
         </label>
         <label className="adm-cat-toggle" hidden={parent !== ROOT}>
           <span>Bosh sahifadagi kategoriyalar qatorida</span>
           <Form.Item name="showOnHome" valuePropName="checked" noStyle>
-            <input type="checkbox" />
+            <input type="checkbox" disabled={saving} />
           </Form.Item>
         </label>
 

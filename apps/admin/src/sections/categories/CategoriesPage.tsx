@@ -44,7 +44,12 @@ function moveError(error: unknown): string {
  */
 export default function CategoriesPage() {
   const { message } = App.useApp();
-  const mobile = useIsMobile();
+  // Saqlanmagan o'zgarish bor paytda ko'rinish (o'ngdagi panel ↔ pastki oyna) almashmaydi: oyna kengligi 900 px
+  // chegarasidan o'tsa ham forma qayta yaratilmaydi va yozilgan matn yo'qolmaydi. Saqlangach/bekor qilingach almashadi
+  const liveMobile = useIsMobile();
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [mobile, setMobile] = useState(liveMobile);
+  if (mobile !== liveMobile && !editorDirty) setMobile(liveMobile);
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -136,6 +141,19 @@ export default function CategoriesPage() {
     else navigate({ search: '' }, { replace: true });
   };
 
+  // Yangi kategoriya formasidan «Bekor qilish»: ichki bo'lsa — otasiga, aks holda oldin ochilgan kategoriyaga qaytadi
+  const lastSelected = useRef<number | null>(null);
+  const selectedId = selected?.id ?? null;
+  useEffect(() => {
+    if (selectedId !== null) lastSelected.current = selectedId;
+  }, [selectedId]);
+  const cancelCreate = () => {
+    const previous = lastSelected.current;
+    if (validCreateParent !== null) open(validCreateParent);
+    else if (!mobile && previous !== null && findCategory(treeRef.current, previous)) open(previous);
+    else close();
+  };
+
   // Kompyuterda panel bo'sh turmasin — birinchi kategoriya ochiladi (maketdagidek)
   const firstId = tree[0]?.id;
   useEffect(() => {
@@ -201,7 +219,8 @@ export default function CategoriesPage() {
     </Button>
   );
 
-  const editorKey = creating ? `new:${validCreateParent ?? 'root'}` : `id:${idParam}`;
+  // Kalit faqat manzildan: daraxt o'zgarsa (ota sudralib ichki bo'lsa ham) yozilayotgan forma qayta yaratilmaydi
+  const editorKey = creating ? `new:${newParam}` : `id:${idParam}`;
   const editor =
     load.status !== 'ready' ? null : creating ? (
       <CategoryEditor
@@ -211,8 +230,9 @@ export default function CategoriesPage() {
         createParentId={validCreateParent}
         reload={reload}
         open={open}
-        onCancel={close}
+        onCancel={cancelCreate}
         onClose={mobile ? close : undefined}
+        onDirtyChange={setEditorDirty}
         titleId={titleId}
       />
     ) : selected ? (
@@ -225,6 +245,7 @@ export default function CategoriesPage() {
         open={open}
         onCancel={close}
         onClose={mobile ? close : undefined}
+        onDirtyChange={setEditorDirty}
         titleId={titleId}
       />
     ) : idParam !== null ? (

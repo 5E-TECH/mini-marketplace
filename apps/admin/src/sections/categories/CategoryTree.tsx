@@ -24,7 +24,7 @@ interface Over {
   check: DropCheck | null;
 }
 
-/** Ichki kategoriya qatorida shu chegaradan chapda — ota darajasiga (maketda bola 72 px chekinishda) */
+/** Oxirgi ichki kategoriya pastida shu chegaradan chapda — ota darajasiga (maketda bola 72 px chekinishda) */
 const ROOT_LEVEL_X = 60;
 
 function zoneOf(event: DragEvent<HTMLElement>, child: boolean): { zone: DropZone; rootLevel: boolean } {
@@ -118,7 +118,10 @@ export function CategoryTree({ tree, selectedId, draggable, onSelect, onMove, on
         data-id={node.id}
         onDragOver={(event) => {
           if (dragId === null) return;
-          const { zone, rootLevel } = zoneOf(event, child);
+          const zoneAt = zoneOf(event, child);
+          const { zone } = zoneAt;
+          // Ota darajasiga faqat guruhning oxirgi bolasi pastidan tushiladi — chiziq ham faqat shu yerda chapga cho'ziladi
+          const rootLevel = zoneAt.rootLevel && zone === 'after' && index === siblings.length - 1;
           const check = checkDrop(tree, dragId, node.id, zone, rootLevel);
           if (!check || check.ok) {
             event.preventDefault();
