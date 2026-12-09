@@ -887,6 +887,13 @@ describe('Mahsulot sahifasi: savat va hodisalar', () => {
     expect(tracked('/track/product-view')).toHaveLength(1);
   });
 
+  it('META-02 C: chegirmali narx — ViewContent value chegirmali narx (UZS)', async () => {
+    await renderProduct(detail({ salePrice: 151_000, discountPercent: 20, saleEndsAt: iso(60 * MINUTE) }));
+    expect(tracked('/track/meta')).toEqual([
+      expect.objectContaining({ event: 'ViewContent', contentIds: ['7'], value: 151_000 }),
+    ]);
+  });
+
   it('TC10: «Telegramda yozish» — xabarda mahsulot nomi va havolasi', async () => {
     await renderProduct();
     const link = screen.getByRole('link', { name: 'Telegramda yozish' });
