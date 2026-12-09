@@ -36,6 +36,11 @@ Object.defineProperty(window, 'scrollTo', { writable: true, value: () => {} });
 Object.defineProperty(window, 'scroll', { writable: true, value: () => {} });
 Object.defineProperty(Element.prototype, 'scroll', { writable: true, value: () => {} });
 
+// Matn muharriri (ADM-06, ProseMirror): kursorni ko'rinadigan joyga surishda matn bo'lagi o'lchamini so'raydi — jsdom'da yo'q
+if (!('getClientRects' in Range.prototype)) {
+  Object.assign(Range.prototype, { getClientRects: () => [], getBoundingClientRect: () => new DOMRect() });
+}
+
 afterEach(() => {
   cleanup();
   resetViewport();

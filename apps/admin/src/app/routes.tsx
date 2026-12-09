@@ -57,6 +57,10 @@ export function createAppRoutes(): RouteObject[] {
                     })),
                     { path: MORE_PATH, element: <MorePage /> },
                     { path: '/ui-kit', lazy: async () => ({ Component: (await import('@/pages/UiKitPage')).default }) },
+                    {
+                      path: '/ui-kit/editor',
+                      lazy: async () => ({ Component: (await import('@/components/editor/EditorDemoPage')).default }),
+                    },
                     { path: '*', element: <NotFoundPage /> },
                   ],
                 },

@@ -22,6 +22,7 @@ import {
   type ProductFull,
 } from '@/api/products';
 import type { Admin, FieldError } from '@/api/types';
+import type { EditorPendingInfo } from '@/components/editor';
 import { useAdmin } from '@/auth/session';
 import { config } from '@/config';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -311,8 +312,15 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
   // Saqlash tugmasi rasmlar yuklanishini kutmoqda; yuklash holati ref'da ham (saqlashda eng oxirgisi kerak)
   const uploadsRef = useRef(uploads);
   const waitingRef = useRef(false);
+  // Yuklash soniga muharrirlardagi (tavsif, to'lov matni) rasm/video yuklash va nusxani tozalash ham qo'shiladi:
+  // saqlash ularni ham kutadi, sahifadan chiqishda so'raladi
+  const uploadParts = useRef<{ images: UploadsSummary; editors: Record<string, number> }>({
+    images: { pending: 0, failed: 0 },
+    editors: {},
+  });
   const [saving, setSaving] = useState(false);
-  const [waiting, setWaiting] = useState(false);
+  /** Saqlash nimani kutmoqda: rasmlar maydonidagi yuklashni yoki muharrirdagi so'rovni (tugma va xabar matni) */
+  const [waiting, setWaiting] = useState<'images' | 'editors' | null>(null);
   const pendingField = useRef<FieldName | null>(null);
   /** Saqlash boshlangan (tasdiq oynasi ochiq yoki so'rov ketyapti) — ikkinchi chaqiruv kutmaydi, qaytadi */
   const saveBusy = useRef(false);
@@ -328,7 +336,14 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
   // Serverda qoralama joyi bitta: boshqa adminniki bo'lsa (yoki u hozir tahrirlayapti) — uning ustidan yozilmaydi
   const draftOwner = parseDraft(saved?.draft)?.meta.adminId ?? null;
   const serverTaken = editor !== null || (draftOwner !== null && draftOwner !== admin.id);
-  const { allowLeave } = useUnsavedChangesGuard(dirty || uploads.pending > 0);
+  const { allowLeave } = useUnsavedChangesGuard(dirty || uploads.pending > 0, {
+    // «Chiqish» tanlandi: sahifa yangi sahifa chizilguncha bir lahza ochiq qolsa ham, shu payt tugagan yuklash kutilgan
+    // saqlashni boshlamasin — admin kiritilganlar yo'qolishiga rozi bo'ldi
+    onLeave: () => {
+      waitingRef.current = false;
+      setWaiting(null);
+    },
+  });
   const autosave = useAutosave({
     productId: saved?.id ?? null,
     version: saved?.version ?? null,
@@ -747,9 +762,16 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
     const uploads = uploadsRef.current;
     if (uploads.pending > 0) {
       // C: rasm yuklanayotganda saqlash — tugashini kutadi, keyin o'zi saqlaydi
-      if (!waitingRef.current) void message.info('Rasmlar yuklanmoqda — tugashi bilan saqlanadi');
+      const kind = uploadParts.current.images.pending > 0 ? 'images' : 'editors';
+      if (!waitingRef.current) {
+        void message.info(
+          kind === 'images'
+            ? 'Rasmlar yuklanmoqda — tugashi bilan saqlanadi'
+            : 'Rasm yoki nusxa hali yuklanmoqda — tugashi bilan saqlanadi',
+        );
+      }
       waitingRef.current = true;
-      setWaiting(true);
+      setWaiting(kind);
       return;
     }
     // Tasdiq oynasi ochiq turganda Ctrl+S yoki kutilgan saqlash ikkinchi marta qo'shmasin
@@ -819,18 +841,43 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
     }
   };
 
-  // Rasmlar yuklanib bo'lgach — kutilayotgan saqlash
+  // Rasmlar (va muharrirdagi so'rovlar) yuklanib bo'lgach — kutilayotgan saqlash
   const onUploadsChange = useCallback(
     (summary: UploadsSummary) => {
       uploadsRef.current = summary;
       setUploads(summary);
       if (waitingRef.current && summary.pending === 0) {
         waitingRef.current = false;
-        setWaiting(false);
+        setWaiting(null);
         form.submit();
       }
     },
     [form],
+  );
+  const reportUploads = useCallback(() => {
+    const { images, editors } = uploadParts.current;
+    const inEditors = Object.values(editors).reduce((sum, count) => sum + count, 0);
+    onUploadsChange({ pending: images.pending + inEditors, failed: images.failed });
+  }, [onUploadsChange]);
+  const onImagesChange = useCallback(
+    (summary: UploadsSummary) => {
+      uploadParts.current.images = summary;
+      reportUploads();
+    },
+    [reportUploads],
+  );
+  const onEditorPending = useCallback(
+    (field: string, count: number, info: EditorPendingInfo) => {
+      uploadParts.current.editors[field] = count;
+      // Muharrir yopildi (sahifadan chiqildi) — so'rovlari bekor qilindi, natija matnda yo'q: kutilgan saqlash ham
+      // bekor. Aks holda «Chiqish» ni tanlagan foydalanuvchining matni (rasmsiz) orqadan saqlanib qolardi
+      if (info.cancelled) {
+        waitingRef.current = false;
+        setWaiting(null);
+      }
+      reportUploads();
+    },
+    [reportUploads],
   );
 
   // Ctrl+S / ⌘S — saqlash (brauzerning «sahifani saqlash» oynasi o'rniga)
@@ -856,10 +903,10 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
     return [...categoryOptions, { value: current.id, label: current.path ?? current.name }];
   }, [categoryOptions, saved]);
 
-  const busy = saving || waiting;
+  const busy = saving || waiting !== null;
   const saveButton = (
     <Button type="primary" onClick={() => form.submit()} loading={busy} className="adm-pf-save">
-      {waiting ? 'Rasmlar yuklanmoqda…' : 'Saqlash'}
+      {waiting === 'images' ? 'Rasmlar yuklanmoqda…' : waiting === 'editors' ? 'Yuklanmoqda…' : 'Saqlash'}
     </Button>
   );
   const autosaveText = <AutosaveText status={autosave.status} dirty={dirty} savedAt={saved?.updatedAt ?? null} />;
@@ -1067,8 +1114,8 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
           <div className="adm-pf-grid">
             <div className="adm-pf-col">
               <BasicSection lang={lang} onLangChange={setLang} onCopyFromUz={() => void copyFromUz()} />
-              <DescriptionSection lang={lang} />
-              <ImagesSection onUploadsChange={onUploadsChange} />
+              <DescriptionSection lang={lang} onPendingChange={onEditorPending} />
+              <ImagesSection onUploadsChange={onImagesChange} />
               <Card title="Xususiyatlar">
                 <ConfigProvider theme={touch ? undefined : COMPACT_THEME}>
                   <AttributesField lang={lang} />
@@ -1084,7 +1131,7 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
                 failed={categoryChoices.failed}
                 onRetry={categoryChoices.retry}
               />
-              <DeliverySection lang={lang} />
+              <DeliverySection lang={lang} onPendingChange={onEditorPending} />
               <Card title="Reklama havolasi">
                 <ConfigProvider theme={touch ? undefined : COMPACT_THEME}>
                   <AdLinkBlock

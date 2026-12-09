@@ -20,6 +20,7 @@ import {
 } from '@/api/settings';
 import { SECTIONS } from '@/app/sections';
 import { PageHeader } from '@/components/PageHeader';
+import type { EditorPendingInfo } from '@/components/editor';
 import { TOUCH_QUERY, useIsMobile, useMediaQuery } from '@/hooks/useMediaQuery';
 import { apiFieldName, useScrollToField } from '@/hooks/useScrollToField';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
@@ -191,7 +192,32 @@ function SettingsForm({ initial }: { initial: Loaded }) {
   const values = Form.useWatch([], { form, preserve: true }) as SettingsFormValues | undefined;
   const patches = useMemo(() => settingsPatches(values, baseline), [values, baseline]);
   const dirty = Object.keys(patches).length > 0;
-  useUnsavedChangesGuard(dirty);
+  // «To'lov va yetkazish» muharririda rasm/video yuklanmoqda yoki nusxa tozalanmoqda (natija hali matnda yo'q):
+  // saqlash tugashini kutadi, sahifadan chiqishda so'raladi
+  const editorPending = useRef<Record<string, number>>({});
+  const waitingEditors = useRef(false);
+  const [pendingInEditors, setPendingInEditors] = useState(0);
+  useUnsavedChangesGuard(dirty || pendingInEditors > 0, {
+    // «Chiqish» tanlandi: sahifa bir lahza ochiq qolsa ham, shu payt tugagan tozalash kutilgan saqlashni boshlamasin
+    onLeave: () => {
+      waitingEditors.current = false;
+    },
+  });
+  const onEditorPending = useCallback(
+    (field: string, count: number, info: EditorPendingInfo) => {
+      editorPending.current[field] = count;
+      const total = Object.values(editorPending.current).reduce((sum, item) => sum + item, 0);
+      setPendingInEditors(total);
+      // Muharrir yopildi (sahifadan chiqildi) — so'rovlari bekor qilindi: kutilgan saqlash ham bekor, «Chiqish» ni
+      // tanlagan foydalanuvchining matni orqadan saqlanmasin
+      if (info.cancelled) waitingEditors.current = false;
+      if (total === 0 && waitingEditors.current) {
+        waitingEditors.current = false;
+        form.submit();
+      }
+    },
+    [form],
+  );
 
   const refreshTelegram = useCallback(async () => {
     try {
@@ -214,6 +240,11 @@ function SettingsForm({ initial }: { initial: Loaded }) {
 
   const save = async () => {
     if (saving) return;
+    if (Object.values(editorPending.current).some((count) => count > 0)) {
+      if (!waitingEditors.current) void message.info('Rasm yoki nusxa hali yuklanmoqda — tugashi bilan saqlanadi');
+      waitingEditors.current = true;
+      return;
+    }
     const submitted = form.getFieldsValue(true) as SettingsFormValues;
     const toSave = settingsPatches(submitted, baselineRef.current);
     const sections = FORM_SECTIONS.filter((section) => toSave[section] !== undefined);
@@ -338,7 +369,7 @@ function SettingsForm({ initial }: { initial: Loaded }) {
         <div className="adm-st-layout">
           <div className="adm-st-col adm-st-col--main">
             <ShopCard hasAddress={hasAddress} hasPhone={hasPhone} />
-            <DeliveryTermsCard lang={termsLang} onLangChange={setTermsLang} />
+            <DeliveryTermsCard lang={termsLang} onLangChange={setTermsLang} onPendingChange={onEditorPending} />
             <AdminsCard />
             <DeliveryCard />
           </div>

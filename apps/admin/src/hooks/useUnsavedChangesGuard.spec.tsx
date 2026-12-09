@@ -93,6 +93,23 @@ function SaveBackPage() {
   );
 }
 
+/** Kutib turgan saqlashi bor forma: «Chiqish» tanlansa — `onLeave` (saqlash bekor qilinadi) */
+const leaveSpy = vi.fn();
+function LeavePage() {
+  const [value, setValue] = useState('');
+  useUnsavedChangesGuard(value !== '', { onLeave: leaveSpy });
+  return (
+    <>
+      <h1>Kutilgan saqlash</h1>
+      <label>
+        Nomi
+        <input value={value} onChange={(event) => setValue(event.target.value)} />
+      </label>
+      <Link to="/other">Boshqa bo‘lim</Link>
+    </>
+  );
+}
+
 const routes: RouteObject[] = [
   {
     element: (
@@ -106,6 +123,7 @@ const routes: RouteObject[] = [
       { path: '/save', element: <SavePage release /> },
       { path: '/save-old', element: <SavePage release={false} /> },
       { path: '/save-back', element: <SaveBackPage /> },
+      { path: '/leave', element: <LeavePage /> },
       { path: '/other', element: <h1>Boshqa</h1> },
     ],
   },
@@ -221,6 +239,41 @@ describe('useUnsavedChangesGuard', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Qolish' })).toHaveFocus());
     await user.keyboard('{Enter}');
     await expect(answer).resolves.toBe(false);
+  });
+
+  it('«Chiqish» tanlansa — onLeave (kutib turgan saqlash bekor qilinadi); «Qolish» — chaqirilmaydi; logout ham', async () => {
+    leaveSpy.mockClear();
+    const user = userEvent.setup();
+    setup('/leave');
+    await user.type(screen.getByLabelText('Nomi'), 'a');
+
+    await user.click(screen.getByRole('link', { name: 'Boshqa bo‘lim' }));
+    await user.click(await screen.findByRole('button', { name: 'Qolish' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    let answer: Promise<boolean> | undefined;
+    act(() => {
+      answer = confirmLeave();
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Qolish' }));
+    await expect(answer).resolves.toBe(false);
+    expect(leaveSpy).not.toHaveBeenCalled();
+
+    // Logout: «Chiqish» — sahifa hali ochiq, lekin kutilgan saqlash endi bekor
+    act(() => {
+      answer = confirmLeave();
+    });
+    const logout = await screen.findAllByRole('button', { name: 'Chiqish' });
+    fireEvent.click(logout[logout.length - 1]!);
+    await expect(answer).resolves.toBe(true);
+    expect(leaveSpy).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    // Boshqa bo'limga o'tish oynasi: «Chiqish» — onLeave o'tishdan oldin
+    await user.click(screen.getByRole('link', { name: 'Boshqa bo‘lim' }));
+    const leave = await screen.findAllByRole('button', { name: 'Chiqish' });
+    await user.click(leave[leave.length - 1]!);
+    expect(leaveSpy).toHaveBeenCalledTimes(2);
+    expect(await screen.findByRole('heading', { name: 'Boshqa' })).toBeInTheDocument();
   });
 
   describe('saqlab, keyin o‘tish', () => {

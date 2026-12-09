@@ -220,6 +220,8 @@
   padding: 0;
   gap: 0;
   overflow: hidden;
+  /* Burchaklar kesiladi, lekin kartochka o'zi surilmaydi — muharrir asboblar paneli sahifa bo'ylab yopishadi */
+  overflow: clip;
 }
 
 .adm-st-card--editor > .adm-st-card__head {
@@ -251,26 +253,19 @@
   padding: 0 24px 12px;
 }
 
-.adm-st-rich.ant-input {
-  padding: 18px 24px 22px;
-  font-size: 15px;
-  line-height: 24px;
-  color: #2c3038;
+/* ADM-06 muharriri karta ichida: ramkani karta beradi */
+.adm-st-editor__field .adm-re,
+.adm-st-editor__field .adm-re-skeleton {
+  border: 0;
   border-radius: 0;
 }
 
-.adm-st-rich--formatted {
-  padding: 16px 20px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.adm-st-editor__field .adm-re.is-focused {
+  box-shadow: none;
 }
 
-.adm-st-rich__preview {
-  white-space: pre-wrap;
-  font-size: 15px;
-  line-height: 24px;
-  color: #2c3038;
+.adm-st-editor__field .adm-re.is-invalid {
+  box-shadow: inset 0 0 0 1px var(--adm-danger);
 }
 
 /* --- adminlar --- */
@@ -582,10 +577,6 @@
   padding: 16px 16px 12px;
 }
 
-.adm-st-form--mobile .adm-st-rich.ant-input {
-  padding: 14px 16px 18px;
-}
-
 .adm-st-savebar {
   position: fixed;
   left: 0;
@@ -639,10 +630,6 @@
 }
 
 /* --- sensorli ekran: barmoq uchun 44 px, iOS fokusda kattalashtirmasin (16 px) --- */
-
-.adm-st-form--touch .adm-st-rich.ant-input {
-  font-size: 16px;
-}
 
 .adm-st-form--touch .adm-st-soft-btn.ant-btn {
   height: var(--adm-st-control-h);
