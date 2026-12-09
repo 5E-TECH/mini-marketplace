@@ -1301,6 +1301,94 @@
   }
 }
 
+/*
+ * Mobil qobiq: oyna suriladi, tepada qora sarlavha (56 px + «chuqurcha») — asboblar paneli uning ostida emas, pastida
+ * yopishadi. Oynalar (shablon) qobiqdan tashqarida — ularda 0 da qoladi. Klaviatura ustida suzayotgan panelga
+ * tegmaydi: unda `top: auto`, aks holda panel sarlavhadan klaviaturagacha cho'zilib matnni yopadi.
+ */
+.adm-shell--mobile .adm-re-toolbar-wrap:not(.is-floating) {
+  top: calc(var(--adm-header-h) + var(--adm-safe-top));
+}
+
+@media (max-width: 899px) {
+  /*
+   * Rasm tanlanganda asboblar paneli rasmga emas, matn ustuniga bog'lanadi: markazdagi yoki tor (25–75%) rasmda ham
+   * ekrandan chiqmaydi, sahifa yonga surilmaydi; sig'masa — panelning o'zi suriladi
+   */
+  .adm-re-content {
+    position: relative;
+  }
+  .adm-re-figure {
+    position: static;
+  }
+  .adm-re-figure .adm-re-nodebar,
+  .adm-re-figure[data-align='right'] .adm-re-nodebar {
+    top: auto;
+    right: 8px;
+    left: 8px;
+    max-width: none;
+    margin-top: -50px;
+  }
+}
+
+/* --- Sensorli ekran (telefon, planshet) --- */
+@media (pointer: coarse) {
+  /*
+   * iOS Safari 16 px dan kichik tahrirlanadigan joyga fokus tushsa sahifani kattalashtiradi (theme.ts dagi maydonlar
+   * qoidasi kabi) — yozish joyi 16 px. Saytdagi aniq o'lcham — «Saytda koʻrish» oynasida.
+   */
+  .adm-re .adm-re-canvas .adm-re-content {
+    font-size: 16px;
+    line-height: 25px;
+  }
+  /* Bosiladigan joy ≥ 44 px (ADM-01: nishonlar) */
+  .adm-re-tool,
+  .adm-re-toolbar .adm-re-view__btn,
+  .adm-re-nodebar__btn {
+    min-width: 44px;
+    height: 44px;
+  }
+  .adm-re-view__btn {
+    width: 44px;
+    height: 44px;
+  }
+  .adm-re-texttool,
+  .adm-re-swatches__item,
+  .adm-re-swatches__reset {
+    height: 44px;
+  }
+  .adm-re-swatches {
+    width: 248px;
+  }
+  .adm-re-slash__item {
+    min-height: 44px;
+  }
+  .adm-re-nodebar {
+    top: -58px;
+  }
+  .adm-re-gallery__tools {
+    grid-template-columns: repeat(2, 44px);
+  }
+  /* Kichik belgilar ko'rinishi o'zgarmaydi — bosiladigan joyi kattalashadi */
+  .adm-re-callout__chip::before,
+  .adm-re-figure__resize::before {
+    position: absolute;
+    content: '';
+  }
+  .adm-re-callout__chip::before {
+    inset: -11px -4px;
+  }
+  .adm-re-figure__resize::before {
+    inset: -16px;
+  }
+}
+@media (pointer: coarse) and (max-width: 899px) {
+  .adm-re-figure .adm-re-nodebar,
+  .adm-re-figure[data-align='right'] .adm-re-nodebar {
+    margin-top: -58px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .adm-re-pending__spin {
     animation-duration: 2.4s;

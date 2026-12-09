@@ -1,6 +1,6 @@
 import type { Editor, JSONContent } from '@tiptap/core';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { App, Button } from 'antd';
+import { App, Button, ConfigProvider } from 'antd';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { errorMessage, isAbortError, isUnavailable } from '@/api/client';
 import { useIsMobile } from '@/hooks/useMediaQuery';
@@ -131,7 +131,8 @@ export function RichEditorImpl({
   sharedBlocks = false,
   copyFrom,
   status,
-  disabled = false,
+  disabled: disabledProp,
+  onPendingChange,
   invalid: invalidProp = false,
   'aria-invalid': ariaInvalid,
   'aria-describedby': describedBy,
@@ -139,12 +140,24 @@ export function RichEditorImpl({
   allowTemplates = true,
 }: RichEditorImplProps) {
   const invalid = invalidProp || ariaInvalid === true || ariaInvalid === 'true';
+  // `<Form disabled>` (masalan, o'chirilgan mahsulot) — Form.Item `disabled` ni bermaydi, kontekstdan o'qiladi
+  const { componentDisabled } = ConfigProvider.useConfig();
+  const disabled = disabledProp ?? componentDisabled ?? false;
   const { message, modal } = App.useApp();
   const reactId = useId();
   const editorId = id ?? `adm-re-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const [count, setCount] = useState(() => countCharacters(isEditorDoc(value) ? value : null));
   const [ctl] = useState(
-    () => new EditorController(value, { lang, sharedBlocks, allowTemplates, placeholder, onChange, onCount: setCount }),
+    () =>
+      new EditorController(value, {
+        lang,
+        sharedBlocks,
+        allowTemplates,
+        placeholder,
+        onChange,
+        onCount: setCount,
+        onPendingChange,
+      }),
   );
   const [slashStore] = useState(createSlashStore);
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -157,10 +170,13 @@ export function RichEditorImpl({
   const isMobile = useIsMobile();
   const keyboardInset = useKeyboardInset(focused && isMobile);
   const fileInput = useRef<HTMLInputElement>(null);
+  const previewButton = useRef<HTMLButtonElement>(null);
+  /** Oyna yopilgach fokus qayerga qaytadi (oynalar shartli chiziladi — rc-dialog o'zi qaytarmaydi) */
+  const focusAfterClose = useRef<'editor' | 'preview' | null>(null);
 
   useLayoutEffect(() => {
-    ctl.configure({ lang, sharedBlocks, allowTemplates, placeholder, onChange, onCount: setCount });
-  }, [ctl, lang, sharedBlocks, allowTemplates, placeholder, onChange]);
+    ctl.configure({ lang, sharedBlocks, allowTemplates, placeholder, onChange, onCount: setCount, onPendingChange });
+  }, [ctl, lang, sharedBlocks, allowTemplates, placeholder, onChange, onPendingChange]);
 
   // Kengaytmalar bir marta (hujjat tuzilishi faqat `sharedBlocks` ga bog'liq); funksiyalarni `ctl` dan oladi
   const extensions = useMemo(() => buildExtensions(sharedBlocks, slashStore, ctl), [sharedBlocks, slashStore, ctl]);
@@ -405,6 +421,28 @@ export function RichEditorImpl({
   // Yopilganda: oxirgi o'zgarish formaga, kutilayotgan yuklashlar bekor
   useEffect(() => () => ctl.dispose(), [ctl]);
 
+  // Muharrir o'zi bajargan tugma (Ctrl+Shift+S — ustidan chizish, «/» menyusida Esc, Ctrl+K …) sahifaga chiqmasin:
+  // mahsulot formasining Ctrl+S tinglovchisi saqlab yubormasin, oyna (shablon) Esc dan yopilmasin. ProseMirror
+  // bajarganini faqat `preventDefault` bilan belgilaydi (u matn maydonining o'zida — bizdan oldin ishlaydi)
+  const keepHandledKeys = useCallback((canvas: HTMLDivElement | null) => {
+    if (!canvas) return;
+    const stop = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) event.stopPropagation();
+    };
+    canvas.addEventListener('keydown', stop);
+    return () => canvas.removeEventListener('keydown', stop);
+  }, []);
+
+  // Oyna yopildi (Bekor qilish, Esc, ×, saqlash) — klaviatura fokusi muharrirga yoki «Saytda koʻrish» ga qaytadi,
+  // sahifa boshiga (`body`) tushib qolmaydi
+  useEffect(() => {
+    const target = focusAfterClose.current;
+    if (!target || dialog || templateDialog || preview) return;
+    focusAfterClose.current = null;
+    if (target === 'preview') previewButton.current?.focus();
+    else if (editor && !editor.isDestroyed) editor.commands.focus();
+  });
+
   // Shablon tahrirlandi/o'chirildi (shu yoki boshqa oynada) — umumiy bloklar ham
   useEffect(
     () =>
@@ -431,6 +469,11 @@ export function RichEditorImpl({
   );
 
   if (!editor || !ui) return null;
+
+  const closeDialog = () => {
+    focusAfterClose.current = 'editor';
+    setDialog(null);
+  };
 
   const copyOther = () => {
     if (!copyFrom) return;
@@ -522,19 +565,22 @@ export function RichEditorImpl({
           />
         )}
 
-        <div className="adm-re-canvas" data-mode={canvas} style={{ minHeight }}>
+        <div className="adm-re-canvas" ref={keepHandledKeys} data-mode={canvas} style={{ minHeight }}>
           <EditorContent editor={editor} />
         </div>
 
         <div className="adm-re-foot">
-          <span className="adm-re-foot__status" aria-live="polite">
-            {formatCount(count)} belgi
-            {statusInfo && (
-              <>
-                {' · '}
-                <span className={statusInfo.tone ? `is-${statusInfo.tone}` : undefined}>{statusInfo.text}</span>
-              </>
-            )}
+          <span className="adm-re-foot__status">
+            {/* Belgilar soni har to'xtashda o'zgaradi — ekran o'quvchi uni o'qib turmasin; faqat saqlash holati */}
+            <span className="adm-re-foot__count">{formatCount(count)} belgi</span>
+            <span className="adm-re-foot__live" aria-live="polite">
+              {statusInfo && (
+                <>
+                  <span aria-hidden="true">{' · '}</span>
+                  <span className={statusInfo.tone ? `is-${statusInfo.tone}` : undefined}>{statusInfo.text}</span>
+                </>
+              )}
+            </span>
           </span>
           <span className="adm-re-foot__hint">
             «/» — blok qoʻshish · Word va Google Docs formati avtomatik tozalanadi
@@ -545,6 +591,7 @@ export function RichEditorImpl({
             className="adm-re-foot__preview"
             // Sahifada saytni ochadigan «Saytda koʻrish» ham bo'lishi mumkin (mahsulot formasi) — nomi aniq bo'lsin
             aria-label={`Saytda koʻrish — ${label}`}
+            ref={previewButton}
             onClick={() => setPreview({ mode: canvas, doc: ctl.currentDoc() })}
           >
             Saytda koʻrish
@@ -569,7 +616,7 @@ export function RichEditorImpl({
 
       <SlashMenu store={slashStore} editorId={editorId} />
 
-      <EditorDialogs editor={editor} dialog={dialog} onClose={() => setDialog(null)} upload={upload} />
+      <EditorDialogs editor={editor} dialog={dialog} onClose={closeDialog} upload={upload} />
 
       {allowTemplates && (
         <TemplatesDrawer
@@ -595,7 +642,10 @@ export function RichEditorImpl({
           templateId={templateDialog.id}
           draft={templateDialog.draft}
           allowShared={sharedBlocks}
-          onClose={() => setTemplateDialog(null)}
+          onClose={() => {
+            focusAfterClose.current = 'editor';
+            setTemplateDialog(null);
+          }}
         />
       )}
       {preview && (
@@ -605,7 +655,10 @@ export function RichEditorImpl({
           variant={variant}
           mode={preview.mode}
           onModeChange={(mode) => setPreview({ ...preview, mode })}
-          onClose={() => setPreview(null)}
+          onClose={() => {
+            focusAfterClose.current = 'preview';
+            setPreview(null);
+          }}
         />
       )}
     </EditorUiContext.Provider>

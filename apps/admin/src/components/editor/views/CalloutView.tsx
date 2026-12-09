@@ -1,7 +1,12 @@
 import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import { Dropdown } from 'antd';
+import { useRef, useState } from 'react';
 import type { CalloutVariant } from '../extensions/nodes';
 import { ChevronIcon, SiteAlertIcon, SiteInfoIcon } from '../icons';
+import { menuPlacement, type MenuPlacement } from '../placement';
+
+/** Rang menyusi balandligi (4 rang, ajratgich, «olib tashlash»; sensorli ekranda 44 px) */
+const MENU_HEIGHT = 300;
 
 export const CALLOUT_LABEL: Record<CalloutVariant, string> = {
   info: 'Kulrang',
@@ -14,6 +19,9 @@ export const CALLOUT_LABEL: Record<CalloutVariant, string> = {
 export function CalloutView({ node, updateAttributes, editor, getPos }: NodeViewProps) {
   const variant = (node.attrs.variant as CalloutVariant) ?? 'info';
   const Icon = variant === 'warning' || variant === 'danger' ? SiteAlertIcon : SiteInfoIcon;
+  // Menyu ochiq bo'lsa — qayerga: telefonda klaviatura ochiq, belgi ko'rinadigan joyning pastida bo'lsa — tepaga
+  const [menu, setMenu] = useState<MenuPlacement | null>(null);
+  const chip = useRef<HTMLButtonElement>(null);
   const unwrap = () => {
     const pos = getPos();
     if (typeof pos !== 'number') return;
@@ -35,6 +43,9 @@ export function CalloutView({ node, updateAttributes, editor, getPos }: NodeView
       {editor.isEditable && (
         <Dropdown
           trigger={['click']}
+          open={menu !== null}
+          placement={menu ?? 'bottomLeft'}
+          onOpenChange={(open) => setMenu(open ? menuPlacement(chip.current, MENU_HEIGHT) : null)}
           menu={{
             selectedKeys: [variant],
             items: [
@@ -50,10 +61,15 @@ export function CalloutView({ node, updateAttributes, editor, getPos }: NodeView
               { type: 'divider' as const },
               { key: 'unwrap', label: 'Eslatmani olib tashlash (matn qoladi)' },
             ],
-            onClick: ({ key }) => (key === 'unwrap' ? unwrap() : updateAttributes({ variant: key })),
+            onClick: ({ key }) => {
+              setMenu(null);
+              if (key === 'unwrap') unwrap();
+              else updateAttributes({ variant: key });
+            },
           }}
         >
           <button
+            ref={chip}
             type="button"
             className="adm-re-callout__chip"
             contentEditable={false}

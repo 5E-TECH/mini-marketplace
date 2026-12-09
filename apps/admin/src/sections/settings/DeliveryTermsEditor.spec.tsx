@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Editor } from '@tiptap/core';
+import { Slice } from '@tiptap/pm/model';
 import { act, configure, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -218,5 +219,55 @@ describe('ADM-13 «Toʻlov va yetkazish» matni — ADM-06 muharriri', () => {
     expect(preview.querySelector('.nf-rt--delivery')).not.toBeNull();
     expect(preview).toHaveTextContent('karta orqali');
     await waitFor(() => expect(preview.querySelector('.nf-rt--delivery li')).not.toBeNull());
+  });
+});
+
+describe('mustaqil review tuzatishlari (ADM-06)', () => {
+  it('nusxa serverda tozalanayotganda: chiqishda soʻraladi; saqlash kutadi va matn qoʻyilgach oʻzi saqlaydi', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup();
+    // Word nusxasi API'da tozalanadi — javobni test o'zi beradi
+    let release = () => {};
+    const inner = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (new URL(String(input)).pathname !== '/admin/editor/clean') return inner(input, init);
+      await new Promise((resolve) => {
+        release = () => resolve(undefined);
+      });
+      const doc = { type: 'doc', content: [{ type: 'paragraph', content: [text('Word matni')] }] };
+      return new Response(JSON.stringify({ doc, removed: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    const { uz, location } = await openTerms();
+    const editor = editorOf(uz);
+    act(() => void editor.commands.focus('end'));
+    const event = {
+      clipboardData: { getData: (type: string) => (type === 'text/html' ? '<p>Word matni</p>' : ''), files: [] },
+      preventDefault: vi.fn(),
+    } as unknown as ClipboardEvent;
+    act(() => {
+      editor.view.someProp('handlePaste', (handler) => handler(editor.view, event, Slice.empty));
+    });
+    expect(within(uz).getByText('Matn tozalanmoqda…')).toBeInTheDocument();
+
+    // Matn hali hujjatda yo'q (forma o'zgarmagan), lekin chiqib ketilsa yo'qolardi — so'raladi
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Admin menyusi' })).getByRole('link', { name: 'Dashboard' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Saqlanmagan oʻzgarishlar bor');
+    await user.click(within(dialog).getByRole('button', { name: 'Qolish' }));
+    expect(location()).toBe('/settings');
+
+    await user.click(screen.getByRole('button', { name: SAVE }));
+    expect(await screen.findByText('Rasm yoki nusxa hali yuklanmoqda — tugashi bilan saqlanadi')).toBeInTheDocument();
+    expect(patches(fake)).toEqual([]);
+
+    act(() => release());
+    await screen.findByText('Saqlandi. Saytda 1 daqiqa ichida yangilanadi');
+    expect(patches(fake)).toHaveLength(1);
+    expect(JSON.stringify(fake.settings.deliveryTerms.uz)).toContain('Word matni');
   });
 });

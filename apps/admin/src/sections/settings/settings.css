@@ -220,6 +220,8 @@
   padding: 0;
   gap: 0;
   overflow: hidden;
+  /* Burchaklar kesiladi, lekin kartochka o'zi surilmaydi — muharrir asboblar paneli sahifa bo'ylab yopishadi */
+  overflow: clip;
 }
 
 .adm-st-card--editor > .adm-st-card__head {

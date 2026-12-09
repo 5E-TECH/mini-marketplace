@@ -138,16 +138,15 @@ describe('muharrir ↔ API tozalagichi', () => {
   it('saqlangan hujjat muharrirdan oʻzgarishsiz qaytadi va API uni oʻzgartirmaydi', async () => {
     mockFetch({ 'GET /admin/editor/templates': () => ({ body: { items: [] } }) });
     const { editor, settle, lastValue } = renderEditor({ value: RICH, sharedBlocks: true });
-    // Admin bitta harf yozib, o'chirdi — muharrir o'z ko'rinishidagi hujjatni beradi
+    // Admin bitta harf yozdi — muharrir o'z ko'rinishidagi hujjatni beradi (yozib o'chirsa — hech narsa bermaydi,
+    // forma toza qoladi: RichEditor.spec)
     act(() => {
       editor.commands.insertContentAt(1, 'x');
-    });
-    act(() => {
-      editor.commands.deleteRange({ from: 1, to: 2 });
     });
     await settle();
     const emitted = lastValue();
     expect(emitted).not.toBeNull();
+    expect(JSON.stringify(emitted)).toContain('"xHar kuni');
 
     const { doc, removed } = sanitizeDoc(emitted, { mediaBase: MEDIA_BASE, sharedBlocks: true });
     expect(removed).toEqual([]);

@@ -387,3 +387,136 @@ describe('ADM-05 formasi — ADM-06 muharriri (toʻliq tavsif, toʻlov va yetkaz
     expect(patches(fake)[0]!.descriptionRu).toEqual(PLAIN);
   });
 });
+
+describe('mustaqil review tuzatishlari (ADM-06)', () => {
+  const sleep = (ms: number) =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+    });
+
+  it('Ctrl+S yozib boʻlishi bilan bosilsa — oxirgi yozilgan harflar ham saqlanadi', async () => {
+    const { fake } = setup();
+    renderApp('/products/5');
+    await waitForm();
+    const uz = await editorBox(DESC_UZ);
+    act(() => void editorOf(uz).chain().focus().insertContent('Paxta 100%').run());
+    // Muharrir formaga 150 ms dan keyin beradi — kutilmaydi, darhol Ctrl+S (fokus muharrirda, blur yo'q)
+    fireEvent.keyDown(editorOf(uz).view.dom, { key: 's', code: 'KeyS', keyCode: 83, ctrlKey: true });
+    await waitFor(() => expect(patches(fake)).toHaveLength(1));
+    expect(JSON.stringify(patches(fake)[0]!.descriptionUz)).toContain('Paxta 100%');
+  });
+
+  it('Ctrl+Shift+S muharrirda — faqat ustidan chizadi, formani saqlamaydi', async () => {
+    const { fake } = setup();
+    renderApp('/products/5');
+    await waitForm();
+    const uz = await editorBox(DESC_UZ);
+    const editor = editorOf(uz);
+    act(() => void editor.chain().focus().insertContent('Eski narx').selectAll().run());
+    await settle();
+    expect(screen.getByText(DIRTY)).toBeInTheDocument();
+
+    fireEvent.keyDown(editor.view.dom, { key: 'S', code: 'KeyS', keyCode: 83, ctrlKey: true, shiftKey: true });
+    expect(editor.isActive('strike')).toBe(true);
+    await sleep(400);
+    expect(patches(fake)).toEqual([]);
+    expect(screen.getByText(DIRTY)).toBeInTheDocument();
+  });
+
+  it('muharrirda rasm yuklanayotganda: chiqishda soʻraladi; saqlash kutadi va rasm qoʻyilgach oʻzi saqlaydi', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup();
+    fake.autoUpload = false;
+    const { location } = renderApp('/products/5');
+    await waitForm();
+    const uz = await editorBox(DESC_UZ);
+    act(() => void editorOf(uz).commands.focus('end'));
+    const box = uz.closest('.adm-re') as HTMLElement;
+    fireEvent.change(within(box).getByTestId('rich-editor-image-input'), {
+      target: { files: [new File(['x'], 'tavsif.jpg', { type: 'image/jpeg' })] },
+    });
+    await waitFor(() => expect(fake.uploads).toHaveLength(1));
+    expect(within(box).getByText('Rasm yuklanmoqda…')).toBeInTheDocument();
+    // Rasm hali hujjatda yo'q (forma o'zgarmagan), lekin chiqib ketilsa yuklash bekor bo'lardi — so'raladi
+    const crumbs = screen.getByRole('navigation', { name: 'Joylashuv' });
+    await user.click(within(crumbs).getByRole('link', { name: 'Mahsulotlar' }));
+    const leave = await screen.findByRole('dialog', { name: 'Saqlanmagan oʻzgarishlar bor' });
+    await user.click(within(leave).getByRole('button', { name: 'Qolish' }));
+    expect(location()).toBe('/products/5');
+    expect(fake.uploads[0]!.aborted).toBe(false);
+
+    await user.click(saveButton());
+    expect(await screen.findByText('Rasmlar yuklanmoqda — tugashi bilan saqlanadi')).toBeInTheDocument();
+    expect(patches(fake)).toEqual([]);
+
+    act(() => void fake.uploads[0]!.succeed());
+    await waitFor(() => expect(patches(fake)).toHaveLength(1));
+    const sent = patches(fake)[0]!.descriptionUz as EditorDoc;
+    expect(walk(sent).filter((node) => node.type === 'image')).toHaveLength(1);
+    expect(fake.products[0]!.descriptionUz).toEqual(sent);
+  });
+
+  it('roʻyxat bilan tugagan tavsif va HTML — fokus kirib chiqsa (TrailingNode) forma toza, qoralama yozilmaydi', async () => {
+    const user = userEvent.setup();
+    const listEnd: EditorDoc = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [text('Tarkibi:')] },
+        {
+          type: 'bulletList',
+          content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [text('paxta')] }] }],
+        },
+      ],
+    };
+    const { fake } = setup([
+      makeFullProduct(5, {
+        nameUz: 'Paxta futbolka',
+        descriptionUz: listEnd,
+        descriptionRu: '<p>Состав:</p><ul><li>хлопок</li></ul>' as unknown as EditorDoc,
+      }),
+    ]);
+    renderApp('/products/5');
+    await waitForm();
+    const uz = await editorBox(DESC_UZ);
+    act(() => void editorOf(uz).commands.focus('end'));
+    // TipTap ro'yxatdan keyin bo'sh xatboshi qo'shdi (hujjat o'zgardi)
+    expect(editorOf(uz).state.doc.lastChild?.type.name).toBe('paragraph');
+    act(() => void editorOf(uz).commands.blur());
+    await settle();
+
+    await user.click(screen.getByRole('tab', { name: 'Русский' }));
+    const ru = await editorBox(DESC_RU);
+    act(() => void editorOf(ru).commands.focus('end'));
+    expect(editorOf(ru).state.doc.lastChild?.type.name).toBe('paragraph');
+    act(() => void editorOf(ru).commands.blur());
+    await settle();
+
+    expect(screen.queryByText(DIRTY)).not.toBeInTheDocument();
+    // Avtosaqlash (2,5 s) qoralama yozmaydi
+    await sleep(3_000);
+    expect(drafts(fake)).toEqual([]);
+    await user.click(saveButton());
+    expect(await screen.findByText('Oʻzgarish yoʻq — mahsulot saqlangan holatda')).toBeInTheDocument();
+    expect(patches(fake)).toEqual([]);
+  });
+
+  it('yozib, bekor qilinsa (Ctrl+Z) — forma yana toza, saqlash «Oʻzgarish yoʻq»', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup([makeFullProduct(5, { nameUz: 'Paxta futbolka', descriptionUz: PLAIN })]);
+    renderApp('/products/5');
+    await waitForm();
+    const uz = await editorBox(DESC_UZ);
+    const editor = editorOf(uz);
+    act(() => void editor.chain().focus('end').insertContent(' va yana').run());
+    await settle();
+    expect(screen.getByText(DIRTY)).toBeInTheDocument();
+
+    act(() => void editor.commands.undo());
+    await settle();
+    expect(uz).toHaveTextContent('Birinchi qatorikkinchi qatorYangi xatboshi');
+    await waitFor(() => expect(screen.queryByText(DIRTY)).not.toBeInTheDocument());
+    await user.click(saveButton());
+    expect(await screen.findByText('Oʻzgarish yoʻq — mahsulot saqlangan holatda')).toBeInTheDocument();
+    expect(patches(fake)).toEqual([]);
+  });
+});

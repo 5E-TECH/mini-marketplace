@@ -819,7 +819,12 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
     }
   };
 
-  // Rasmlar yuklanib bo'lgach — kutilayotgan saqlash
+  // Rasmlar yuklanib bo'lgach — kutilayotgan saqlash. Yuklash soniga muharrirlardagi (tavsif, to'lov matni) rasm/video
+  // yuklash va nusxani tozalash ham qo'shiladi: saqlash ularni ham kutadi, sahifadan chiqishda so'raladi
+  const uploadParts = useRef<{ images: UploadsSummary; editors: Record<string, number> }>({
+    images: { pending: 0, failed: 0 },
+    editors: {},
+  });
   const onUploadsChange = useCallback(
     (summary: UploadsSummary) => {
       uploadsRef.current = summary;
@@ -831,6 +836,25 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
       }
     },
     [form],
+  );
+  const reportUploads = useCallback(() => {
+    const { images, editors } = uploadParts.current;
+    const inEditors = Object.values(editors).reduce((sum, count) => sum + count, 0);
+    onUploadsChange({ pending: images.pending + inEditors, failed: images.failed });
+  }, [onUploadsChange]);
+  const onImagesChange = useCallback(
+    (summary: UploadsSummary) => {
+      uploadParts.current.images = summary;
+      reportUploads();
+    },
+    [reportUploads],
+  );
+  const onEditorPending = useCallback(
+    (field: string, count: number) => {
+      uploadParts.current.editors[field] = count;
+      reportUploads();
+    },
+    [reportUploads],
   );
 
   // Ctrl+S / ⌘S — saqlash (brauzerning «sahifani saqlash» oynasi o'rniga)
@@ -1067,8 +1091,8 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
           <div className="adm-pf-grid">
             <div className="adm-pf-col">
               <BasicSection lang={lang} onLangChange={setLang} onCopyFromUz={() => void copyFromUz()} />
-              <DescriptionSection lang={lang} />
-              <ImagesSection onUploadsChange={onUploadsChange} />
+              <DescriptionSection lang={lang} onPendingChange={onEditorPending} />
+              <ImagesSection onUploadsChange={onImagesChange} />
               <Card title="Xususiyatlar">
                 <ConfigProvider theme={touch ? undefined : COMPACT_THEME}>
                   <AttributesField lang={lang} />
@@ -1084,7 +1108,7 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
                 failed={categoryChoices.failed}
                 onRetry={categoryChoices.retry}
               />
-              <DeliverySection lang={lang} />
+              <DeliverySection lang={lang} onPendingChange={onEditorPending} />
               <Card title="Reklama havolasi">
                 <ConfigProvider theme={touch ? undefined : COMPACT_THEME}>
                   <AdLinkBlock

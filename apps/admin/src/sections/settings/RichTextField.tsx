@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import type { EditorDoc } from '@/api/settings';
 import { RichEditor, type EditorDoc as RichEditorDoc } from '@/components/editor';
 
@@ -13,11 +14,13 @@ export interface RichTextFieldProps {
   rows?: number;
   'aria-invalid'?: boolean;
   'aria-describedby'?: string;
+  /** Muharrirda rasm/video yuklanmoqda yoki nusxa tozalanmoqda — soni (sahifa saqlashni kutadi) */
+  onPendingChange?(count: number): void;
 }
 
-/** API turi (`content` ixtiyoriy) → muharrir turi */
+/** API turi (`content` ixtiyoriy) → muharrir turi. Odatda o'sha obyekt (muharrir uni asl qiymat deb taniydi) */
 const asEditorDoc = (doc: EditorDoc | null | undefined): RichEditorDoc | null =>
-  doc ? ({ ...doc, content: doc.content ?? [] } as RichEditorDoc) : null;
+  doc ? ((Array.isArray(doc.content) ? doc : { ...doc, content: [] }) as RichEditorDoc) : null;
 
 /**
  * «To'lov va yetkazish» umumiy matni maydoni — ADM-06 kengaytirilgan muharriri. `variant="delivery"`: saytdagi
@@ -28,13 +31,7 @@ const asEditorDoc = (doc: EditorDoc | null | undefined): RichEditorDoc | null =>
  * tozalaydi (muharrir hujjati tozalagichdan o'zgarishsiz o'tadi). Props avvalgi oddiy maydon bilan bir xil.
  */
 export function RichTextField({ value, onChange, rows = 6, ...rest }: RichTextFieldProps) {
-  return (
-    <RichEditor
-      {...rest}
-      variant="delivery"
-      rows={rows}
-      value={asEditorDoc(value)}
-      onChange={(doc) => onChange?.(doc)}
-    />
-  );
+  // Qiymat o'zgarmaguncha o'sha obyekt: muharrir har chizishda qayta solishtirmaydi, asl qiymatni taniydi
+  const content = useMemo(() => asEditorDoc(value), [value]);
+  return <RichEditor {...rest} variant="delivery" rows={rows} value={content} onChange={(doc) => onChange?.(doc)} />;
 }

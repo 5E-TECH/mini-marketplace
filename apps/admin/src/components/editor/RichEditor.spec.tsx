@@ -4,7 +4,7 @@ import { closeHistory } from '@tiptap/pm/history';
 import { CellSelection } from '@tiptap/pm/tables';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { App, Form } from 'antd';
+import { App, Form, Modal } from 'antd';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EMIT_DELAY_MS } from './controller';
@@ -90,14 +90,14 @@ describe('RichEditor', () => {
     const options = await screen.findAllByRole('option');
     expect(options[0]).toHaveTextContent('Jadval');
     key(editor, { key: 'Enter' });
-    // Bo'sh jadval saytda ko'rinmaydi — forma qiymati hali null; muharrirda jadval bor
+    // Bo'sh jadval saytda ko'rinmaydi — forma qiymati o'zgarmaydi (bo'sh); muharrirda jadval bor
     const nodes = walk(editor.getJSON() as EditorNode);
     expect(nodes.some((node) => node.type === 'table')).toBe(true);
     expect(nodes.filter((node) => node.type === 'tableHeader')).toHaveLength(3);
     // «/jad» matni qolmadi
     expect(editor.getText()).not.toContain('/jad');
     await settle();
-    expect(lastValue()).toBeNull();
+    expect(lastValue() ?? null).toBeNull();
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
 
@@ -627,5 +627,76 @@ describe('forma bilan ulanish', () => {
     rerender(view(reorder(emitted) as EditorDoc));
     expect(editor.state.selection.from).toBe(3);
     expect(editor.getText()).toBe('Salom dunyo');
+  });
+});
+
+describe('mustaqil review tuzatishlari (ADM-06)', () => {
+  it('oynadagi muharrir (shablon): «/» menyusida Esc faqat menyuni yopadi; menyu yoʻq boʻlsa — oyna yopiladi', async () => {
+    mockFetch({ 'GET /admin/editor/templates': () => ({ body: { items: [] } }) });
+    const onCancel = vi.fn();
+    render(
+      <App>
+        <Modal open title="Yangi shablon" onCancel={onCancel}>
+          <RichEditorImpl label="Shablon matni" lang="uz" allowTemplates={false} />
+        </Modal>
+      </App>,
+    );
+    const editor = editorOf(document);
+    act(() => void editor.chain().focus().insertContent('/sar').run());
+    expect(await screen.findByRole('listbox')).toBeInTheDocument();
+    fireEvent.keyDown(editor.view.dom, { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(editor.getText()).toBe('/sar');
+
+    fireEvent.keyDown(editor.view.dom, { key: 'Escape' });
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('`<Form disabled>` (masalan, oʻchirilgan mahsulot) — muharrir ham faqat koʻrish uchun', () => {
+    mockFetch({});
+    render(
+      <App>
+        <Form disabled initialValues={{ text: doc(p('Mahsulot oʻchirilgan')) }}>
+          <Form.Item name="text">
+            <RichEditorImpl label="Toʻliq tavsif" lang="uz" />
+          </Form.Item>
+        </Form>
+      </App>,
+    );
+    expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
+    expect(editorOf(document).isEditable).toBe(false);
+    expect(screen.getByRole('textbox', { name: 'Toʻliq tavsif' })).toHaveAttribute('contenteditable', 'false');
+  });
+
+  it('oyna yopilgach (Esc) klaviatura fokusi muharrirga, «Saytda koʻrish» dan keyin — tugmaga qaytadi', async () => {
+    mockFetch({});
+    const user = userEvent.setup();
+    const { editor } = renderEditor({ value: doc(p('Salom dunyo')) });
+    act(() => void editor.commands.focus('end'));
+    key(editor, { key: 'k', code: 'KeyK', keyCode: 75, ctrlKey: true });
+    const link = await screen.findByRole('dialog', { name: 'Havola qoʻshish' });
+    // Fokus oynada (maydonda) — oyna yopilganda o'sha maydon yo'qoladi
+    await user.click(within(link).getByRole('textbox', { name: 'Manzil' }));
+    expect(editor.view.dom).not.toHaveFocus();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(editor.view.dom).toHaveFocus());
+
+    const previewButton = screen.getByRole('button', { name: 'Saytda koʻrish — Toʻliq tavsif' });
+    await user.click(previewButton);
+    await screen.findByTestId('site-preview');
+    await user.click(screen.getByText('Telefon'));
+    expect(previewButton).not.toHaveFocus();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('site-preview')).not.toBeInTheDocument());
+    await waitFor(() => expect(previewButton).toHaveFocus());
+  });
+
+  it('belgilar soni jonli hududda emas (ekran oʻquvchi har toʻxtashda oʻqimaydi), saqlash holati — jonli hududda', () => {
+    mockFetch({});
+    renderEditor({ value: doc(p('Salom')), status: { kind: 'saving' } });
+    expect(screen.getByText('5 belgi').closest('[aria-live]')).toBeNull();
+    expect(screen.getByText('Saqlanmoqda…').closest('[aria-live]')).toHaveAttribute('aria-live', 'polite');
   });
 });

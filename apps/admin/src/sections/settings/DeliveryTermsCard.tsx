@@ -10,7 +10,16 @@ const LANG_LABEL: Record<TermsLang, string> = { uz: 'oʻzbekcha', ru: 'ruscha' }
  * «To'lov va yetkazish shartlari» umumiy matni (TC2): o'z matni yo'q mahsulotlarda chiqadi. UZ/RU — bitta joyda,
  * yozilmagan til uchun saytda o'zbekchasi ko'rinadi. Muharrir — `RichTextField` (ADM-06 kengaytirilgan muharriri).
  */
-export function DeliveryTermsCard({ lang, onLangChange }: { lang: TermsLang; onLangChange(lang: TermsLang): void }) {
+export function DeliveryTermsCard({
+  lang,
+  onLangChange,
+  onPendingChange,
+}: {
+  lang: TermsLang;
+  onLangChange(lang: TermsLang): void;
+  /** Muharrirda rasm/video yuklanmoqda yoki nusxa tozalanmoqda — soni, til bo'yicha */
+  onPendingChange?(field: string, count: number): void;
+}) {
   return (
     <SettingsCard
       className="adm-st-card--editor"
@@ -35,6 +44,7 @@ export function DeliveryTermsCard({ lang, onLangChange }: { lang: TermsLang; onL
           <Form.Item key={item} name={['deliveryTerms', item]} hidden={lang !== item} className="adm-st-editor__field">
             <RichTextField
               lang={item}
+              onPendingChange={(count) => onPendingChange?.(item, count)}
               label={`Toʻlov va yetkazish matni (${LANG_LABEL[item]})`}
               placeholder={
                 item === 'uz'

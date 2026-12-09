@@ -1,7 +1,7 @@
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { Dropdown, Popover } from 'antd';
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { DialogState } from './context';
 import {
   AlignCenterIcon,
@@ -25,6 +25,7 @@ import {
   UnlinkIcon,
   VideoIcon,
 } from './icons';
+import { menuPlacement, type MenuPlacement } from './placement';
 
 /*
  * Asboblar paneli (maket AdminProduct): matn turi, belgilar, rang, tekislash, bloklar, qo'shish, shablonlar,
@@ -49,6 +50,9 @@ export const HIGHLIGHT_COLORS: Array<{ value: string; label: string }> = [
   { value: '#e3edfb', label: 'Koʻk' },
   { value: '#efeae1', label: 'Kulrang' },
 ];
+
+/** «Matn turi» menyusi balandligi (4 band, sensorli ekranda 44 px) */
+const BLOCK_MENU_HEIGHT = 200;
 
 const BLOCK_TYPES = [
   { key: 'p', label: 'Oddiy matn' },
@@ -186,6 +190,9 @@ export interface ToolbarProps {
 export function Toolbar({ editor, openDialog, pickImages, onTemplates, floatingStyle, end }: ToolbarProps) {
   const state = useEditorState({ editor, selector: selectState });
   const [colorOpen, setColorOpen] = useState<'text' | 'background' | null>(null);
+  // «Matn turi» menyusi: ochiq bo'lsa — qayerga (telefonda klaviatura ustidagi panelda — tepaga)
+  const [blockMenu, setBlockMenu] = useState<MenuPlacement | null>(null);
+  const blockButton = useRef<HTMLButtonElement>(null);
   if (!state) return null;
   const chain = () => editor.chain().focus();
   const blockLabel = BLOCK_TYPES.find((item) => item.key === state.block)?.label ?? 'Oddiy matn';
@@ -205,13 +212,20 @@ export function Toolbar({ editor, openDialog, pickImages, onTemplates, floatingS
         <Dropdown
           trigger={['click']}
           disabled={noBlocks}
+          open={blockMenu !== null}
+          placement={blockMenu ?? 'bottomLeft'}
+          onOpenChange={(open) => setBlockMenu(open ? menuPlacement(blockButton.current, BLOCK_MENU_HEIGHT) : null)}
           menu={{
             selectedKeys: [state.block],
             items: BLOCK_TYPES.map((item) => ({ key: item.key, label: item.label })),
-            onClick: ({ key }) => setBlock(key as BlockKey),
+            onClick: ({ key }) => {
+              setBlockMenu(null);
+              setBlock(key as BlockKey);
+            },
           }}
         >
           <button
+            ref={blockButton}
             type="button"
             className="adm-re-tool adm-re-tool--select"
             aria-label={`Matn turi: ${blockLabel}`}

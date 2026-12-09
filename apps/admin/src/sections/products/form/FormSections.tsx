@@ -205,7 +205,10 @@ export function BasicSection({ lang, onLangChange, onCopyFromUz }: BasicProps) {
 
 // --- To'liq tavsif -----------------------------------------------------------------
 
-export function DescriptionSection({ lang }: { lang: Lang }) {
+/** Muharrirdagi kutilayotgan yuklashlar soni — maydon nomi bilan (forma hammasini qo'shib kutadi) */
+export type EditorPendingHandler = (field: string, count: number) => void;
+
+export function DescriptionSection({ lang, onPendingChange }: { lang: Lang; onPendingChange?: EditorPendingHandler }) {
   return (
     <Card
       title={
@@ -219,6 +222,7 @@ export function DescriptionSection({ lang }: { lang: Lang }) {
           <DescriptionField
             label={part === 'Uz' ? 'Toʻliq tavsif' : 'Toʻliq tavsif (ruscha)'}
             lang={part === 'Uz' ? 'uz' : 'ru'}
+            onPendingChange={(count) => onPendingChange?.(`description${part}`, count)}
             placeholder={
               part === 'Uz'
                 ? 'Mahsulot haqida batafsil: material, oʻlchamlar, parvarish. «/» — blok qoʻshish'
@@ -483,7 +487,7 @@ export function CategorySection({ categories, loading, failed, onRetry }: Catego
 
 // --- To'lov va yetkazish ------------------------------------------------------------
 
-export function DeliverySection({ lang }: { lang: Lang }) {
+export function DeliverySection({ lang, onPendingChange }: { lang: Lang; onPendingChange?: EditorPendingHandler }) {
   const form = Form.useFormInstance<ProductFormValues>();
   const mode = Form.useWatch('deliveryMode', form) as ProductFormValues['deliveryMode'] | undefined;
   return (
@@ -512,6 +516,7 @@ export function DeliverySection({ lang }: { lang: Lang }) {
             lang={part === 'Uz' ? 'uz' : 'ru'}
             variant="delivery"
             rows={4}
+            onPendingChange={(count) => onPendingChange?.(`deliveryTerms${part}`, count)}
             placeholder={part === 'Uz' ? 'Masalan: Toshkent boʻylab yetkazish 1 kun, toʻlov qabul qilganda.' : ''}
           />
         </Form.Item>

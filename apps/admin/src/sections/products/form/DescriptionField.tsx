@@ -18,6 +18,8 @@ export interface DescriptionFieldProps {
   'aria-describedby'?: string;
   'aria-invalid'?: boolean | 'true' | 'false';
   'aria-required'?: boolean | 'true' | 'false';
+  /** Muharrirda rasm/video yuklanmoqda yoki nusxa tozalanmoqda — soni (forma saqlashni kutadi) */
+  onPendingChange?(count: number): void;
 }
 
 /** API turi (`content` ixtiyoriy) → muharrir turi. Odatda o'sha obyekt qaytadi — muharrir qiymatni qayta solishtirmaydi */

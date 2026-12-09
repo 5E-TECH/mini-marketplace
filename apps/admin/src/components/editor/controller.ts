@@ -29,6 +29,8 @@ export interface EditorSettings {
   placeholder: string;
   onChange?(value: EditorDoc | null): void;
   onCount?(count: number): void;
+  /** Kutilayotgan so'rovlar (rasm/video yuklash, nusxani tozalash, shablon) soni o'zgardi */
+  onPendingChange?(count: number): void;
 }
 
 const noop = () => {};
@@ -42,6 +44,18 @@ export function sameValue(a: unknown, b: unknown): boolean {
   // Server (Postgres JSONB) kalitlar tartibini o'zgartiradi — tartibsiz solishtiriladi, aks holda saqlangandan keyin
   // qaytgan bir xil hujjat muharrirni qayta yuklardi (kursor boshiga sakraydi)
   return stableJson(a) === stableJson(b);
+}
+
+/**
+ * Muharrir hujjatining «ko'rinishi» kaliti: oxiridagi bo'sh xatboshilarsiz (TipTap `TrailingNode` hujjat ro'yxat,
+ * jadval yoki rasm bilan tugasa fokusda bo'sh xatboshi qo'shadi; sayt ham ularni chizmaydi), kalitlar tartibisiz.
+ */
+export function docKey(doc: EditorDoc | null): string {
+  if (!doc) return 'null';
+  const content = [...doc.content];
+  const blank = (node: EditorNode | undefined) => node?.type === 'paragraph' && !node.content?.length;
+  while (blank(content[content.length - 1])) content.pop();
+  return content.length ? stableJson({ ...doc, content }) : 'null';
 }
 
 function stableJson(value: unknown): string {
@@ -61,6 +75,14 @@ export class EditorController {
   editor: Editor | null = null;
   /** Formaga oxirgi berilgan (yoki tashqaridan kelgan) qiymat */
   lastValue: unknown;
+  /** `lastValue` muharrirda qanday ko'rinadi (`docKey`); hali muharrir yo'q bo'lsa — null */
+  private lastKey: string | null = null;
+  /**
+   * Tashqaridan oxirgi kelgan qiymat (ochilgan, tiklangan, saqlangandan keyin qaytgan) va uning muharrirdagi ko'rinishi.
+   * Muharrir shu ko'rinishga qaytsa (bekor qilish, fokusda TrailingNode qo'shgan bo'sh xatboshi) — formaga o'sha
+   * qiymatning o'zi beriladi: forma uni «o'zgardi» deb bilmaydi (ADM-05 kalitlar tartibi bilan solishtiradi).
+   */
+  private origin: { value: unknown; key: string | null };
   actions: EditorActions = {
     upload: noop,
     pasteHtml: noop,
@@ -79,6 +101,7 @@ export class EditorController {
 
   constructor(initial: unknown, settings: EditorSettings) {
     this.lastValue = initial;
+    this.origin = { value: initial, key: null };
     this.settings = settings;
   }
 
@@ -92,6 +115,11 @@ export class EditorController {
 
   attach(editor: Editor | null) {
     this.editor = editor;
+    // Yangi muharrir `lastValue` dan yaratilgan — uning ko'rinishi shu
+    if (editor && !editor.isDestroyed && !this.dirty) {
+      this.lastKey = this.editorKey(editor);
+      this.origin = { value: this.lastValue, key: this.lastKey };
+    }
   }
 
   setImagesAt(pos: number | null) {
@@ -106,11 +134,16 @@ export class EditorController {
     const editor = this.editor;
     if (!editor || editor.isDestroyed || value === this.lastValue) return;
     if (sameValue(value, this.lastValue)) {
+      // Muharrirdagi bilan bir xil (masalan, saqlangandan keyin server boshqa kalit tartibida qaytargan) — endi asl
+      // qiymat shu obyekt
       this.lastValue = value;
+      this.origin = { value, key: this.lastKey };
       return;
     }
     this.reset(value);
     editor.chain().setMeta('addToHistory', false).setContent(toContent(value), { emitUpdate: false }).run();
+    this.lastKey = this.editorKey(editor);
+    this.origin = { value, key: this.lastKey };
     this.settings.onCount?.(
       countCharacters(isEditorDoc(value) ? value : fromEditorDoc(editor.getJSON() as EditorNode)),
     );
@@ -132,10 +165,15 @@ export class EditorController {
     const editor = this.editor;
     if (!this.dirty || !editor || editor.isDestroyed) return;
     this.dirty = false;
-    const next = fromEditorDoc(editor.getJSON() as EditorNode);
+    const doc = fromEditorDoc(editor.getJSON() as EditorNode);
+    const key = docKey(doc);
+    this.settings.onCount?.(countCharacters(doc));
+    // Tashqaridan kelgan holatga qaytdi — o'sha qiymat; formadagidan farqi yo'q bo'lsa — hech narsa berilmaydi
+    const next = key === this.origin.key ? this.origin.value : doc;
+    if (next === this.lastValue || key === this.lastKey) return;
     this.lastValue = next;
-    this.settings.onCount?.(countCharacters(next));
-    this.settings.onChange?.(next);
+    this.lastKey = key;
+    this.settings.onChange?.(next as EditorDoc | null);
   }
 
   /** Tashqaridan yangi qiymat keldi — muharrirdagi berilmagan o'zgarish endi kerak emas */
@@ -151,18 +189,31 @@ export class EditorController {
     return this.editor && !this.editor.isDestroyed ? fromEditorDoc(this.editor.getJSON() as EditorNode) : null;
   }
 
-  /** So'rov (yuklash, tozalash) — muharrir yopilsa bekor qilinadi */
+  /**
+   * So'rov (yuklash, tozalash, shablon) — muharrir yopilsa bekor qilinadi. Soni formaga aytiladi (`onPendingChange`):
+   * forma saqlashni kutadi va sahifadan chiqishda so'raydi — natija hali hujjatda yo'q.
+   */
   track(controller: AbortController): () => void {
     this.requests.add(controller);
+    this.settings.onPendingChange?.(this.requests.size);
     return () => {
-      this.requests.delete(controller);
+      if (!this.requests.delete(controller)) return;
+      // Natija hujjatga qo'yildi — kutib turgan saqlashdan oldin formada bo'lsin
+      this.flush();
+      this.settings.onPendingChange?.(this.requests.size);
     };
   }
 
   dispose() {
     this.flush();
+    const had = this.requests.size > 0;
     for (const controller of this.requests) controller.abort();
     this.requests.clear();
+    if (had) this.settings.onPendingChange?.(0);
+  }
+
+  private editorKey(editor: Editor): string {
+    return docKey(fromEditorDoc(editor.getJSON() as EditorNode));
   }
 
   private clearTimer() {

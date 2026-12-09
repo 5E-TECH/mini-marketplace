@@ -1,5 +1,5 @@
 import { Extension } from '@tiptap/core';
-import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
 /*
@@ -93,5 +93,3 @@ export function takePending(view: EditorView, id: string): number | null {
   view.dispatch(view.state.tr.setMeta(key, { remove: id } satisfies Meta));
   return item ? Math.min(item.pos, view.state.doc.content.size) : null;
 }
-
-export const hasPending = (state: EditorState) => (key.getState(state) ?? []).length > 0;

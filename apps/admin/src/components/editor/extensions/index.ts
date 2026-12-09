@@ -85,6 +85,20 @@ export function buildExtensions(sharedBlocks: boolean, slashStore: SlashStore, c
     addProseMirrorPlugins() {
       return [
         new Plugin({
+          key: new PluginKey('admSaveKey'),
+          props: {
+            handleDOMEvents: {
+              // Ctrl+S / ⌘S — sahifa (mahsulot formasi) saqlaydi: oxirgi yozilgan harflar ham undan oldin formada
+              // bo'lsin (odatda formaga 150 ms dan keyin beriladi). Tugma sahifaga o'tadi (false)
+              keydown: (_view, event) => {
+                const s = event.code === 'KeyS' || (typeof event.key === 'string' && event.key.toLowerCase() === 's');
+                if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && s) ctl.flush();
+                return false;
+              },
+            },
+          },
+        }),
+        new Plugin({
           key: new PluginKey('admClipboard'),
           props: {
             handlePaste: createPasteHandler(clipboard),

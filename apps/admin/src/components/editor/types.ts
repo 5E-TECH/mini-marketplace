@@ -41,7 +41,14 @@ export interface RichEditorProps {
   copyFrom?: { lang: EditorLang; get(): EditorContent | null | undefined };
   /** Pastki qatordagi saqlash holati */
   status?: EditorSaveStatus;
+  /** Berilmasa — antd `Form disabled` / `ConfigProvider componentDisabled` dan */
   disabled?: boolean;
+  /**
+   * Muharrirda kutilayotgan so'rovlar soni (rasm/video yuklanmoqda, nusxa serverda tozalanmoqda, shablon qo'yilmoqda):
+   * natija hali hujjatda yo'q — forma saqlashni kutadi va sahifadan chiqishda so'raydi. 0 bo'lishidan oldin natija
+   * formaga berilgan bo'ladi.
+   */
+  onPendingChange?(count: number): void;
   /** Xato (forma tekshiruvi): ramka qizil */
   invalid?: boolean;
   /** Form.Item o'zi qo'yadi: tekshiruv xatosi bo'lsa — `invalid` kabi */
