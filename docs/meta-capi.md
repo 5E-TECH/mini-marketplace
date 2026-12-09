@@ -107,6 +107,12 @@ fetch(`${API_URL}/track/meta`, {
 - `POST /track/meta` 202 qaytaradi. `accepted: false` sababi bilan keladi: `bot`, `not_configured` yoki `foreign_url` (manzil sayt domenida emas). Bu xato emas.
 - Buyurtmada `POST /orders` body'siga `meta: { fbp, fbc, pageUrl }` qo'shing (`_fbp`/`_fbc` cookie qiymatlari va `location.href`). Sayt va API bitta domenda bo'lsa, cookie'lar o'zi ham o'qiladi.
 - Purchase'ni Pixel rahmat sahifasida yuboradi: `purchase.alreadySent === false` bo'lsa, `{ eventID: purchase.eventId }` bilan.
+- Saytda qilingan (`apps/web/README.md` › «Meta Pixel (META-02)»): Pixel ID — sozlamalardan (`/site/config` → `meta.pixelId`),
+  faqat productionda (`SITE_INDEXING=true`). Staging/test serverda saytning `META_PIXEL_ID` env'iga test Pixel ID yoziladi
+  (`off` — o'chiq), shunda production Pixel'ga brauzer hodisasi ham, `/track/meta` ham ketmaydi. Staging API sozlamalarida ham
+  production Pixel ID va tokeni bo'lmasin: Purchase server nusxasini API buyurtmadan o'zi yuboradi. `META_PIXEL_ID` staging API
+  sozlamalaridagi test Pixel ID bilan bir xil bo'lsin — server nusxalari sozlamalardagi Pixel'ga ketadi, ID boshqa bo'lsa
+  «Deduplicated» bo'lmaydi.
 
 ## Muhit o'zgaruvchilari
 

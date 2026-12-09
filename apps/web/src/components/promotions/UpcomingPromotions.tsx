@@ -1,4 +1,5 @@
 import { CalendarIcon, TelegramIcon } from '@/components/icons';
+import { ContactLink } from '@/components/layout/ContactLink';
 import type { Translate } from '@/i18n/translator';
 import type { PromotionsList } from '@/lib/api/types';
 import { promotionStarts } from '@/lib/promotions/format';
@@ -14,7 +15,7 @@ interface UpcomingPromotionsProps {
 /**
  * «Tez orada» (TC4): rejalashtirilgan aksiyalar — chegirmasi, nomi va boshlanish sanasi («20-dekabrdan
  * boshlanadi», Toshkent vaqti). Aksiya boshlanganda sahifa yangilanadi (`RefreshOnExpiry`) va u faollar
- * qatoriga o'tadi. Pastida — Telegram kanaliga obuna (DesktopPromo).
+ * qatoriga o'tadi. Pastida — Telegram kanaliga obuna (DesktopPromo): do'kon Telegram'i — bosilganda Meta `Contact`.
  */
 export function UpcomingPromotions({ promotions, telegram, t, now }: UpcomingPromotionsProps) {
   if (!promotions.length) return null;
@@ -60,15 +61,13 @@ export function UpcomingPromotions({ promotions, telegram, t, now }: UpcomingPro
       {telegram && (
         <div className="mt-4 flex flex-col gap-3 border-t border-dashed border-field pt-4 md:flex-row md:items-center md:justify-between md:gap-7">
           <p className="text-sm leading-[21px] text-muted">{t('promotions.telegramText')}</p>
-          <a
+          <ContactLink
             href={telegram}
-            target="_blank"
-            rel="noopener noreferrer"
             className="flex h-[46px] shrink-0 items-center justify-center gap-2 rounded-btn-sm border-[1.5px] border-brand bg-white px-[18px] text-[15px] font-semibold text-brand no-underline hover:bg-surface hover:text-brand"
           >
             <TelegramIcon size={18} />
             {t('promotions.telegram')}
-          </a>
+          </ContactLink>
         </div>
       )}
     </section>

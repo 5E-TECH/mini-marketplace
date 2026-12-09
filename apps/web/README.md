@@ -41,7 +41,7 @@ src/
     healthz/          Docker healthcheck
   components/ui/      UI-kit: Button, Badge, Price, ProductCard, TextField, PhoneField, Notice, Skeleton, …
   components/layout/  SiteHeader, MobileMenu, SiteFooter, CartLink, FloatingContact, ContactLink, AttributionCapture, …
-  components/meta/    PurchaseTracker — Pixel Purchase (savat va buyurtma sahifasining rahmat sahifalari)
+  components/meta/    MetaPixel (yuklovchi + PageView), PurchaseTracker — Pixel Purchase (rahmat sahifalari)
   i18n/               lug'atlar (uz — asosiy), tarjima funksiyasi, provider
   lib/api/            API klienti (ApiError, API_UNAVAILABLE), javob tiplari, sozlama/katalog so'rovlari
   lib/cart/           savat: localStorage (`nafis:cart:v1`), tablar orasida sinxron, useCart/useCartCount
@@ -612,3 +612,29 @@ languages, robots, canonicalPath, og })` orqali: sarlavha, tavsif, kanonik, href
   yopadi va sitemap manzilini beradi.
 - **Rasmlar:** kartochka (`ProductImage`) API siqqan AVIF/WebP (`sources`) bo'lsa `<picture>`, bo'lmasa next/image; birinchi
   ekrandagisi `priority` (lazy emas, `fetchpriority=high`), qolganlari lazy, `sizes` va `width/height` bilan.
+
+## Meta Pixel (META-02)
+
+- **Yuklovchi — `components/meta/MetaPixel.tsx`** (`[locale]` layout: do'kon ham, `/order/<slug>` ham). Pixel ID — admin
+  › Sozlamalar › Meta (`/site/config` → `meta.pixelId`). Meta'ning rasmiy snippeti HTML da, gidratsiyadan oldin: `fbq`
+  navbati darhol bor, `fbevents.js` asinxron. `fbq.disablePushState` (SPA da Pixel o'zi PageView yubormaydi) va
+  `autoConfig: false` (avtomatik `SubscribedButtonClick`/`Microdata` yo'q) — faqat TZ dagi 6 hodisa.
+- **Qaysi muhitda (`lib/meta/pixel.ts`):** `META_PIXEL_ID` (runtime env) berilsa — shu ID (staging/test serverda test
+  Pixel; `off` — o'chiq). U o'sha muhit API sozlamalaridagi Pixel ID bilan bir xil bo'lsin: `/track/meta` va Purchase
+  server nusxasi sozlamalardagi Pixel'ga ketadi, ID boshqa bo'lsa Meta ularni birlashtirmaydi. Bo'lmasa faqat
+  productionda (`SITE_INDEXING=true`) sozlamalardagi ID. Staging va lokal muhitda Pixel yuklanmaydi va `/track/meta` ham
+  yuborilmaydi — production Pixel'ga hodisa ketmaydi. Admin panel Pixel'siz.
+- **Hodisalar** (`lib/meta/track.ts`, `checkout.ts`): Pixel + `POST /track/meta` bitta `eventId` bilan; `metaEnabled()`
+  (yuklovchi qo'ygan `window.nafisMeta`) bo'lmasa — hech narsa. Bloklovchi `fbevents.js` yoki `fbq` ni to'xtatsa — xato
+  yo'q, server nusxasi baribir ketadi.
+
+| Hodisa | Qayerda | Parametrlar |
+| --- | --- | --- |
+| PageView | `MetaPageView` — birinchi ochilish va har SPA o'tishi (yo'l o'zgarganda; `?…` va `router.refresh()` — yo'q) | — |
+| ViewContent | `ProductViewTracker` — mahsulot va buyurtma sahifasi | `content_ids` (mahsulot ID = katalog `g:id`), `value` (joriy, chegirmali narx) |
+| AddToCart | `AddToCart` — savatga haqiqatan qo'shilganda | `content_ids`, `value` = narx × qo'shilgan miqdor, `num_items` |
+| InitiateCheckout | savat formasi ko'ringanda/fokusda, bir klik oynasi ochilganda, buyurtma sahifasida forma to'ldirila boshlaganda — urinishga 1 marta | `content_ids`, `value`, `num_items` |
+| Purchase | `PurchaseTracker` — rahmat sahifasi / bir klik tasdig'i, faqat `alreadySent: false` va brauzer belgisi yo'q | API dagi `eventId`, `value` (buyurtma jami), `order_id`, `content_ids`, `num_items` |
+| Contact | `ContactLink` — telefon va Telegram havolalari | — |
+
+Hamma qiymat so'mda, `currency: UZS`. Purchase server nusxasini API buyurtma yaratilganda o'zi yuboradi (docs/meta-capi.md).

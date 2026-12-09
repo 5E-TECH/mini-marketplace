@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { FeedbackLayer } from '@/components/feedback/FeedbackLayer';
 import { AttributionCapture } from '@/components/layout/AttributionCapture';
+import { MetaPixel } from '@/components/meta/MetaPixel';
 import { getMessages, getT, isLocale } from '@/i18n';
 import { I18nProvider } from '@/i18n/provider';
 import { robotsFor } from '@/lib/seo/indexing';
@@ -48,6 +49,8 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   return (
     <html lang={locale} className={`${inter.variable} ${manrope.variable}`}>
       <body className="flex min-h-dvh flex-col">
+        {/* Meta Pixel (META-02): yuklovchi gidratsiyadan oldin, PageView boshqa hodisalardan oldin */}
+        <MetaPixel locale={locale} />
         <I18nProvider locale={locale} messages={getMessages(locale)}>
           {children}
           <FeedbackLayer />

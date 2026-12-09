@@ -1,5 +1,5 @@
 import type { PurchaseTracking } from '@/lib/api/orders';
-import { readCookie, trackMetaEvent, type MetaEventData } from './track';
+import { metaEnabled, readCookie, trackMetaEvent, type MetaEventData } from './track';
 
 /**
  * Buyurtma hodisalari (TZ 7): `InitiateCheckout` — buyurtma formasi ochilganda, `Purchase` — buyurtma qabul
@@ -49,7 +49,7 @@ function markSent(key: string) {
  * `attemptKey` — buyurtma urinishining kaliti (savatda — Idempotency-Key).
  */
 export function trackInitiateCheckout(attemptKey: string, data: MetaEventData): boolean {
-  if (typeof window === 'undefined') return false;
+  if (!metaEnabled()) return false;
   const key = `ic:${attemptKey}`;
   if (wasSent(key)) return false;
   markSent(key);
@@ -62,7 +62,7 @@ export function trackInitiateCheckout(attemptKey: string, data: MetaEventData): 
  * Qaytaradi: yuborildimi.
  */
 export function trackPurchase(purchase: PurchaseTracking & { alreadySent?: boolean }, orderNumber: number): boolean {
-  if (typeof window === 'undefined' || purchase.alreadySent) return false;
+  if (!metaEnabled() || purchase.alreadySent) return false;
   const key = `purchase:${purchase.eventId}`;
   if (wasSent(key)) return false;
   markSent(key);
