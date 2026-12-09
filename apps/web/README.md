@@ -378,8 +378,9 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   ham qoladi, buyurtmadan keyin o'chadi; server HTML va gidratsiya — bo'sh forma, qoralama keyin `useSyncExternalStore`
   orqali o'sha maydonlarga qo'yiladi (forma qayta mount qilinmaydi — yangi DOM tugunlari LCP ni surardi). Urinish
   (`nafis:order-attempt:v1:<id>`): `Idempotency-Key` va `InitiateCheckout` belgisi — qayta yuklash, oferta sahifasidan
-  qaytish yoki til almashtirishda ham hodisa bir marta. utm/fbclid tab davomida `nafis:order-attribution:v1` da: til almashtirilsa yoki oferta ochib
-  qaytilsa ham yo'qolmaydi, yangi reklama havolasi eskisining ustidan yoziladi.
+  qaytish yoki til almashtirishda ham hodisa bir marta. utm/fbclid — savat va «Bir klikda» bilan bitta qoida
+  (`lib/analytics/attribution.ts`, «Reklama manbasi (META-05)» bo'limi): til almashtirilsa, oferta ochib qaytilsa yoki ertasi
+  kuni UTMsiz qaytilsa ham (7 kun) yo'qolmaydi, yangi reklama havolasi eskisining ustidan yoziladi.
 - **Telefonda:** pastda doimiy «Buyurtma berish» (`OrderStickyBar`) — forma ekranda bo'lsa yashirin (`inert`; JS
   yuklanmaguncha faqat CSS bilan, JS o'chiq bo'lsa oddiy `#buyurtma` havolasi), bosilsa
   formaga va ism maydoniga fokus; safe area hisobga olinadi; `scroll-padding-bottom` panel balandligicha — klaviatura
@@ -448,11 +449,8 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   qaytaradi va tanani solishtirmaydi). Kalit har yangi mazmunga yangidan yaratiladi (InitiateCheckout kalitidan emas):
   nusxalangan tab boshqa buyurtmani birinchi tabning kaliti bilan yubormaydi. `onPriceChange: 'ask'` — narx o'zgargan bo'lsa 409, yangi narx
   ko'rsatilib, qayta yuboriladi. 409 `CART_PROBLEMS` — mahsulot belgilanadi; `DUPLICATE_ORDER` — «Yana buyurtma berasizmi?»
-  (`confirmDuplicate`); 429 — necha soniyadan keyin. UTM, `fbclid`, kirish sahifasi va tashqi referrer
-  (`lib/cart/attribution.ts`: oxirgi reklama 7 kun `localStorage` da, sessiyaning kirish sahifasi `sessionStorage` da;
-  `AttributionCapture` `[locale]` layoutida har sahifada yozadi, sarlavhasiz buyurtma sahifasi `/order/<slug>` ham — reklamadan
-  o'sha sahifaga tushib, keyin savatdan buyurtma bergan mijozning manbasi yo'qolmaydi; FE-08 formasi o'z manbasini alohida
-  oladi (`lib/order-page/attribution.ts`), ikkalasini META-05 bitta qoidaga keltiradi). Muvaffaqiyatda buyurtmaga kirganlari savatdan
+  (`confirmDuplicate`); 429 — necha soniyadan keyin. UTM, `fbclid`, kirish sahifasi va tashqi referrer —
+  `lib/analytics/attribution.ts` («Reklama manbasi (META-05)» bo'limi). Muvaffaqiyatda buyurtmaga kirganlari savatdan
   olinadi va rahmat sahifasiga `router.replace`.
 - **Rahmat sahifasi:** `GET /orders/thank-you/:token` (UUID, raqam bilan begona buyurtma ochilmaydi) — raqam, soni · jami ·
   usul (`?delivery=`), keyingi 3 qadam, «Xaridni davom ettirish» va Telegram. `noindex`. Buyurtma metadata va sahifa
@@ -612,3 +610,43 @@ languages, robots, canonicalPath, og })` orqali: sarlavha, tavsif, kanonik, href
   yopadi va sitemap manzilini beradi.
 - **Rasmlar:** kartochka (`ProductImage`) API siqqan AVIF/WebP (`sources`) bo'lsa `<picture>`, bo'lmasa next/image; birinchi
   ekrandagisi `priority` (lazy emas, `fetchpriority=high`), qolganlari lazy, `sizes` va `width/height` bilan.
+
+## Reklama manbasi (META-05)
+
+Har buyurtmaning qaysi reklamadan kelgani — savat (`source: CART`), «Bir klikda» (`ONE_CLICK`) va buyurtma sahifasi
+(`ORDER_PAGE`) uchun bitta qoida va bitta xotira: `lib/analytics/attribution.ts`. API: `POST /orders` ning `utm`, `fbclid`,
+`landingPath`, `referrer` maydonlari (BE-09) va `POST /track/visit` (BE-14, docs/analytics.md).
+
+- **Yozish:** `AttributionCapture` (`[locale]` layoutida — do'kon sahifalari ham, sarlavhasiz `/order/<slug>` ham)
+  `captureOnLoad()` ni chaqiradi — hujjat (to'liq sahifa yuklanishi) uchun bir marta. URL da utm yoki `fbclid` bo'lsa —
+  manba `localStorage` ga (`nafis:attribution:v1`, vaqti bilan); sessiyaning birinchi sahifasi — `sessionStorage` ga
+  (`nafis:landing:v1`). Rahmat sahifalari kirish sahifasi bo'lib yozilmaydi.
+  - Til almashtirishda `[locale]` layout qayta o'rnatiladi, `document.referrer` esa hujjatni ochgan tashqi sahifa bo'lib
+    qoladi — manzildagi UTM qayta olinmaydi (ichki banner UTM'i manbaga aylanmaydi, bosish qayta yuborilmaydi).
+  - Sahifa yangilansa yoki «Orqaga» bilan qayta ochilsa (`performance` navigation turi `reload`/`back_forward`) — amaldagi
+    manba ustidan yozilmaydi (boshqa tabdagi yangiroq reklama yutqazmaydi, 7 kun qayta boshlanmaydi).
+  - Reklama sahifasida JS yuklanmasdan (hydration'gacha) havola yoki til almashtirgich bosilsa — keyingi sahifa manbani
+    referrer'dan oladi (o'z domenimizga to'liq manzil keladi), faqat tabda hali hech narsa yozilmagan va amaldagi manba
+    yo'q bo'lsa.
+- **O'qish:** formalar yuborish paytida `readAttribution()` — amaldagi reklama manbasi (`localStorage` va sahifa xotirasidan
+  eng yangisi: boshqa tabdagi yangi reklama ham yutadi), bo'lmasa sessiyaning kirish sahifasi (admin panelda
+  «To'g'ridan-to'g'ri»).
+- **Kelishilgan qoida:** oxirgi manba; muddat — 7 kun (`ATTRIBUTION_TTL_MS`, Meta reklamasining standart bosish oynasi).
+  UTMsiz kirish va sayt ichidagi o'tishlar manbani o'chirmaydi; o'z saytimizdagi UTM li havola (`document.referrer` — o'z
+  domenimiz) reklama kirishi emas — manba almashmaydi va bosish sanalmaydi. Faqat `fbclid` bilan kirish — yangi Meta
+  bosishi (UTMsiz reklama, masalan boosted post): oxirgi manba, buyurtmada `utm` yo'q («To'g'ridan-to'g'ri»), `fbclid` bor.
+- **Tozalash:** boshqaruv va ko'rinmas (bidi, nol kenglikdagi; ZWJ qoladi — qo'shma emoji) belgilar, `<`, `>`, `` ` ``
+  olib tashlanadi; utm 255, `fbclid`/sahifa/referrer 500 belgigacha (API chegaralari), emoji yarmidan bo'linmaydi.
+  `utm_source/medium/campaign` — kichik harf, qo'shtirnoqsiz (`/track/visit` bilan bir xil — dashboard va havolalar
+  jadvalida «Instagram» va «instagram» bitta).
+  `utm_content` — Meta qo'ygan e'lon nomi yozilganidek (registr, apostrof, kirill, emoji); o'rniga qo'yilmagan makros
+  (`{{ad.name}}`) — qiymat emas.
+- **Bosish (`POST /track/visit`):** utm_source bilan reklama kirishida, faqat brauzerdan (`fetch` `keepalive`, javob
+  kutilmaydi), sessiya — `analyticsSessionId()` (mahsulot ko'rishlari bilan bir xil). `path` — tushgan sahifa utm'siz
+  (`?promotion=3` qoladi). Hujjat uchun bir marta (StrictMode va til almashtirishda qayta yuborilmaydi); API bir kunda bir
+  sessiya va sahifa uchun bir marta sanaydi.
+- **Manzil o'zgarganda:** tilsiz manzil (proxy), eski slug (308) va til almashtirish (`LanguageSwitcher`) so'rov satrini
+  (utm, fbclid) saqlaydi.
+- **Cookie/xotira o'chirilgan:** `localStorage`/`sessionStorage` xato tashlasa — sahifa xotirasida; sayt ichidagi o'tishlar
+  (Next `Link`, til almashtirish) davomida ishlaydi, xato chiqmaydi. Sahifa to'liq qayta yuklansa (xotira yo'q) — manba
+  yo'qoladi: saqlash joyi yo'q (`window.name` maxfiylik uchun ishlatilmaydi).

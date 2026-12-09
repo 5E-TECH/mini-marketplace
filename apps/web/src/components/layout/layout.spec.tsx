@@ -1,10 +1,11 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { StrictMode, type ReactNode } from 'react';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { getMessages, getT } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
+import { readAttribution, resetAttributionMemory } from '@/lib/analytics/attribution';
 import type { MenuCategory, ShopInfo } from '@/lib/api/types';
-import { readAttribution, resetAttributionMemory } from '@/lib/cart/attribution';
 import { CART_STORAGE_KEY } from '@/lib/cart/store';
 import { AnnouncementBar } from './AnnouncementBar';
 import { AttributionCapture } from './AttributionCapture';
@@ -325,11 +326,21 @@ describe('CartLink', () => {
 });
 
 describe('AttributionCapture', () => {
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'http://api.test');
+  });
   afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     window.history.replaceState(null, '', '/');
     window.sessionStorage.clear();
     resetAttributionMemory();
   });
+
+  const visits = () =>
+    (fetchMock.mock.calls as unknown as [string, RequestInit][])
+      .filter(([url]) => String(url) === 'http://api.test/track/visit')
+      .map(([, init]) => ({ body: JSON.parse(String(init.body)) as Record<string, unknown>, init }));
 
   it('reklamadan sarlavhasiz buyurtma sahifasiga tushgan mijoz manbasi savat buyurtmasiga ham oʻtadi (FE-08 → FE-10)', () => {
     window.history.replaceState(null, '', '/uz/order/polo?utm_source=ig&utm_campaign=yoz&fbclid=f1');
@@ -357,6 +368,89 @@ describe('AttributionCapture', () => {
     window.history.replaceState(null, '', '/uz/order/polo?ref=x');
     render(<AttributionCapture />);
     expect(readAttribution()).toEqual({ landingPath: '/uz/order/polo?ref=x' });
+  });
+
+  it('META-05: reklama havolasi bilan kirish — «Reklama havolalari» bosishi (POST /track/visit) bir marta', () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/uz/promotions?utm_source=Instagram&utm_medium=paid_social&utm_campaign=kuzgi_aksiya&utm_content=Reels%203&promotion=3&fbclid=f1',
+    );
+    // StrictMode effektni ikki marta chaqiradi, til almashganda layout qayta chiziladi — bosish bitta
+    const { unmount } = render(
+      <StrictMode>
+        <AttributionCapture />
+      </StrictMode>,
+    );
+    unmount();
+    render(<AttributionCapture />);
+    expect(visits()).toHaveLength(1);
+    const [visit] = visits();
+    expect(visit?.body).toEqual({
+      sessionId: expect.stringMatching(/^[A-Za-z0-9_-]{8,64}$/),
+      path: '/uz/promotions?promotion=3',
+      utm: { source: 'instagram', medium: 'paid_social', campaign: 'kuzgi_aksiya', content: 'Reels 3' },
+    });
+    expect(visit?.init).toMatchObject({ method: 'POST', keepalive: true, credentials: 'omit' });
+    // Sessiya identifikatori — mahsulot ko'rishlari bilan bir xil (sessionStorage)
+    expect(visit?.body.sessionId).toBe(window.sessionStorage.getItem('nafis:session:v1'));
+  });
+
+  it.each([
+    ['UTMsiz', '/uz/product/polo', ''],
+    ['faqat fbclid (utm_source yo‘q)', '/uz/product/polo?fbclid=f1&utm_campaign=kuz', ''],
+    ['o‘z saytimizdagi UTM li havola', '/uz/catalog/kiyim?utm_source=banner', 'http://localhost:3000/uz'],
+    ['rahmat sahifasi', '/uz/order/polo/success?t=abc&utm_source=ig', ''],
+  ])('%s — bosish yuborilmaydi', (_, path, referrer) => {
+    vi.spyOn(document, 'referrer', 'get').mockReturnValue(
+      referrer.replace('http://localhost:3000', window.location.origin),
+    );
+    window.history.replaceState(null, '', path);
+    render(<AttributionCapture />);
+    expect(visits()).toHaveLength(0);
+  });
+
+  it('META-05 TC6: til almashtirilganda utm va fbclid manzilda qoladi, manba o‘zgarmaydi', () => {
+    navigation.pathname = '/uz/order/polo';
+    navigation.push.mockClear();
+    window.history.replaceState(null, '', '/uz/order/polo?utm_source=ig&utm_content=Reels%203&fbclid=f1');
+    render(<AttributionCapture />);
+    wrap(<LanguageSwitcher />);
+    fireEvent.click(screen.getByRole('link', { name: 'Русский' }));
+    expect(navigation.push).toHaveBeenCalledWith('/ru/order/polo?utm_source=ig&utm_content=Reels%203&fbclid=f1');
+    // Yangi tildagi sahifa (layout qayta o'rnatiladi) — manba o'sha, bosish qayta sanalmaydi
+    window.history.replaceState(null, '', '/ru/order/polo?utm_source=ig&utm_content=Reels%203&fbclid=f1');
+    render(<AttributionCapture />);
+    expect(readAttribution()).toEqual({
+      utm: { source: 'ig', content: 'Reels 3' },
+      fbclid: 'f1',
+      landingPath: '/uz/order/polo',
+    });
+    expect(visits()).toHaveLength(1);
+  });
+
+  it('META-05 C4: ichki banner (UTM bilan) va til almashtirish — reklama manbasi o‘zgarmaydi, banner bosish emas', () => {
+    vi.spyOn(document, 'referrer', 'get').mockReturnValue('https://l.instagram.com/');
+    window.history.replaceState(null, '', '/uz/product/polo?utm_source=instagram&utm_campaign=kuz');
+    render(<AttributionCapture />);
+    // Bannerdagi ichki havola (Link, layout qoladi), keyin «RU» (layout qayta o'rnatiladi) — referrer hali Instagram
+    window.history.replaceState(null, '', '/ru/promotions?promotion=3&utm_source=banner&utm_campaign=bahor');
+    render(<AttributionCapture />);
+    expect(readAttribution().utm).toEqual({ source: 'instagram', campaign: 'kuz' });
+    expect(visits().map(({ body }) => body.utm)).toEqual([{ source: 'instagram', campaign: 'kuz' }]);
+  });
+
+  it('cookie va xotira o‘chirilgan — xato yo‘q, manba va bosish sahifa xotirasida', () => {
+    const denied = () => {
+      throw new DOMException('The operation is insecure.', 'SecurityError');
+    };
+    vi.spyOn(window, 'localStorage', 'get').mockImplementation(denied);
+    vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(denied);
+    window.history.replaceState(null, '', '/ru/order/polo?utm_source=ig&utm_campaign=yoz');
+    expect(() => render(<AttributionCapture />)).not.toThrow();
+    expect(visits()).toHaveLength(1);
+    window.history.replaceState(null, '', '/ru/cart');
+    expect(readAttribution()).toEqual({ utm: { source: 'ig', campaign: 'yoz' }, landingPath: '/ru/order/polo' });
   });
 });
 

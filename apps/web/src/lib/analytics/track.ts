@@ -1,4 +1,5 @@
 import { buildApiUrl } from '@/lib/api/client';
+import type { OrderUtm } from '@/lib/api/orders';
 import { newEventId } from '@/lib/meta/track';
 
 /**
@@ -42,6 +43,28 @@ export function trackProductView(productId: number): void {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ sessionId: analyticsSessionId(), productId }),
+      keepalive: true,
+      credentials: 'omit',
+    }).catch(() => undefined);
+  } catch {
+    // fetch yo'q — sanalmaydi
+  }
+}
+
+/**
+ * `POST /track/visit` — sayt reklama havolasi (UTM) bilan ochildi (META-05). «Reklama havolalari» jadvalidagi
+ * bosishlar shundan: API bitta sessiyada bir kunda bir xil manba va sahifani bir marta sanaydi, botlarni sanamaydi.
+ * `path` — mijoz tushgan sahifa (utm'siz, `?promotion=3` kabi parametrlar bilan); `utm_source` siz — yuborilmaydi.
+ * Hujjat uchun bir marta chaqiriladi (`captureOnLoad` — StrictMode va til almashtirishda qayta qaytarmaydi).
+ */
+export function trackVisit(path: string, utm: OrderUtm | undefined): void {
+  if (typeof window === 'undefined' || !utm?.source || !path) return;
+  const sessionId = analyticsSessionId();
+  try {
+    void fetch(buildApiUrl('/track/visit'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sessionId, path, utm }),
       keepalive: true,
       credentials: 'omit',
     }).catch(() => undefined);

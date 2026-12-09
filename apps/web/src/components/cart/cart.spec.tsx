@@ -6,7 +6,7 @@ import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
 import type { CartProblem, CartQuote, CreateOrderBody, PriceChange, QuoteRequest, ThankYou } from '@/lib/api/orders';
 import type { DeliveryPrices, SiteConfig } from '@/lib/api/types';
-import { captureAttribution, resetAttributionMemory } from '@/lib/cart/attribution';
+import { captureAttribution, resetAttributionMemory } from '@/lib/analytics/attribution';
 import { clearCheckout } from '@/lib/cart/checkout';
 import { addToCart, CART_STORAGE_KEY, clearCart, getCart } from '@/lib/cart/store';
 import { resetMetaSentMemory } from '@/lib/meta/checkout';

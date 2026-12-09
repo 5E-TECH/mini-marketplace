@@ -6,9 +6,11 @@ import OrderPage, { generateMetadata } from '@/app/[locale]/order/[slug]/page';
 import OrderSuccessPage, { generateMetadata as successMetadata } from '@/app/[locale]/order/[slug]/success/page';
 import { generateMetadata as notFoundMetadata } from '@/app/[locale]/not-found';
 import { resetRefreshOnExpiry } from '@/components/home/RefreshOnExpiry';
+import { AttributionCapture } from '@/components/layout/AttributionCapture';
 import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
+import { resetAttributionMemory } from '@/lib/analytics/attribution';
 import type { ThankYou } from '@/lib/api/orders';
 import type { OrderPageData, ProductCardData, ProductDetail, ProductPhoto } from '@/lib/api/types';
 import { resetMetaSentMemory } from '@/lib/meta/checkout';
@@ -218,8 +220,16 @@ const withI18n = (tree: ReactNode, locale: Locale) => (
   </I18nProvider>
 );
 
+/** `[locale]` layoutidagidek: reklama manbasi (`AttributionCapture`) sahifa bilan birga */
 async function pageTree(slug = SLUG, locale: Locale = 'uz') {
-  return withI18n(await resolveTree(await OrderPage(pageProps(slug, locale))), locale);
+  const page = await resolveTree(await OrderPage(pageProps(slug, locale)));
+  return withI18n(
+    <>
+      <AttributionCapture />
+      {page}
+    </>,
+    locale,
+  );
 }
 
 async function renderOrder(data: OrderPageData = orderPage(), locale: Locale = 'uz') {
@@ -397,6 +407,7 @@ beforeEach(() => {
   resetRefreshOnExpiry();
   sessionStorage.clear();
   localStorage.clear();
+  resetAttributionMemory();
   resetMetaSentMemory();
   window.history.replaceState(null, '', `/uz/order/${SLUG}`);
   fetchMock.mockReset();
@@ -685,7 +696,7 @@ describe('Buyurtma formasi', () => {
     expect(Object.keys(sessionStorage).filter((key) => key.startsWith('nafis:order-draft'))).toEqual([]);
   });
 
-  it('C: utm til almashtirilganda yoki oferta sahifasidan qaytganda yo‘qolmaydi (sessiyada)', async () => {
+  it('C / META-05 TC6: utm til almashtirilganda yoki oferta sahifasidan qaytganda yo‘qolmaydi', async () => {
     window.history.replaceState(null, '', `/uz/order/${SLUG}?utm_source=ig&fbclid=fb.2`);
     const first = await renderOrder();
     first.unmount();
@@ -703,6 +714,60 @@ describe('Buyurtma formasi', () => {
       fbclid: 'fb.2',
       landingPath: '/uz/order/paxta-futbolka',
     });
+  });
+
+  it('META-05 TC2: ertasi kuni UTMsiz qaytib buyurtma sahifasidan — reklama manbasi saqlangan (7 kun)', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      `/uz/order/${SLUG}?utm_source=instagram&utm_medium=paid_social&utm_campaign=kuz&utm_content=Reels%203&fbclid=fb.3`,
+    );
+    const first = await renderOrder();
+    first.unmount();
+    // Tab yopildi: yangi sessiya, ertasi kuni to'g'ridan-to'g'ri havola bilan
+    sessionStorage.clear();
+    resetAttributionMemory();
+    vi.setSystemTime(NOW + 24 * 60 * 60 * 1000);
+    // Bugungi sessiyaning kirish sahifasi boshqa — buyurtmada reklama tushgan sahifa
+    window.history.replaceState(null, '', `/uz/order/${SLUG}?from=bookmark`);
+    await renderOrder();
+    fill();
+    await submit();
+    expect(orderPosts()[0]?.body).toMatchObject({
+      source: 'ORDER_PAGE',
+      utm: { source: 'instagram', medium: 'paid_social', campaign: 'kuz', content: 'Reels 3' },
+      fbclid: 'fb.3',
+      landingPath: '/uz/order/paxta-futbolka',
+    });
+  });
+
+  it('META-05 TC3: savatdan oldingi reklama, keyin buyurtma sahifasiga ikkinchi reklama — oxirgi manba', async () => {
+    window.history.replaceState(null, '', '/uz/product/boshqa?utm_source=facebook&utm_campaign=eski');
+    const site = render(<AttributionCapture />);
+    site.unmount();
+    // Ikkinchi reklama havolasi sahifani to'liq ochadi (yangi hujjat)
+    resetAttributionMemory();
+    vi.setSystemTime(NOW + 60_000);
+    window.history.replaceState(null, '', `/uz/order/${SLUG}?utm_source=instagram&utm_campaign=yangi`);
+    await renderOrder();
+    fill();
+    await submit();
+    const [post] = orderPosts();
+    expect(post?.body).toMatchObject({
+      utm: { source: 'instagram', campaign: 'yangi' },
+      landingPath: '/uz/order/paxta-futbolka',
+    });
+    expect(post?.body).not.toHaveProperty('fbclid');
+  });
+
+  it('META-05 C: UTMsiz kirish — buyurtmada utm yo‘q («To‘g‘ridan-to‘g‘ri»), faqat tushgan sahifa', async () => {
+    await renderOrder();
+    fill();
+    await submit();
+    const [post] = orderPosts();
+    expect(post?.body).not.toHaveProperty('utm');
+    expect(post?.body).not.toHaveProperty('fbclid');
+    expect(post?.body.landingPath).toBe('/uz/order/paxta-futbolka');
   });
 
   it('C: 3 marta tez bosish — bitta buyurtma', async () => {

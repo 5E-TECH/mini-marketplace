@@ -1,7 +1,7 @@
 import type { Locale } from '@/i18n/config';
+import type { Attribution } from '@/lib/analytics/attribution';
 import type { CreateOrderBody } from '@/lib/api/orders';
 import { toE164, UZ_PHONE_DIGITS } from '@/lib/phone';
-import type { Attribution } from './attribution';
 
 /** Buyurtma sahifasi formasi (FE-08): sof funksiyalar — tekshiruv, API body, takroriy yuborish kaliti. */
 
