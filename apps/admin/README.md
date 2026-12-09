@@ -59,17 +59,22 @@ src/
   sections/<bo'lim>/    har bir bo'lim o'z papkasida: routes.tsx + sahifalar (ADM-02…13 shu yerda ishlaydi)
     banners/            bosh sahifa: slayder bannerlari (sudrab tartiblash, desktop/mobil rasm, muddat, rang va
                         kontrast), yuqori eʼlon satri, bloklar tartibi (ADM-10)
+    ad-links/           reklama havolalari: sahifa (mahsulot, kategoriya, aksiya, bosh sahifa) + manba + kampaniya →
+                        UTM havola (qoidasi — products/form/ad-link.ts, mahsulot formasi bilan bitta), nusxalash va
+                        saqlash, QR-kod, reklamaga tayyorlik, natijalar jadvali `?period=` (ADM-12)
     pages/              statik sahifalar (ADM-11): ro'yxat, footer tanlovi, tahrirlash ADM-06 muharririda
   pages/                MorePage («Yana»), ForbiddenPage, NotFoundPage, RouteError, UiKitPage (/ui-kit — namuna)
     auth/               kirish (/login) va parolni tiklash (/login/reset: login → Telegram kodi → yangi parol)
   components/           PageHeader, ResponsiveTable, CountBadge, SectionPlaceholder, ApiUnavailablePage, icons, Logo,
-                        PasswordInput («Parolni koʻrsatish» tugmasi bilan), PasswordRules (talablar ro'yxati)
+                        PasswordInput («Parolni koʻrsatish» tugmasi bilan), PasswordRules (talablar ro'yxati),
+                        QrDialog (havola QR-kodi, PNG/SVG), clipboard (`copyText` — bosish ichida chaqiring)
   hooks/                useUnsavedChangesGuard (+ UnsavedChangesBlocker — router'dagi yagona blocker), useIsMobile,
                         useDocumentTitle, useScrollToField
   styles/global.css     --adm-* tokenlari, qobiq, menyu, telefon
   test/                 testlar uchun: soxta API (+ fake-auth-api: blok, parolni tiklash; fake-banners: bannerlar va
-                        sayt nimani koʻrsatishi; fake-pages: statik sahifalar, saytdagi sahifa va footer), renderApp,
-                        ekran kengligi, timers (teskari sanoqni surish)
+                        sayt nimani koʻrsatishi; fake-pages: statik sahifalar, saytdagi sahifa va footer;
+                        fake-ad-links: havolalar, tayyorlik, natijalar), renderApp, ekran kengligi, timers (teskari
+                        sanoqni surish)
 ```
 
 ## Yangi sahifa qo'shish

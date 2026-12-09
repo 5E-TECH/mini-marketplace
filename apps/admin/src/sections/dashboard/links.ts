@@ -23,6 +23,14 @@ export const productUrl = (id: number) => `/products/${id}`;
 /** Yangi mahsulot formasi (ADM-05) */
 export const NEW_PRODUCT_URL = '/products/new';
 
+/**
+ * Reklama havolalari va natijalari (ADM-12) — dashboard davri bilan: jadvaldagi raqamlar shu davr uchun.
+ * Sukut bo'yicha davr (7 kun) manzilga yozilmaydi.
+ */
+export function adLinksUrl(period?: DashboardPeriod): string {
+  return period && period !== '7d' ? `/ad-links?period=${period}` : '/ad-links';
+}
+
 /** «7 kunlik tushum» */
 export const PERIOD_ADJECTIVE: Record<DashboardPeriod, string> = {
   today: 'Bugungi',

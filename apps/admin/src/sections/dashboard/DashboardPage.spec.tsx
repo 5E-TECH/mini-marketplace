@@ -759,6 +759,16 @@ describe('dashboard (desktop)', { timeout: 20_000 }, () => {
       '/ad-links',
     );
   });
+
+  it('admin: «Batafsil» — shu davr bilan (havolalar jadvali dashboard bilan bir xil davrda)', async () => {
+    setup();
+    renderApp('/?period=30d');
+    await waitForData();
+    expect(within(block('Reklama manbalari')).getByRole('link', { name: /batafsil/i })).toHaveAttribute(
+      'href',
+      '/ad-links?period=30d',
+    );
+  });
 });
 
 describe('dashboard (telefon, 390 px)', { timeout: 20_000 }, () => {
