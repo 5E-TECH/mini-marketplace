@@ -29,8 +29,9 @@ Sotuvdan olingan mahsulot (`UNAVAILABLE`) sahifasida ViewContent yo'q: API mahsu
    test Pixel › **Test events** oynasidagi kod (`TEST…`). Saqlang, keyin «Test hodisa yuborish» → «Meta hodisani qabul
    qildi», Test events'da `PageView` (Server) chiqadi. Bu sinov hodisasi — TC1 da hisoblanmaydi.
 3. Mahsulot: «META06 Test futbolka», narx 189 000, qoldiq 10, rasm bilan. Ikkinchisi: «META06 Test tugagan», qoldiq 0.
-4. Admin › **Reklama havolalari**: sahifa «Buyurtma sahifasi» → «META06 Test futbolka», manba Instagram, kampaniya nomi
-   `meta06_test` → «Nusxalash va saqlash». Havola:
+4. Admin › **Reklama havolalari** › «Yangi havola»: sahifa turi «Mahsulot» → «META06 Test futbolka», «Mijoz qayerga tushadi» —
+   «Buyurtma sahifasi», manba Instagram, kampaniya nomi `meta06_test`, «Eʼlon nomini avtomatik qoʻshish» belgilangan
+   (odatda belgilangan bo'ladi) → «Nusxalash va saqlash». Havola:
    `https://<test-domen>/uz/order/<slug>?utm_source=instagram&utm_medium=paid_social&utm_campaign=meta06_test&utm_content={{ad.name}}`.
 5. Qo'lda tekshirish uchun havolada `{{ad.name}}` o'rniga e'lon nomini yozing: `utm_content=META06%20Test%20eʼlon`
    (Meta reklamada buni o'zi qiladi; o'rniga qo'yilmagan `{{ad.name}}` sayt tomonda tashlanadi).
