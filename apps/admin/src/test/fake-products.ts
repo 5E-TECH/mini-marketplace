@@ -164,7 +164,35 @@ function priceWarnings(product: FakeProduct) {
   return warnings;
 }
 
-const detailsView = (product: FakeProduct) => ({ ...product, warnings: priceWarnings(product) });
+/** To'liq mahsulot (`GET /admin/products/:id`): tahrirlash formasi (ADM-05) uchun qolgan maydonlar — standart qiymat */
+const detailsView = (product: FakeProduct) => ({
+  categoryId: product.category?.id ?? null,
+  shortDescriptionUz: null,
+  shortDescriptionRu: null,
+  descriptionUz: null,
+  descriptionRu: null,
+  deliveryTermsUz: null,
+  deliveryTermsRu: null,
+  brand: null,
+  videoUrl: null,
+  seoTitleUz: null,
+  seoTitleRu: null,
+  seoDescriptionUz: null,
+  seoDescriptionRu: null,
+  saleEndsAt: null,
+  createdAt: product.updatedAt,
+  images: [],
+  attributes: [],
+  oldSlugs: [],
+  links: {
+    productPage: { uz: `/uz/product/${product.slug}`, ru: `/ru/product/${product.slug}` },
+    orderPage: { uz: `/uz/order/${product.slug}`, ru: `/ru/order/${product.slug}` },
+  },
+  draft: null,
+  draftSavedAt: null,
+  ...product,
+  warnings: priceWarnings(product),
+});
 
 export function installFakeProducts(api: FakeApiState, products: FakeProduct[]): FakeProductsState {
   const state: FakeProductsState = { products, calls: [], failIds: new Set(), exports: [] };

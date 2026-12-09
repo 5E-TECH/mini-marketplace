@@ -1,6 +1,12 @@
 import type { RouteObject } from 'react-router';
 
-/** Bo'lim ichidagi sahifalar (index — bo'limning bosh sahifasi). Yangi sahifa shu ro'yxatga qo'shiladi. */
+/**
+ * `/orders` — ro'yxat, `/orders/:id` — tafsilot. Ikkalasi bitta sahifa (yo'lsiz ota marshrut): buyurtma ochilib-yopilganda
+ * ro'yxat qayta chizilmaydi — telefonda orqaga qaytganda o'sha joyda, kompyuterda panel jadval yonida almashadi.
+ */
 export const routes: RouteObject[] = [
-  { index: true, lazy: async () => ({ Component: (await import('./OrdersPage')).default }) },
+  {
+    lazy: async () => ({ Component: (await import('./OrdersPage')).default }),
+    children: [{ index: true }, { path: ':id' }],
+  },
 ];

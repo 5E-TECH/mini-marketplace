@@ -563,7 +563,11 @@ describe('ommaviy amallar', () => {
     await waitFor(() => expect(location()).toMatch(/^\/promotions\/new\?products=/));
     const ids = new URLSearchParams(location().split('?')[1]).get('products')!.split(',').map(Number);
     expect(ids.sort()).toEqual([2, 4, 5]);
-    expect(await screen.findByTestId('promotion-products')).toHaveTextContent('Tanlangan mahsulotlar (3 ta)');
+    // Aksiya formasi (ADM-08): qamrov «Tanlangan mahsulotlar», shu mahsulotlar chip bo'lib
+    expect(await screen.findByRole('radio', { name: /Tanlangan mahsulotlar/ })).toHaveAttribute('aria-checked', 'true');
+    for (const id of [2, 4, 5]) {
+      expect(await screen.findByRole('button', { name: `Olib tashlash: Mahsulot ${id}` })).toBeInTheDocument();
+    }
   });
 
   it('TC5: «Nusxa olish» → qoralama, yangi artikul', async () => {
@@ -636,9 +640,10 @@ describe('TC7: filtr bilan 2-sahifa, tahrirlab qaytish', () => {
     expect(screen.getByRole('tab', { name: 'Nashr etilgan 45' })).toHaveAttribute('aria-selected', 'true');
     expect(tableRows()[0]).toHaveTextContent(first);
 
-    // Tahrirlash sahifasidagi «Roʻyxatga qaytish» ham shu manzilga
+    // Tahrirlash sahifasidagi «Mahsulotlar» (yo'l satri) ham shu manzilga
     await user.click(within(tableRows()[1]!).getByRole('link', { name: /^Tahrirlash: / }));
-    await user.click(await screen.findByRole('link', { name: 'Roʻyxatga qaytish' }));
+    const crumbs = await screen.findByRole('navigation', { name: 'Joylashuv' }, { timeout: 5000 });
+    await user.click(within(crumbs).getByRole('link', { name: 'Mahsulotlar' }));
     await waitFor(() => expect(location()).toBe('/products?status=published&page=2'));
   });
 });

@@ -191,3 +191,138 @@ export async function fetchCategoryTree(signal?: AbortSignal): Promise<CategoryN
   const body = await api.get<{ items: CategoryNode[] }>('/admin/categories', { signal });
   return body.items;
 }
+
+// --- qo'shish/tahrirlash formasi (ADM-05) -------------------------------------------
+
+/** TipTap hujjati (docs/editor.md). Server saqlashdan oldin tozalaydi; HTML matn ham qabul qilinadi */
+export interface EditorNode {
+  type: string;
+  attrs?: Record<string, unknown>;
+  content?: EditorNode[];
+  text?: string;
+  marks?: { type: string; attrs?: Record<string, unknown> }[];
+}
+
+export interface EditorDoc extends EditorNode {
+  type: 'doc';
+}
+
+/** Muharrir maydoni: hujjat yoki HTML matn */
+export type EditorContent = EditorDoc | string;
+
+export interface ProductAttribute {
+  nameUz: string;
+  nameRu: string | null;
+  valueUz: string;
+  valueRu: string | null;
+}
+
+export interface ProductFullImage {
+  mediaId: number;
+  position: number;
+  url: string;
+  thumbnailUrl: string | null;
+  width: number | null;
+  height: number | null;
+  /** PENDING — siqilmoqda (asl rasm ko'rinadi), READY, FAILED */
+  status: 'PENDING' | 'READY' | 'FAILED';
+  altUz: string | null;
+  altRu: string | null;
+}
+
+/** Saytdagi manzillar (til prefiksi bilan, domensiz) — reklama havolasi uchun */
+export interface ProductLinks {
+  productPage: { uz: string; ru: string };
+  orderPage: { uz: string; ru: string };
+}
+
+/** To'liq mahsulot (GET /admin/products/:id) — tahrirlash formasi */
+export interface ProductFull extends Omit<ProductDetails, 'images' | 'warnings'> {
+  categoryId: number | null;
+  shortDescriptionUz: string | null;
+  shortDescriptionRu: string | null;
+  descriptionUz: EditorDoc | null;
+  descriptionRu: EditorDoc | null;
+  /** null — sozlamalardagi umumiy matn */
+  deliveryTermsUz: EditorDoc | null;
+  deliveryTermsRu: EditorDoc | null;
+  brand: string | null;
+  videoUrl: string | null;
+  seoTitleUz: string | null;
+  seoTitleRu: string | null;
+  seoDescriptionUz: string | null;
+  seoDescriptionRu: string | null;
+  saleEndsAt: string | null;
+  createdAt: string;
+  images: ProductFullImage[];
+  attributes: ProductAttribute[];
+  /** Eski havolalar — saytda yangisiga 301 bilan o'tadi */
+  oldSlugs: string[];
+  links: ProductLinks;
+  /** Avtosaqlangan forma holati (PUT /admin/products/:id/draft) — saytdagi mahsulotga tegmaydi */
+  draft: Record<string, unknown> | null;
+  draftSavedAt: string | null;
+  warnings: ProductWarning[];
+}
+
+/** POST /admin/products va PATCH tanasi (apps/api/src/products/product.schemas.ts) */
+export interface ProductInput {
+  nameUz: string;
+  nameRu?: string | null;
+  /** Bo'sh bo'lsa avtomatik: NF-1051… */
+  sku?: string;
+  /** Bo'sh bo'lsa nomdan */
+  slug?: string;
+  categoryId?: number | null;
+  shortDescriptionUz?: string | null;
+  shortDescriptionRu?: string | null;
+  descriptionUz?: EditorContent | null;
+  descriptionRu?: EditorContent | null;
+  deliveryTermsUz?: EditorContent | null;
+  deliveryTermsRu?: EditorContent | null;
+  brand?: string | null;
+  videoUrl?: string | null;
+  price: number;
+  /** Faqat Administrator ko'radi va o'zgartiradi */
+  costPrice?: number | null;
+  stock?: number;
+  isMadeToOrder?: boolean;
+  isNew?: boolean;
+  isHit?: boolean;
+  seoTitleUz?: string | null;
+  seoTitleRu?: string | null;
+  seoDescriptionUz?: string | null;
+  seoDescriptionRu?: string | null;
+  attributes?: ProductAttribute[];
+  /** Tartibi — saytdagi tartib, birinchisi asosiy rasm */
+  images?: { mediaId: number; altUz?: string | null; altRu?: string | null }[];
+  status?: ProductStatus;
+}
+
+/** Tahrirlash: faqat o'zgargan maydonlar + ochilgandagi versiya (boshqa admin orada saqlagan bo'lsa — 409) */
+export type ProductPatch = Partial<ProductInput> & { version: number };
+
+/** Mahsulot xato kodlari (apps/api/src/products/products.service.ts) */
+export const ProductErrorCode = {
+  SkuTaken: 'SKU_TAKEN',
+  SlugTaken: 'SLUG_TAKEN',
+  VersionConflict: 'VERSION_CONFLICT',
+  NotPublishable: 'NOT_PUBLISHABLE',
+} as const;
+
+export function fetchProductFull(id: number, signal?: AbortSignal): Promise<ProductFull> {
+  return api.get<ProductFull>(`/admin/products/${id}`, { signal });
+}
+
+export function createProduct(body: ProductInput): Promise<ProductFull> {
+  return api.post<ProductFull>('/admin/products', body);
+}
+
+export function updateProduct(id: number, body: ProductPatch): Promise<ProductFull> {
+  return api.patch<ProductFull>(`/admin/products/${id}`, body);
+}
+
+/** Avtosaqlash: forma holati serverda (versiya oshmaydi, saytga chiqmaydi, «Saqlash» dan keyin o'chadi) */
+export function saveProductDraft(id: number, data: Record<string, unknown>, signal?: AbortSignal) {
+  return api.put<{ draftSavedAt: string }>(`/admin/products/${id}/draft`, { data }, { signal });
+}
