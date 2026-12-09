@@ -20,6 +20,7 @@ import {
 } from '@/api/settings';
 import { SECTIONS } from '@/app/sections';
 import { PageHeader } from '@/components/PageHeader';
+import type { EditorPendingInfo } from '@/components/editor';
 import { TOUCH_QUERY, useIsMobile, useMediaQuery } from '@/hooks/useMediaQuery';
 import { apiFieldName, useScrollToField } from '@/hooks/useScrollToField';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
@@ -198,10 +199,13 @@ function SettingsForm({ initial }: { initial: Loaded }) {
   const [pendingInEditors, setPendingInEditors] = useState(0);
   useUnsavedChangesGuard(dirty || pendingInEditors > 0);
   const onEditorPending = useCallback(
-    (field: string, count: number) => {
+    (field: string, count: number, info: EditorPendingInfo) => {
       editorPending.current[field] = count;
       const total = Object.values(editorPending.current).reduce((sum, item) => sum + item, 0);
       setPendingInEditors(total);
+      // Muharrir yopildi (sahifadan chiqildi) — so'rovlari bekor qilindi: kutilgan saqlash ham bekor, «Chiqish» ni
+      // tanlagan foydalanuvchining matni orqadan saqlanmasin
+      if (info.cancelled) waitingEditors.current = false;
       if (total === 0 && waitingEditors.current) {
         waitingEditors.current = false;
         form.submit();

@@ -270,4 +270,52 @@ describe('mustaqil review tuzatishlari (ADM-06)', () => {
     expect(patches(fake)).toHaveLength(1);
     expect(JSON.stringify(fake.settings.deliveryTerms.uz)).toContain('Word matni');
   });
+
+  it('nusxa tozalanayotganda saqlash bosilib, keyin «Chiqish» tanlansa — sozlamalar saqlanmaydi', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup();
+    let release = () => {};
+    const inner = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (new URL(String(input)).pathname !== '/admin/editor/clean') return inner(input, init);
+      await new Promise((resolve) => {
+        release = () => resolve(undefined);
+      });
+      const doc = { type: 'doc', content: [{ type: 'paragraph', content: [text('Word matni')] }] };
+      return new Response(JSON.stringify({ doc, removed: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    const { uz, location } = await openTerms();
+    // Forma o'zgargan: xato bo'lsa, shu matn orqadan saqlanib ketardi
+    await write(uz);
+    const editor = editorOf(uz);
+    act(() => void editor.commands.focus('end'));
+    const event = {
+      clipboardData: { getData: (type: string) => (type === 'text/html' ? '<p>Word matni</p>' : ''), files: [] },
+      preventDefault: vi.fn(),
+    } as unknown as ClipboardEvent;
+    act(() => {
+      editor.view.someProp('handlePaste', (handler) => handler(editor.view, event, Slice.empty));
+    });
+    expect(within(uz).getByText('Matn tozalanmoqda…')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: SAVE }));
+    expect(await screen.findByText('Rasm yoki nusxa hali yuklanmoqda — tugashi bilan saqlanadi')).toBeInTheDocument();
+
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Admin menyusi' })).getByRole('link', { name: 'Dashboard' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Saqlanmagan oʻzgarishlar bor');
+    await user.click(within(dialog).getByRole('button', { name: 'Chiqish' }));
+    await waitFor(() => expect(location()).not.toBe('/settings'));
+    // Muharrir yopildi, tozalash bekor — bu «tugadi» emas: kutilgan saqlash bajarilmaydi, kech javob ham hech narsa qilmaydi
+    act(() => release());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+    expect(patches(fake)).toEqual([]);
+    expect(screen.queryByText('Saqlandi. Saytda 1 daqiqa ichida yangilanadi')).toBeNull();
+  });
 });

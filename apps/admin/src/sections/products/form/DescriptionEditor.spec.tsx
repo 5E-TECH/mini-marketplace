@@ -446,7 +446,8 @@ describe('mustaqil review tuzatishlari (ADM-06)', () => {
     expect(fake.uploads[0]!.aborted).toBe(false);
 
     await user.click(saveButton());
-    expect(await screen.findByText('Rasmlar yuklanmoqda — tugashi bilan saqlanadi')).toBeInTheDocument();
+    expect(await screen.findByText('Rasm yoki nusxa hali yuklanmoqda — tugashi bilan saqlanadi')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Yuklanmoqda…/ })).toBeInTheDocument();
     expect(patches(fake)).toEqual([]);
 
     act(() => void fake.uploads[0]!.succeed());
@@ -454,6 +455,37 @@ describe('mustaqil review tuzatishlari (ADM-06)', () => {
     const sent = patches(fake)[0]!.descriptionUz as EditorDoc;
     expect(walk(sent).filter((node) => node.type === 'image')).toHaveLength(1);
     expect(fake.products[0]!.descriptionUz).toEqual(sent);
+  });
+
+  it('rasm yuklanayotganda saqlash bosilib, keyin «Chiqish» tanlansa — mahsulot saqlanmaydi, yuklash bekor', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup();
+    fake.autoUpload = false;
+    const { location } = renderApp('/products/5');
+    await waitForm();
+    const uz = await editorBox(DESC_UZ);
+    // Forma o'zgargan: xato bo'lsa, shu matn (rasmsiz) orqadan saqlanib ketardi
+    act(() => void editorOf(uz).chain().focus('end').insertContent(' Yangi jumla').run());
+    await settle();
+    expect(screen.getByText(DIRTY)).toBeInTheDocument();
+    const box = uz.closest('.adm-re') as HTMLElement;
+    fireEvent.change(within(box).getByTestId('rich-editor-image-input'), {
+      target: { files: [new File(['x'], 'tavsif.jpg', { type: 'image/jpeg' })] },
+    });
+    await waitFor(() => expect(fake.uploads).toHaveLength(1));
+    await user.click(saveButton());
+    expect(await screen.findByText('Rasm yoki nusxa hali yuklanmoqda — tugashi bilan saqlanadi')).toBeInTheDocument();
+
+    const crumbs = screen.getByRole('navigation', { name: 'Joylashuv' });
+    await user.click(within(crumbs).getByRole('link', { name: 'Mahsulotlar' }));
+    const leave = await screen.findByRole('dialog', { name: 'Saqlanmagan oʻzgarishlar bor' });
+    await user.click(within(leave).getByRole('button', { name: 'Chiqish' }));
+    await waitFor(() => expect(location()).not.toBe('/products/5'));
+    // Muharrir yopildi, yuklash bekor qilindi — bu «tugadi» emas: kutilgan saqlash bajarilmaydi
+    await waitFor(() => expect(fake.uploads[0]!.aborted).toBe(true));
+    await sleep(400);
+    expect(patches(fake)).toEqual([]);
+    expect(JSON.stringify(fake.products[0]!.descriptionUz ?? null)).not.toContain('Yangi jumla');
   });
 
   it('roʻyxat bilan tugagan tavsif va HTML — fokus kirib chiqsa (TrailingNode) forma toza, qoralama yozilmaydi', async () => {

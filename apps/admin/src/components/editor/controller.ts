@@ -2,6 +2,7 @@ import type { Editor, JSONContent } from '@tiptap/core';
 import type { DialogState, UploadRequest } from './context';
 import { fromEditorDoc } from './convert';
 import { countCharacters, docHasContent, isEditorDoc, type EditorDoc, type EditorLang, type EditorNode } from './doc';
+import type { EditorPendingInfo } from './types';
 
 /*
  * Muharrirning React'dan tashqaridagi holati: formaga berish (kechiktirib), kutilayotgan so'rovlar va TipTap
@@ -30,7 +31,7 @@ export interface EditorSettings {
   onChange?(value: EditorDoc | null): void;
   onCount?(count: number): void;
   /** Kutilayotgan so'rovlar (rasm/video yuklash, nusxani tozalash, shablon) soni o'zgardi */
-  onPendingChange?(count: number): void;
+  onPendingChange?(count: number, info: EditorPendingInfo): void;
 }
 
 const noop = () => {};
@@ -195,12 +196,12 @@ export class EditorController {
    */
   track(controller: AbortController): () => void {
     this.requests.add(controller);
-    this.settings.onPendingChange?.(this.requests.size);
+    this.settings.onPendingChange?.(this.requests.size, { cancelled: false });
     return () => {
       if (!this.requests.delete(controller)) return;
       // Natija hujjatga qo'yildi — kutib turgan saqlashdan oldin formada bo'lsin
       this.flush();
-      this.settings.onPendingChange?.(this.requests.size);
+      this.settings.onPendingChange?.(this.requests.size, { cancelled: false });
     };
   }
 
@@ -209,7 +210,8 @@ export class EditorController {
     const had = this.requests.size > 0;
     for (const controller of this.requests) controller.abort();
     this.requests.clear();
-    if (had) this.settings.onPendingChange?.(0);
+    // «Tugadi» emas: natija hujjatga tushmadi — forma kutib turgan saqlashni bajarmasin (foydalanuvchi chiqib ketdi)
+    if (had) this.settings.onPendingChange?.(0, { cancelled: true });
   }
 
   private editorKey(editor: Editor): string {

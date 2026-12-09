@@ -387,4 +387,51 @@ describe('TC8: shablonlar va umumiy blok', () => {
     expect(JSON.stringify(body.contentUz)).not.toContain('Birinchi');
     expect(await screen.findByText('Shablon saqlandi')).toBeInTheDocument();
   });
+
+  it('saqlash davomida oyna yopilsa — javob kelganda fokus boshqa maydondan muharrirga sakramaydi', async () => {
+    const gate = deferred<void>();
+    const { calls } = mockFetch({
+      'GET /admin/editor/templates': () => ({ body: { items: [summary(shared), summary(plain)] } }),
+      'POST /admin/editor/templates': async (body) => {
+        await gate.promise;
+        return { status: 201, body: { ...plain, id: 9, ...(body as object), usageCount: null } };
+      },
+    });
+    // Sahifadagi boshqa maydon (masalan, «Narx»)
+    const other = document.createElement('input');
+    other.setAttribute('aria-label', 'Narx');
+    document.body.append(other);
+    try {
+      const user = userEvent.setup();
+      const { editor } = renderEditor({ sharedBlocks: true, value: doc(p('Birinchi'), p('Shablon boʻladigan qism')) });
+      act(() => {
+        editor.commands.setTextSelection({ from: 11, to: 34 });
+      });
+      await user.click(screen.getByRole('button', { name: 'Shablonlar' }));
+      await user.click(await screen.findByRole('button', { name: 'Yangi' }));
+      await user.type(await screen.findByLabelText('Nomi'), 'Tayyor matn');
+      await user.click(screen.getByRole('button', { name: 'Saqlash' }));
+      await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
+      // Javob kelguncha «Bekor qilish» — oyna yopiladi, fokus muharrirga qaytadi
+      const dialog = screen.getByLabelText('Nomi').closest('[role="dialog"]') as HTMLElement;
+      const footer = dialog.querySelector('.adm-re-dialog__footer') as HTMLElement;
+      await user.click(within(footer).getByRole('button', { name: 'Bekor qilish' }));
+      await waitFor(() => expect(screen.queryByLabelText('Nomi')).toBeNull());
+      // Admin boshqa maydonga o'tib yozmoqda
+      await user.click(other);
+      await user.keyboard('120');
+
+      await act(async () => gate.resolve());
+      expect(await screen.findByText('Shablon saqlandi')).toBeInTheDocument();
+      // Shablonlar ro'yxati qayta yuklanib muharrir qayta chiziladi; TipTap fokusi kadr oxirida — biroz kutiladi
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      });
+      expect(document.activeElement).toBe(other);
+      expect(other.value).toBe('120');
+      expect(editor.isFocused).toBe(false);
+    } finally {
+      other.remove();
+    }
+  });
 });

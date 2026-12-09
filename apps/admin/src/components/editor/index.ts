@@ -7,7 +7,7 @@
 export { RichEditor, RichEditorSkeleton } from './RichEditor';
 export { RichEditorTabs, type RichEditorTabsProps, type RichEditorTabsValue } from './RichEditorTabs';
 export { useEditorAutosave, type EditorAutosaveOptions, type EditorBackup } from './useEditorAutosave';
-export type { EditorSaveStatus, EditorVariant, RichEditorProps } from './types';
+export type { EditorPendingInfo, EditorSaveStatus, EditorVariant, RichEditorProps } from './types';
 export {
   countCharacters,
   docHasContent,

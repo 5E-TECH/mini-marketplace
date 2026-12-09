@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { EditorDoc } from '@/api/settings';
-import { RichEditor, type EditorDoc as RichEditorDoc } from '@/components/editor';
+import { RichEditor, type EditorDoc as RichEditorDoc, type EditorPendingInfo } from '@/components/editor';
 
 export interface RichTextFieldProps {
   /** Muharrir hujjati (TipTap JSON); bo'sh — null */
@@ -14,8 +14,8 @@ export interface RichTextFieldProps {
   rows?: number;
   'aria-invalid'?: boolean;
   'aria-describedby'?: string;
-  /** Muharrirda rasm/video yuklanmoqda yoki nusxa tozalanmoqda — soni (sahifa saqlashni kutadi) */
-  onPendingChange?(count: number): void;
+  /** Muharrirda rasm/video yuklanmoqda yoki nusxa tozalanmoqda — soni (sahifa saqlashni kutadi; `cancelled` — muharrir yopildi) */
+  onPendingChange?(count: number, info: EditorPendingInfo): void;
 }
 
 /** API turi (`content` ixtiyoriy) → muharrir turi. Odatda o'sha obyekt (muharrir uni asl qiymat deb taniydi) */

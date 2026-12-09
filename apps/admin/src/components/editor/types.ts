@@ -17,6 +17,12 @@ export type EditorSaveStatus =
 /** Saytdagi qaysi joy: mahsulot tavsifi, «To'lov va yetkazish» bloki yoki alohida sahifa (shriftlar/kenglik shunga qarab) */
 export type EditorVariant = 'product' | 'delivery' | 'page';
 
+/** `onPendingChange` ning ikkinchi argumenti */
+export interface EditorPendingInfo {
+  /** Muharrir yopildi, kutilayotgan so'rovlar bekor qilindi (natija hujjatga tushmadi) */
+  cancelled: boolean;
+}
+
 export interface RichEditorProps {
   /** Muharrir hujjati (TipTap JSON) yoki eski HTML; bo'sh — null */
   value?: EditorContent | null;
@@ -45,10 +51,13 @@ export interface RichEditorProps {
   disabled?: boolean;
   /**
    * Muharrirda kutilayotgan so'rovlar soni (rasm/video yuklanmoqda, nusxa serverda tozalanmoqda, shablon qo'yilmoqda):
-   * natija hali hujjatda yo'q — forma saqlashni kutadi va sahifadan chiqishda so'raydi. 0 bo'lishidan oldin natija
+   * natija hali hujjatda yo'q — forma saqlashni kutadi va sahifadan chiqishda so'raydi. Son kamayishidan oldin natija
    * formaga berilgan bo'ladi.
+   *
+   * Muharrir yopilsa (sahifadan chiqildi) kutilayotgan so'rovlar bekor qilinadi va `0` `{ cancelled: true }` bilan
+   * keladi: bu «tugadi» emas — natija hujjatga tushmadi, kutib turgan saqlash ham bajarilmasin.
    */
-  onPendingChange?(count: number): void;
+  onPendingChange?(count: number, info: EditorPendingInfo): void;
   /** Xato (forma tekshiruvi): ramka qizil */
   invalid?: boolean;
   /** Form.Item o'zi qo'yadi: tekshiruv xatosi bo'lsa — `invalid` kabi */

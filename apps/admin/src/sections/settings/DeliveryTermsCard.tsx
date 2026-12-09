@@ -1,4 +1,5 @@
 import { Form, Segmented } from 'antd';
+import type { EditorPendingInfo } from '@/components/editor';
 import { SettingsCard } from './parts';
 import { RichTextField } from './RichTextField';
 
@@ -18,7 +19,7 @@ export function DeliveryTermsCard({
   lang: TermsLang;
   onLangChange(lang: TermsLang): void;
   /** Muharrirda rasm/video yuklanmoqda yoki nusxa tozalanmoqda — soni, til bo'yicha */
-  onPendingChange?(field: string, count: number): void;
+  onPendingChange?(field: string, count: number, info: EditorPendingInfo): void;
 }) {
   return (
     <SettingsCard
@@ -44,7 +45,7 @@ export function DeliveryTermsCard({
           <Form.Item key={item} name={['deliveryTerms', item]} hidden={lang !== item} className="adm-st-editor__field">
             <RichTextField
               lang={item}
-              onPendingChange={(count) => onPendingChange?.(item, count)}
+              onPendingChange={(count, info) => onPendingChange?.(item, count, info)}
               label={`Toʻlov va yetkazish matni (${LANG_LABEL[item]})`}
               placeholder={
                 item === 'uz'

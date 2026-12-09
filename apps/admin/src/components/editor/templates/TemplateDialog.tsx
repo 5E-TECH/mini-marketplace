@@ -1,5 +1,5 @@
 import { Alert, App, Button, Form, Input, Modal, Segmented, Spin, Switch } from 'antd';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError, errorMessage, isAbortError } from '@/api/client';
 import { docHasContent, LANG_LABEL, type EditorDoc, type EditorLang } from '../doc';
 import { TEMPLATE_NAME_TAKEN, templatesApi, type Template } from '../editor-api';
@@ -37,6 +37,15 @@ export function TemplateDialog({ templateId, draft, allowShared, onClose }: Temp
   const [lang, setLang] = useState<EditorLang>(draft?.contentRu && !draft.contentUz ? 'ru' : 'uz');
   const [errors, setErrors] = useState<{ name?: string; content?: string }>({});
   const [saving, setSaving] = useState(false);
+  // Oyna hali ochiqmi: saqlash davomida «Bekor qilish» yoki Esc bosilsa, javob kelganda `onClose` qayta chaqirilmaydi
+  // (aks holda muharrir fokusni qaytarishni qayta yoqib, boshqa maydonda yozayotgan adminni muharrirga tortardi)
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (templateId === null) return;
@@ -79,7 +88,7 @@ export function TemplateDialog({ templateId, draft, allowShared, onClose }: Temp
           ? `Shablon saqlandi. ${saved.updatedProducts} ta mahsulotda yangilandi`
           : 'Shablon saqlandi',
       );
-      onClose();
+      if (mounted.current) onClose();
     } catch (error) {
       if (error instanceof ApiError && (error.code === TEMPLATE_NAME_TAKEN || error.fieldError('name'))) {
         setErrors({ name: error.message });

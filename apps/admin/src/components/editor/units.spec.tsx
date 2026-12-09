@@ -2,6 +2,7 @@ import { Slice } from '@tiptap/pm/model';
 import type { EditorView } from '@tiptap/pm/view';
 import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { EditorController } from './controller';
 import type { EditorDoc } from './doc';
 import { cleanHtmlOffline, cleanPastedText, createDropHandler, prepareHtml } from './extensions/clipboard';
 import { filterSlashItems } from './extensions/slash';
@@ -165,5 +166,30 @@ describe('sayt ko‘rinishi (oldindan ko‘rish)', () => {
     expect(container.querySelector('a')).toBeNull();
     expect(container.querySelector('script')).toBeNull();
     expect(container.textContent).toContain('<script>');
+  });
+});
+
+describe('kutilayotgan soʻrovlar soni (onPendingChange)', () => {
+  it('soʻrov tugasa — son kamayadi; muharrir yopilsa — 0 «bekor qilindi» belgisi bilan, soʻrov abort qilinadi', () => {
+    const onPendingChange = vi.fn();
+    const ctl = new EditorController(null, {
+      lang: 'uz',
+      sharedBlocks: false,
+      allowTemplates: false,
+      placeholder: '',
+      onPendingChange,
+    });
+    const done = ctl.track(new AbortController());
+    expect(onPendingChange).toHaveBeenLastCalledWith(1, { cancelled: false });
+    done();
+    expect(onPendingChange).toHaveBeenLastCalledWith(0, { cancelled: false });
+
+    const request = new AbortController();
+    ctl.track(request);
+    ctl.dispose();
+    expect(request.signal.aborted).toBe(true);
+    // «Tugadi» emas: forma kutib turgan saqlashni bajarmasligi kerak
+    expect(onPendingChange).toHaveBeenLastCalledWith(0, { cancelled: true });
+    expect(onPendingChange).toHaveBeenCalledTimes(4);
   });
 });

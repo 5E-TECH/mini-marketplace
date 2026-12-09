@@ -6,6 +6,7 @@ import { config } from '@/config';
 import { TOUCH_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
 import { formatMoney, SITE_STOCK_NOTE, STATUS_LABEL, stockLevel } from '../format';
 import type { CategoryOption } from '../controls';
+import type { EditorPendingInfo } from '@/components/editor';
 import { DescriptionField } from './DescriptionField';
 import { savedAtLabel } from './drafts';
 import { ImagesField, type UploadsSummary } from './ImagesField';
@@ -206,7 +207,7 @@ export function BasicSection({ lang, onLangChange, onCopyFromUz }: BasicProps) {
 // --- To'liq tavsif -----------------------------------------------------------------
 
 /** Muharrirdagi kutilayotgan yuklashlar soni — maydon nomi bilan (forma hammasini qo'shib kutadi) */
-export type EditorPendingHandler = (field: string, count: number) => void;
+export type EditorPendingHandler = (field: string, count: number, info: EditorPendingInfo) => void;
 
 export function DescriptionSection({ lang, onPendingChange }: { lang: Lang; onPendingChange?: EditorPendingHandler }) {
   return (
@@ -222,7 +223,7 @@ export function DescriptionSection({ lang, onPendingChange }: { lang: Lang; onPe
           <DescriptionField
             label={part === 'Uz' ? 'Toʻliq tavsif' : 'Toʻliq tavsif (ruscha)'}
             lang={part === 'Uz' ? 'uz' : 'ru'}
-            onPendingChange={(count) => onPendingChange?.(`description${part}`, count)}
+            onPendingChange={(count, info) => onPendingChange?.(`description${part}`, count, info)}
             placeholder={
               part === 'Uz'
                 ? 'Mahsulot haqida batafsil: material, oʻlchamlar, parvarish. «/» — blok qoʻshish'
@@ -516,7 +517,7 @@ export function DeliverySection({ lang, onPendingChange }: { lang: Lang; onPendi
             lang={part === 'Uz' ? 'uz' : 'ru'}
             variant="delivery"
             rows={4}
-            onPendingChange={(count) => onPendingChange?.(`deliveryTerms${part}`, count)}
+            onPendingChange={(count, info) => onPendingChange?.(`deliveryTerms${part}`, count, info)}
             placeholder={part === 'Uz' ? 'Masalan: Toshkent boʻylab yetkazish 1 kun, toʻlov qabul qilganda.' : ''}
           />
         </Form.Item>
