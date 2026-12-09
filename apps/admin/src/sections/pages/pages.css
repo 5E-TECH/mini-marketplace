@@ -1,0 +1,600 @@
+/* Statik sahifalar (ADM-11) — maket: docs/design/AdminPages.dc.html; telefon: AdminMobile* uslubi */
+
+.adm-pg {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.adm-pg-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.adm-pg-list {
+  flex: 999 1 560px;
+  min-width: 0;
+}
+
+.adm-pg-side {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.adm-pg-side__title {
+  margin: 0;
+  font-family: var(--adm-font-display);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 22px;
+  color: var(--adm-ink);
+}
+
+.adm-pg-side__hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--adm-muted);
+}
+
+/* --- jadval ---------------------------------------------------------------------------------------- */
+
+.adm-pg-list .ant-table-wrapper {
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.adm-pg-list .ant-table {
+  font-size: 14px;
+}
+
+.adm-pg-list .ant-table-thead > tr > th {
+  padding: 12px 8px;
+  background: #fbfaf8;
+  color: var(--adm-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.adm-pg-list .ant-table-thead > tr > th::before {
+  display: none;
+}
+
+.adm-pg-list .ant-table-thead > tr > th:first-child,
+.adm-pg-list .ant-table-tbody > tr > td:first-child {
+  padding-left: 16px;
+}
+
+.adm-pg-list .ant-table-thead > tr > th:last-child,
+.adm-pg-list .ant-table-tbody > tr > td:last-child {
+  padding-right: 16px;
+}
+
+.adm-pg-list .ant-table-tbody > tr > td {
+  padding: 12px 8px;
+  border-top: 1px solid var(--adm-divider);
+  border-bottom: 0;
+  color: #2c3038;
+}
+
+.adm-pg-nowrap {
+  white-space: nowrap;
+}
+
+.adm-pg-name {
+  min-width: 0;
+}
+
+.adm-pg-name__title,
+.adm-pg-card__title {
+  font-weight: 600;
+  color: var(--adm-ink);
+}
+
+.adm-pg-name__title:hover,
+.adm-pg-card__title:hover {
+  color: var(--adm-primary);
+  text-decoration: underline;
+}
+
+.adm-pg-path {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--adm-muted);
+  overflow-wrap: anywhere;
+}
+
+.adm-pg-langs {
+  display: inline-flex;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.adm-pg-lang {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--adm-primary-soft);
+  color: var(--adm-primary);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.adm-pg-lang--missing {
+  background: #fbf1dc;
+  color: #7a4b00;
+}
+
+.adm-pg-status {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.adm-pg-status--published {
+  background: var(--adm-success-soft);
+  color: var(--adm-success);
+}
+
+.adm-pg-status--draft {
+  background: #eceae4;
+  color: #4e535e;
+}
+
+.adm-pg-actions {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.adm-pg-icon-btn.ant-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--adm-ink);
+}
+
+@media (pointer: coarse) {
+  .adm-pg-icon-btn.ant-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* --- footer va ogohlantirish ------------------------------------------------------------------------ */
+
+.adm-pg-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+}
+
+.adm-pg-footer__list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.adm-pg-footer__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.adm-pg-footer__name {
+  min-width: 0;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.adm-pg-footer__draft {
+  font-size: 12px;
+  color: var(--adm-muted);
+}
+
+.adm-pg-check {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--adm-primary);
+  cursor: pointer;
+}
+
+.adm-pg-check:disabled {
+  cursor: progress;
+}
+
+.adm-pg-check:focus-visible {
+  outline: 2px solid var(--adm-primary);
+  outline-offset: 2px;
+}
+
+.adm-pg-warning {
+  padding: 16px;
+  border-radius: 16px;
+  background: #fbf1dc;
+  display: flex;
+  gap: 10px;
+}
+
+.adm-pg-warning__icon {
+  flex: 0 0 18px;
+  margin-top: 1px;
+  color: #7a4b00;
+}
+
+.adm-pg-warning__text {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 19px;
+  color: #4a3200;
+}
+
+.adm-pg-warning__text li + li {
+  margin-top: 6px;
+}
+
+/* --- telefon: kartalar ------------------------------------------------------------------------------- */
+
+.adm-pg-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adm-pg-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.adm-pg-card__title {
+  min-width: 0;
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.adm-pg-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 13px;
+  color: #2c3038;
+}
+
+.adm-pg-card__actions {
+  margin-top: 6px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.adm-pg-card__btn.ant-btn {
+  min-height: 44px;
+}
+
+/* --- muharrir sahifasi ------------------------------------------------------------------------------- */
+
+.adm-pg-loading {
+  min-height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.adm-pg-form {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 48px;
+}
+
+.adm-pg-form__header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.adm-pg-form__heading {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.adm-pg-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--adm-muted);
+}
+
+.adm-pg-back:hover {
+  color: var(--adm-primary);
+}
+
+.adm-pg-form__title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.adm-pg-form__title {
+  overflow-wrap: anywhere;
+}
+
+.adm-pg-form__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.adm-pg-autosave {
+  font-size: 13px;
+  color: var(--adm-muted);
+}
+
+.adm-pg-save.ant-btn {
+  min-width: 120px;
+}
+
+.adm-pg-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.adm-pg-alerts .ant-alert {
+  border-radius: 12px;
+}
+
+.adm-pg-alert-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adm-pg-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  gap: 20px;
+  align-items: start;
+}
+
+.adm-pg-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+}
+
+.adm-pg-main__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.adm-pg-lang-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.adm-pg-lang-pane[hidden] {
+  display: none;
+}
+
+.adm-pg-editor-item {
+  margin-bottom: 0;
+}
+
+.adm-pg-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+}
+
+.adm-pg-panel .ant-form-item {
+  margin-bottom: 12px;
+}
+
+.adm-pg-panel .ant-form-item.adm-pg-tight {
+  margin-bottom: 0;
+}
+
+.adm-pg-radio {
+  display: flex;
+}
+
+.adm-pg-radio .ant-radio-button-wrapper {
+  flex: 1 1 0;
+  text-align: center;
+}
+
+.adm-pg-checkbox {
+  min-height: 32px;
+  align-items: center;
+}
+
+.adm-pg-locked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--adm-muted);
+}
+
+.adm-pg-locked > svg {
+  flex: 0 0 16px;
+}
+
+.adm-pg-slug-prefix {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 13px;
+  color: var(--adm-muted);
+}
+
+.adm-pg-warn-text {
+  color: #7a4b00;
+}
+
+.adm-pg-savebar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--adm-tabbar-h) + var(--adm-safe-bottom));
+  z-index: 99;
+  padding: 10px calc(16px + var(--adm-safe-right)) 10px calc(16px + var(--adm-safe-left));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--adm-surface);
+  border-top: 1px solid var(--adm-border);
+  box-shadow: 0 -4px 12px rgba(22, 24, 29, 0.06);
+}
+
+.adm-pg-savebar .adm-pg-autosave {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.adm-pg-savebar .adm-pg-save.ant-btn {
+  flex: 0 0 auto;
+  min-width: 132px;
+  height: 44px;
+}
+
+.adm-pg-back:focus-visible,
+.adm-pg-name__title:focus-visible,
+.adm-pg-card__title:focus-visible {
+  outline: 2px solid var(--adm-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (max-width: 1100px) {
+  .adm-pg-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 899px) {
+  .adm-pg,
+  .adm-pg-form {
+    gap: 14px;
+  }
+
+  .adm-pg-layout,
+  .adm-pg-side {
+    gap: 14px;
+  }
+
+  .adm-pg-form {
+    padding-bottom: 80px;
+  }
+
+  .adm-pg-main,
+  .adm-pg-panel,
+  .adm-pg-footer {
+    padding: 16px;
+  }
+
+  .adm-pg-back {
+    min-height: 44px;
+  }
+
+  .adm-pg-main__bar .ant-segmented-item-label {
+    min-height: 44px;
+    line-height: 44px;
+  }
+
+  .adm-pg-form__actions > .ant-btn {
+    min-height: 44px;
+  }
+}
+
+/* Sensorli ekran (planshet ham): bosiladigan joy ≥ 44 px — kichik tugmalar (ogohlantirishdagi «Tiklash», muharrirdagi
+   «Saytda koʻrish» va «… nusxa olish»), footer belgisi, «Sahifalar» havolasi va til almashtirgich */
+@media (pointer: coarse) {
+  .adm-pg-form .ant-btn.ant-btn-sm {
+    height: auto;
+    min-height: 44px;
+  }
+
+  .adm-pg-checkbox,
+  .adm-pg-back {
+    min-height: 44px;
+  }
+
+  .adm-pg-main__bar .ant-segmented-item-label {
+    min-height: 44px;
+    line-height: 44px;
+  }
+}
+
+@media (max-width: 899px) {
+  /* Fokusdagi maydon pastki saqlash paneli ostida qolmasin (global.css faqat pastki menyuni hisobga oladi);
+     panel: 10 + 44 + 10 px va chegara */
+  html:has(.adm-pg-savebar) {
+    scroll-padding-bottom: calc(var(--adm-tabbar-h) + var(--adm-safe-bottom) + 65px + 8px);
+  }
+
+  /* Telefonda ogohlantirish tugmalari matn ostida — matn tor ustunga siqilmasin */
+  .adm-pg-form--mobile .adm-pg-alerts .ant-alert {
+    flex-wrap: wrap;
+  }
+
+  .adm-pg-form--mobile .adm-pg-alerts .ant-alert-actions {
+    flex-basis: 100%;
+    margin: 8px 0 0 22px;
+  }
+
+  .adm-pg-form--mobile .adm-pg-alerts .ant-alert-with-description .ant-alert-actions {
+    margin-inline-start: 36px;
+  }
+}
