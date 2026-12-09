@@ -109,6 +109,12 @@ afterEach(() => {
 
 const NOW = Date.now();
 const minutesAgo = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
+/** `minutesAgo`, lekin Toshkentdagi bugungi kundan erta emas: yarim tundan keyingi daqiqalarda ham «Bugun» */
+const todayMinutesAgo = (minutes: number) => {
+  const now = Date.now();
+  const midnight = now - ((now + 5 * 3_600_000) % 86_400_000);
+  return new Date(Math.max(now - minutes * 60_000, midnight)).toISOString();
+};
 
 describe('roʻyxat (kompyuter)', () => {
   it('maketdagi ustunlar: raqam, mijoz va telefon, summa, manba (UTM + «Buyurtma sahifasi»), holat, vaqt', async () => {
@@ -120,7 +126,7 @@ describe('roʻyxat (kompyuter)', () => {
         utmSource: 'instagram',
         utmCampaign: 'kuzgi_aksiya',
         items: [makeItem(1, { unitPrice: 189_000 }), makeItem(2, { unitPrice: 279_000 })],
-        createdAt: minutesAgo(5),
+        createdAt: todayMinutesAgo(5),
       }),
       makeOrder(1047, { status: 'CONFIRMED', createdAt: minutesAgo(30) }),
     ]);
