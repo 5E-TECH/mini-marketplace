@@ -129,6 +129,8 @@ describe('pageMetadata', () => {
         url: '/ru/promotions',
         title: 'Акции — Nafis',
         description: 'Скидки',
+        // Rasm berilmagan — do'kon logotipli standart rasm (META-01)
+        images: [{ url: '/og-default.png', width: 1200, height: 630, alt: 'Nafis' }],
       },
     });
   });

@@ -650,20 +650,24 @@ describe('telefon (390 px)', () => {
     const start = screen.getByLabelText(/^Boshlanishi/, { selector: 'input' });
     const end = screen.getByLabelText(/^Tugashi/, { selector: 'input' });
     expect(start).toHaveAttribute('type', 'datetime-local');
-    fireEvent.change(start, { target: { value: '2027-03-10T09:00' } });
-    fireEvent.change(end, { target: { value: '2027-03-09T21:00' } });
-    expect(await screen.findByText('10-mart 2027, 09:00 · Toshkent')).toBeInTheDocument();
-    expect(await screen.findByText('9-mart 2027, 21:00 · Toshkent')).toBeInTheDocument();
+    // Kelasi yilning marti: sana doim kelajakda (o'tib ketgan muddatni server rad etadi) va yil bilan yoziladi
+    const year = Number(inDays(0).slice(0, 4)) + 1;
+    fireEvent.change(start, { target: { value: `${year}-03-10T09:00` } });
+    fireEvent.change(end, { target: { value: `${year}-03-09T21:00` } });
+    expect(await screen.findByText(`10-mart ${year}, 09:00 · Toshkent`)).toBeInTheDocument();
+    expect(await screen.findByText(`9-mart ${year}, 21:00 · Toshkent`)).toBeInTheDocument();
     await user.click(save);
     expect(await screen.findByText('Tugash vaqti boshlanishdan keyin boʻlishi kerak')).toBeInTheDocument();
     expect(posts(promotions.calls)).toHaveLength(0);
 
-    fireEvent.change(end, { target: { value: '2027-03-20T21:00' } });
+    fireEvent.change(end, { target: { value: `${year}-03-20T21:00` } });
     await user.click(save);
-    expect(await screen.findByText(/«Telefondan» saqlandi — 10-mart 2027, 09:00 da oʻzi yoqiladi/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(new RegExp(`«Telefondan» saqlandi — 10-mart ${year}, 09:00 da oʻzi yoqiladi`)),
+    ).toBeInTheDocument();
     expect(bodyOf(posts(promotions.calls)[0])).toMatchObject({
-      startsAt: '2027-03-10T09:00',
-      endsAt: '2027-03-20T21:00',
+      startsAt: `${year}-03-10T09:00`,
+      endsAt: `${year}-03-20T21:00`,
     });
   });
 });

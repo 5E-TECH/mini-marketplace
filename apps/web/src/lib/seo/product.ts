@@ -73,7 +73,10 @@ export function productPageLanguages(slug: string, locale: Locale) {
   return languagesFor(locale, slug);
 }
 
-/** Ulashish rasmi: API tayyorlagan 1200×630 (`seo.ogImage`), bo'lmasa asosiy rasm */
+/**
+ * Ulashish rasmi: API tayyorlagan 1200×630 (`seo.ogImage`), bo'lmasa (rasm hali siqilmoqda) asosiy rasm. Rasmsiz
+ * mahsulot — null: `pageMetadata` do'kon logotipli standart rasmni qo'yadi.
+ */
 export function productOgImage(product: Pick<ProductDetail, 'images' | 'seo' | 'name'>): OgImage | null {
   const photo = product.images[0];
   const image = product.seo.ogImage ?? (photo ? { url: photo.url, width: photo.width, height: photo.height } : null);

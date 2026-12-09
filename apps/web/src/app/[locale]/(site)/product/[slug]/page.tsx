@@ -14,6 +14,7 @@ import { SimilarProducts, SimilarProductsSkeleton } from '@/components/product/S
 import { QuickOrder } from '@/components/quick-order/QuickOrder';
 import { hasRichContent } from '@/components/rich-text/RichText';
 import { JsonLd } from '@/components/seo/JsonLd';
+import { ProductOgMeta } from '@/components/seo/ProductOgMeta';
 import { ProductShare } from '@/components/share/ProductShare';
 import { Badge } from '@/components/ui/Badge';
 import { RememberViewed } from '@/components/viewed/RememberViewed';
@@ -52,7 +53,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   // Yo'q yoki yashirilgan — sahifa 404: bosh sahifaning kanonik/hreflang'i meros qolmaydi
   if (product === null) return notFoundMetadata(locale);
   const price = currentPrice(product, Date.now());
-  // Ulashishda (Telegram, Instagram, Facebook) maket bo'yicha «Nom — narx», rasm va tavsif.
+  // Ulashishda (Telegram, Instagram, Facebook) maket bo'yicha «Nom — narx», rasm (rasmsiz — logotipli standart) va
+  // tavsif. `og:type=product` va `product:*` teglari — sahifada (`ProductOgMeta`, TZ 7.1).
   // Ruscha nomi kiritilmagan mahsulot faqat uz: `/ru/…` kanonik bilan `/uz/…` ga, hreflang `ru` yo'q
   return pageMetadata({
     locale,
@@ -60,7 +62,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     title: product.seo.title,
     description: productDescription(product, locale),
     languages,
-    og: { title: productShareTitle(product, locale, price), image: productOgImage(product) },
+    og: { type: 'product', title: productShareTitle(product, locale, price), image: productOgImage(product) },
   });
 }
 
@@ -123,6 +125,8 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
           url: productUrl(canonicalLocale(locale, languages), product.slug),
         })}
       />
+      {/* og:type=product, narx, mavjudlik, katalog id si — `<head>` ga (TZ 7.1) */}
+      <ProductOgMeta product={product} price={price} />
       {/*
         Mobil: galereya → non ushoqlari → ma'lumot → tavsif → xususiyatlar → to'lov va yetkazish.
         Desktop (maket): non ushoqlari tepada; chapda galereya, o'ngda ma'lumot va to'lov sharti;
