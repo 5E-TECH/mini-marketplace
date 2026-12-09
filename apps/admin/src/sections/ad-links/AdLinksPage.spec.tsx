@@ -45,6 +45,18 @@ const cellTexts = (row: HTMLElement) =>
 const posts = (fake: FakeAdLinksState, path: string) =>
   fake.bodies.filter((item) => item.method === 'POST' && item.path === path).map((item) => item.body);
 
+/**
+ * Sarlavhasi bo'yicha ochiq oyna. `findByRole('dialog', { name })` emas: test muhitida antd'ning hamma `useId` lari bir
+ * xil (`test-id`), jadvaldagi tugma tooltip'i (yopilgan bo'lsa ham) DOM'da oynadan oldin tursa, `aria-labelledby` tooltip
+ * matniga ulanadi — sekin mashinada (tooltip kechikishi o'tganda) oyna topilmasdi. Brauzerda id'lar noyob.
+ */
+async function findDialog(title: string) {
+  const headings = await screen.findAllByText(title, { selector: '.ant-modal-title, .ant-modal-confirm-title' });
+  const dialog = headings.at(-1)?.closest<HTMLElement>('[role="dialog"]');
+  if (!dialog) throw new Error(`«${title}» oynasi topilmadi`);
+  return dialog;
+}
+
 /** Ant Design Select: ochish va variantni tanlash */
 async function pick(user: UserEvent, label: string, option: string) {
   fireEvent.mouseDown(screen.getByRole('combobox', { name: label }));
@@ -178,7 +190,7 @@ describe('nusxalash, QR-kod, Ads Manager (TC5, TC6, TC10)', () => {
     expect(await navigator.clipboard.readText()).toBe(shown);
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     await user.click(within(row).getByRole('button', { name: /^QR-kod:/ }));
-    const dialog = (await screen.findAllByRole('dialog', { name: 'Havolaning QR-kodi' })).at(-1)!;
+    const dialog = await findDialog('Havolaning QR-kodi');
     const image = within(dialog).getByRole('img', { name: `QR-kod: ${shown}` });
     expect(scanQrSvg(image as unknown as SVGSVGElement)).toBe(shown);
     expect(within(dialog).getByRole('link', { name: 'SVG yuklab olish' })).toHaveAttribute(
@@ -212,7 +224,7 @@ describe('nusxalash, QR-kod, Ads Manager (TC5, TC6, TC10)', () => {
     await fillProduct(user);
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     await user.click(screen.getByRole('button', { name: 'QR-kod' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Havolaning QR-kodi' });
+    const dialog = await findDialog('Havolaning QR-kodi');
     const image = within(dialog).getByRole('img', { name: `QR-kod: ${ORDER_URL}` });
     expect(scanQrSvg(image as unknown as SVGSVGElement)).toBe(ORDER_URL);
     expect(within(dialog).getByRole('link', { name: 'SVG yuklab olish' })).toHaveAttribute(
@@ -482,7 +494,7 @@ describe('natijalar (Q4, TC7, C)', () => {
     await user.click(saveButton());
     const row = await within(card).findByRole('row', { name: /Paxta futbolka, oversize/ });
     await user.click(within(row).getByRole('button', { name: /^Oʻchirish:/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Havolani oʻchirasizmi?' });
+    const dialog = await findDialog('Havolani oʻchirasizmi?');
     expect(dialog).toHaveTextContent('Buyurtmalar va dashboard oʻzgarmaydi');
     await user.click(within(dialog).getByRole('button', { name: 'Oʻchirish' }));
     expect(await screen.findByText('Havola oʻchirildi')).toBeInTheDocument();
