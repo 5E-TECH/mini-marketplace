@@ -52,6 +52,11 @@ const ctrlS = () =>
       ),
   );
 const sleep = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+/**
+ * Bugungi (Toshkent) sanadagi 09:30Z — Toshkentda 14:30. `savedAtLabel` bugungi vaqtga faqat soatni yozadi,
+ * boshqa kunga sanani ham qo'shadi: qotirilgan sana ertasiga testni yiqitardi.
+ */
+const todayAt0930Z = () => `${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tashkent' })}T09:30:00.000Z`;
 
 /** Ant Design Select: ochish va variantni tanlash */
 async function pick(label: string, option: string) {
@@ -617,7 +622,7 @@ describe('ikki admin (C)', () => {
     await waitForm();
     setValue(textbox('Narx, soʻm'), '199000');
     // Boshqa admin qoldiqni o'zgartirib saqladi
-    Object.assign(fake.products[0]!, { stock: 3, version: 2, updatedAt: '2026-12-08T09:30:00.000Z' });
+    Object.assign(fake.products[0]!, { stock: 3, version: 2, updatedAt: todayAt0930Z() });
     await user.click(saveButton());
 
     expect(await screen.findByText('Mahsulot 14:30 da boshqa joyda saqlangan')).toBeInTheDocument();
@@ -642,7 +647,7 @@ describe('ikki admin (C)', () => {
       nameUz: 'Oq futbolka',
       attributes: [{ ...material, valueUz: 'Zigʻir' }],
       version: 2,
-      updatedAt: '2026-12-08T09:30:00.000Z',
+      updatedAt: todayAt0930Z(),
     });
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
     await waitFor(() => expect(textbox('Mahsulot nomi')).toHaveValue('Oq futbolka'));
