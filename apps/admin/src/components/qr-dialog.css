@@ -1,0 +1,31 @@
+/* QR-kod oynasi (components/QrDialog) */
+
+.adm-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.adm-qr__code {
+  width: 240px;
+  height: 240px;
+  max-width: 100%;
+}
+
+.adm-qr__url {
+  margin: 0;
+  color: #2c3038;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  word-break: break-all;
+}
+
+.adm-qr__hint {
+  margin: 0;
+  color: var(--adm-muted);
+  font-size: 12px;
+  line-height: 17px;
+}

@@ -1,6 +1,7 @@
 import { Button, Modal } from 'antd';
 import encodeQR from 'qr';
 import { useMemo } from 'react';
+import './qr-dialog.css';
 
 /** Standart talab (ISO/IEC 18004): atrofida 4 katak oq hoshiya — hoshiyasiz kodni ko'p kameralar o'qimaydi */
 const QUIET_ZONE = 4;
@@ -70,7 +71,10 @@ interface QrDialogProps {
   onClose(): void;
 }
 
-/** Havolaning QR-kodi (TZ 7.4: flayer, vitrina, qadoq): ko'rish va PNG (yoki SVG) yuklab olish */
+/**
+ * Havolaning QR-kodi (TZ 7.4: flayer, vitrina, qadoq): ko'rish va PNG (yoki SVG) yuklab olish.
+ * Mahsulot formasidagi «Reklama havolasi» (ADM-05) va «Reklama havolalari» sahifasi (ADM-12).
+ */
 export function QrDialog({ open, url, fileName, onClose }: QrDialogProps) {
   const modules = useMemo(
     () => (open ? encodeQR(url, 'raw', { ecc: 'medium', border: QUIET_ZONE }) : null),
@@ -101,9 +105,9 @@ export function QrDialog({ open, url, fileName, onClose }: QrDialogProps) {
       ]}
     >
       {modules ? (
-        <div className="adm-pf-qr">
+        <div className="adm-qr">
           <svg
-            className="adm-pf-qr__code"
+            className="adm-qr__code"
             viewBox={`0 0 ${modules.length} ${modules.length}`}
             shapeRendering="crispEdges"
             role="img"
@@ -112,8 +116,8 @@ export function QrDialog({ open, url, fileName, onClose }: QrDialogProps) {
             <rect width={modules.length} height={modules.length} fill="#ffffff" />
             <path d={qrPath(modules)} fill="#000000" />
           </svg>
-          <p className="adm-pf-qr__url">{url}</p>
-          <p className="adm-pf-hint">Telefon kamerasi bilan skanerlansa, shu havola ochiladi (UTM belgilari bilan).</p>
+          <p className="adm-qr__url">{url}</p>
+          <p className="adm-qr__hint">Telefon kamerasi bilan skanerlansa, shu havola ochiladi (UTM belgilari bilan).</p>
         </div>
       ) : null}
     </Modal>

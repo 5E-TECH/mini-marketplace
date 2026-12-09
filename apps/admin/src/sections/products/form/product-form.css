@@ -957,27 +957,20 @@
   width: 100%;
 }
 
-.adm-pf-qr {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  text-align: center;
+.adm-pf-adlink__adname {
+  align-items: flex-start;
+  font-size: 13px;
+  line-height: 19px;
 }
 
-.adm-pf-qr__code {
-  width: 240px;
-  height: 240px;
-  max-width: 100%;
+.adm-pf-adlink__adname .adm-pf-hint {
+  display: block;
 }
 
-.adm-pf-qr__url {
-  margin: 0;
-  color: #2c3038;
-  font-family: ui-monospace, Menlo, Consolas, monospace;
-  font-size: 12px;
-  line-height: 18px;
-  word-break: break-all;
+.adm-pf-adlink__more {
+  align-self: flex-start;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 /* --- qidiruv va ulashishda ko'rinishi ---------------------------------------------------------- */
@@ -1114,6 +1107,12 @@
 
   .adm-pf-segmented button {
     min-height: 44px;
+  }
+
+  .adm-pf-adlink__more {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
   }
 
   .adm-pf-soft-btn.ant-btn,
