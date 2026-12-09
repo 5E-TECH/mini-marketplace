@@ -582,7 +582,8 @@ function OrderView(props: OrderViewProps) {
         <dt>{mobile ? 'Reklama manbasi (UTM)' : 'Reklama'}</dt>
         <dd className="adm-od-utm-full">
           <span>{utmLine(order)}</span>
-          {order.utmContent ? <span className="adm-od-utm-extra">content: {order.utmContent}</span> : null}
+          {/* utm_content — Meta qo'ygan eʼlon nomi (ADM-12 havolasida `{{ad.name}}`) */}
+          {order.utmContent ? <span className="adm-od-utm-extra">eʼlon: {order.utmContent}</span> : null}
           {order.utmTerm ? <span className="adm-od-utm-extra">term: {order.utmTerm}</span> : null}
           {order.landingPath ? <span className="adm-od-utm-extra">sahifa: {order.landingPath}</span> : null}
         </dd>

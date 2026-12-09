@@ -338,7 +338,7 @@ describe('tafsilot (TC2, C2, C3)', () => {
     expect(aside).toHaveTextContent('Kuryer orqali');
     expect(aside).toHaveTextContent('Toshkent, Chilonzor tumani, 9-kvartal');
     expect(aside).toHaveTextContent('instagram / paid_social / kuzgi_aksiya');
-    expect(aside).toHaveTextContent('content: video_1');
+    expect(aside).toHaveTextContent('eʼlon: video_1');
     expect(aside).toHaveTextContent('sahifa: /order/kuzgi-kurtka');
     expect(within(aside).getByText('Buyurtma sahifasi')).toHaveClass('adm-od-badge--page');
     // Izoh to'liq (1000 belgi), qator ko'chishi bilan
@@ -392,6 +392,47 @@ describe('tafsilot (TC2, C2, C3)', () => {
     );
     await waitFor(() => expect(location()).toBe('/orders?status=NEW'));
     await waitFor(() => expect(document.activeElement).toHaveAttribute('data-order-link', '1002'));
+  });
+});
+
+describe('META-06 TC6: reklama buyurtmasi — kampaniya va eʼlon nomi', () => {
+  /** ADM-12 «Buyurtma sahifasi» havolasi, Meta `{{ad.name}}` o'rniga eʼlon nomini qo'ygan */
+  const adOrder = () =>
+    makeOrder(1052, {
+      customerName: 'META06 Test',
+      source: 'ORDER_PAGE',
+      utmSource: 'instagram',
+      utmMedium: 'paid_social',
+      utmCampaign: 'kuzgi_aksiya',
+      utmContent: 'Kuzgi video 1 — qoʻl soati',
+      fbclid: 'IwAR0meta06',
+      landingPath: '/uz/order/paxta-futbolka',
+      createdAt: todayMinutesAgo(3),
+    });
+
+  it('kompyuter: roʻyxatda kampaniya, tafsilotda kampaniya va eʼlon nomi (yorliq bilan), buyurtma sahifasi', async () => {
+    const user = userEvent.setup();
+    setup([adOrder()]);
+    renderApp('/orders');
+    await waitRows(1);
+    expect(row(1052)).toHaveTextContent('instagram / kuzgi_aksiya');
+    expect(within(row(1052)!).getByText('Buyurtma sahifasi')).toHaveClass('adm-od-badge--page');
+    await user.click(screen.getByRole('link', { name: 'Buyurtma #1052: tafsilot' }));
+    const aside = await loadedPanel(1052);
+    expect(aside).toHaveTextContent('instagram / paid_social / kuzgi_aksiya');
+    expect(within(aside).getByText('eʼlon: Kuzgi video 1 — qoʻl soati')).toHaveClass('adm-od-utm-extra');
+    expect(aside).toHaveTextContent('sahifa: /uz/order/paxta-futbolka');
+    expect(aside).not.toHaveTextContent('content:');
+  });
+
+  it('telefon 390 px: tafsilotda ham kampaniya va eʼlon nomi', async () => {
+    setViewportWidth(390);
+    setup([adOrder()]);
+    renderApp('/orders/1052');
+    const detail = await loadedPanel(1052, 'region');
+    expect(detail).toHaveTextContent('Reklama manbasi (UTM)');
+    expect(detail).toHaveTextContent('instagram / paid_social / kuzgi_aksiya');
+    expect(within(detail).getByText('eʼlon: Kuzgi video 1 — qoʻl soati')).toBeInTheDocument();
   });
 });
 

@@ -40,7 +40,7 @@ import {
   type OrderFieldErrors,
   type OrderFormValues,
 } from '@/lib/order-page/form';
-import { orderSuccessPath } from '@/lib/order-page/paths';
+import { orderSuccessBasePath, orderSuccessPath } from '@/lib/order-page/paths';
 import { phoneDigits } from '@/lib/phone';
 import { clampQuantity } from '@/lib/product';
 import { useKeepSubmitVisible } from './useKeepSubmitVisible';
@@ -426,7 +426,10 @@ export function OrderForm({
       locale,
       // Reklama manbasi (utm, fbclid) — `AttributionCapture` saqlagani, yuborish paytida (META-05)
       attribution: readAttribution(),
-      meta: purchaseVisitor(),
+      // Server Purchase (META-03) manzili — rahmat sahifasi (tokensiz), Pixel Purchase bilan bir yo'l: «URL ichida
+      // /success» custom conversion (META-06 TC7) bloklovchi Pixel'ni to'xtatgan buyurtmani ham sanaydi. `fbc` —
+      // cookie yoki buyurtmadagi `fbclid` dan, bu manzildan emas
+      meta: { ...purchaseVisitor(), pageUrl: `${window.location.origin}${orderSuccessBasePath(locale, slug)}` },
       confirmDuplicate: options.confirmDuplicate,
     });
     const signature = orderSignature(body);

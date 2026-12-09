@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { OrderLanding } from '@/components/order-page/OrderLanding';
 import { OrderSoldOut } from '@/components/order-page/OrderSoldOut';
+import { ProductViewTracker } from '@/components/product/ProductViewTracker';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { ProductOgMeta } from '@/components/seo/ProductOgMeta';
 import { getT, isLocale } from '@/i18n';
@@ -104,15 +105,21 @@ export default async function OrderPage({ params, searchParams }: { params: Para
   if (data.product.slug !== slug)
     permanentRedirect(`${orderPath(locale, data.product.slug)}${toQueryString(await searchParams)}`);
 
+  // Sotuvdan olingan — mahsulot ID si yo'q (katalogda ham yo'q): ViewContent yuborilmaydi
   if (data.status === 'UNAVAILABLE') return <OrderSoldOut data={data} locale={locale} />;
 
   const now = Date.now();
   const price = currentPrice(data.product, now);
   // og:type=product, narx, mavjudlik (tugagan — «out of stock»), katalog id si — `<head>` ga (TZ 7.1)
   const ogTags = <ProductOgMeta product={data.product} price={price} />;
+  // Meta ViewContent (META-06 TC1, C): sotuvda ham, tugagan bo'lsa ham (reklama shu sahifaga olib keldi). Ikki holatda
+  // ham birinchi bola — forma ochiq turganda mahsulot tugab `router.refresh()` «Tugadi» ni chizsa, kuzatuvchi o'sha
+  // qoladi va hodisa ikkinchi marta ketmaydi
+  const view = <ProductViewTracker productId={data.product.id} value={price} />;
   if (data.status === 'SOLD_OUT') {
     return (
       <>
+        {view}
         {ogTags}
         <OrderSoldOut data={data} locale={locale} />
       </>
@@ -121,6 +128,7 @@ export default async function OrderPage({ params, searchParams }: { params: Para
   // schema.org dagi manzil — kanonik mahsulot sahifasi (tarjimasiz mahsulotda `/uz/…`)
   return (
     <>
+      {view}
       <JsonLd
         data={productJsonLd(data.product, {
           price,

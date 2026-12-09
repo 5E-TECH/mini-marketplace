@@ -24,6 +24,7 @@ Har bir qism o'z kartasi bilan quriladi; papka hali yo'q bo'lsa, u keyingi karta
 - [docs/search.md](docs/search.md) — qidiruv: lotin/kirill, xato yozilgan so'z, takliflar va mashhur so'rovlar.
 - [docs/meta-catalog.md](docs/meta-catalog.md) — Meta katalog feed: maydonlar, `content_ids` qoidasi, Commerce Manager'ga ulash.
 - [docs/meta-capi.md](docs/meta-capi.md) — Meta Conversions API: server hodisalari, event_id (dublikatsiz), hash, qayta urinish, Test Events.
+- [docs/meta-ads-qa.md](docs/meta-ads-qa.md) — buyurtma sahifasi bilan reklama (META-06): hodisalar kodda qayerda, test serverda Events Manager, Ads Manager va Instagram tekshiruvi.
 
 ## Branchlar
 

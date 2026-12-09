@@ -361,7 +361,8 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   qolmaydi).
 - **Forma (`OrderForm`):** miqdor, ism, telefon (majburiy), manzil (ixtiyoriy), jami. Bo'sh yoki chala yuborish — har
   maydon ostida xato, fokus birinchi xatoga, so'rov ketmaydi. `POST /orders`: `source: ORDER_PAGE`, `lang`, utm, fbclid,
-  `landingPath`, `referrer`, Meta `fbp`/`fbc`/`pageUrl`, narx bilan `onPriceChange: 'ask'`. `Idempotency-Key` ma'lumot
+  `landingPath`, `referrer`, Meta `fbp`/`fbc`/`pageUrl` (`pageUrl` — rahmat sahifasi yo'li, tokensiz: server Purchase ham
+  «URL ichida /success» custom conversion'ga tushadi, META-06), narx bilan `onPriceChange: 'ask'`. `Idempotency-Key` ma'lumot
   (ism, telefon, manzil, mahsulot, miqdor) o'zgarmaguncha bir xil — tez bosish, internet uzilib qayta yuborish va
   javob yo'qolib sahifa qayta yuklangach yuborish ham bitta buyurtma. Narx kalitga kirmaydi: javob yo'qolgach aksiya
   tugab, yangi narxga rozi bo'lib qayta yuborilsa ham API kalit bo'yicha o'sha buyurtmani qaytaradi. Gidratsiyagacha
@@ -638,13 +639,14 @@ languages, robots, canonicalPath, og })` orqali: sarlavha, tavsif, kanonik, href
 | Hodisa | Qayerda | Parametrlar |
 | --- | --- | --- |
 | PageView | `MetaPageView` — birinchi ochilish va har SPA o'tishi (yo'l o'zgarganda; `?…` va `router.refresh()` — yo'q) | — |
-| ViewContent | `ProductViewTracker` — mahsulot va buyurtma sahifasi | `content_ids` (mahsulot ID = katalog `g:id`), `value` (joriy, chegirmali narx) |
+| ViewContent | `ProductViewTracker` — mahsulot va buyurtma sahifasi (tugagan mahsulotda ham; buyurtma sahifasida — `page.tsx` da, «Tugadi» ga o'tganda qayta ketmaydi) | `content_ids` (mahsulot ID = katalog `g:id`), `value` (joriy, chegirmali narx) |
 | AddToCart | `AddToCart` — savatga haqiqatan qo'shilganda | `content_ids`, `value` = narx × qo'shilgan miqdor, `num_items` |
 | InitiateCheckout | savat formasi ko'ringanda/fokusda, bir klik oynasi ochilganda, buyurtma sahifasida forma to'ldirila boshlaganda — urinishga 1 marta | `content_ids`, `value`, `num_items` |
 | Purchase | `PurchaseTracker` — rahmat sahifasi / bir klik tasdig'i, faqat `alreadySent: false` va brauzer belgisi yo'q | API dagi `eventId`, `value` (buyurtma jami), `order_id`, `content_ids`, `num_items` |
 | Contact | `ContactLink` — telefon va Telegram havolalari | — |
 
 Hamma qiymat so'mda, `currency: UZS`. Purchase server nusxasini API buyurtma yaratilganda o'zi yuboradi (docs/meta-capi.md).
+Buyurtma sahifasi bilan reklamani test serverda tekshirish (Test events, Ads Manager, Instagram) — docs/meta-ads-qa.md (META-06).
 
 ## Reklama manbasi (META-05)
 

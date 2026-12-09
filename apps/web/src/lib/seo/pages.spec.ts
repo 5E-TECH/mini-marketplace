@@ -15,6 +15,7 @@ import { generateMetadata as promotionsMetadata } from '@/app/[locale]/(site)/pr
 import { generateMetadata as searchMetadata } from '@/app/[locale]/(site)/search/page';
 import robots from '@/app/robots';
 import { ProductViewTracker } from '@/components/product/ProductViewTracker';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { ProductOgMeta } from '@/components/seo/ProductOgMeta';
 import { ProductShare } from '@/components/share/ProductShare';
 import { GET as sitemapIndex } from '@/app/sitemap.xml/route';
@@ -411,10 +412,9 @@ describe('C3: tarjimasiz sahifada noto‘g‘ri hreflang yo‘q', () => {
   it('buyurtma sahifasining schema.org manzili — kanonik mahsulot sahifasi (tarjimasizda /uz)', async () => {
     seedContent();
     const offerUrl = async (locale: Locale, slug: string) => {
-      const page = (await OrderPage({ ...params({ locale, slug }), searchParams: Promise.resolve({}) })) as {
-        props: { children: [{ props: { data: { url: string; offers: { url: string } } } }, unknown] };
-      };
-      const data = page.props.children[0].props.data;
+      const page = await OrderPage({ ...params({ locale, slug }), searchParams: Promise.resolve({}) });
+      // JSON-LD sahifadagi o'rnidan qat'i nazar (birinchi bola — ViewContent kuzatuvchisi, META-06)
+      const data = findElement(page, JsonLd)?.props.data as { url: string; offers: { url: string } };
       return [data.url, data.offers.url];
     };
     expect(await offerUrl('ru', 'qol-kremi')).toEqual([
