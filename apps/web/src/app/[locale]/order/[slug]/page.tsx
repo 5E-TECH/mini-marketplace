@@ -3,6 +3,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { OrderLanding } from '@/components/order-page/OrderLanding';
 import { OrderSoldOut } from '@/components/order-page/OrderSoldOut';
 import { JsonLd } from '@/components/seo/JsonLd';
+import { ProductOgMeta } from '@/components/seo/ProductOgMeta';
 import { getT, isLocale } from '@/i18n';
 import { formatPrice } from '@/lib/format';
 import { getOrderPage } from '@/lib/order-page/load';
@@ -13,14 +14,16 @@ import { canonicalLocale } from '@/lib/seo/alternates';
 import { robotsFor } from '@/lib/seo/indexing';
 import { productJsonLd } from '@/lib/seo/json-ld';
 import { ogLocale, pageMetadata } from '@/lib/seo/metadata';
+import { defaultOgImage } from '@/lib/seo/open-graph';
 import { productOgImage, productPageLanguages, productShareTitle } from '@/lib/seo/product';
 
 type Params = Promise<{ locale: string; slug: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 /**
- * Ulashish ko'rinishi (TC8): rasm, nom va narx; og:url — shu buyurtma sahifasi (reklama havolasi), kanonik — mahsulot
- * sahifasi (bir mahsulot ikki manzilda indekslanmasin). Sotuvdan olingan mahsulot — `noindex`.
+ * Ulashish ko'rinishi (TC8, META-01): rasm, nom va narx; og:url — shu buyurtma sahifasi (reklama havolasi), kanonik —
+ * mahsulot sahifasi (bir mahsulot ikki manzilda indekslanmasin). `og:type=product`, narx, mavjudlik va katalog id si —
+ * sahifada (`ProductOgMeta`). Sotuvdan olingan mahsulot — `noindex`, nom va standart rasm bilan (mahsulot teglarisiz).
  */
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale, slug } = await params;
@@ -49,6 +52,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
         siteName: t('meta.siteName'),
         locale: ogLocale(locale),
         url: orderPath(locale, data.product.slug),
+        title: data.product.name,
+        images: [defaultOgImage(locale)],
       },
     };
   }
@@ -63,10 +68,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const about = data.seo.description ?? product.shortDescription ?? t('meta.description');
   const description = `${priceText} · ${about}`;
   const ogTitle = productShareTitle(product, locale, price);
-  const image = productOgImage(product);
 
   // TC4: kanonik va hreflang — mahsulot sahifasi (tarjimasiz mahsulotda `/uz/product/…`), og:url — shu buyurtma
-  // sahifasi (reklama havolasi shu manzil bilan ulashiladi)
+  // sahifasi (reklama havolasi shu manzil bilan ulashiladi). Rasmsiz mahsulot — logotipli standart rasm
   return {
     ...pageMetadata({
       locale,
@@ -75,10 +79,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       title: data.seo.title,
       description,
       languages,
-      og: { url: orderPath(locale, product.slug), title: ogTitle, image },
+      og: { type: 'product', url: orderPath(locale, product.slug), title: ogTitle, image: productOgImage(product) },
     }),
-    twitter: { card: image ? 'summary_large_image' : 'summary', title: ogTitle, description },
-    other: { 'product:price:amount': String(price), 'product:price:currency': 'UZS' },
+    twitter: { card: 'summary_large_image', title: ogTitle, description },
   };
 }
 
@@ -101,21 +104,32 @@ export default async function OrderPage({ params, searchParams }: { params: Para
   if (data.product.slug !== slug)
     permanentRedirect(`${orderPath(locale, data.product.slug)}${toQueryString(await searchParams)}`);
 
-  if (data.status === 'AVAILABLE') {
-    const now = Date.now();
-    // schema.org dagi manzil — kanonik mahsulot sahifasi (tarjimasiz mahsulotda `/uz/…`)
+  if (data.status === 'UNAVAILABLE') return <OrderSoldOut data={data} locale={locale} />;
+
+  const now = Date.now();
+  const price = currentPrice(data.product, now);
+  // og:type=product, narx, mavjudlik (tugagan — «out of stock»), katalog id si — `<head>` ga (TZ 7.1)
+  const ogTags = <ProductOgMeta product={data.product} price={price} />;
+  if (data.status === 'SOLD_OUT') {
     return (
       <>
-        <JsonLd
-          data={productJsonLd(data.product, {
-            price: currentPrice(data.product, now),
-            onSale: isSaleActive(data.product, now),
-            url: productUrl(canonicalLocale(locale, languages), data.product.slug),
-          })}
-        />
-        <OrderLanding data={data} locale={locale} now={now} />
+        {ogTags}
+        <OrderSoldOut data={data} locale={locale} />
       </>
     );
   }
-  return <OrderSoldOut data={data} locale={locale} />;
+  // schema.org dagi manzil — kanonik mahsulot sahifasi (tarjimasiz mahsulotda `/uz/…`)
+  return (
+    <>
+      <JsonLd
+        data={productJsonLd(data.product, {
+          price,
+          onSale: isSaleActive(data.product, now),
+          url: productUrl(canonicalLocale(locale, languages), data.product.slug),
+        })}
+      />
+      {ogTags}
+      <OrderLanding data={data} locale={locale} now={now} />
+    </>
+  );
 }
