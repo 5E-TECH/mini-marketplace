@@ -196,11 +196,13 @@ export function captureAttribution(
   const internal = Boolean(referrer) && originOf(referrer) === originOf(href);
   const firstInTab = !memory.landing && !readJson<Attribution>(session, SESSION_KEY);
   let campaign = (current.utm || current.fbclid) && !internal ? current : undefined;
-  if (internal && firstInTab && !current.utm && !current.fbclid && !activeStored(Date.now())) {
+  if (internal && firstInTab && !current.utm && !current.fbclid) {
     // Oldingi sahifamiz manbani yozib ulgurmagan (tabda hali hech narsa yozilmagan): reklama sahifasida JS yuklanmasdan
     // havola yoki til almashtirgich bosildi. O'z domenimizga referrer to'liq manzil bilan keladi — manba o'sha yerda.
+    // Eski manba faol bo'lsa ham, referrer'dagi reklama undan farq qilsa — bu yangiroq bosish (oxirgi manba).
     const previous = attributionFromUrl(referrer);
-    if (previous?.utm || previous?.fbclid) campaign = previous;
+    const active = activeStored(Date.now());
+    if ((previous?.utm || previous?.fbclid) && !(active && sameCampaign(active, previous))) campaign = previous;
   }
 
   let landed: Attribution | null = null;
@@ -245,6 +247,14 @@ export function captureOnLoad(): Attribution | null {
   return captureAttribution(window.location.href, document.referrer, {
     repeat: type === 'reload' || type === 'back_forward',
   });
+}
+
+/** Bir xil reklama: utm (5 kalit) va `fbclid` teng — saqlangan qiymat ham tozalanib solishtiriladi */
+function sameCampaign(stored: Attribution, other: Attribution): boolean {
+  return (
+    JSON.stringify(utmOf(stored.utm) ?? null) === JSON.stringify(other.utm ?? null) &&
+    (cleanFbclid(stored.fbclid) ?? null) === (other.fbclid ?? null)
+  );
 }
 
 function isStored(value: unknown): value is Stored {

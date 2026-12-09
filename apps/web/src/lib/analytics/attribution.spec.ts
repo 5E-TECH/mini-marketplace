@@ -207,14 +207,42 @@ describe('TC1/TC6: reklama sahifasida JS yuklanmasdan bosilgan havola yoki til a
     });
   });
 
-  it('oldingi sahifa manbani yozgan yoki amaldagi manba bor — referrer’dagi UTM (ichki banner) olinmaydi', () => {
+  it('eski reklama faol bo‘lsa ham — referrer’dagi yangi reklama yoziladi (oxirgi manba), bosish yuboriladi', () => {
+    captureAttribution(AD, '');
+    newSession();
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 3 * DAY);
+    expect(captureAttribution(`${SITE}/ru/order/polo`, LANDED)).toEqual({
+      utm: { source: 'instagram', campaign: 'kuz' },
+      fbclid: 'f1',
+      landingPath: '/uz/order/polo',
+    });
+    expect(readAttribution()).toEqual({
+      utm: { source: 'instagram', campaign: 'kuz' },
+      fbclid: 'f1',
+      landingPath: '/uz/order/polo',
+    });
+  });
+
+  it('referrer’dagi reklama amaldagi manbaning o‘zi — qayta yozilmaydi (vaqt va bosish yangilanmaydi)', () => {
+    captureAttribution(AD, '');
+    const at = JSON.parse(window.localStorage.getItem('nafis:attribution:v1') ?? '{}').at;
+    newSession();
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + DAY);
+    // Manzildagi tartib va registr boshqacha — tozalangandan keyin bir xil
+    const sameAd =
+      `${SITE}/uz/product/qora-krossovka?fbclid=IwAR2F4-dbP0l7_aem_Ab1&utm_term=krossovka&utm_content=Reels%203` +
+      '&utm_campaign=Kuzgi_Aksiya&utm_medium=paid_social&utm_source=Instagram';
+    expect(captureAttribution(`${SITE}/ru/cart`, sameAd)).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem('nafis:attribution:v1') ?? '{}').at).toBe(at);
+    expect(readAttribution().utm).toEqual(AD_UTM);
+  });
+
+  it('oldingi sahifa manbani yozgan (tabda kirish sahifasi bor) — referrer’dagi UTM (ichki banner) olinmaydi', () => {
     captureAttribution(`${SITE}/uz`, '');
     expect(captureAttribution(`${SITE}/uz/cart`, `${SITE}/uz/promotions?utm_source=banner`)).toBeNull();
     expect(readAttribution()).toEqual({ landingPath: '/uz' });
 
-    newSession();
     captureAttribution(AD, '');
-    newSession();
     expect(captureAttribution(`${SITE}/uz/cart`, `${SITE}/uz/promotions?utm_source=banner`)).toBeNull();
     expect(readAttribution().utm).toEqual(AD_UTM);
   });

@@ -626,8 +626,10 @@ Har buyurtmaning qaysi reklamadan kelgani — savat (`source: CART`), «Bir klik
   - Sahifa yangilansa yoki «Orqaga» bilan qayta ochilsa (`performance` navigation turi `reload`/`back_forward`) — amaldagi
     manba ustidan yozilmaydi (boshqa tabdagi yangiroq reklama yutqazmaydi, 7 kun qayta boshlanmaydi).
   - Reklama sahifasida JS yuklanmasdan (hydration'gacha) havola yoki til almashtirgich bosilsa — keyingi sahifa manbani
-    referrer'dan oladi (o'z domenimizga to'liq manzil keladi), faqat tabda hali hech narsa yozilmagan va amaldagi manba
-    yo'q bo'lsa.
+    referrer'dan oladi (o'z domenimizga to'liq manzil keladi), faqat tabda hali hech narsa yozilmagan bo'lsa. Eski manba
+    faol bo'lsa ham, referrer'dagi reklama undan farq qilsa — yangisi yoziladi (oxirgi manba); o'zi bo'lsa — qayta
+    yozilmaydi. Cheklov: yangi tabda (sessiya bo'sh) UTM li ichki sahifadan to'liq yuklashni reklamadan ajratib bo'lmaydi —
+    u ham manba bo'lib yoziladi.
 - **O'qish:** formalar yuborish paytida `readAttribution()` — amaldagi reklama manbasi (`localStorage` va sahifa xotirasidan
   eng yangisi: boshqa tabdagi yangi reklama ham yutadi), bo'lmasa sessiyaning kirish sahifasi (admin panelda
   «To'g'ridan-to'g'ri»).
