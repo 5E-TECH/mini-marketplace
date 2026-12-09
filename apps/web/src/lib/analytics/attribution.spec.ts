@@ -237,14 +237,51 @@ describe('TC1/TC6: reklama sahifasida JS yuklanmasdan bosilgan havola yoki til a
     expect(readAttribution().utm).toEqual(AD_UTM);
   });
 
-  it('oldingi sahifa manbani yozgan (tabda kirish sahifasi bor) — referrer’dagi UTM (ichki banner) olinmaydi', () => {
+  it('oldingi sahifa manbani yozgan yoki faol manba bor — referrer’dagi fbclid’siz UTM (ichki banner) olinmaydi', () => {
     captureAttribution(`${SITE}/uz`, '');
     expect(captureAttribution(`${SITE}/uz/cart`, `${SITE}/uz/promotions?utm_source=banner`)).toBeNull();
     expect(readAttribution()).toEqual({ landingPath: '/uz' });
 
+    newSession();
     captureAttribution(AD, '');
+    // Banner sahifasidan yangi tab (ctrl+bosish, target=_blank rel=noopener): sessiya bo'sh
+    newSession();
     expect(captureAttribution(`${SITE}/uz/cart`, `${SITE}/uz/promotions?utm_source=banner`)).toBeNull();
     expect(readAttribution().utm).toEqual(AD_UTM);
+  });
+
+  it('eski reklama tabidan ochilgan yangi tab — boshqa tabdagi yangiroq reklamani bosmaydi (vaqt va bosish ham)', () => {
+    // 1-tab: X reklamasi
+    captureAttribution(LANDED, 'https://l.instagram.com/');
+    // 2-tab, ertasi kuni: Y reklamasi (oxirgi manba)
+    newSession();
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + DAY);
+    captureAttribution(AD, 'https://l.instagram.com/');
+    const at = JSON.parse(window.localStorage.getItem('nafis:attribution:v1') ?? '{}').at;
+    // 1-tabdan yangi tab: referrer — X ning manzili (utm va fbclid bilan)
+    newSession();
+    expect(captureAttribution(`${SITE}/uz/cart`, LANDED)).toBeNull();
+    expect(readAttribution().utm).toEqual(AD_UTM);
+    expect(JSON.parse(window.localStorage.getItem('nafis:attribution:v1') ?? '{}').at).toBe(at);
+  });
+
+  it('o‘sha reklama qayta bosilgan (yangi fbclid) — eski tabdagi fbclid uni bosmaydi', () => {
+    captureAttribution(LANDED, '');
+    newSession();
+    captureAttribution(LANDED.replace('fbclid=f1', 'fbclid=f2'), '');
+    newSession();
+    expect(captureAttribution(`${SITE}/ru/cart`, LANDED)).toBeNull();
+    expect(readAttribution().fbclid).toBe('f2');
+  });
+
+  it('olingan reklamalar ro‘yxati — takrorsiz, eng ko‘pi 20 ta', () => {
+    for (let index = 0; index < 25; index += 1) {
+      captureAttribution(`${SITE}/uz?utm_source=s${index}`, '');
+      captureAttribution(`${SITE}/uz?utm_source=s${index}`, '');
+    }
+    const seen = JSON.parse(window.localStorage.getItem('nafis:attribution-seen:v1') ?? '[]') as { s: string }[];
+    expect(seen).toHaveLength(20);
+    expect(new Set(seen.map(({ s }) => s)).size).toBe(20);
   });
 });
 

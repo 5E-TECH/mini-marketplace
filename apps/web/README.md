@@ -626,10 +626,15 @@ Har buyurtmaning qaysi reklamadan kelgani — savat (`source: CART`), «Bir klik
   - Sahifa yangilansa yoki «Orqaga» bilan qayta ochilsa (`performance` navigation turi `reload`/`back_forward`) — amaldagi
     manba ustidan yozilmaydi (boshqa tabdagi yangiroq reklama yutqazmaydi, 7 kun qayta boshlanmaydi).
   - Reklama sahifasida JS yuklanmasdan (hydration'gacha) havola yoki til almashtirgich bosilsa — keyingi sahifa manbani
-    referrer'dan oladi (o'z domenimizga to'liq manzil keladi), faqat tabda hali hech narsa yozilmagan bo'lsa. Eski manba
-    faol bo'lsa ham, referrer'dagi reklama undan farq qilsa — yangisi yoziladi (oxirgi manba); o'zi bo'lsa — qayta
-    yozilmaydi. Cheklov: yangi tabda (sessiya bo'sh) UTM li ichki sahifadan to'liq yuklashni reklamadan ajratib bo'lmaydi —
-    u ham manba bo'lib yoziladi.
+    referrer'dan oladi (o'z domenimizga to'liq manzil keladi), faqat tabda hali hech narsa yozilmagan bo'lsa. Yangi tab
+    (ctrl+bosish, `target=_blank rel=noopener`) ham sessiyasiz ochiladi, shuning uchun:
+    - avval olingan reklama qayta olinmaydi — imzosi (tozalangan utm va `fbclid`) `localStorage` dagi
+      `nafis:attribution-seen:v1` ro'yxatida (30 kun, 20 ta): eski reklama tabidan ochilgan yangi tab boshqa tabdagi
+      yangiroq reklamani bosmaydi, 7 kun qayta boshlanmaydi, bosish qayta sanalmaydi;
+    - faol manbani faqat `fbclid` li reklama (Meta bosishi) almashtiradi: UTM li ichki sahifa (banner) uni bosmaydi.
+  - Qolgan cheklov: faol manba bor paytda `fbclid`siz yangi reklama (masalan, faqat UTM li Telegram reklamasi)
+    hydration'gacha bosilsa — yo'qoladi; faol manba yo'q bo'lsa, yangi tabda UTM li ichki sahifadan ochilgan sahifa uni
+    manba deb yozadi. To'liq yechim — manbani hydration'dan oldin (inline skript) yozish.
 - **O'qish:** formalar yuborish paytida `readAttribution()` — amaldagi reklama manbasi (`localStorage` va sahifa xotirasidan
   eng yangisi: boshqa tabdagi yangi reklama ham yutadi), bo'lmasa sessiyaning kirish sahifasi (admin panelda
   «To'g'ridan-to'g'ri»).

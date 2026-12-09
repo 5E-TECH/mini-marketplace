@@ -16,7 +16,8 @@ import type { OrderUtm } from '@/lib/api/orders';
  * - Manzildagi UTM hujjat ochilganda bir marta olinadi (`captureOnLoad`): sayt ichidagi o'tishda va til almashtirishda
  *   `document.referrer` hujjatni ochgan tashqi sahifa bo'lib qoladi, manzildagi UTM esa qayta «reklama kirishi» emas.
  *   Sahifa yangilanganda va «Orqaga» bilan qayta ochilganda ham amaldagi manba ustidan yozilmaydi. Reklama sahifasida JS
- *   yuklanmasdan (hydration'gacha) havola yoki til almashtirgich bosilsa — manba keyingi sahifada referrer'dan olinadi.
+ *   yuklanmasdan (hydration'gacha) havola yoki til almashtirgich bosilsa — manba keyingi sahifada referrer'dan olinadi
+ *   (faol manbani faqat `fbclid` li, avval olinmagan reklama almashtiradi: eski reklama tabi va ichki banner — yo'q).
  * - Manba yo'q yoki muddati o'tgan — buyurtmada `utm` yo'q, admin panelda «To'g'ridan-to'g'ri». Bunda faqat
  *   sessiyaning birinchi sahifasi (`landingPath`) va tashqi `referrer` yuboriladi.
  * - `localStorage`/`sessionStorage` ishlamasa (cookie o'chirilgan, maxfiy rejim) — sahifa xotirasida: sayt ichidagi
@@ -31,6 +32,10 @@ import type { OrderUtm } from '@/lib/api/orders';
 
 const STORAGE_KEY = 'nafis:attribution:v1';
 const SESSION_KEY = 'nafis:landing:v1';
+/** Shu brauzerda olingan reklamalar imzosi (eski reklama tabidan ochilgan yangi tab ularni qayta olmasin) */
+const SEEN_KEY = 'nafis:attribution-seen:v1';
+const SEEN_MAX = 20;
+const SEEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Kelishilgan muddat: Meta reklamasining standart oynasi — 7 kun */
 export const ATTRIBUTION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -68,8 +73,14 @@ interface Stored extends Attribution {
   at: number;
 }
 
+interface Seen {
+  /** `signatureOf` */
+  s: string;
+  at: number;
+}
+
 /** Sahifa (JS) xotirasi: sayt ichidagi o'tishlarda saqlanadi, to'liq yuklanishda tozalanadi */
-let memory: { stored?: Stored; landing?: Attribution; loaded?: boolean } = {};
+let memory: { stored?: Stored; landing?: Attribution; loaded?: boolean; seen?: Seen[] } = {};
 
 /** `max` UTF-16 birlikkacha; surrogat juftligi (emoji) yarmidan bo'linmaydi */
 function cut(text: string, max: number): string {
@@ -199,10 +210,18 @@ export function captureAttribution(
   if (internal && firstInTab && !current.utm && !current.fbclid) {
     // Oldingi sahifamiz manbani yozib ulgurmagan (tabda hali hech narsa yozilmagan): reklama sahifasida JS yuklanmasdan
     // havola yoki til almashtirgich bosildi. O'z domenimizga referrer to'liq manzil bilan keladi — manba o'sha yerda.
-    // Eski manba faol bo'lsa ham, referrer'dagi reklama undan farq qilsa — bu yangiroq bosish (oxirgi manba).
+    // Yangi tab ham shunday ochiladi (sessiya bo'sh). Eski reklama tabidan bo'lsa — bu reklama avval olingan (imzosi
+    // bor), qayta olinmaydi. UTM li ichki sahifadan (banner) bo'lsa — faol manbani faqat Meta bosishi (`fbclid`)
+    // almashtiradi.
     const previous = attributionFromUrl(referrer);
-    const active = activeStored(Date.now());
-    if ((previous?.utm || previous?.fbclid) && !(active && sameCampaign(active, previous))) campaign = previous;
+    if (previous?.utm || previous?.fbclid) {
+      const now = Date.now();
+      const active = activeStored(now);
+      const signature = signatureOf(previous);
+      const known =
+        (active && signatureOf(active) === signature) || seenCampaigns(now).some((item) => item.s === signature);
+      if (!known && (!active || previous.fbclid)) campaign = previous;
+    }
   }
 
   let landed: Attribution | null = null;
@@ -211,6 +230,7 @@ export function captureAttribution(
     const stored: Stored = { at: Date.now(), ...campaign };
     memory.stored = stored;
     writeJson(local, STORAGE_KEY, stored);
+    rememberCampaign(campaign, stored.at);
     landed = campaign;
   }
 
@@ -249,12 +269,32 @@ export function captureOnLoad(): Attribution | null {
   });
 }
 
-/** Bir xil reklama: utm (5 kalit) va `fbclid` teng — saqlangan qiymat ham tozalanib solishtiriladi */
-function sameCampaign(stored: Attribution, other: Attribution): boolean {
-  return (
-    JSON.stringify(utmOf(stored.utm) ?? null) === JSON.stringify(other.utm ?? null) &&
-    (cleanFbclid(stored.fbclid) ?? null) === (other.fbclid ?? null)
+/** Reklama imzosi: tozalangan utm (5 kalit) va `fbclid` (Meta har bosishga yangisini beradi) */
+function signatureOf(value: Attribution): string {
+  return JSON.stringify([utmOf(value.utm) ?? null, cleanFbclid(value.fbclid) ?? null]);
+}
+
+/** Shu brauzerda oxirgi 30 kunda olingan reklamalar: `localStorage` va sahifa xotirasidan */
+function seenCampaigns(now: number): Seen[] {
+  const fromStorage = readJson<unknown>(local, SEEN_KEY);
+  const list: unknown[] = [...(Array.isArray(fromStorage) ? fromStorage : []), ...(memory.seen ?? [])];
+  return list.filter(
+    (item): item is Seen =>
+      Boolean(item) &&
+      typeof (item as Seen).s === 'string' &&
+      typeof (item as Seen).at === 'number' &&
+      now >= (item as Seen).at &&
+      now - (item as Seen).at < SEEN_TTL_MS,
   );
+}
+
+function rememberCampaign(value: Attribution, now: number) {
+  const s = signatureOf(value);
+  const seen = [{ s, at: now }, ...seenCampaigns(now).sort((a, b) => b.at - a.at)]
+    .filter((item, index, all) => all.findIndex((other) => other.s === item.s) === index)
+    .slice(0, SEEN_MAX);
+  memory.seen = seen;
+  writeJson(local, SEEN_KEY, seen);
 }
 
 function isStored(value: unknown): value is Stored {
