@@ -48,6 +48,15 @@ async function openList() {
   });
 }
 
+/**
+ * Maydon ostidagi xato xabari ko'rinadi. antd har tekshiruv boshida xato ro'yxatini bo'shatib qayta chizadi: `findByText`
+ * topgan tugun keyingi tekshiruv tugaganda almashib, `toBeInTheDocument` eskisini tekshirib yiqilardi (CI'da beqaror edi).
+ * Shuning uchun qidirish va tekshirish bitta `waitFor` ichida.
+ */
+async function expectMessage(form: HTMLElement, text: string) {
+  await waitFor(() => expect(within(form).getByText(text)).toBeInTheDocument());
+}
+
 async function pickOption(user: UserEvent, label: string | RegExp, option: string) {
   fireEvent.mouseDown(screen.getByRole('combobox', { name: label }));
   await user.click(await screen.findByTitle(option));
@@ -237,7 +246,7 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
     const form = await panel();
     await typeDate(user, 'Tugashi', '01.10.2026 00:00');
     await user.click(within(form).getByRole('button', { name: 'Saqlash' }));
-    expect(await within(form).findByText('Tugash vaqti boshlanishdan keyin boʻlishi kerak')).toBeInTheDocument();
+    await expectMessage(form, 'Tugash vaqti boshlanishdan keyin boʻlishi kerak');
     expect(lastCall(fake, 'PATCH')).toBeUndefined();
   });
 
@@ -554,7 +563,7 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
     await user.clear(code);
     await user.type(code, '#12');
     await user.click(within(form).getByRole('button', { name: 'Saqlash' }));
-    expect(await within(form).findByText('Rang #RRGGBB koʻrinishida, masalan #1F3A2E')).toBeInTheDocument();
+    await expectMessage(form, 'Rang #RRGGBB koʻrinishida, masalan #1F3A2E');
     expect(lastCall(fake, 'PATCH')).toBeUndefined();
     await user.type(code, '3456');
     expect(within(form).getByText(/^Kontrast yetarli: sarlavha \d+,\d:1/)).toBeInTheDocument();
@@ -663,17 +672,16 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
     const card = await screen.findByRole('region', { name: 'Yuqori eʼlon satri' }, FIRST_LOAD);
     await user.click(await within(card).findByRole('switch'));
     await user.click(within(card).getByRole('button', { name: 'Saqlash' }));
-    expect(await within(card).findByText('Eʼlon matnini kiriting')).toBeInTheDocument();
+    await expectMessage(card, 'Eʼlon matnini kiriting');
     expect(lastCall(fake, 'PATCH')).toBeUndefined();
 
     await user.type(within(card).getByLabelText(/Eʼlon matni \(UZ\)/), 'Qora juma: −25%');
     await user.type(within(card).getByLabelText(/^Havola/), 'javascript:alert(1)');
     await user.click(within(card).getByRole('button', { name: 'Saqlash' }));
-    expect(
-      await within(card).findByText(
-        'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/nafis_uz)',
-      ),
-    ).toBeInTheDocument();
+    await expectMessage(
+      card,
+      'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/nafis_uz)',
+    );
     expect(lastCall(fake, 'PATCH')).toBeUndefined();
 
     await user.clear(within(card).getByLabelText(/^Havola/));
@@ -756,29 +764,23 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
     const link = await within(form).findByLabelText('Havola');
     await user.type(link, 'http://nafis.uz');
     await user.click(within(form).getByRole('button', { name: 'Saqlash' }));
-    expect(
-      await within(form).findByText('Havola https:// bilan boshlanishi kerak (http:// xavfsiz emas)'),
-    ).toBeInTheDocument();
+    await expectMessage(form, 'Havola https:// bilan boshlanishi kerak (http:// xavfsiz emas)');
     await user.clear(link);
     await user.type(link, '//evil.uz');
-    expect(
-      await within(form).findByText(
-        'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/nafis_uz)',
-      ),
-    ).toBeInTheDocument();
+    await expectMessage(
+      form,
+      'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/nafis_uz)',
+    );
     // Manzil satridan nusxa: sayt tilni o'zi qo'shadi (/uz/uz/… — 404)
     await user.clear(link);
     await user.type(link, 'https:/t.me/nafis_uz');
-    expect(
-      await within(form).findByText(
-        'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/nafis_uz)',
-      ),
-    ).toBeInTheDocument();
+    await expectMessage(
+      form,
+      'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/nafis_uz)',
+    );
     await user.clear(link);
     await user.type(link, '/uz/catalog/kiyim');
-    expect(
-      await within(form).findByText('Havolani tilsiz yozing — sayt tilni oʻzi qoʻshadi: /catalog/kiyim'),
-    ).toBeInTheDocument();
+    await expectMessage(form, 'Havolani tilsiz yozing — sayt tilni oʻzi qoʻshadi: /catalog/kiyim');
     await user.click(within(form).getByRole('button', { name: 'Saqlash' }));
     expect(lastCall(fake, 'PATCH')).toBeUndefined();
 
@@ -791,7 +793,7 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
         apiError(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri", [{ field: 'url', message: 'Bunday sahifa yoʻq' }]),
     };
     await user.click(within(form).getByRole('button', { name: 'Saqlash' }));
-    expect(await within(form).findByText('Bunday sahifa yoʻq')).toBeInTheDocument();
+    await expectMessage(form, 'Bunday sahifa yoʻq');
   });
 
   it('C: noto‘g‘ri o‘lchamdagi rasm → ogohlantirish va qirqish ko‘rinishi', async () => {
