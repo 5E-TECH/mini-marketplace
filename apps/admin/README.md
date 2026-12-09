@@ -62,6 +62,7 @@ src/
     ad-links/           reklama havolalari: sahifa (mahsulot, kategoriya, aksiya, bosh sahifa) + manba + kampaniya →
                         UTM havola (qoidasi — products/form/ad-link.ts, mahsulot formasi bilan bitta), nusxalash va
                         saqlash, QR-kod, reklamaga tayyorlik, natijalar jadvali `?period=` (ADM-12)
+    pages/              statik sahifalar (ADM-11): ro'yxat, footer tanlovi, tahrirlash ADM-06 muharririda
   pages/                MorePage («Yana»), ForbiddenPage, NotFoundPage, RouteError, UiKitPage (/ui-kit — namuna)
     auth/               kirish (/login) va parolni tiklash (/login/reset: login → Telegram kodi → yangi parol)
   components/           PageHeader, ResponsiveTable, CountBadge, SectionPlaceholder, ApiUnavailablePage, icons, Logo,
@@ -71,8 +72,9 @@ src/
                         useDocumentTitle, useScrollToField
   styles/global.css     --adm-* tokenlari, qobiq, menyu, telefon
   test/                 testlar uchun: soxta API (+ fake-auth-api: blok, parolni tiklash; fake-banners: bannerlar va
-                        sayt nimani koʻrsatishi; fake-ad-links: havolalar, tayyorlik, natijalar), renderApp, ekran
-                        kengligi, timers (teskari sanoqni surish)
+                        sayt nimani koʻrsatishi; fake-pages: statik sahifalar, saytdagi sahifa va footer;
+                        fake-ad-links: havolalar, tayyorlik, natijalar), renderApp, ekran kengligi, timers (teskari
+                        sanoqni surish)
 ```
 
 ## Yangi sahifa qo'shish
@@ -144,6 +146,17 @@ await api.patch(`/admin/orders/${id}`, { status: 'CONFIRMED' });
 - `/settings/log` — filtr (kim, bo'lim, sana) va sahifa manzilda (`?who=admin:2&section=setting&from=…&to=…&page=2`),
   qator bosilsa eski → yangi qiymat, IP, qurilma; «Excel'ga eksport» — o'sha filtr bilan.
 - Testlar: `src/test/fake-settings.ts` (`installFakeSettings(api)`, `makeAudit(id, patch)`).
+
+## Statik sahifalar
+
+- `/pages` (faqat Administrator) — ro'yxat saytdagi tartibda, «RU yoʻq» ogohlantirishi, footer belgilari (darhol
+  saqlanadi, saytga 1 daqiqada); `/pages/new`, `/pages/:id` — ADM-06 muharriri (`variant="page"`), avtosaqlash serverdagi
+  qoralamaga (saytda eski matn qoladi), «Saqlash» nashr qiladi. Doimiy sahifalarning manzili o'zgarmaydi, o'chirilmaydi.
+- API cheklovlari: ro'yxatda `version` yo'q (footer belgisi sahifani o'qib, versiya bilan yuboradi), `PATCH` qoralamani
+  tozalaydi (footer belgisidan keyin qoralama qayta yoziladi), qoralama joyi sahifaga bitta (boshqa admin bilan umumiy),
+  avtosaqlash (`PUT …/draft`) ham `updatedAt` ni yangilaydi («Oxirgi oʻzgarish» — avtosaqlash vaqti bo'lishi mumkin),
+  manzil bazada `VARCHAR(120)` (API sxemasi 200 gacha o'tkazadi — forma 120 bilan cheklaydi), rus tili yoqilgani
+  `/admin/settings` dan o'qiladi (sahifaning `languages.ru` i sozlamani hisobga olmaydi).
 
 ## Sessiya
 
