@@ -6,6 +6,7 @@ import { EMIT_DELAY_MS } from './controller';
 import type { EditorDoc } from './doc';
 import { RichEditorImpl, type RichEditorImplProps } from './RichEditorImpl';
 import { templatesStore } from './templates/store';
+import { NoWave } from '@/test/no-wave';
 
 /* Muharrir testlari uchun: komponentni (lazy o'ramsiz) chizish va TipTap obyektini olish */
 
@@ -53,9 +54,11 @@ export function renderEditor(props: Partial<RichEditorImplProps> = {}) {
   templatesStore.reset();
   const onChange = vi.fn<(value: EditorDoc | null) => void>();
   const utils = render(
-    <App>
-      <RichEditorImpl label="Toʻliq tavsif" lang="uz" onChange={onChange} {...props} />
-    </App>,
+    <NoWave>
+      <App>
+        <RichEditorImpl label="Toʻliq tavsif" lang="uz" onChange={onChange} {...props} />
+      </App>
+    </NoWave>,
   );
   const editor = editorOf(utils.container);
   /** Kutilayotgan o'zgarish formaga berilsin */
