@@ -58,8 +58,28 @@ export function setLeaveConfirm(impl: ConfirmLeave): () => void {
   };
 }
 
+const leaveListeners = new Set<() => void>();
+
+/**
+ * Admin «Chiqish» ni tanladi (kiritilganlar yo'qolishiga rozi). Sahifa yangi sahifa chizilguncha bir lahza ochiq turishi
+ * mumkin — shu payt tugagan yuklash kutib turgan saqlashni boshlab yubormasin (`useUnsavedChangesGuard` `onLeave`).
+ */
+export function onLeaveConfirmed(listener: () => void): () => void {
+  leaveListeners.add(listener);
+  return () => {
+    leaveListeners.delete(listener);
+  };
+}
+
+/** «Chiqish» tasdiqlandi — `UnsavedChangesBlocker` va `confirmLeave` chaqiradi */
+export function leaveConfirmed() {
+  for (const listener of [...leaveListeners]) listener();
+}
+
 /** Saqlanmagan o'zgarish bo'lsa so'raydi; `true` — davom etish mumkin */
 export async function confirmLeave(): Promise<boolean> {
   if (!hasUnsavedChanges()) return true;
-  return confirmImpl();
+  const confirmed = await confirmImpl();
+  if (confirmed) leaveConfirmed();
+  return confirmed;
 }

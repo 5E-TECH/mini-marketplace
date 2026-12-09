@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef } from 'react';
 import type { BlockerFunction } from 'react-router';
-import { pathChanged, setDirty } from './leave-guard';
+import { onLeaveConfirmed, pathChanged, setDirty } from './leave-guard';
 
 /** `allowLeave` dan keyin o'tish bo'lmasa, himoya shuncha vaqtdan keyin qaytadi */
 const RELEASE_MS = 1_000;
@@ -11,6 +11,12 @@ export interface UnsavedChangesGuardOptions {
    * shu sahifadagi `?tab=ru` kabi o'zgarishlar to'xtatilmaydi.
    */
   shouldBlock?: BlockerFunction;
+  /**
+   * Admin «Chiqish» ni tanladi (o'tish oynasi yoki logout) — himoya yoqiq paytda chaqiriladi. Sahifa yangi sahifa
+   * chizilguncha bir lahza ochiq turishi mumkin: kutib turgan saqlash (masalan, rasm yuklanishini kutayotgan) shu yerda
+   * bekor qilinsin, aks holda admin rad etgan ma'lumot orqadan saqlanib ketadi.
+   */
+  onLeave?(): void;
 }
 
 export interface UnsavedChangesGuard {
@@ -58,6 +64,15 @@ export function useUnsavedChangesGuard(when: boolean, options: UnsavedChangesGua
   }, [id, when, shouldBlock]);
 
   useEffect(() => () => released.current?.(), []);
+
+  const onLeave = useRef(options.onLeave);
+  useEffect(() => {
+    onLeave.current = options.onLeave;
+  });
+  useEffect(() => {
+    if (!when) return;
+    return onLeaveConfirmed(() => onLeave.current?.());
+  }, [when]);
 
   const allowLeave = useCallback(() => {
     released.current?.();

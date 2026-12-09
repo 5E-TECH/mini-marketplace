@@ -1,0 +1,66 @@
+/* Muharrir yuklanguncha ko'rinadigan joy (asosiy bo'lakda — kichik) */
+.adm-re-skeleton {
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+  background: var(--adm-surface);
+  overflow: hidden;
+}
+.adm-re-skeleton__bar {
+  height: 45px;
+  border-bottom: 1px solid #eceae4;
+  background: #fbfaf8;
+}
+.adm-re-skeleton__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px 28px;
+}
+.adm-re-skeleton__body span {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #f1efea 25%, #f8f7f4 50%, #f1efea 75%);
+  background-size: 200% 100%;
+  animation: adm-re-shimmer 1.4s ease-in-out infinite;
+}
+.adm-re-skeleton__body span:nth-child(1) {
+  width: 46%;
+  height: 18px;
+}
+.adm-re-skeleton__body span:nth-child(2) {
+  width: 88%;
+}
+.adm-re-skeleton__body span:nth-child(3) {
+  width: 72%;
+}
+@keyframes adm-re-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adm-re-skeleton__body span {
+    animation: none;
+  }
+}
+
+/* Sinov sahifasi (/ui-kit/editor) */
+.adm-re-demo__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.adm-re-demo__json {
+  max-height: 420px;
+  margin: 12px 0 0;
+  padding: 12px;
+  overflow: auto;
+  border-radius: 8px;
+  background: #f6f5f1;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
