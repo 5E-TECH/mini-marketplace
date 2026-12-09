@@ -5,6 +5,7 @@ import { resetToasts, showToast } from '@/components/feedback/toast';
 import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
+import { captureAttribution, resetAttributionMemory } from '@/lib/analytics/attribution';
 import { resetMetaSentMemory } from '@/lib/meta/checkout';
 import { clearQuickAttempt } from '@/lib/quick-order/form';
 import { QuickOrder } from './QuickOrder';
@@ -94,6 +95,7 @@ beforeEach(() => {
   window.fbq = fbq as unknown as typeof window.fbq;
   sessionStorage.clear();
   localStorage.clear();
+  resetAttributionMemory();
   resetMetaSentMemory();
   clearQuickAttempt(PRODUCT.id);
   window.history.replaceState(null, '', '/uz/product/paxta-futbolka');
@@ -224,6 +226,38 @@ describe('«Bir klikda buyurtma» oynasi', () => {
     await send();
     expect(nameInput()).toHaveAttribute('aria-invalid', 'true');
     expect(document.activeElement).toBe(nameInput());
+  });
+
+  it('META-05 TC5: «Bir klikda» buyurtmasida reklama manbasi — utm, fbclid, tushgan sahifa', async () => {
+    // Mijoz reklamadan katalogga tushdi, keyin mahsulot sahifasiga o'tdi (UTMsiz ichki havola)
+    captureAttribution(
+      'https://nafis.uz/uz/catalog/kiyim?utm_source=facebook&utm_medium=paid_social&utm_campaign=qishki&utm_content=Carousel%201&fbclid=fb.9',
+      'https://m.facebook.com/',
+    );
+    captureAttribution('https://nafis.uz/uz/product/paxta-futbolka', 'https://nafis.uz/uz/catalog/kiyim');
+    renderQuick();
+    openSheet();
+    fill();
+    await send();
+    expect(orderPosts()[0]?.body).toMatchObject({
+      source: 'ONE_CLICK',
+      utm: { source: 'facebook', medium: 'paid_social', campaign: 'qishki', content: 'Carousel 1' },
+      fbclid: 'fb.9',
+      landingPath: '/uz/catalog/kiyim',
+      referrer: 'https://m.facebook.com/',
+    });
+  });
+
+  it('META-05 C: UTMsiz kirish — «Bir klikda» buyurtmasida utm yo‘q («To‘g‘ridan-to‘g‘ri»)', async () => {
+    captureAttribution('https://nafis.uz/uz/product/paxta-futbolka', '');
+    renderQuick();
+    openSheet();
+    fill();
+    await send();
+    const [post] = orderPosts();
+    expect(post?.body).not.toHaveProperty('utm');
+    expect(post?.body).not.toHaveProperty('fbclid');
+    expect(post?.body.landingPath).toBe('/uz/product/paxta-futbolka');
   });
 
   it('TC1 + C: ikki marta tez bosish — bitta buyurtma; tasdiq va raqam, Purchase bir marta', async () => {

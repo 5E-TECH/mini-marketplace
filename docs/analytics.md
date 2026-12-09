@@ -52,6 +52,13 @@ Sayt UTM bilan ochilganda (sessiyadagi birinchi sahifa):
 
 Buyurtmada (`POST /orders`) shu sessiyaning `utm` va `landingPath` (birinchi sahifa) yuboriladi — META-05. Havola buyurtmalari shu ikkisidan hisoblanadi.
 
+**Sayt qoidasi (META-05, `apps/web/src/lib/analytics/attribution.ts`):** reklama manbasi (utm, `fbclid` va u tushgan sahifa)
+7 kun saqlanadi, oxirgi reklama yutadi; UTMsiz kirish va ichki havolalar uni o'chirmaydi. Til almashtirish va sahifani
+yangilash yangi reklama kirishi (va `/track/visit` bosishi) emas. Shu muddat ichidagi buyurtmada — reklama manbasi va
+reklama tushgan sahifasi, aks holda sessiyaning birinchi sahifasi (UTMsiz — «To'g'ridan-to'g'ri»).
+`utm_source`, `utm_medium`, `utm_campaign` sayt tomonda kichik harfga o'giriladi (`/track/visit` bilan bir xil guruhlanadi),
+`utm_content` (e'lon nomi) — yozilganidek.
+
 Ikkala endpoint ham 202 qaytaradi: `{ "counted": true }` yoki `{ "counted": false, "reason": "bot" | "duplicate" | "no_utm" | "unknown_product" }`. UTM qiymatlari tozalanadi (boshqaruv belgilari, `<>"'`), kichik harfga o'giriladi va 255 belgigacha kesiladi.
 
 ## Admin API

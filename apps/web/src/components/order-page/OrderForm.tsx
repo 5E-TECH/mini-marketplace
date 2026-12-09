@@ -21,11 +21,11 @@ import { FormAlert } from '@/components/ui/Notice';
 import { PhoneField } from '@/components/ui/PhoneField';
 import { TextField } from '@/components/ui/TextField';
 import { useLocale, useT } from '@/i18n/provider';
+import { readAttribution } from '@/lib/analytics/attribution';
 import { createOrder, orderFailure } from '@/lib/api/orders';
 import { formatPrice } from '@/lib/format';
 import { purchaseVisitor, trackInitiateCheckout } from '@/lib/meta/checkout';
 import { newEventId } from '@/lib/meta/track';
-import { captureAttribution, type Attribution } from '@/lib/order-page/attribution';
 import { clearDraft, loadAttempt, loadDraft, saveAttempt, saveDraft, type OrderAttempt } from '@/lib/order-page/draft';
 import {
   ADDRESS_MAX,
@@ -176,7 +176,6 @@ export function OrderForm({
   /** Buyurtma urinishi (InitiateCheckout belgisi va Idempotency-Key) — qoralama bilan `sessionStorage` da */
   const attempt = useRef<OrderAttempt | null>(null);
   const started = useRef(false);
-  const attribution = useRef<Attribution>({});
 
   const quantity = clampQuantity(values.quantity, maxQuantity);
   const total = unitPrice * quantity;
@@ -185,11 +184,6 @@ export function OrderForm({
   const question = status.kind === 'duplicate' || status.kind === 'priceChanged';
 
   useKeepSubmitVisible(formRef, submitRef, pinnedRef);
-
-  // Reklama manbasi (utm, fbclid) — sahifa ochilganda, sessiyada saqlanadi
-  useEffect(() => {
-    attribution.current = captureAttribution();
-  }, []);
 
   useEffect(() => {
     if (edited) saveDraft(productId, { ...edited, quantity: clampQuantity(edited.quantity, maxQuantity) });
@@ -430,7 +424,8 @@ export function OrderForm({
       productId,
       price,
       locale,
-      attribution: attribution.current,
+      // Reklama manbasi (utm, fbclid) — `AttributionCapture` saqlagani, yuborish paytida (META-05)
+      attribution: readAttribution(),
       meta: purchaseVisitor(),
       confirmDuplicate: options.confirmDuplicate,
     });

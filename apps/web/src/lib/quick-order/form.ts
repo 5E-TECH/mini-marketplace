@@ -1,6 +1,6 @@
 import type { Locale } from '@/i18n/config';
+import type { Attribution } from '@/lib/analytics/attribution';
 import type { CreateOrderBody } from '@/lib/api/orders';
-import type { Attribution } from '@/lib/cart/attribution';
 import { newEventId } from '@/lib/meta/track';
 import type { OrderAttempt } from '@/lib/order-page/draft';
 import { NAME_MAX, orderSignature } from '@/lib/order-page/form';

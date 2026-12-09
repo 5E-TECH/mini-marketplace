@@ -1,5 +1,4 @@
 import type { DeliveryPrices } from '@/lib/api/types';
-import { ATTRIBUTION_TTL_MS, captureAttribution, readAttribution, resetAttributionMemory } from './attribution';
 import type { CreateOrderBody } from '@/lib/api/orders';
 import {
   clearCheckout,
@@ -23,7 +22,6 @@ const settings: DeliveryPrices = {
 beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
-  resetAttributionMemory();
   clearCheckout();
 });
 
@@ -58,43 +56,6 @@ describe('narx hisobi (API order-pricing bilan bir xil)', () => {
     expect(discountPercent(239_000, 189_000)).toBe(21);
     expect(discountPercent(100, 100)).toBeNull();
     expect(cartTotals([{ quantity: 1, unitPrice: 200, basePrice: 100 }], 'PICKUP', 'OTHER', settings).discount).toBe(0);
-  });
-});
-
-describe('UTM va fbclid (buyurtmaga)', () => {
-  it('reklamadan kelgan sahifa: utm, fbclid, kirish sahifasi va tashqi referrer', () => {
-    captureAttribution(
-      'https://nafis.uz/uz/product/a?color=red&utm_source=facebook&utm_medium=cpc&fbclid=XYZ',
-      'https://l.facebook.com/l.php',
-    );
-    // Keyingi sahifalar (UTM siz) oxirgi reklamani o'chirmaydi
-    captureAttribution('https://nafis.uz/uz/cart', 'https://nafis.uz/uz/product/a');
-    expect(readAttribution()).toEqual({
-      utm: { source: 'facebook', medium: 'cpc' },
-      fbclid: 'XYZ',
-      landingPath: '/uz/product/a?color=red',
-      referrer: 'https://l.facebook.com/l.php',
-    });
-  });
-
-  it('7 kundan eski reklama yuborilmaydi — faqat sessiyaning kirish sahifasi', () => {
-    captureAttribution('https://nafis.uz/uz?utm_source=ig', '');
-    const later = Date.now() + ATTRIBUTION_TTL_MS + 1;
-    expect(readAttribution(later)).toEqual({ landingPath: '/uz' });
-  });
-
-  it("boshqaruv belgilari tozalanadi, uzun qiymat qisqartiriladi, buzilgan xotira — bo'sh", () => {
-    captureAttribution(
-      `https://nafis.uz/uz?utm_campaign=${encodeURIComponent('kuz\n\u0007aksiya')}&utm_term=${'x'.repeat(300)}`,
-    );
-    const { utm } = readAttribution();
-    expect(utm?.campaign).toBe('kuzaksiya');
-    expect(utm?.term).toHaveLength(255);
-
-    window.localStorage.setItem('nafis:attribution:v1', '{buzilgan');
-    window.sessionStorage.setItem('nafis:landing:v1', 'null');
-    resetAttributionMemory();
-    expect(readAttribution()).toEqual({});
   });
 });
 

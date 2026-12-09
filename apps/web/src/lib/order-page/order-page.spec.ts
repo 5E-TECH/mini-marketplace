@@ -1,5 +1,4 @@
 import { getThankYouFor } from '@/lib/api/orders';
-import { attributionFromUrl, captureAttribution } from './attribution';
 import { clearDraft, loadAttempt, loadDraft, saveAttempt, saveDraft } from './draft';
 import {
   buildOrderBody,
@@ -76,36 +75,6 @@ describe('Buyurtma body va kalit', () => {
     expect(orderSignature(buildOrderBody({ ...base, values: values({ quantity: 2 }) }))).not.toBe(a);
     // Narx kirmaydi: javob yo'qolib, aksiya tugagach yangi narx bilan qayta yuborish — o'sha buyurtma (API replay)
     expect(orderSignature(buildOrderBody({ ...base, price: 151_000, values: values() }))).toBe(a);
-  });
-});
-
-describe('Reklama manbasi', () => {
-  it('utm, fbclid, tushgan sahifa; o‘z saytimiz referrer emas; uzun qiymat kesiladi', () => {
-    const long = 'x'.repeat(300);
-    expect(
-      attributionFromUrl(
-        `https://nafis.uz/uz/order/a?utm_source=%20ig%20&utm_medium=cpc&utm_term=${long}&fbclid=abc&utm_x=1`,
-        'https://l.instagram.com/',
-      ),
-    ).toEqual({
-      utm: { source: 'ig', medium: 'cpc', term: 'x'.repeat(255) },
-      fbclid: 'abc',
-      landingPath: '/uz/order/a',
-      referrer: 'https://l.instagram.com/',
-    });
-    expect(attributionFromUrl('https://nafis.uz/uz/order/a', 'https://nafis.uz/uz')).toEqual({
-      landingPath: '/uz/order/a',
-    });
-    expect(attributionFromUrl('buzuq')).toEqual({});
-  });
-
-  it('sessiyada saqlanadi; yangi reklama havolasi eskisining ustidan yoziladi', () => {
-    window.history.replaceState(null, '', '/uz/order/a?utm_source=ig&fbclid=f1');
-    expect(captureAttribution()).toMatchObject({ utm: { source: 'ig' }, fbclid: 'f1' });
-    window.history.replaceState(null, '', '/ru/order/a');
-    expect(captureAttribution()).toMatchObject({ utm: { source: 'ig' }, fbclid: 'f1', landingPath: '/uz/order/a' });
-    window.history.replaceState(null, '', '/uz/order/a?utm_source=tiktok');
-    expect(captureAttribution()).toEqual({ utm: { source: 'tiktok' }, landingPath: '/uz/order/a' });
   });
 });
 

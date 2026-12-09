@@ -23,6 +23,7 @@ import { fieldClass, TextField } from '@/components/ui/TextField';
 import { localePath, type Locale } from '@/i18n/config';
 import { useLocale, useT } from '@/i18n/provider';
 import type { MessageKey, Translate } from '@/i18n/translator';
+import { readAttribution } from '@/lib/analytics/attribution';
 import {
   createOrder,
   orderFailure,
@@ -32,7 +33,6 @@ import {
   type DeliveryZone,
 } from '@/lib/api/orders';
 import type { DeliveryPrices, ShopInfo } from '@/lib/api/types';
-import { readAttribution } from '@/lib/cart/attribution';
 import {
   clearCheckout,
   COMMENT_MAX,
