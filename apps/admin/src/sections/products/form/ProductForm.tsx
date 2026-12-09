@@ -1138,6 +1138,7 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
                     links={saved?.links ?? null}
                     published={saved?.status === 'PUBLISHED'}
                     slug={saved?.slug ?? null}
+                    productId={saved?.id ?? null}
                   />
                 </ConfigProvider>
               </Card>

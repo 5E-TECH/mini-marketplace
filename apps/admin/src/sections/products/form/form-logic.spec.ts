@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Admin } from '@/api/types';
-import { buildAdLink, normalizeCampaign } from './ad-link';
+import { adPagePath, buildAdLink, normalizeCampaign } from './ad-link';
 import {
   applyDraft,
   chooseDraft,
@@ -187,6 +187,40 @@ describe('reklama havolasi (TC8)', () => {
       buildAdLink({ siteUrl: 'https://nafis.uz', path: '/uz/order/x', source: 'facebook', campaign: '!!' }),
     ).toBeNull();
     expect(normalizeCampaign('Осенняя акция')).toBe('osennyaya_aktsiya');
+  });
+
+  it('eʼlon nomi oʻchirilsa — utm_content yoʻq; Telegram uchun hech qachon', () => {
+    const input = { siteUrl: 'https://nafis.uz', path: '/uz/order/x', campaign: 'k' } as const;
+    expect(buildAdLink({ ...input, source: 'facebook', adName: false })).toBe(
+      'https://nafis.uz/uz/order/x?utm_source=facebook&utm_medium=paid_social&utm_campaign=k',
+    );
+    expect(buildAdLink({ ...input, source: 'telegram', adName: true })).toBe(
+      'https://nafis.uz/uz/order/x?utm_source=telegram&utm_medium=social&utm_campaign=k',
+    );
+  });
+
+  it('sahifa yoʻli API bilan bir xil (ad-links.service `resolveTarget`, `adLinkUrl`)', () => {
+    expect(adPagePath({ type: 'ORDER_PAGE', slug: 'paxta' })).toBe('/uz/order/paxta');
+    expect(adPagePath({ type: 'PRODUCT_PAGE', slug: 'paxta' }, 'ru')).toBe('/ru/product/paxta');
+    expect(adPagePath({ type: 'CATEGORY', slug: 'kiyim' })).toBe('/uz/catalog/kiyim');
+    expect(adPagePath({ type: 'PROMOTION', id: 3 })).toBe('/uz/promotions?promotion=3');
+    expect(adPagePath({ type: 'HOME' })).toBe('/uz');
+    expect(
+      buildAdLink({
+        siteUrl: 'https://nafis.uz',
+        path: adPagePath({ type: 'PROMOTION', id: 3 }),
+        source: 'telegram',
+        campaign: 'k',
+      }),
+    ).toBe('https://nafis.uz/uz/promotions?promotion=3&utm_source=telegram&utm_medium=social&utm_campaign=k');
+    expect(
+      buildAdLink({
+        siteUrl: 'https://nafis.uz',
+        path: adPagePath({ type: 'HOME' }),
+        source: 'telegram',
+        campaign: 'k',
+      }),
+    ).toBe('https://nafis.uz/uz?utm_source=telegram&utm_medium=social&utm_campaign=k');
   });
 });
 

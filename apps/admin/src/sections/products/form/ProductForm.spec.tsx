@@ -3,8 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApiStateForTests } from '@/api/client';
 import type { ProductFull, ProductInput, ProductPatch } from '@/api/products';
+import { installFakeAdLinks, makeAdProduct } from '@/test/fake-ad-links';
 import { ADMIN, installFakeApi, MANAGER } from '@/test/fake-api';
 import { imageFile, installFakeProductForm, makeFullProduct } from '@/test/fake-product-form';
+import { scanQrSvg } from '@/test/qr-scan';
 import { renderApp } from '@/test/render-app';
 import { setCoarsePointer, setViewportWidth } from '@/test/viewport';
 
@@ -443,16 +445,26 @@ describe('aksiya oʻzgarsa (TC7)', () => {
   });
 });
 
-describe('reklama havolasi (TC8)', () => {
-  it('«Buyurtma sahifasi» ↔ «Mahsulot sahifasi» — havola oʻzgaradi, nusxalanadi, QR-kod', async () => {
+describe('reklama havolasi (TC8; ADM-12 bilan bir xil tanlov)', () => {
+  /** Faqat `/admin/ad-links` (tayyorlik uchun — shu mahsulot) */
+  const withAdLinks = (api: ReturnType<typeof setup>['api']) =>
+    installFakeAdLinks(
+      api,
+      { products: [makeAdProduct(5, { nameUz: 'Paxta futbolka', slug: 'paxta-futbolka' })] },
+      { pages: false },
+    );
+
+  it('«Buyurtma sahifasi» ↔ «Mahsulot sahifasi» — havola oʻzgaradi, nusxalanadi (va roʻyxatga saqlanadi), QR-kod', async () => {
     const user = userEvent.setup();
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-    setup();
+    const { api } = setup();
+    const links = withAdLinks(api);
     renderApp('/products/5');
     await waitForm();
     const output = document.querySelector('.adm-pf-adlink__url')!;
     expect(output).toHaveTextContent('Kampaniya nomini yozing');
     await user.type(screen.getByRole('textbox', { name: 'Kampaniya' }), 'Kuzgi aksiya');
+    expect(screen.getByText('Havolada: kuzgi_aksiya')).toBeInTheDocument();
     const order = `${SITE}/uz/order/paxta-futbolka?utm_source=instagram&utm_medium=paid_social&utm_campaign=kuzgi_aksiya&utm_content={{ad.name}}`;
     expect(output).toHaveTextContent(order);
 
@@ -461,17 +473,89 @@ describe('reklama havolasi (TC8)', () => {
     const product = order.replace('/uz/order/', '/uz/product/');
     expect(output).toHaveTextContent(product);
 
-    await user.click(screen.getByRole('button', { name: 'Nusxalash' }));
+    // Tez ikki bosish — ro'yxatga bitta so'rov
+    fireEvent.click(screen.getByRole('button', { name: 'Nusxalash' }));
+    // Saqlanayotganda tugma band (spinner) — ikkinchi bosish o'tmaydi
+    fireEvent.click(screen.getByRole('button', { name: /^(loading )?Nusxalash$/ }));
+    expect(await screen.findByText('Havola nusxalandi va roʻyxatga saqlandi')).toBeInTheDocument();
     expect(await navigator.clipboard.readText()).toBe(product);
-    expect(await screen.findByText('Havola nusxalandi')).toBeInTheDocument();
+    expect(links.bodies.filter((item) => item.method === 'POST' && item.path === '/admin/ad-links')).toHaveLength(1);
+    // «Reklama havolalari» ro'yxatida — xuddi shu havola (server yasagani ekrandagi bilan bir xil)
+    expect(links.links.map((link) => link.url)).toEqual([product]);
+    expect(links.bodies.at(-1)?.body).toEqual({
+      target: { type: 'PRODUCT_PAGE', productId: 5 },
+      source: 'instagram',
+      campaign: 'Kuzgi aksiya',
+      adName: true,
+      locale: 'uz',
+    });
+    expect(screen.getByRole('link', { name: 'Reklamaga tayyorlik va natijalar' })).toHaveAttribute(
+      'href',
+      '/ad-links?product=5&landing=product&source=instagram&campaign=Kuzgi+aksiya',
+    );
 
     await user.click(screen.getByRole('button', { name: 'QR-kod' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('img', { name: `QR-kod: ${product}` })).toBeInTheDocument();
+    const image = within(dialog).getByRole('img', { name: `QR-kod: ${product}` });
+    expect(scanQrSvg(image as unknown as SVGSVGElement)).toBe(product);
     expect(within(dialog).getByRole('link', { name: 'SVG yuklab olish' })).toHaveAttribute(
       'download',
       'qr-paxta-futbolka-instagram.svg',
     );
+  });
+
+  it('eʼlon nomi: oʻchirilsa — utm_content yoʻq; Telegram — social, belgi oʻchiq', async () => {
+    const user = userEvent.setup();
+    const { api } = setup();
+    withAdLinks(api);
+    renderApp('/products/5');
+    await waitForm();
+    const output = document.querySelector('.adm-pf-adlink__url')!;
+    await user.type(screen.getByRole('textbox', { name: 'Kampaniya' }), 'kuzgi');
+    const checkbox = screen.getByRole('checkbox', { name: /Eʼlon nomini avtomatik qoʻshish/ });
+    expect(output.textContent).toMatch(/&utm_content=\{\{ad\.name\}\}$/);
+    await user.click(checkbox);
+    expect(output.textContent).toBe(
+      `${SITE}/uz/order/paxta-futbolka?utm_source=instagram&utm_medium=paid_social&utm_campaign=kuzgi`,
+    );
+    await user.click(checkbox);
+    // Select «Manba» yorlig'i ichida — nomi tanlangan qiymat bilan («Manba Instagram»)
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: /^Manba/ }));
+    const telegram = (await screen.findAllByTitle('Telegram')).find((item) =>
+      item.classList.contains('ant-select-item-option'),
+    );
+    fireEvent.click(telegram!);
+    expect(output.textContent).toBe(
+      `${SITE}/uz/order/paxta-futbolka?utm_source=telegram&utm_medium=social&utm_campaign=kuzgi`,
+    );
+    expect(checkbox).toBeDisabled();
+    expect(checkbox).not.toBeChecked();
+  });
+
+  it('menejer — faqat nusxalash (roʻyxat Administratorniki), saqlash soʻrovi yoʻq', async () => {
+    const user = userEvent.setup();
+    const { api } = setup(undefined, MANAGER);
+    const links = withAdLinks(api);
+    renderApp('/products/5');
+    await waitForm();
+    await user.type(screen.getByRole('textbox', { name: 'Kampaniya' }), 'kuzgi');
+    await user.click(screen.getByRole('button', { name: 'Nusxalash' }));
+    expect(await screen.findByText('Havola nusxalandi')).toBeInTheDocument();
+    expect(links.bodies).toEqual([]);
+    expect(screen.queryByRole('link', { name: 'Reklamaga tayyorlik va natijalar' })).not.toBeInTheDocument();
+  });
+
+  it('roʻyxatga saqlanmasa — havola baribir nusxalangan, ogohlantirish', async () => {
+    const user = userEvent.setup();
+    const { api } = setup();
+    const links = withAdLinks(api);
+    links.fail = { path: 'create', status: 500, message: 'Server xatosi' };
+    renderApp('/products/5');
+    await waitForm();
+    await user.type(screen.getByRole('textbox', { name: 'Kampaniya' }), 'kuzgi');
+    await user.click(screen.getByRole('button', { name: 'Nusxalash' }));
+    expect(await screen.findByText('Havola nusxalandi, lekin roʻyxatga saqlanmadi: Server xatosi')).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toContain('utm_campaign=kuzgi');
   });
 });
 

@@ -1,15 +1,17 @@
 /**
- * Reklama havolasi (TZ 7.4, ADM-05 — oddiy variant; ADM-12 kengaytiradi). Qoidalar API bilan bir xil
- * (apps/api/src/analytics/ad-link-url.ts): UTM qiymatlari, kampaniya nomi xavfsiz ko'rinishda, Meta uchun
- * `utm_content={{ad.name}}` kodlanmasdan (Meta e'lon nomini o'zi qo'yadi).
+ * Reklama havolasi (TZ 7.4): mahsulot formasi (ADM-05) va «Reklama havolalari» sahifasi (ADM-12) uchun bitta qoida.
+ * API bilan bir xil (apps/api/src/analytics/ad-link-url.ts, ad-links.service.ts): `SITE_URL/<til><sahifa>?utm_…`,
+ * UTM kalitlari va qiymatlari kichik harfda (saytdagi META-05 qoidasi — `apps/web/src/lib/analytics/attribution.ts`),
+ * kampaniya nomi xavfsiz ko'rinishda, Meta uchun `utm_content={{ad.name}}` kodlanmasdan (Meta e'lon nomini o'zi qo'yadi).
  */
 
+/** Mahsulot havolasida mijoz qayerga tushadi */
 export type AdTarget = 'order' | 'product';
 export type AdSource = 'instagram' | 'facebook' | 'telegram';
 
-export const AD_TARGETS: readonly { value: AdTarget; label: string }[] = [
-  { value: 'order', label: 'Buyurtma sahifasi' },
-  { value: 'product', label: 'Mahsulot sahifasi' },
+export const AD_TARGETS: readonly { value: AdTarget; label: string; hint: string }[] = [
+  { value: 'order', label: 'Buyurtma sahifasi', hint: 'Bitta mahsulot va forma — target uchun tavsiya etiladi' },
+  { value: 'product', label: 'Mahsulot sahifasi', hint: 'Doʻkon menyusi, savat va toʻliq tavsif bilan' },
 ];
 
 export const AD_SOURCES: readonly { value: AdSource; label: string }[] = [
@@ -50,19 +52,46 @@ function slugify(text: string, maxLength: number): string {
 /** «Kuzgi aksiya & chegirma» → `kuzgi_aksiya_chegirma`, «Осенняя акция» → `osennyaya_aktsiya` */
 export const normalizeCampaign = (input: string) => slugify(input, 100).replace(/-/g, '_');
 
+/** «E'lon nomini avtomatik qo'shish» bo'ladimi: Telegram — o'z kanali/posti, e'lon nomi yo'q */
+export const adNameApplies = (source: AdSource) => source !== 'telegram';
+
 export interface AdLinkInput {
   siteUrl: string;
-  /** Til prefiksi bilan yo'l: `/uz/order/paxta-futbolka` (API `links.orderPage.uz`) */
+  /** Til prefiksi bilan yo'l: `/uz/order/paxta-futbolka` (API `links.orderPage.uz`, `adPagePath`) */
   path: string;
   source: AdSource;
   campaign: string;
+  /** `utm_content={{ad.name}}` (sukut bo'yicha — ha; Telegram uchun qo'yilmaydi) */
+  adName?: boolean;
 }
 
 /** Tayyor havola; kampaniya nomi bo'sh (yoki faqat belgilar) bo'lsa — `null` */
-export function buildAdLink({ siteUrl, path, source, campaign }: AdLinkInput): string | null {
+export function buildAdLink({ siteUrl, path, source, campaign, adName = true }: AdLinkInput): string | null {
   const name = normalizeCampaign(campaign);
   if (!name) return null;
   const params = [`utm_source=${source}`, `utm_medium=${mediumFor(source)}`, `utm_campaign=${name}`];
-  if (source !== 'telegram') params.push(`utm_content=${AD_NAME_TOKEN}`);
+  if (adName && adNameApplies(source)) params.push(`utm_content=${AD_NAME_TOKEN}`);
   return `${siteUrl.replace(/\/+$/, '')}${path}${path.includes('?') ? '&' : '?'}${params.join('&')}`;
+}
+
+/** Reklama olib boradigan sahifa (API `target`, `resolveTarget`) */
+export type AdPage =
+  | { type: 'ORDER_PAGE' | 'PRODUCT_PAGE' | 'CATEGORY'; slug: string }
+  | { type: 'PROMOTION'; id: number }
+  | { type: 'HOME' };
+
+/** Til prefiksi bilan yo'l: `/uz/order/<slug>`, `/uz/catalog/<slug>`, `/uz/promotions?promotion=3`, bosh sahifa — `/uz` */
+export function adPagePath(page: AdPage, locale: 'uz' | 'ru' = 'uz'): string {
+  switch (page.type) {
+    case 'ORDER_PAGE':
+      return `/${locale}/order/${page.slug}`;
+    case 'PRODUCT_PAGE':
+      return `/${locale}/product/${page.slug}`;
+    case 'CATEGORY':
+      return `/${locale}/catalog/${page.slug}`;
+    case 'PROMOTION':
+      return `/${locale}/promotions?promotion=${page.id}`;
+    case 'HOME':
+      return `/${locale}`;
+  }
 }

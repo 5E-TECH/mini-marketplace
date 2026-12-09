@@ -26,7 +26,7 @@ import {
 } from './data';
 import { fullDayLabel, msUntilTashkentMidnight, tashkentDay, tashkentTime } from './format';
 import { AwaitingBanner, AwaitingKpi, ConversionKpi, RevenueKpi, TodayKpi, ViewsKpi } from './Kpis';
-import { NEW_PRODUCT_URL } from './links';
+import { adLinksUrl, NEW_PRODUCT_URL } from './links';
 import { BlockBoundary, PlusIcon } from './parts';
 import './dashboard.css';
 
@@ -86,7 +86,7 @@ export default function DashboardPage() {
   const latestOrders = blockState(dashboard, pickLatestOrders);
   const awaitingState = blockState(awaiting, pickAwaiting);
 
-  const adLinksUrl = canAccess(admin.role, SECTIONS.adLinks.roles) ? SECTIONS.adLinks.path : undefined;
+  const adLinksLink = canAccess(admin.role, SECTIONS.adLinks.roles) ? adLinksUrl(period) : undefined;
   const [openedOn] = useState(() => tashkentDay(new Date()));
   const generatedAt = dashboard.data ? new Date(dashboard.data.generatedAt) : null;
   const fresh = generatedAt && !Number.isNaN(generatedAt.getTime()) ? generatedAt : null;
@@ -149,7 +149,7 @@ export default function DashboardPage() {
         <RevenueKpi state={revenue} {...kpi} />
         {mobile ? null : <AwaitingKpi state={awaitingState} onRetry={retryAwaiting} />}
         <ViewsKpi state={views} {...kpi} />
-        {mobile ? <ConversionKpi state={views} {...kpi} linkTo={adLinksUrl} /> : null}
+        {mobile ? <ConversionKpi state={views} {...kpi} linkTo={adLinksLink} /> : null}
       </div>
 
       <div className="dash-row">
@@ -167,7 +167,7 @@ export default function DashboardPage() {
           resetKey={dashboard.data}
           onRetry={retryDashboard}
         >
-          <SourcesBlock state={sources} {...kpi} detailsUrl={adLinksUrl} />
+          <SourcesBlock state={sources} {...kpi} detailsUrl={adLinksLink} />
         </BlockBoundary>
       </div>
 
