@@ -218,6 +218,18 @@ const withI18n = (tree: ReactNode, locale: Locale) => (
   </I18nProvider>
 );
 
+/** SSR HTML'dagi `<meta property="og:type|product:*">` teglari (META-01); bitta teg ikki marta bo'lsa — xato */
+function ogTags(html: string): Record<string, string> {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const tags: Record<string, string> = {};
+  for (const meta of doc.querySelectorAll('meta[property]')) {
+    const key = meta.getAttribute('property') ?? '';
+    if (key in tags) throw new Error(`takroriy teg: ${key}`);
+    tags[key] = meta.getAttribute('content') ?? '';
+  }
+  return tags;
+}
+
 async function pageTree(slug = SLUG, locale: Locale = 'uz') {
   return withI18n(await resolveTree(await OrderPage(pageProps(slug, locale))), locale);
 }
@@ -498,7 +510,17 @@ describe('Buyurtma sahifasi: SSR, SEO va manzil', () => {
     });
     expect(plain(String((meta.openGraph as { title?: string }).title))).toBe(`${NAME} — 151 000 soʻm`);
     expect(meta.twitter).toMatchObject({ card: 'summary_large_image' });
-    expect(meta.other).toEqual({ 'product:price:amount': '151000', 'product:price:currency': 'UZS' });
+    // META-01: og:type va product:* — sahifada `property=` bilan (Next `other` `name=` berardi), metadata'da og:type yo'q
+    expect(meta).not.toHaveProperty('other');
+    expect(meta.openGraph).not.toHaveProperty('type');
+    expect(ogTags(renderToString(await pageTree()))).toEqual({
+      'og:type': 'product',
+      'product:retailer_item_id': '7',
+      'product:price:amount': '151000',
+      'product:price:currency': 'UZS',
+      'product:availability': 'in stock',
+      'product:condition': 'new',
+    });
     expect(meta.robots).toBeUndefined();
     // og rasm hali tayyor emas — birinchi rasm
     api.pages['rasmli'] = orderPage(product({ slug: 'rasmli' }));
@@ -592,6 +614,12 @@ describe('Buyurtma sahifasi: tugagan va sotuvdan olingan', () => {
     expect(screen.queryByRole('region', { name: 'Buyurtma formasi' })).toBeNull();
     // Indekslanadi (vaqtincha tugagan)
     expect((await generateMetadata({ params: Promise.resolve({ locale: 'uz', slug: SLUG }) })).robots).toBeUndefined();
+    // META-01 TC5: havola ko'rinishida — «out of stock», narx bilan
+    expect(ogTags(renderToString(await pageTree()))).toMatchObject({
+      'og:type': 'product',
+      'product:availability': 'out of stock',
+      'product:price:amount': '189000',
+    });
   });
 
   it('sotuvdan olingan — faqat nom, «sotuvda yo‘q», noindex', async () => {
@@ -612,6 +640,14 @@ describe('Buyurtma sahifasi: tugagan va sotuvdan olingan', () => {
     expect(meta.robots).toEqual({ index: false, follow: true });
     // Ildiz layout'dagi kanonik (bosh sahifa) meros qolmaydi
     expect(meta.alternates).toEqual({});
+    // Ulashilsa ham bo'sh karta emas: nom va logotipli standart rasm; narx/mavjudlik teglari yo'q (mahsulot ma'lumoti yo'q)
+    expect(meta.openGraph).toMatchObject({
+      type: 'website',
+      title: NAME,
+      url: '/uz/order/paxta-futbolka',
+      images: [{ url: '/og-default.png', width: 1200, height: 630 }],
+    });
+    expect(ogTags(renderToString(await pageTree()))).toEqual({});
   });
 });
 
