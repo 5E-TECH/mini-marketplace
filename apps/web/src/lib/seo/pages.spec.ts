@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { isValidElement, type ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { generateMetadata as layoutMetadata } from '@/app/[locale]/layout';
 import OrderPage, { generateMetadata as orderMetadata } from '@/app/[locale]/order/[slug]/page';
 import { generateMetadata as orderSuccessMetadata } from '@/app/[locale]/order/[slug]/success/page';
@@ -12,6 +14,8 @@ import ProductPage, { generateMetadata as productMetadata } from '@/app/[locale]
 import { generateMetadata as promotionsMetadata } from '@/app/[locale]/(site)/promotions/page';
 import { generateMetadata as searchMetadata } from '@/app/[locale]/(site)/search/page';
 import robots from '@/app/robots';
+import { ProductViewTracker } from '@/components/product/ProductViewTracker';
+import { ProductOgMeta } from '@/components/seo/ProductOgMeta';
 import { ProductShare } from '@/components/share/ProductShare';
 import { GET as sitemapIndex } from '@/app/sitemap.xml/route';
 import { GET as sitemapFile } from '@/app/sitemap/[file]/route';
@@ -189,9 +193,10 @@ beforeEach(() => {
       const pair = api.products[order[1] ?? ''];
       if (!pair) return missing();
       const item = pair[lang === 'ru' ? 1 : 0];
+      const soldOut = item.availability.code === 'OUT_OF_STOCK';
       return json({
-        status: 'AVAILABLE',
-        statusLabel: null,
+        status: soldOut ? 'SOLD_OUT' : 'AVAILABLE',
+        statusLabel: soldOut ? 'Tugagan' : null,
         product: item,
         suggestions: [],
         benefits: [],
@@ -854,5 +859,218 @@ describe('sitemap.xml (TC5, C2)', () => {
       expect(response.status).toBe(503);
       expect(response.headers.get('retry-after')).toBe('300');
     }
+  });
+});
+
+/* ---------- META-01: havola ko'rinishi (Open Graph, TZ 7.1) ---------- */
+
+/** Sahifa daraxtidagi (chizmasdan) berilgan komponentning hamma elementlari */
+function findElements(node: unknown, type: unknown): ReactElement<Record<string, unknown>>[] {
+  if (Array.isArray(node)) return node.flatMap((child) => findElements(child, type));
+  if (!isValidElement(node)) return [];
+  const element = node as ReactElement<Record<string, unknown>>;
+  if (element.type === type) return [element];
+  return findElements(Object.values(element.props), type);
+}
+
+const findElement = (node: unknown, type: unknown) => findElements(node, type)[0];
+
+/**
+ * Sahifa chizadigan `<meta property>` teglari (`ProductOgMeta` o'z props'i bilan chiziladi va HTML sifatida o'qiladi).
+ * Teglar to'plami sahifada bittadan ko'p yoki bitta teg ikki marta bo'lsa — xato (zid narx/og:type chiqmasin).
+ */
+function renderedOg(tree: unknown): Record<string, string> {
+  const elements = findElements(tree, ProductOgMeta);
+  if (elements.length > 1) throw new Error(`ProductOgMeta ${elements.length} marta`);
+  if (!elements[0]) return {};
+  const doc = new DOMParser().parseFromString(`<head>${renderToStaticMarkup(elements[0])}</head>`, 'text/html');
+  const tags: Record<string, string> = {};
+  for (const meta of doc.querySelectorAll('meta[property]')) {
+    const key = meta.getAttribute('property') ?? '';
+    if (key in tags) throw new Error(`takroriy teg: ${key}`);
+    tags[key] = meta.getAttribute('content') ?? '';
+  }
+  return tags;
+}
+
+const productTree = (locale: Locale, slug: string) =>
+  ProductPage({ ...params({ locale, slug }), searchParams: Promise.resolve({}) });
+const orderTree = (locale: Locale, slug: string) =>
+  OrderPage({ ...params({ locale, slug }), searchParams: Promise.resolve({}) });
+const og = (meta: Metadata) => meta.openGraph as Record<string, unknown>;
+const ogText = (meta: Metadata, key: 'title' | 'description') => String(og(meta)[key]).replace(/\s/g, ' ');
+const outOfStock = { code: 'OUT_OF_STOCK', label: 'Tugagan', canOrder: false, maxQuantity: 0 } as const;
+const DEFAULT_IMAGE = { url: '/og-default.png', width: 1200, height: 630, alt: 'Nafis' };
+
+describe('META-01: havola ko‘rinishi (Open Graph, TZ 7.1)', () => {
+  it('Q, TC4, TC7: mahsulot sahifasi — og:type=product, chegirmali narx, UZS, mavjudlik, katalog id = Pixel content_ids', async () => {
+    api.products['kuzgi-kurtka-qora'] = [
+      product('kuzgi-kurtka-qora', 'Kuzgi kurtka, qora', { id: 42 }),
+      product('kuzgi-kurtka-qora', 'Осенняя куртка, чёрная', { id: 42 }),
+    ];
+    const tree = await productTree('uz', 'kuzgi-kurtka-qora');
+    expect(renderedOg(tree)).toEqual({
+      'og:type': 'product',
+      'product:retailer_item_id': '42',
+      'product:price:amount': '551000',
+      'product:price:currency': 'UZS',
+      'product:availability': 'in stock',
+      'product:condition': 'new',
+      'product:brand': 'Nafis',
+    });
+    // Katalog feed `g:id` qoidasi (`metaContentId` = mahsulot ID si) va Pixel ViewContent `content_ids` bilan bir xil
+    const tracker = findElement(tree, ProductViewTracker);
+    expect(String(tracker?.props.productId)).toBe('42');
+
+    const meta = await productMetadata(params({ locale: 'uz', slug: 'kuzgi-kurtka-qora' }));
+    // og:type sahifada — metadata'da yo'q (aks holda `website` va `product` ikkalasi chiqadi)
+    expect(og(meta)).not.toHaveProperty('type');
+    expect(og(meta)).toMatchObject({
+      url: '/uz/product/kuzgi-kurtka-qora',
+      description: 'Neylon, ichi flis',
+      images: [{ url: 'https://cdn.test/1/og.jpg', width: 1200, height: 630, alt: 'Kuzgi kurtka, qora' }],
+    });
+    expect(ogText(meta, 'title')).toBe('Kuzgi kurtka, qora — 551 000 soʻm');
+    // TZ 7.1 dagi hamma teg: og:* metadata'dan, mahsulot teglari sahifadan
+    for (const key of ['title', 'description', 'url', 'images']) expect(og(meta)[key], key).toBeTruthy();
+  });
+
+  it('TC2: buyurtma sahifasi — og:url o‘zi, narx (chegirmali) va katalog id teglari, og:type bir marta', async () => {
+    seedContent();
+    const meta = await orderMetadata(params({ locale: 'uz', slug: 'kuzgi-kurtka-qora' }));
+    expect(og(meta)).toMatchObject({ url: '/uz/order/kuzgi-kurtka-qora' });
+    expect(og(meta)).not.toHaveProperty('type');
+    expect(meta).not.toHaveProperty('other');
+    expect(ogText(meta, 'title')).toBe('Kuzgi kurtka, qora — 551 000 soʻm');
+    expect(renderedOg(await orderTree('uz', 'kuzgi-kurtka-qora'))).toMatchObject({
+      'og:type': 'product',
+      'product:retailer_item_id': '1',
+      'product:price:amount': '551000',
+      'product:price:currency': 'UZS',
+      'product:availability': 'in stock',
+    });
+  });
+
+  it('TC5: mahsulot tugasa — «out of stock» (mahsulot va buyurtma sahifasi); buyurtma asosida va kam qoldi', async () => {
+    const cases = [
+      [outOfStock, 'out of stock'],
+      [{ code: 'MADE_TO_ORDER', label: 'Buyurtma asosida', canOrder: true, maxQuantity: 99 }, 'available for order'],
+      [{ code: 'LOW_STOCK', label: 'Kam qoldi', canOrder: true, maxQuantity: 2 }, 'in stock'],
+    ] as const;
+    for (const [availability, expected] of cases) {
+      api.products['tugagan'] = [
+        product('tugagan', 'Tugagan kurtka', { availability }),
+        product('tugagan', 'Куртка', { availability }),
+      ];
+      expect(renderedOg(await productTree('uz', 'tugagan'))['product:availability'], availability.code).toBe(expected);
+      // Buyurtma sahifasi tugagan mahsulotda ham 404 emas («Tugadi») — teglar u yerda ham
+      expect(renderedOg(await orderTree('ru', 'tugagan'))['product:availability'], availability.code).toBe(expected);
+    }
+  });
+
+  it('Q: chegirma va qoldiq o‘zgarsa — keyingi so‘rovda yangi teglar (mahsulot va buyurtma sahifasi keshlanmaydi)', async () => {
+    seedContent();
+    expect(renderedOg(await productTree('uz', 'kuzgi-kurtka-qora'))['product:price:amount']).toBe('551000');
+    // Admin chegirmani kattalashtirdi va qoldiq tugadi
+    api.products['kuzgi-kurtka-qora'] = api.products['kuzgi-kurtka-qora']!.map((item) => ({
+      ...item,
+      salePrice: 459_000,
+      availability: outOfStock,
+    })) as [ProductDetail, ProductDetail];
+    for (const tree of [await productTree('uz', 'kuzgi-kurtka-qora'), await orderTree('uz', 'kuzgi-kurtka-qora')]) {
+      expect(renderedOg(tree)).toMatchObject({
+        'product:price:amount': '459000',
+        'product:availability': 'out of stock',
+      });
+    }
+    expect(ogText(await productMetadata(params({ locale: 'uz', slug: 'kuzgi-kurtka-qora' })), 'title')).toBe(
+      'Kuzgi kurtka, qora — 459 000 soʻm',
+    );
+    // Asosiy so'rovlar Next keshisiz (`no-store`) — narx va qoldiq har ko'rishda API dan
+    const fresh = fetchMock.mock.calls.filter(([input]) =>
+      /^\/catalog\/(products|order-page)\/kuzgi-kurtka-qora$/.test(new URL(String(input)).pathname),
+    );
+    expect(fresh.filter(([, init]) => init?.cache === 'no-store').length).toBeGreaterThanOrEqual(4);
+    // Aksiya muddati tugadi (API hali eski chegirmani qaytarsa ham) — asl narx
+    vi.setSystemTime(Date.parse('2026-12-18T19:00:00.000Z'));
+    expect(renderedOg(await productTree('uz', 'kuzgi-kurtka-qora'))['product:price:amount']).toBe('689000');
+    expect(renderedOg(await orderTree('uz', 'kuzgi-kurtka-qora'))['product:price:amount']).toBe('689000');
+    expect(ogText(await orderMetadata(params({ locale: 'uz', slug: 'kuzgi-kurtka-qora' })), 'title')).toBe(
+      'Kuzgi kurtka, qora — 689 000 soʻm',
+    );
+  });
+
+  it('TC6: ruscha havola — ruscha nom, tavsif va narx, ru_RU', async () => {
+    api.products['kuzgi-kurtka-qora'] = [
+      product('kuzgi-kurtka-qora', 'Kuzgi kurtka, qora'),
+      product('kuzgi-kurtka-qora', 'Осенняя куртка, чёрная', { shortDescription: 'Нейлон, внутри флис' }),
+    ];
+    const meta = await productMetadata(params({ locale: 'ru', slug: 'kuzgi-kurtka-qora' }));
+    expect(ogText(meta, 'title')).toBe('Осенняя куртка, чёрная — 551 000 сум');
+    expect(og(meta)).toMatchObject({
+      description: 'Нейлон, внутри флис',
+      locale: 'ru_RU',
+      url: '/ru/product/kuzgi-kurtka-qora',
+    });
+    const order = await orderMetadata(params({ locale: 'ru', slug: 'kuzgi-kurtka-qora' }));
+    expect(ogText(order, 'title')).toBe('Осенняя куртка, чёрная — 551 000 сум');
+    expect(ogText(order, 'description')).toBe('551 000 сум (вместо 689 000 сум) · Нейлон, внутри флис');
+    expect(og(order)).toMatchObject({ locale: 'ru_RU', url: '/ru/order/kuzgi-kurtka-qora' });
+  });
+
+  it('C: rasmsiz mahsulot — do‘kon logotipli standart rasm 1200×630 (mahsulot va buyurtma sahifasi)', async () => {
+    const bare = { images: [], seo: { title: 'Rasmsiz', description: null, ogImage: null } };
+    api.products['rasmsiz'] = [product('rasmsiz', 'Rasmsiz', bare), product('rasmsiz', 'Без фото', bare)];
+    for (const meta of [
+      await productMetadata(params({ locale: 'uz', slug: 'rasmsiz' })),
+      await orderMetadata(params({ locale: 'ru', slug: 'rasmsiz' })),
+    ]) {
+      expect(og(meta).images).toEqual([DEFAULT_IMAGE]);
+    }
+    expect((await orderMetadata(params({ locale: 'ru', slug: 'rasmsiz' }))).twitter).toMatchObject({
+      card: 'summary_large_image',
+    });
+  });
+
+  it('Q: bosh sahifa, katalog, kategoriya, aksiyalar — og:title, tavsif, url, standart rasm, og:type=website', async () => {
+    for (const name of ['home', 'catalog', 'category', 'promotions']) {
+      for (const locale of ['uz', 'ru'] as const) {
+        const meta = await pageMeta(name, locale);
+        expect(og(meta), `${name} ${locale}`).toMatchObject({
+          type: 'website',
+          images: [DEFAULT_IMAGE],
+          locale: locale === 'ru' ? 'ru_RU' : 'uz_UZ',
+        });
+        for (const key of ['title', 'description', 'url'])
+          expect(og(meta)[key], `${name} ${locale} ${key}`).toBeTruthy();
+      }
+    }
+    // O'z openGraph'ini bermagan sahifa (rahmat, 404) — layout'dagi standart rasm
+    expect(og(await layoutMetadata(params({ locale: 'ru' })))).toMatchObject({ images: [DEFAULT_IMAGE] });
+  });
+
+  it('TC1: fb:app_id — META_APP_ID dan (layout, hamma sahifa meros oladi); bo‘sh yoki noto‘g‘ri — teg yo‘q', async () => {
+    expect(await layoutMetadata(params({ locale: 'uz' }))).not.toHaveProperty('facebook');
+    vi.stubEnv('META_APP_ID', ' 1234567890123 ');
+    expect((await layoutMetadata(params({ locale: 'uz' }))).facebook).toEqual({ appId: '1234567890123' });
+    for (const invalid of ['abc', '12 34', '"><script>']) {
+      vi.stubEnv('META_APP_ID', invalid);
+      expect(await layoutMetadata(params({ locale: 'ru' })), invalid).not.toHaveProperty('facebook');
+    }
+  });
+
+  it('C: nomda qo‘shtirnoq va & — qiymat o‘zgarmaydi (bir marta kodlanadi), teg buzilmaydi', async () => {
+    const name = 'Kurtka "Qish" & <Co> \'25';
+    api.products['qoshtirnoq'] = [
+      product('qoshtirnoq', name, { brand: 'Brend & "Sinov"' }),
+      product('qoshtirnoq', name, { brand: 'Brend & "Sinov"' }),
+    ];
+    const meta = await productMetadata(params({ locale: 'uz', slug: 'qoshtirnoq' }));
+    // Matn xom holda — kodlashni React (va Next metadata) bir marta qiladi
+    expect(ogText(meta, 'title')).toBe(`${name} — 551 000 soʻm`);
+    const element = findElement(await productTree('uz', 'qoshtirnoq'), ProductOgMeta);
+    const html = renderToStaticMarkup(element!);
+    expect(html).toContain('<meta property="product:brand" content="Brend &amp; &quot;Sinov&quot;"/>');
+    expect(renderedOg(await productTree('uz', 'qoshtirnoq'))['product:brand']).toBe('Brend & "Sinov"');
   });
 });

@@ -607,6 +607,15 @@ languages, robots, canonicalPath, og })` orqali: sarlavha, tavsif, kanonik, href
   uchun sitemap'da nomi ikki tilda bir xil mahsulot faqat `/uz/…` bilan. Sahifaning o'zi nom, qisqa tavsif va tavsifni
   solishtiradi: brend/model nomli, tavsifi ruscha mahsulotning `/ru/…` sahifasi sitemap'da yo'q, lekin o'z kanonigi va
   `/uz/…` dagi hreflang orqali topiladi. Javob 15 daqiqa keshlanadi, API xatosida 503 (`Retry-After`).
+- **Havola ko'rinishi (Open Graph, META-01, TZ 7.1):** hamma sahifada `og:title`, `og:description`, `og:url`, `og:image`
+  (1200×630; rasm yo'q bo'lsa — logotipli `public/og-default.png`). Mahsulot va buyurtma sahifasida qo'shimcha
+  `og:type=product`, `product:price:amount` (mijoz hozir to'laydigan narx — chegirmali), `product:price:currency=UZS`,
+  `product:availability` (`in stock` / `out of stock` / `available for order` — feed bilan bir xil),
+  `product:retailer_item_id` (mahsulot ID si = feed `g:id` = Pixel `content_ids`), `product:condition`, `product:brand`.
+  Next `openGraph` `product` turini bilmaydi, `metadata.other` esa `name=` beradi — shuning uchun bu teglar
+  `components/seo/ProductOgMeta.tsx` bilan `property=` atributida chiziladi (React ularni `<head>` ga ko'taradi), sahifa
+  metadata'sida `og: { type: 'product' }`. Mahsulot so'rovi keshlanmaydi — chegirma va qoldiq o'zgarishi keyingi
+  ko'rishdayoq teglarda. `META_APP_ID` (runtime env, ixtiyoriy) — `fb:app_id`.
 - **Indekslash — `SITE_INDEXING=true` (runtime env, faqat productionda):** bo'lmasa (staging, lokal) `robots.txt` —
   `Disallow: /`, har sahifada `noindex, nofollow`. Productionda `robots.txt` savat, qidiruv, ui-kit va rahmat sahifalarini
   yopadi va sitemap manzilini beradi.
