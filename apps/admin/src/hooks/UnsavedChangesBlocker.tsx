@@ -1,7 +1,7 @@
 import { App } from 'antd';
 import { useEffect } from 'react';
 import { useBlocker } from 'react-router';
-import { LEAVE_CONFIRM, shouldBlockNavigation } from './leave-guard';
+import { LEAVE_CONFIRM, leaveConfirmed, shouldBlockNavigation } from './leave-guard';
 
 /**
  * Router'dagi yagona blocker (marshrutlar ildizida bir marta): saqlanmagan forma bo'lsa ilova ichidagi
@@ -23,6 +23,7 @@ export function UnsavedChangesBlocker() {
       focusable: { ...LEAVE_CONFIRM.focusable, focusTriggerAfterClose: false },
       onOk: () => {
         proceeded = true;
+        leaveConfirmed();
         blocker.proceed();
       },
       onCancel: () => blocker.reset(),

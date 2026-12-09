@@ -10,6 +10,7 @@ import type { ProductFull, ProductPatch } from '@/api/products';
 import type { EditorDoc, EditorNode } from '@/components/editor';
 import { EMIT_DELAY_MS } from '@/components/editor/controller';
 import { fromEditorDoc } from '@/components/editor/convert';
+import { leaveConfirmed } from '@/hooks/leave-guard';
 import { ADMIN, installFakeApi } from '@/test/fake-api';
 import { installFakeProductForm, makeFullProduct } from '@/test/fake-product-form';
 import { renderApp } from '@/test/render-app';
@@ -457,14 +458,14 @@ describe('mustaqil review tuzatishlari (ADM-06)', () => {
     expect(fake.products[0]!.descriptionUz).toEqual(sent);
   });
 
-  it('rasm yuklanayotganda saqlash bosilib, keyin «Chiqish» tanlansa — mahsulot saqlanmaydi, yuklash bekor', async () => {
+  /** Tavsifga yozilgan, rasm yuklanmoqda va «Saqlash» navbatda — xato bo'lsa shu matn (rasmsiz) orqadan saqlanib ketardi */
+  async function queueSaveBehindUpload() {
     const user = userEvent.setup();
     const { fake } = setup();
     fake.autoUpload = false;
-    const { location } = renderApp('/products/5');
+    const utils = renderApp('/products/5');
     await waitForm();
     const uz = await editorBox(DESC_UZ);
-    // Forma o'zgargan: xato bo'lsa, shu matn (rasmsiz) orqadan saqlanib ketardi
     act(() => void editorOf(uz).chain().focus('end').insertContent(' Yangi jumla').run());
     await settle();
     expect(screen.getByText(DIRTY)).toBeInTheDocument();
@@ -475,17 +476,39 @@ describe('mustaqil review tuzatishlari (ADM-06)', () => {
     await waitFor(() => expect(fake.uploads).toHaveLength(1));
     await user.click(saveButton());
     expect(await screen.findByText('Rasm yoki nusxa hali yuklanmoqda — tugashi bilan saqlanadi')).toBeInTheDocument();
+    return { user, fake, ...utils };
+  }
 
+  it('rasm yuklanayotganda saqlash bosilib, keyin «Chiqish» tanlansa — mahsulot saqlanmaydi, yuklash bekor', async () => {
+    const { user, fake, location } = await queueSaveBehindUpload();
     const crumbs = screen.getByRole('navigation', { name: 'Joylashuv' });
     await user.click(within(crumbs).getByRole('link', { name: 'Mahsulotlar' }));
     const leave = await screen.findByRole('dialog', { name: 'Saqlanmagan oʻzgarishlar bor' });
     await user.click(within(leave).getByRole('button', { name: 'Chiqish' }));
     await waitFor(() => expect(location()).not.toBe('/products/5'));
-    // Muharrir yopildi, yuklash bekor qilindi — bu «tugadi» emas: kutilgan saqlash bajarilmaydi
     await waitFor(() => expect(fake.uploads[0]!.aborted).toBe(true));
     await sleep(400);
     expect(patches(fake)).toEqual([]);
     expect(JSON.stringify(fake.products[0]!.descriptionUz ?? null)).not.toContain('Yangi jumla');
+  });
+
+  it('«Chiqish» tasdiqlangan zahoti (sahifa hali ochiq) rasm yuklanib boʻlsa ham — mahsulot saqlanmaydi', async () => {
+    const { fake } = await queueSaveBehindUpload();
+    // O'tish oynasi yoki logout'da «Chiqish»: yangi sahifa chizilguncha shu sahifa bir lahza ochiq — shu payt yuklash tugaydi
+    act(() => leaveConfirmed());
+    act(() => void fake.uploads[0]!.succeed());
+    await sleep(400);
+    expect(patches(fake)).toEqual([]);
+    // Saqlash endi kutmayapti
+    expect(saveButton()).toBeInTheDocument();
+  });
+
+  it('sahifa yopilsa (unmount) — muharrirdagi yuklash bekor, kutilgan saqlash bajarilmaydi', async () => {
+    const { fake, unmount } = await queueSaveBehindUpload();
+    unmount();
+    expect(fake.uploads[0]!.aborted).toBe(true);
+    await sleep(400);
+    expect(patches(fake)).toEqual([]);
   });
 
   it('roʻyxat bilan tugagan tavsif va HTML — fokus kirib chiqsa (TrailingNode) forma toza, qoralama yozilmaydi', async () => {

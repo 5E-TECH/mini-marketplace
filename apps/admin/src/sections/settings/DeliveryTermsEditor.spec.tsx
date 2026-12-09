@@ -10,6 +10,7 @@ import { resetApiStateForTests } from '@/api/client';
 import type { EditorDoc, EditorNode } from '@/components/editor';
 import { EMIT_DELAY_MS } from '@/components/editor/controller';
 import { fromEditorDoc } from '@/components/editor/convert';
+import { leaveConfirmed } from '@/hooks/leave-guard';
 import { ADMIN, installFakeApi } from '@/test/fake-api';
 import { defaultSettings, installFakeSettings } from '@/test/fake-settings';
 import { renderApp } from '@/test/render-app';
@@ -271,7 +272,8 @@ describe('mustaqil review tuzatishlari (ADM-06)', () => {
     expect(JSON.stringify(fake.settings.deliveryTerms.uz)).toContain('Word matni');
   });
 
-  it('nusxa tozalanayotganda saqlash bosilib, keyin «Chiqish» tanlansa — sozlamalar saqlanmaydi', async () => {
+  /** Matn yozilgan, Word nusxasi serverda tozalanmoqda va «Saqlash» navbatda — xato bo'lsa shu matn orqadan saqlanardi */
+  async function queueSaveBehindClean() {
     const user = userEvent.setup();
     const { fake } = setup();
     let release = () => {};
@@ -287,10 +289,9 @@ describe('mustaqil review tuzatishlari (ADM-06)', () => {
         headers: { 'Content-Type': 'application/json' },
       });
     });
-    const { uz, location } = await openTerms();
-    // Forma o'zgargan: xato bo'lsa, shu matn orqadan saqlanib ketardi
-    await write(uz);
-    const editor = editorOf(uz);
+    const utils = await openTerms();
+    await write(utils.uz);
+    const editor = editorOf(utils.uz);
     act(() => void editor.commands.focus('end'));
     const event = {
       clipboardData: { getData: (type: string) => (type === 'text/html' ? '<p>Word matni</p>' : ''), files: [] },
@@ -299,10 +300,18 @@ describe('mustaqil review tuzatishlari (ADM-06)', () => {
     act(() => {
       editor.view.someProp('handlePaste', (handler) => handler(editor.view, event, Slice.empty));
     });
-    expect(within(uz).getByText('Matn tozalanmoqda…')).toBeInTheDocument();
+    expect(within(utils.uz).getByText('Matn tozalanmoqda…')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: SAVE }));
     expect(await screen.findByText('Rasm yoki nusxa hali yuklanmoqda — tugashi bilan saqlanadi')).toBeInTheDocument();
+    return { user, fake, release: () => release(), ...utils };
+  }
+  const sleep = (ms: number) =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+    });
 
+  it('nusxa tozalanayotganda saqlash bosilib, keyin «Chiqish» tanlansa — sozlamalar saqlanmaydi', async () => {
+    const { user, fake, release, location } = await queueSaveBehindClean();
     await user.click(
       within(screen.getByRole('navigation', { name: 'Admin menyusi' })).getByRole('link', { name: 'Dashboard' }),
     );
@@ -310,12 +319,26 @@ describe('mustaqil review tuzatishlari (ADM-06)', () => {
     expect(dialog).toHaveTextContent('Saqlanmagan oʻzgarishlar bor');
     await user.click(within(dialog).getByRole('button', { name: 'Chiqish' }));
     await waitFor(() => expect(location()).not.toBe('/settings'));
-    // Muharrir yopildi, tozalash bekor — bu «tugadi» emas: kutilgan saqlash bajarilmaydi, kech javob ham hech narsa qilmaydi
+    // Javob qachon kelsa ham (sahifa hali ochiq yoki yopilgan) — kutilgan saqlash bajarilmaydi
     act(() => release());
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 400));
-    });
+    await sleep(400);
     expect(patches(fake)).toEqual([]);
     expect(screen.queryByText('Saqlandi. Saytda 1 daqiqa ichida yangilanadi')).toBeNull();
+  });
+
+  it('«Chiqish» tasdiqlangan zahoti (sahifa hali ochiq) nusxa tozalanib boʻlsa ham — sozlamalar saqlanmaydi', async () => {
+    const { fake, release } = await queueSaveBehindClean();
+    act(() => leaveConfirmed());
+    act(() => release());
+    await sleep(400);
+    expect(patches(fake)).toEqual([]);
+  });
+
+  it('sahifa yopilsa (unmount) — tozalash bekor, kutilgan saqlash bajarilmaydi, kech javob ham hech narsa qilmaydi', async () => {
+    const { fake, release, unmount } = await queueSaveBehindClean();
+    unmount();
+    act(() => release());
+    await sleep(400);
+    expect(patches(fake)).toEqual([]);
   });
 });

@@ -336,7 +336,14 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
   // Serverda qoralama joyi bitta: boshqa adminniki bo'lsa (yoki u hozir tahrirlayapti) — uning ustidan yozilmaydi
   const draftOwner = parseDraft(saved?.draft)?.meta.adminId ?? null;
   const serverTaken = editor !== null || (draftOwner !== null && draftOwner !== admin.id);
-  const { allowLeave } = useUnsavedChangesGuard(dirty || uploads.pending > 0);
+  const { allowLeave } = useUnsavedChangesGuard(dirty || uploads.pending > 0, {
+    // «Chiqish» tanlandi: sahifa yangi sahifa chizilguncha bir lahza ochiq qolsa ham, shu payt tugagan yuklash kutilgan
+    // saqlashni boshlamasin — admin kiritilganlar yo'qolishiga rozi bo'ldi
+    onLeave: () => {
+      waitingRef.current = false;
+      setWaiting(null);
+    },
+  });
   const autosave = useAutosave({
     productId: saved?.id ?? null,
     version: saved?.version ?? null,

@@ -197,7 +197,12 @@ function SettingsForm({ initial }: { initial: Loaded }) {
   const editorPending = useRef<Record<string, number>>({});
   const waitingEditors = useRef(false);
   const [pendingInEditors, setPendingInEditors] = useState(0);
-  useUnsavedChangesGuard(dirty || pendingInEditors > 0);
+  useUnsavedChangesGuard(dirty || pendingInEditors > 0, {
+    // «Chiqish» tanlandi: sahifa bir lahza ochiq qolsa ham, shu payt tugagan tozalash kutilgan saqlashni boshlamasin
+    onLeave: () => {
+      waitingEditors.current = false;
+    },
+  });
   const onEditorPending = useCallback(
     (field: string, count: number, info: EditorPendingInfo) => {
       editorPending.current[field] = count;
