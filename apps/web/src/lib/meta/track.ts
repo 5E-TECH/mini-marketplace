@@ -1,9 +1,10 @@
 import { buildApiUrl } from '@/lib/api/client';
 
 /**
- * Meta hodisalari: brauzerdagi Pixel (`fbq`, META-02 da ulanadi) va server nusxasi (`POST /track/meta`,
- * Conversions API) bir xil `eventId` bilan yuboriladi — Meta ikkalasini bitta hodisa deb hisoblaydi.
- * Hech qachon xato tashlamaydi va sahifani kuttirmaydi: statistika mijozning ishiga xalaqit bermasligi kerak.
+ * Meta hodisalari: brauzerdagi Pixel (`fbq`, `components/meta/MetaPixel` yuklaydi) va server nusxasi
+ * (`POST /track/meta`, Conversions API) bir xil `eventId` bilan yuboriladi — Meta ikkalasini bitta hodisa deb
+ * hisoblaydi. Faqat shu sahifada Pixel yoqilgan bo'lsa (`metaEnabled`). Hech qachon xato tashlamaydi va sahifani
+ * kuttirmaydi: statistika mijozning ishiga xalaqit bermasligi kerak.
  */
 
 export type MetaBrowserEvent = 'PageView' | 'ViewContent' | 'AddToCart' | 'InitiateCheckout' | 'Contact';
@@ -21,7 +22,18 @@ type Fbq = (command: 'track', event: string, params?: Record<string, unknown>, o
 declare global {
   interface Window {
     fbq?: Fbq;
+    /** `MetaPixel` yuklovchisi qo'yadi: shu sahifada Pixel yoqilgan (ID — admin sozlamalaridan yoki `META_PIXEL_ID`) */
+    nafisMeta?: { pixelId: string };
   }
+}
+
+/**
+ * Shu sahifada Meta yoqilganmi. Yo'q (Pixel ID kiritilmagan, staging/lokal muhit) — na Pixel, na server nusxasi:
+ * production Pixel'ga staging'dan hodisa ketmaydi. Reklama bloklovchi `fbevents.js` ni yoki `fbq` ni to'xtatsa ham
+ * yoqilgan hisoblanadi — server nusxasi baribir yetadi.
+ */
+export function metaEnabled(): boolean {
+  return typeof window !== 'undefined' && typeof window.nafisMeta?.pixelId === 'string';
 }
 
 /** API talabi: 8–100 belgi, lotin harflari, raqam, - yoki _ */
@@ -49,9 +61,9 @@ export function readCookie(name: string): string | undefined {
   return undefined;
 }
 
-/** Hodisani yuboradi va uning `eventId` sini qaytaradi (server render paytida — null) */
+/** Hodisani yuboradi va uning `eventId` sini qaytaradi (server render paytida yoki Meta o'chiq bo'lsa — null) */
 export function trackMetaEvent(event: MetaBrowserEvent, data: MetaEventData = {}): string | null {
-  if (typeof window === 'undefined') return null;
+  if (!metaEnabled()) return null;
   const eventId = newEventId();
   const contentIds = data.contentIds?.map(String);
 

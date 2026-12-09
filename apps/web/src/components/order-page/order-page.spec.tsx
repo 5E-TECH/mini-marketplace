@@ -591,6 +591,13 @@ describe('Buyurtma sahifasi: SSR, SEO va manzil', () => {
     expect(totalText()).toContain('151 000 soʻm');
   });
 
+  it('META-02: ViewContent — mahsulot ID si (katalog bilan bir xil) va chegirmali narx, bir marta', async () => {
+    await renderOrder(orderPage(product({ salePrice: 151_000, discountPercent: 20, saleEndsAt: iso(5 * HOUR) })));
+    expect(tracked().filter((event) => event.event === 'ViewContent')).toEqual([
+      expect.objectContaining({ contentIds: ['7'], value: 151_000 }),
+    ]);
+  });
+
   it('ruscha havola — hammasi ruscha', async () => {
     await renderOrder(orderPage(), 'ru');
     const region = screen.getByRole('region', { name: 'Форма заказа' });

@@ -3,10 +3,20 @@
 import { useEffect } from 'react';
 import type { ThankYou } from '@/lib/api/orders';
 import { trackPurchase } from '@/lib/meta/checkout';
+import { metaEnabled } from '@/lib/meta/track';
 
-/** Pixel skripti sahifadan keyin yuklanishi mumkin — shuncha kutiladi (10 × 500 ms) */
+/** `fbq` hali yo'q bo'lsa — shuncha kutiladi (10 × 500 ms) */
 const PIXEL_WAIT_TRIES = 10;
 const PIXEL_WAIT_MS = 500;
+
+/** `fbq` bormi. Bloklovchi `fbq` ni o'qishni taqiqlasa (o'qishda xato) — kutilmaydi, `trackPurchase` xatoni o'zi ushlaydi */
+function pixelReady(): boolean {
+  try {
+    return Boolean(window.fbq);
+  } catch {
+    return true;
+  }
+}
 
 interface PurchaseTrackerProps {
   purchase: ThankYou['purchase'];
@@ -18,16 +28,18 @@ interface PurchaseTrackerProps {
  * `eventId` si bilan: server CAPI nusxasi bilan Meta'da bitta hodisa bo'lib birlashadi. Sahifa yangilansa yoki
  * havola qayta ochilsa — yuborilmaydi (`alreadySent: true` va brauzerdagi belgi).
  *
- * `trackPurchase` hodisani bir marta belgilaydi: Pixel hali yuklanmagan paytda chaqirilsa hodisa yo'qolardi — `fbq`
- * paydo bo'lishi 5 soniyagacha kutiladi (reklama bloklovchida — keyin belgilanadi, sahifaga ta'siri yo'q).
+ * `trackPurchase` hodisani bir marta belgilaydi. `fbq` navbatini yuklovchi (`MetaPixel`) HTML da gidratsiyadan oldin
+ * yaratadi — odatda darhol yuboriladi; `fbq` yo'q bo'lsa (bloklovchi uni o'chirib qo'ygan) 5 soniyagacha kutiladi,
+ * keyin belgilanadi — sahifaga ta'siri yo'q.
  */
 export function PurchaseTracker({ purchase, orderNumber }: PurchaseTrackerProps) {
   useEffect(() => {
-    if (purchase.alreadySent) return;
+    // Meta o'chiq (Pixel ID yo'q, staging) — kutilmaydi ham
+    if (purchase.alreadySent || !metaEnabled()) return;
     let tries = 0;
     let timer: number | undefined;
     const run = () => {
-      if (window.fbq || tries >= PIXEL_WAIT_TRIES) {
+      if (pixelReady() || tries >= PIXEL_WAIT_TRIES) {
         trackPurchase(purchase, orderNumber);
         return;
       }
