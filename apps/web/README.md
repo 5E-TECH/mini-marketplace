@@ -361,7 +361,8 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   qolmaydi).
 - **Forma (`OrderForm`):** miqdor, ism, telefon (majburiy), manzil (ixtiyoriy), jami. Bo'sh yoki chala yuborish — har
   maydon ostida xato, fokus birinchi xatoga, so'rov ketmaydi. `POST /orders`: `source: ORDER_PAGE`, `lang`, utm, fbclid,
-  `landingPath`, `referrer`, Meta `fbp`/`fbc`/`pageUrl`, narx bilan `onPriceChange: 'ask'`. `Idempotency-Key` ma'lumot
+  `landingPath`, `referrer`, Meta `fbp`/`fbc`/`pageUrl` (`pageUrl` — rahmat sahifasi yo'li, tokensiz: server Purchase ham
+  «URL ichida /success» custom conversion'ga tushadi, META-06), narx bilan `onPriceChange: 'ask'`. `Idempotency-Key` ma'lumot
   (ism, telefon, manzil, mahsulot, miqdor) o'zgarmaguncha bir xil — tez bosish, internet uzilib qayta yuborish va
   javob yo'qolib sahifa qayta yuklangach yuborish ham bitta buyurtma. Narx kalitga kirmaydi: javob yo'qolgach aksiya
   tugab, yangi narxga rozi bo'lib qayta yuborilsa ham API kalit bo'yicha o'sha buyurtmani qaytaradi. Gidratsiyagacha

@@ -8,7 +8,7 @@ import {
   validateOrderForm,
   type OrderFormValues,
 } from './form';
-import { ORDER_TOKEN, orderPath, orderSuccessPath, orderUrl } from './paths';
+import { ORDER_TOKEN, orderPath, orderSuccessBasePath, orderSuccessPath, orderUrl } from './paths';
 
 const values = (overrides: Partial<OrderFormValues> = {}): OrderFormValues => ({
   name: 'FE08 Test',
@@ -137,6 +137,8 @@ describe('Manzillar', () => {
     expect(orderSuccessPath('uz', 'a', '6f1c2d3e-4b5a-4c6d-8e9f-0a1b2c3d4e5f')).toBe(
       '/uz/order/a/success?t=6f1c2d3e-4b5a-4c6d-8e9f-0a1b2c3d4e5f',
     );
+    // Server Purchase manzili (META-06 TC7): tokensiz, lekin `/success` bilan
+    expect(orderSuccessBasePath('ru', 'a')).toBe('/ru/order/a/success');
     expect(ORDER_TOKEN.test('6f1c2d3e-4b5a-4c6d-8e9f-0a1b2c3d4e5f')).toBe(true);
     expect(ORDER_TOKEN.test('1042')).toBe(false);
   });

@@ -29,7 +29,7 @@ Sayt (Pixel) ───────────── eventID ──────�
 | Maydon | Qiymat |
 | --- | --- |
 | `event_time` | Buyurtma vaqti (Unix, soniya). Kelajakdagi vaqt bo'lmaydi — Meta rad etadi |
-| `event_source_url` | Buyurtma berilgan sahifa (`meta.pageUrl`, faqat sayt domeni), bo'lmasa `SITE_URL` + reklama sahifasi yo'li |
+| `event_source_url` | Sayt yuborgan `meta.pageUrl` (faqat sayt domeni): savat va «Bir klikda» — buyurtma berilgan sahifa, buyurtma sahifasi — rahmat sahifasi yo'li `/<til>/order/<slug>/success` (tokensiz; «URL ichida /success» custom conversion, META-06). Bo'lmasa `SITE_URL` + reklama sahifasi yo'li |
 | `action_source` | `website` |
 | `custom_data` | `value` — buyurtma jami (rahmat sahifasidagi `purchase.value`), `currency: UZS`, `content_type: product`, `content_ids` va `contents` — **mahsulot ID si** (katalog `g:id` bilan bir xil, `metaContentId()`), `num_items`, `order_id` |
 | `user_data` | Quyida |

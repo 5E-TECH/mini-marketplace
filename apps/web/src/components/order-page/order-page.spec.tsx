@@ -1942,6 +1942,10 @@ describe('META-06: buyurtma sahifasi bilan reklama — hodisalar oxirigacha', ()
   it('TC3 + TC7: buyurtma → manzilda /success; Purchase 1 — value = narx × miqdor, UZS, order_id, buyurtmaning eventID si', async () => {
     window.fbq = fbq;
     window.history.replaceState(null, '', AD_LANDING);
+    document.cookie = '_fbp=fb.1.1700000000000.123456789';
+    onTestFinished(() => {
+      document.cookie = '_fbp=; max-age=0';
+    });
     // API kabi: buyurtma jami = narx × miqdor (buyurtma sahifasida yetkazish narxi kelishiladi — jamiga qo'shilmaydi)
     api.order = (body) => {
       const [item] = body.items as { productId: number; quantity: number; price: number }[];
@@ -1969,13 +1973,14 @@ describe('META-06: buyurtma sahifasi bilan reklama — hodisalar oxirigacha', ()
     fireEvent.click(plus);
     await submit();
     const [post] = orderPosts();
-    // Server Purchase uchun (META-03): manba, fbclid va sahifa manzili buyurtma bilan API ga
+    // Server Purchase uchun (META-03): manba va fbclid (`fbc`) buyurtma bilan API ga; server nusxasining manzili —
+    // rahmat sahifasi (tokensiz), Pixel Purchase bilan bir yo'l: «URL ichida /success» ikkalasiga ham mos (TC7)
     expect(post?.body).toMatchObject({
       source: 'ORDER_PAGE',
       items: [{ productId: 7, quantity: 3, price: 189_000 }],
       utm: { source: 'instagram', medium: 'paid_social', campaign: 'kuzgi_aksiya', content: 'Kuzgi video 1' },
       fbclid: 'IwAR0meta06',
-      meta: { pageUrl: expect.stringContaining('fbclid=IwAR0meta06') },
+      meta: { fbp: 'fb.1.1700000000000.123456789', pageUrl: `${window.location.origin}/uz/order/${SLUG}/success` },
     });
     // TC7: rahmat sahifasi alohida manzilda, ichida `/success` (custom conversion qoidasi)
     const target = new URL(String(navigation.replace.mock.calls[0]?.[0]), 'https://nafis.uz');
@@ -2046,10 +2051,11 @@ describe('META-06: buyurtma sahifasi bilan reklama — hodisalar oxirigacha', ()
     await submit();
     const [post, ...more] = orderPosts();
     expect(more).toEqual([]);
+    // Bloklovchi Pixel Purchase'ni to'xtatsa ham server nusxasi `/success` manzili bilan — custom conversion sanaydi (TC7)
     expect(post?.body).toMatchObject({
       fbclid: 'IwAR0meta06',
       utm: { source: 'instagram', campaign: 'kuzgi_aksiya', content: 'Kuzgi video 1' },
-      meta: { pageUrl: expect.stringContaining(`/uz/order/${SLUG}`) },
+      meta: { pageUrl: `${window.location.origin}/uz/order/${SLUG}/success` },
     });
     expect(navigation.replace).toHaveBeenCalledWith(`/uz/order/${SLUG}/success?t=${TOKEN}`);
   });
