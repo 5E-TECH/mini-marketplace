@@ -19,6 +19,7 @@ const CARD_SIZES = '(min-width: 1200px) 270px, (min-width: 900px) 25vw, 50vw';
 /**
  * Mahsulot tugagan yoki sotuvdan olingan (TZ 4.1, maket MobileOrderSoldout): reklama havolasi 404 bermaydi —
  * «Tugadi» holati, «Telegramda so'rash» (nom va havola bilan), qo'ng'iroq va hozir sotuvdagi boshqa mahsulotlar.
+ * Tugagan mahsulotda Meta ViewContent baribir ketadi (sahifada — `order/[slug]/page.tsx`), forma yo'q — Purchase imkonsiz.
  */
 export function OrderSoldOut({ data, locale }: { data: OrderPageData; locale: Locale }) {
   const t = getT(locale);

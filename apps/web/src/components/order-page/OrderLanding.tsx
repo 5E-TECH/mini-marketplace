@@ -4,7 +4,6 @@ import { ContactLink } from '@/components/layout/ContactLink';
 import { ProductGallery } from '@/components/product/ProductGallery';
 import { ProductRichText } from '@/components/product/ProductRichText';
 import { ProductTimer } from '@/components/product/ProductTimer';
-import { ProductViewTracker } from '@/components/product/ProductViewTracker';
 import { hasRichContent } from '@/components/rich-text/RichText';
 import { AvailabilityStatus } from '@/components/ui/AvailabilityStatus';
 import { Badge } from '@/components/ui/Badge';
@@ -44,7 +43,8 @@ const sectionTitle = 'font-display text-h2 font-extrabold';
  * Desktop: chapda galereya va matnlar, o'ngda nom, narx va forma — sahifa surilganda ko'rinib turadi.
  *
  * Hammasi serverda chiziladi (narx, taymer boshlang'ich qiymati, forma) — JS siz ham sahifa to'liq, botlar nom, narx
- * va rasmni manbadan o'qiydi. Do'kon menyusi, qidiruv va savat yo'q.
+ * va rasmni manbadan o'qiydi. Do'kon menyusi, qidiruv va savat yo'q. Meta ViewContent — sahifada (`order/[slug]/page.tsx`),
+ * «Tugadi» holati bilan bitta kuzatuvchi.
  */
 export function OrderLanding({ data, locale, now }: OrderLandingProps) {
   const t = getT(locale);
@@ -192,7 +192,6 @@ export function OrderLanding({ data, locale, now }: OrderLandingProps) {
         price={price}
         oldPrice={onSale ? product.price : null}
       />
-      <ProductViewTracker productId={product.id} value={price} />
       <RefreshOnExpiry at={nextExpiry([product.saleEndsAt, product.promotion?.endsAt], now)} renderedAt={now} />
     </>
   );

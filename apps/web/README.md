@@ -638,13 +638,14 @@ languages, robots, canonicalPath, og })` orqali: sarlavha, tavsif, kanonik, href
 | Hodisa | Qayerda | Parametrlar |
 | --- | --- | --- |
 | PageView | `MetaPageView` — birinchi ochilish va har SPA o'tishi (yo'l o'zgarganda; `?…` va `router.refresh()` — yo'q) | — |
-| ViewContent | `ProductViewTracker` — mahsulot va buyurtma sahifasi | `content_ids` (mahsulot ID = katalog `g:id`), `value` (joriy, chegirmali narx) |
+| ViewContent | `ProductViewTracker` — mahsulot va buyurtma sahifasi (tugagan mahsulotda ham; buyurtma sahifasida — `page.tsx` da, «Tugadi» ga o'tganda qayta ketmaydi) | `content_ids` (mahsulot ID = katalog `g:id`), `value` (joriy, chegirmali narx) |
 | AddToCart | `AddToCart` — savatga haqiqatan qo'shilganda | `content_ids`, `value` = narx × qo'shilgan miqdor, `num_items` |
 | InitiateCheckout | savat formasi ko'ringanda/fokusda, bir klik oynasi ochilganda, buyurtma sahifasida forma to'ldirila boshlaganda — urinishga 1 marta | `content_ids`, `value`, `num_items` |
 | Purchase | `PurchaseTracker` — rahmat sahifasi / bir klik tasdig'i, faqat `alreadySent: false` va brauzer belgisi yo'q | API dagi `eventId`, `value` (buyurtma jami), `order_id`, `content_ids`, `num_items` |
 | Contact | `ContactLink` — telefon va Telegram havolalari | — |
 
 Hamma qiymat so'mda, `currency: UZS`. Purchase server nusxasini API buyurtma yaratilganda o'zi yuboradi (docs/meta-capi.md).
+Buyurtma sahifasi bilan reklamani test serverda tekshirish (Test events, Ads Manager, Instagram) — docs/meta-ads-qa.md (META-06).
 
 ## Reklama manbasi (META-05)
 

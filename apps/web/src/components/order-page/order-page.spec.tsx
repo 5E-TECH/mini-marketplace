@@ -1825,3 +1825,232 @@ describe('Rahmat sahifasi', () => {
     expect(calls(`/catalog/order-page/${SLUG}`)[0]?.url.searchParams.get('lang')).toBe('ru');
   });
 });
+
+describe('META-06: buyurtma sahifasi bilan reklama — hodisalar oxirigacha', () => {
+  /** ADM-12 «Buyurtma sahifasi» havolasi, Meta `{{ad.name}}` o'rniga e'lon nomini va `fbclid` ni qo'ygan */
+  const AD_LANDING = `/uz/order/${SLUG}?utm_source=instagram&utm_medium=paid_social&utm_campaign=kuzgi_aksiya&utm_content=Kuzgi%20video%201&fbclid=IwAR0meta06`;
+  const events = (name: string) => tracked().filter((event) => event.event === name);
+  const pixel = (name: string) => fbq.mock.calls.filter(([, event]) => event === name);
+  const soldOut = () =>
+    orderPage(product({ availability: { code: 'OUT_OF_STOCK', label: 'Tugagan', canOrder: false, maxQuantity: 0 } }), {
+      status: 'SOLD_OUT',
+      statusLabel: 'Tugagan',
+    });
+
+  it('TC1: sahifa ochildi — ViewContent bitta, Pixel va server nusxasi bitta eventID bilan (dedup)', async () => {
+    window.fbq = fbq;
+    window.history.replaceState(null, '', AD_LANDING);
+    await renderOrder(orderPage(product({ salePrice: 151_000, discountPercent: 20, saleEndsAt: iso(5 * HOUR) })));
+    const [server, ...more] = events('ViewContent');
+    expect(more).toEqual([]);
+    expect(server).toMatchObject({
+      contentIds: ['7'],
+      value: 151_000,
+      fbclid: 'IwAR0meta06',
+      sourceUrl: expect.stringContaining(`/uz/order/${SLUG}?utm_source=instagram`),
+    });
+    expect(pixel('ViewContent')).toEqual([
+      [
+        'track',
+        'ViewContent',
+        { content_ids: ['7'], content_type: 'product', value: 151_000, currency: 'UZS' },
+        { eventID: server?.eventId },
+      ],
+    ]);
+  });
+
+  it('C: mahsulot tugagan — ViewContent bor; forma yo‘q, InitiateCheckout va Purchase imkonsiz', async () => {
+    window.fbq = fbq;
+    const view = await renderOrder(soldOut());
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`${NAME} hozircha tugadi`);
+    const [server, ...more] = events('ViewContent');
+    expect(more).toEqual([]);
+    expect(server).toMatchObject({ contentIds: ['7'], value: 189_000 });
+    expect(pixel('ViewContent')).toEqual([
+      ['track', 'ViewContent', expect.objectContaining({ content_ids: ['7'] }), { eventID: server?.eventId }],
+    ]);
+    // Statistikada ham ko'rish sanaladi (mahsulot sahifasidagidek)
+    expect(calls('/track/product-view', 'POST')).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: 'Buyurtma formasi' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Buyurtma berish' })).toBeNull();
+    expect(events('InitiateCheckout')).toEqual([]);
+    expect(pixel('Purchase')).toEqual([]);
+    view.unmount();
+
+    // Sotuvdan olingan — mahsulot ID si yo'q (katalogda ham yo'q): ViewContent yuborilmaydi
+    api.pages[SLUG] = {
+      ...orderPage(),
+      status: 'UNAVAILABLE',
+      statusLabel: 'Sotuvda yoʻq',
+      product: { slug: SLUG, name: NAME },
+    } as OrderPageData;
+    render(await pageTree());
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`${NAME} hozircha sotuvda yoʻq`);
+    expect(events('ViewContent')).toHaveLength(1);
+  });
+
+  it('C: forma ochiq turganda mahsulot tugadi (router.refresh → «Tugadi») — ViewContent qayta ketmaydi, buyurtma yo‘q', async () => {
+    window.fbq = fbq;
+    const view = await renderOrder();
+    expect(events('ViewContent')).toHaveLength(1);
+    fill('META06 Test', '900000806');
+    api.order = () =>
+      apiError(409, 'CART_PROBLEMS', {
+        details: { problems: [{ productId: 7, code: 'UNAVAILABLE', message: 'Yoʻq', available: 0 }] },
+      });
+    await submit();
+    expect(screen.getByText('Afsuski, mahsulot hozirgina tugadi.')).toBeInTheDocument();
+    expect(navigation.refresh).toHaveBeenCalledTimes(1);
+    // router.refresh: server sahifasi qayta chiziladi, client holati saqlanadi — endi «Tugadi»
+    api.pages[SLUG] = soldOut();
+    view.rerender(await pageTree());
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`${NAME} hozircha tugadi`);
+    expect(events('ViewContent')).toHaveLength(1);
+    expect(pixel('ViewContent')).toHaveLength(1);
+    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(pixel('Purchase')).toEqual([]);
+  });
+
+  it('TC2: formaga birinchi harf — InitiateCheckout 1 marta (Pixel + server, bitta eventID); keyingi maydonlarda takrorlanmaydi', async () => {
+    window.fbq = fbq;
+    await renderOrder();
+    // Faqat fokus — hali to'ldirish emas
+    fireEvent.focus(nameInput());
+    expect(events('InitiateCheckout')).toEqual([]);
+    fireEvent.change(nameInput(), { target: { value: 'M' } });
+    const [server, ...more] = events('InitiateCheckout');
+    expect(more).toEqual([]);
+    expect(server).toMatchObject({ contentIds: ['7'], value: 189_000, numItems: 1 });
+    expect(pixel('InitiateCheckout')).toEqual([
+      [
+        'track',
+        'InitiateCheckout',
+        { content_ids: ['7'], content_type: 'product', value: 189_000, currency: 'UZS', num_items: 1 },
+        { eventID: server?.eventId },
+      ],
+    ]);
+    fireEvent.change(nameInput(), { target: { value: 'META06 Test' } });
+    fireEvent.change(phoneInput(), { target: { value: '900000806' } });
+    fireEvent.change(addressInput(), { target: { value: 'Chilonzor 5' } });
+    fireEvent.click(within(form()).getByRole('button', { name: 'Koʻpaytirish' }));
+    await submit();
+    expect(orderPosts()).toHaveLength(1);
+    expect(events('InitiateCheckout')).toHaveLength(1);
+    expect(pixel('InitiateCheckout')).toHaveLength(1);
+  });
+
+  it('TC3 + TC7: buyurtma → manzilda /success; Purchase 1 — value = narx × miqdor, UZS, order_id, buyurtmaning eventID si', async () => {
+    window.fbq = fbq;
+    window.history.replaceState(null, '', AD_LANDING);
+    // API kabi: buyurtma jami = narx × miqdor (buyurtma sahifasida yetkazish narxi kelishiladi — jamiga qo'shilmaydi)
+    api.order = (body) => {
+      const [item] = body.items as { productId: number; quantity: number; price: number }[];
+      const quantity = item?.quantity ?? 0;
+      const total = (item?.price ?? 0) * quantity;
+      api.thanks[TOKEN] = thanks({
+        items: [{ productId: 7, name: NAME, quantity, unitPrice: item?.price ?? 0, lineTotal: total }],
+        subtotal: total,
+        total,
+        purchase: {
+          eventId: 'purchase-1042',
+          value: total,
+          currency: 'UZS',
+          contentIds: ['7'],
+          numItems: quantity,
+          alreadySent: false,
+        },
+      });
+      return json(201, { number: 1042, publicToken: TOKEN, tracking: { eventId: 'purchase-1042', value: total } });
+    };
+    await renderOrder();
+    fill('META06 Test', '900000806');
+    const plus = within(form()).getByRole('button', { name: 'Koʻpaytirish' });
+    fireEvent.click(plus);
+    fireEvent.click(plus);
+    await submit();
+    const [post] = orderPosts();
+    // Server Purchase uchun (META-03): manba, fbclid va sahifa manzili buyurtma bilan API ga
+    expect(post?.body).toMatchObject({
+      source: 'ORDER_PAGE',
+      items: [{ productId: 7, quantity: 3, price: 189_000 }],
+      utm: { source: 'instagram', medium: 'paid_social', campaign: 'kuzgi_aksiya', content: 'Kuzgi video 1' },
+      fbclid: 'IwAR0meta06',
+      meta: { pageUrl: expect.stringContaining('fbclid=IwAR0meta06') },
+    });
+    // TC7: rahmat sahifasi alohida manzilda, ichida `/success` (custom conversion qoidasi)
+    const target = new URL(String(navigation.replace.mock.calls[0]?.[0]), 'https://nafis.uz');
+    expect(target.pathname).toBe(`/uz/order/${SLUG}/success`);
+    expect(target.pathname).toContain('/success');
+    const token = target.searchParams.get('t') ?? undefined;
+    expect(token).toBe(TOKEN);
+    // Sayt Purchase ni /track/meta ga yubormaydi — server nusxasini API buyurtma yaratilganda o'zi yuboradi
+    expect(events('Purchase')).toEqual([]);
+
+    window.history.replaceState(null, '', `${target.pathname}${target.search}`);
+    render(await successTree(token));
+    expect(screen.getByText('Buyurtma raqami: #1042')).toBeInTheDocument();
+    expect(pixel('Purchase')).toEqual([
+      [
+        'track',
+        'Purchase',
+        {
+          value: 567_000,
+          currency: 'UZS',
+          content_ids: ['7'],
+          content_type: 'product',
+          num_items: 3,
+          order_id: '1042',
+        },
+        { eventID: 'purchase-1042' },
+      ],
+    ]);
+    expect(events('Purchase')).toEqual([]);
+  });
+
+  it('C: rahmat sahifasiga to‘g‘ridan-to‘g‘ri kirish — Purchase ketmaydi', async () => {
+    window.fbq = fbq;
+    // Tokensiz yoki begona token — buyurtma sahifasiga (rahmat sahifasi va /success manzili ochilmaydi)
+    await expect(OrderSuccessPage(pageProps(SLUG, 'uz', {}))).rejects.toThrow(
+      'NEXT_REDIRECT 307 /uz/order/paxta-futbolka',
+    );
+    expect(calls(`/orders/thank-you/${TOKEN}`)).toEqual([]);
+    await expect(successTree('0f1c2d3e-4b5a-4c6d-8e9f-0a1b2c3d4e5f')).rejects.toThrow(
+      'NEXT_REDIRECT 307 /uz/order/paxta-futbolka',
+    );
+    // Havola boshqa brauzerda / keyinroq ochildi (bu brauzerda belgi yo'q) — API `alreadySent: true`: Purchase yo'q
+    api.pages[SLUG] = orderPage();
+    api.thanks[TOKEN] = thanks({ purchase: { ...thanks().purchase, alreadySent: true } });
+    vi.useFakeTimers({ now: NOW });
+    render(await successTree());
+    expect(screen.getByText('Buyurtma raqami: #1042')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(6_000));
+    expect(pixel('Purchase')).toEqual([]);
+    expect(events('Purchase')).toEqual([]);
+  });
+
+  it('C: reklama bloklovchi (fbq o‘qilmaydi, /track bloklangan) — buyurtma API ga fbclid va sahifa manzili bilan ketadi (server Purchase shundan)', async () => {
+    window.history.replaceState(null, '', AD_LANDING);
+    Object.defineProperty(window, 'fbq', {
+      configurable: true,
+      get() {
+        throw new Error('blocked');
+      },
+    });
+    const realFetch = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (new URL(String(input)).pathname.startsWith('/track/')) throw new TypeError('blocked');
+      return realFetch(input, init);
+    });
+    await renderOrder();
+    fill('META06 Test', '900000806');
+    await submit();
+    const [post, ...more] = orderPosts();
+    expect(more).toEqual([]);
+    expect(post?.body).toMatchObject({
+      fbclid: 'IwAR0meta06',
+      utm: { source: 'instagram', campaign: 'kuzgi_aksiya', content: 'Kuzgi video 1' },
+      meta: { pageUrl: expect.stringContaining(`/uz/order/${SLUG}`) },
+    });
+    expect(navigation.replace).toHaveBeenCalledWith(`/uz/order/${SLUG}/success?t=${TOKEN}`);
+  });
+});
