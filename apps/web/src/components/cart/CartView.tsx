@@ -57,8 +57,9 @@ import { cn } from '@/lib/cn';
 import { telegramUrl } from '@/lib/contacts';
 import { formatPrice, pluralForm } from '@/lib/format';
 import { purchaseVisitor, trackInitiateCheckout } from '@/lib/meta/checkout';
+import { cameFromSite } from '@/lib/navigation/site-history';
 import { useRetryOnReconnect } from '@/lib/network/retry';
-import { toE164, UZ_PHONE_DIGITS } from '@/lib/phone';
+import { isUzPhone, toE164, UZ_PHONE_DIGITS } from '@/lib/phone';
 import { CartItemRow, type CartRow } from './CartItemRow';
 import { CartSkeleton, EmptyCart } from './CartStates';
 import { CartSummary } from './CartSummary';
@@ -153,8 +154,11 @@ function CartHeading({ count }: { count: number | null }) {
           href={home}
           aria-label={t('cart.back')}
           onClick={(event) => {
-            // Saytning boshqa sahifasidan kelgan bo'lsa — o'sha sahifaga (scroll joyi bilan), aks holda bosh sahifaga
-            if (sameOriginReferrer()) {
+            // Saytning boshqa sahifasidan (mahsulotdan) kelgan bo'lsa — o'sha sahifaga (skroll joyi bilan), aks holda
+            // (reklamadan to'g'ridan-to'g'ri, yangi tab) — bosh sahifaga. Ichki o'tishda `document.referrer` o'zgarmaydi —
+            // tarix yozuvidagi belgiga qaraladi (`lib/navigation/site-history`)
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            if (cameFromSite()) {
               event.preventDefault();
               router.back();
             }
@@ -179,16 +183,6 @@ function CartHeading({ count }: { count: number | null }) {
       </div>
     </div>
   );
-}
-
-function sameOriginReferrer(): boolean {
-  try {
-    return (
-      Boolean(document.referrer) && new URL(document.referrer).origin === window.location.origin && history.length > 1
-    );
-  } catch {
-    return false;
-  }
 }
 
 /** Rahmat sahifasi ochilguncha (odatda bir lahza) */
@@ -222,11 +216,15 @@ type SubmitError =
   | { kind: 'rateLimited'; seconds: number | null }
   | { kind: 'items'; message: string };
 
-/** Forma tekshiruvi (TC5): ism (≥ 2 belgi), telefon (9 raqam), kuryerda — manzil */
+/**
+ * Forma tekshiruvi (TC5): ism (≥ 2 belgi), telefon (9 raqam; bunday raqam bo'lmasa — «09 012 34 56» — «noto'g'ri»),
+ * kuryerda — manzil
+ */
 export function validateCheckout(draft: CheckoutDraft, t: Translate): FieldErrors {
   const errors: FieldErrors = {};
   if (draft.name.trim().length < 2) errors.name = t('form.nameRequired');
   if (draft.phone.length !== UZ_PHONE_DIGITS) errors.phone = t('form.phoneIncomplete');
+  else if (!isUzPhone(draft.phone)) errors.phone = t('cart.errors.phoneInvalid');
   if (draft.method === 'COURIER' && !draft.address.trim()) errors.address = t('cart.errors.address');
   if (draft.comment.length > COMMENT_MAX) errors.comment = t('cart.errors.comment');
   return errors;
@@ -506,117 +504,124 @@ function CartCheckout({ items, delivery, shop, offerPath, onPlaced, onAnnounce }
   const [offerBefore = '', offerAfter = ''] = t('cart.offer').split('{link}');
 
   return (
-    <form
-      noValidate
-      onSubmit={onSubmit}
-      className="md:mt-6 md:grid md:grid-cols-[minmax(0,1fr)_340px] md:items-start md:gap-x-8 lg:grid-cols-[minmax(0,1fr)_380px]"
-    >
-      <div className="flex min-w-0 flex-col md:gap-6">
-        <section
-          aria-labelledby="cart-items-title"
-          className="px-4 pt-1 md:rounded-panel md:border md:border-line md:px-6 md:py-1"
-        >
-          <h2 id="cart-items-title" className="sr-only">
-            {t('cart.items')}
-          </h2>
-          <CartNotices
-            price={quote.priceNotices}
-            reduced={quote.reducedNotices}
-            quoteError={quote.status === 'error'}
-            onRetry={() => {
-              // «Qayta urinish» xabar bilan birga yo'qoladi — fokus sarlavhaga
-              document.getElementById('cart-title')?.focus({ preventScroll: true });
-              quote.retry();
-            }}
-            unavailableCount={unavailableCount}
-            locale={locale}
-          />
-          <ul>
-            {rows.map((row) => (
-              <CartItemRow
-                key={row.productId}
-                row={row}
-                onQuantity={(quantity) => setCartQuantity(row.productId, quantity)}
-                onRemove={() => remove(row)}
-              />
-            ))}
-          </ul>
-        </section>
-
-        <CartSummary totals={totals} variant="mobile" className="mx-4 mt-4 rounded-2xl bg-surface p-4 md:hidden" />
-
-        <section
-          ref={formRef}
-          aria-labelledby="checkout-title"
-          className="flex flex-col gap-3.5 px-4 pt-7 md:gap-[18px] md:rounded-panel md:border md:border-line md:p-6"
-        >
-          <h2 id="checkout-title" className="font-display text-h2 font-extrabold md:text-[22px] md:leading-7">
-            {t('cart.checkout')}
-          </h2>
-          {fieldErrors.length > 0 && (
-            <FormAlert>
-              <b>{t(`cart.errors.summary.${pluralForm(locale, fieldErrors.length)}`, { count: fieldErrors.length })}</b>{' '}
-              {joinList(
-                fieldErrors.map((field) => t(`cart.errors.fields.${field}`)),
-                t('cart.errors.and'),
-              )}
-              .
-            </FormAlert>
-          )}
-          <div className="flex flex-col gap-3.5 md:grid md:grid-cols-[repeat(auto-fit,minmax(240px,1fr))] md:gap-4">
-            <TextField
-              id={FIELD_ID.name}
-              name="name"
-              label={t('form.name')}
-              placeholder={t('cart.namePlaceholder')}
-              autoComplete="name"
-              enterKeyHint="next"
-              // Klaviaturadagi «keyingi» tugmasi Enter yuboradi — forma yuborilmaydi, telefonga o'tiladi
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-                event.preventDefault();
-                document.getElementById(FIELD_ID.phone)?.focus();
-              }}
-              maxLength={NAME_MAX}
-              aria-required="true"
-              value={draft.name}
-              error={errors.name}
-              onChange={(event) => update('name', event.target.value)}
-            />
-            <PhoneField
-              id={FIELD_ID.phone}
-              name="phone"
-              label={t('form.phone')}
-              required
-              value={draft.phone}
-              error={errors.phone}
-              onChange={(digits) => update('phone', digits)}
-            />
-          </div>
-          <DeliveryFields
-            method={draft.method}
-            zone={draft.zone}
-            address={draft.address}
-            subtotal={totals.subtotal}
-            delivery={delivery}
-            shop={shop}
-            addressError={errors.address}
-            addressId={FIELD_ID.address}
-            onMethod={(method: DeliveryMethod) => update('method', method)}
-            onZone={(zone: DeliveryZone) => update('zone', zone)}
-            onAddress={(address) => update('address', address)}
-          />
-          <CommentField value={draft.comment} error={errors.comment} onChange={(value) => update('comment', value)} />
-        </section>
-
-        <PaymentNote className="mx-4 mt-[18px] md:hidden" />
-      </div>
-
-      <aside
-        aria-label={t('cart.summary')}
-        className="flex flex-col gap-4 px-4 pt-5 md:sticky md:top-24 md:px-0 md:pt-0"
+    /*
+      Savat ekranda turganda suzuvchi Telegram tugmasi yashiriladi (FE-02 S, maket Cart — savatda u yo'q): 390 px da u
+      maydonlarning o'ng chetini (ism, telefon, hudud, izoh), miqdor «+» va «Buyurtma berish» ni yopardi — bosilsa
+      maydon o'rniga Telegram ochilardi. Savatdan pastga (footerga) tushilganda tugma qaytadi.
+    */
+    <FloatingContactGuard>
+      <form
+        noValidate
+        onSubmit={onSubmit}
+        className="md:mt-6 md:grid md:grid-cols-[minmax(0,1fr)_340px] md:items-start md:gap-x-8 lg:grid-cols-[minmax(0,1fr)_380px]"
       >
-        <FloatingContactGuard>
+        <div className="flex min-w-0 flex-col md:gap-6">
+          <section
+            aria-labelledby="cart-items-title"
+            className="px-4 pt-1 md:rounded-panel md:border md:border-line md:px-6 md:py-1"
+          >
+            <h2 id="cart-items-title" className="sr-only">
+              {t('cart.items')}
+            </h2>
+            <CartNotices
+              price={quote.priceNotices}
+              reduced={quote.reducedNotices}
+              quoteError={quote.status === 'error'}
+              onRetry={() => {
+                // «Qayta urinish» xabar bilan birga yo'qoladi — fokus sarlavhaga
+                document.getElementById('cart-title')?.focus({ preventScroll: true });
+                quote.retry();
+              }}
+              unavailableCount={unavailableCount}
+              locale={locale}
+            />
+            <ul>
+              {rows.map((row) => (
+                <CartItemRow
+                  key={row.productId}
+                  row={row}
+                  onQuantity={(quantity) => setCartQuantity(row.productId, quantity)}
+                  onRemove={() => remove(row)}
+                />
+              ))}
+            </ul>
+          </section>
+
+          <CartSummary totals={totals} variant="mobile" className="mx-4 mt-4 rounded-2xl bg-surface p-4 md:hidden" />
+
+          <section
+            ref={formRef}
+            aria-labelledby="checkout-title"
+            className="flex flex-col gap-3.5 px-4 pt-7 md:gap-[18px] md:rounded-panel md:border md:border-line md:p-6"
+          >
+            <h2 id="checkout-title" className="font-display text-h2 font-extrabold md:text-[22px] md:leading-7">
+              {t('cart.checkout')}
+            </h2>
+            {fieldErrors.length > 0 && (
+              <FormAlert>
+                <b>
+                  {t(`cart.errors.summary.${pluralForm(locale, fieldErrors.length)}`, { count: fieldErrors.length })}
+                </b>{' '}
+                {joinList(
+                  fieldErrors.map((field) => t(`cart.errors.fields.${field}`)),
+                  t('cart.errors.and'),
+                )}
+                .
+              </FormAlert>
+            )}
+            <div className="flex flex-col gap-3.5 md:grid md:grid-cols-[repeat(auto-fit,minmax(240px,1fr))] md:gap-4">
+              <TextField
+                id={FIELD_ID.name}
+                name="name"
+                label={t('form.name')}
+                placeholder={t('cart.namePlaceholder')}
+                autoComplete="name"
+                enterKeyHint="next"
+                // Klaviaturadagi «keyingi» tugmasi Enter yuboradi — forma yuborilmaydi, telefonga o'tiladi
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  document.getElementById(FIELD_ID.phone)?.focus();
+                }}
+                maxLength={NAME_MAX}
+                aria-required="true"
+                value={draft.name}
+                error={errors.name}
+                onChange={(event) => update('name', event.target.value)}
+              />
+              <PhoneField
+                id={FIELD_ID.phone}
+                name="phone"
+                label={t('form.phone')}
+                required
+                value={draft.phone}
+                error={errors.phone}
+                onChange={(digits) => update('phone', digits)}
+              />
+            </div>
+            <DeliveryFields
+              method={draft.method}
+              zone={draft.zone}
+              address={draft.address}
+              subtotal={totals.subtotal}
+              delivery={delivery}
+              shop={shop}
+              addressError={errors.address}
+              addressId={FIELD_ID.address}
+              onMethod={(method: DeliveryMethod) => update('method', method)}
+              onZone={(zone: DeliveryZone) => update('zone', zone)}
+              onAddress={(address) => update('address', address)}
+            />
+            <CommentField value={draft.comment} error={errors.comment} onChange={(value) => update('comment', value)} />
+          </section>
+
+          <PaymentNote className="mx-4 mt-[18px] md:hidden" />
+        </div>
+
+        <aside
+          aria-label={t('cart.summary')}
+          className="flex flex-col gap-4 px-4 pt-5 md:sticky md:top-24 md:px-0 md:pt-0"
+        >
           <section className="flex flex-col gap-2.5 md:gap-3 md:rounded-panel md:bg-surface md:p-6">
             <h2 className="mb-1 font-display text-xl leading-[26px] font-extrabold max-md:hidden">
               {t('cart.summary')}
@@ -698,19 +703,19 @@ function CartCheckout({ items, delivery, shop, offerPath, onPlaced, onAnnounce }
               {offerAfter}
             </p>
           </section>
-        </FloatingContactGuard>
-        <PaymentNote className="max-md:hidden" />
-        {telegram && (
-          <ContactLink
-            href={telegram}
-            className="flex h-12 items-center justify-center gap-2 rounded-btn-sm border border-field bg-white text-[15px] font-semibold text-ink no-underline hover:bg-surface hover:text-ink max-md:hidden"
-          >
-            <TelegramIcon size={18} />
-            {t('cart.askTelegram')}
-          </ContactLink>
-        )}
-      </aside>
-    </form>
+          <PaymentNote className="max-md:hidden" />
+          {telegram && (
+            <ContactLink
+              href={telegram}
+              className="flex h-12 items-center justify-center gap-2 rounded-btn-sm border border-field bg-white text-[15px] font-semibold text-ink no-underline hover:bg-surface hover:text-ink max-md:hidden"
+            >
+              <TelegramIcon size={18} />
+              {t('cart.askTelegram')}
+            </ContactLink>
+          )}
+        </aside>
+      </form>
+    </FloatingContactGuard>
   );
 }
 
