@@ -24,6 +24,7 @@ Har bir qism o'z kartasi bilan quriladi; papka hali yo'q bo'lsa, u keyingi karta
 - [docs/search.md](docs/search.md) — qidiruv: lotin/kirill, xato yozilgan so'z, takliflar va mashhur so'rovlar.
 - [docs/meta-catalog.md](docs/meta-catalog.md) — Meta katalog feed: maydonlar, `content_ids` qoidasi, Commerce Manager'ga ulash.
 - [docs/meta-capi.md](docs/meta-capi.md) — Meta Conversions API: server hodisalari, event_id (dublikatsiz), hash, qayta urinish, Test Events.
+- [docs/meta-ads-qa.md](docs/meta-ads-qa.md) — buyurtma sahifasi bilan reklama (META-06): hodisalar kodda qayerda, test serverda Events Manager, Ads Manager va Instagram tekshiruvi.
 
 ## Branchlar
 
@@ -42,4 +43,8 @@ docker compose up -d --build
 curl localhost:4000/health
 ```
 
-API, PostgreSQL, Redis va MinIO ko'tariladi. Batafsil va kundalik ish tartibi — [apps/api/README.md](apps/api/README.md).
+API, PostgreSQL, Redis, MinIO, sayt va admin panel ko'tariladi. Batafsil va kundalik ish tartibi — [apps/api/README.md](apps/api/README.md).
+
+Sayt — http://localhost:3000 ([apps/web/README.md](apps/web/README.md)), admin panel — http://localhost:5173
+([apps/admin/README.md](apps/admin/README.md)). Sayt yoki admin panelni `npm run dev` bilan ishlatsangiz, avval
+konteynerini to'xtating (port bir xil): `docker compose stop web admin`.

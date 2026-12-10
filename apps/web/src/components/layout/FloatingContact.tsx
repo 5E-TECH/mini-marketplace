@@ -22,6 +22,7 @@ export function FloatingContact({ shop, t }: { shop: ShopInfo; t: Translate }) {
   return (
     <ContactLink
       href={href}
+      data-toast-avoid
       aria-label={telegram ? t('contact.writeTelegram') : t('contact.call')}
       className="fixed right-4 bottom-[calc(24px+env(safe-area-inset-bottom)+var(--floating-offset,0px))] z-20 flex size-14 items-center justify-center rounded-full bg-brand text-white no-underline shadow-float transition-[bottom,background-color] duration-150 hover:bg-ink hover:text-white focus-visible:ring-2 focus-visible:ring-white md:hidden print:hidden"
     >

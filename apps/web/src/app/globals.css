@@ -58,6 +58,26 @@
 
   --color-divider-soft: #f1efea; /* menyu ro'yxatidagi ajratgich */
 
+  /* Aksiya kartalari (FE-06, MobilePromo / DesktopPromo) */
+  --color-promo-on-dark: #cfe3d6; /* to'q kartadagi izoh, muddat */
+  --color-promo-on-dark-text: #d9e8df; /* to'q kartadagi tavsif */
+  --color-promo-live: #7fd3a0; /* «Faol» nuqtasi to'q kartada */
+  --color-promo-soft: #f3ebe3; /* ikkinchi darajali aksiya kartasi foni */
+  --color-promo-upcoming: #7b818c; /* «Tez orada» foizi */
+
+  /* Buyurtma sahifasi (FE-08) */
+  --color-brand-soft: #e6eee9; /* «Savolingiz bormi?» Telegram bloki foni */
+
+  /* Savat (FE-10, DesktopCart): qabul qilish usuli kartasi */
+  --color-choice-on: #f3f7f4; /* tanlangan karta foni */
+  --color-radio-off: #9aa0aa; /* tanlanmagan doiracha chegarasi */
+
+  /* Ulashish (FE-09, MobileShare / DesktopShare): messenjer belgilari doirasi va QR-kod paneli foni */
+  --color-telegram: #229ed9;
+  --color-whatsapp: #1f9d55;
+  --color-facebook: #1877f2;
+  --color-qr-panel: #fbfaf8;
+
   /* Shriftlar: Manrope — sarlavha va narx, Inter — matn */
   --font-sans: var(--font-inter), Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: var(--font-manrope), Manrope, var(--font-inter), system-ui, sans-serif;
@@ -86,6 +106,8 @@
   --shadow-toast: 0 6px 16px rgb(22 24 29 / 0.2);
   --shadow-float: 0 6px 16px rgb(22 24 29 / 0.25); /* suzuvchi aloqa tugmasi */
   --shadow-segment: 0 1px 3px rgb(22 24 29 / 0.15); /* til tanlagichdagi faol band */
+  --shadow-sheet: 0 -8px 24px rgb(22 24 29 / 0.18); /* pastdan chiqadigan oyna (FE-09) */
+  --shadow-modal: 0 24px 64px rgb(22 24 29 / 0.28); /* markazdagi oyna (FE-09) */
 
   /* Mobil birinchi: 390 px maket, 1440 px desktop */
   --breakpoint-sm: 600px;
@@ -115,13 +137,17 @@
   }
 }
 
-/* Ko'rinishi kichik (36 px) tugma uchun bosish maydoni 44 px gacha kengayadi */
+/*
+ * Ko'rinishi kichik (36 px) tugma uchun bosish maydoni 44 px gacha kengayadi. `::after` padding qutisiga nisbatan
+ * joylashadi: chegarali tugmada chegara qalinligini `--hit-border` ga yozing (`[--hit-border:1px]`), aks holda
+ * maydon har tomonga 4 px emas, 4 − chegara px chiqadi (36 px chip → 42 px).
+ */
 @utility hit-area {
   position: relative;
   &::after {
     content: '';
     position: absolute;
-    inset: -4px;
+    inset: calc(-4px - var(--hit-border, 0px));
   }
 }
 
@@ -179,6 +205,8 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      /* Cheksiz animatsiya (skeleton shimmer) 0.01ms da har kadrda miltillab qolmasin — bir marta, oxirgi holatda */
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
   }
@@ -190,6 +218,18 @@
     transform: translateY(100%);
   }
   to {
+    transform: translateY(0);
+  }
+}
+
+/* Bildirishnoma pastdan chiqadi (FE-13): `motion-safe:animate-[toast-in_200ms_ease-out]` */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
     transform: translateY(0);
   }
 }

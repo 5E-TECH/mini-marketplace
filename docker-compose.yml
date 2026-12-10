@@ -1,5 +1,5 @@
-# Mahalliy ishlab chiqish uchun: sayt, API, PostgreSQL, Redis va MinIO.
-#   Hammasi (sayt bilan): docker compose up -d --build
+# Mahalliy ishlab chiqish uchun: sayt, admin panel, API, PostgreSQL, Redis va MinIO.
+#   Hammasi (sayt va admin bilan): docker compose up -d --build
 #   Faqat xizmatlar:      docker compose up -d postgres redis minio   (API'ni npm run start:dev bilan)
 # Portlar faqat shu kompyuterga (127.0.0.1) ochiladi. Qiymatlarni .env da o'zgartirish mumkin (.env.example).
 # Server (staging/production) sozlamalari alohida — OPS kartalarida.
@@ -100,8 +100,30 @@ services:
         condition: service_started
     environment:
       API_URL: http://api:4000
+      # Faqat productionda true — bo'lmasa sayt indekslanmaydi (FE-14)
+      SITE_INDEXING: ${SITE_INDEXING:-}
+      # Meta Pixel: bo'sh — productionda sozlamalardagi ID, staging'da o'chiq; test Pixel ID yoki `off` (META-02)
+      META_PIXEL_ID: ${META_PIXEL_ID:-}
+      # Meta App ID (fb:app_id, META-01) — ixtiyoriy
+      META_APP_ID: ${META_APP_ID:-}
     ports:
       - "127.0.0.1:${WEB_PORT:-3000}:3000"
+
+  # Admin panel (React + Vite) — statik fayllar nginx orqali. API manzili build paytida kodga yoziladi.
+  # API cookie sessiyani faqat ADMIN_ORIGINS dagi manzildan qabul qiladi (sukut bo'yicha http://localhost:5173):
+  # ADMIN_PORT o'zgarsa, yangi manzilni ADMIN_ORIGINS ga yozing.
+  admin:
+    build:
+      context: ./apps/admin
+      args:
+        VITE_API_URL: ${PUBLIC_API_URL:-http://localhost:4000}
+        VITE_SITE_URL: ${SITE_URL:-http://localhost:3000}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${ADMIN_PORT:-5173}:80"
 
 volumes:
   postgres-data:

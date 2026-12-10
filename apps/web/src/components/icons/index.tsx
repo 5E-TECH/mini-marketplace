@@ -156,6 +156,14 @@ export const ClockIcon = (props: IconProps) => (
   </Svg>
 );
 
+/** «Tez orada» aksiyasi (boshlanish sanasi) */
+export const CalendarIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinecap="round" {...props}>
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M3 10h18M8 3v4M16 3v4" />
+  </Svg>
+);
+
 /** Manzil belgisi (Aloqa: «Xaritada ochish») */
 export const MapPinIcon = (props: IconProps) => (
   <Svg strokeWidth={1.8} strokeLinejoin="round" {...props}>
@@ -215,5 +223,115 @@ export const FilterIcon = (props: IconProps) => (
     <circle cx="16" cy="6" r="2" />
     <circle cx="10" cy="12" r="2" />
     <circle cx="18" cy="18" r="2" />
+  </Svg>
+);
+
+/* Mahsulot sahifasi (FE-07) */
+
+export const MinusIcon = (props: IconProps) => (
+  <Svg strokeWidth={2} strokeLinecap="round" {...props}>
+    <path d="M5 12h14" />
+  </Svg>
+);
+
+export const PlusIcon = (props: IconProps) => (
+  <Svg strokeWidth={2} strokeLinecap="round" {...props}>
+    <path d="M12 5v14M5 12h14" />
+  </Svg>
+);
+
+/** Videoni ijro etish (to'ldirilgan uchburchak) */
+export const PlayIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.5} strokeLinejoin="round" fill="currentColor" {...props}>
+    <path d="M8 5.5v13l11-6.5-11-6.5z" />
+  </Svg>
+);
+
+export const ZoomInIcon = (props: IconProps) => (
+  <Svg strokeWidth={2} strokeLinecap="round" {...props}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-3.5-3.5M11 8v6M8 11h6" />
+  </Svg>
+);
+
+export const ZoomOutIcon = (props: IconProps) => (
+  <Svg strokeWidth={2} strokeLinecap="round" {...props}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-3.5-3.5M8 11h6" />
+  </Svg>
+);
+
+export const WhatsappIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinejoin="round" {...props}>
+    <path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.8L4 20z" />
+    <path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2L9 9.5z" />
+  </Svg>
+);
+
+/** Quti — «Ko'rib, keyin to'laysiz» (buyurtma sahifasi afzalliklari, FE-08) */
+export const BoxIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M3 7l9-4 9 4v10l-9 4-9-4z" />
+    <path d="M3 7l9 4 9-4M12 11v10" />
+  </Svg>
+);
+
+/** Aylana strelkalar — almashtirish/qaytarish (FE-08) */
+export const ExchangeIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M20 11a8 8 0 0 0-14-5L4 8" />
+    <path d="M4 4v4h4" />
+    <path d="M4 13a8 8 0 0 0 14 5l2-2" />
+  </Svg>
+);
+
+/** Savatdan o'chirish (FE-10) */
+export const TrashIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+  </Svg>
+);
+
+/** Ulashish — mobil «Ulashish» tugmasi (FE-09, Product maketi sarlavhasidagi belgi) */
+export const ShareIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} {...props}>
+    <circle cx="18" cy="5" r="3" />
+    <circle cx="6" cy="12" r="3" />
+    <circle cx="18" cy="19" r="3" />
+    <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
+  </Svg>
+);
+
+/** Havola (zanjir) — «Havolani nusxalash» (FE-09) */
+export const LinkIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinecap="round" {...props}>
+    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+    <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+  </Svg>
+);
+
+/** QR-kod (FE-09) */
+export const QrIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinejoin="round" {...props}>
+    <rect x="4" y="4" width="6" height="6" rx="1" />
+    <rect x="14" y="4" width="6" height="6" rx="1" />
+    <rect x="4" y="14" width="6" height="6" rx="1" />
+    <path d="M14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5zM14 20h1M20 14v1" />
+  </Svg>
+);
+
+/** Yuklab olish — «QR-kodni yuklab olish» (FE-09) */
+export const DownloadIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M12 4v11M7 10l5 5 5-5" />
+    <path d="M5 19h14" />
+  </Svg>
+);
+
+/** Boshqa ilovalar (tizimning ulashish oynasi) — FE-09 */
+export const UploadIcon = (props: IconProps) => (
+  <Svg strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M12 3v12M7 8l5-5 5 5" />
+    <path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
   </Svg>
 );

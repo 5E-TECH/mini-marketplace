@@ -21,6 +21,14 @@ describe('til yo‘naltirish (proxy)', () => {
     );
   });
 
+  it('META-05 TC6: tilsiz reklama havolasi — utm, Meta e’lon nomi va fbclid o‘zgarmasdan', () => {
+    const query =
+      '?utm_source=instagram&utm_medium=paid_social&utm_campaign=kuzgi_aksiya&utm_content=Reels%203%20%E2%80%94%20Kuz&fbclid=IwAR2_aem_x';
+    expect(run(`/order/paxta-futbolka${query}`, 'NEXT_LOCALE=ru').headers.get('location')).toBe(
+      `http://localhost:3000/ru/order/paxta-futbolka${query}`,
+    );
+  });
+
   it('eslab qolingan til (cookie) bo‘yicha', () => {
     expect(run('/', 'NEXT_LOCALE=ru').headers.get('location')).toBe('http://localhost:3000/ru');
     expect(run('/', 'NEXT_LOCALE=en').headers.get('location')).toBe('http://localhost:3000/uz');

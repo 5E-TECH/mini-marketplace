@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import type { ReactNode } from 'react';
 import { ImageIcon } from '@/components/icons';
+import { ProductPicture } from '@/components/product/ProductPicture';
 import { cn } from '@/lib/cn';
 import type { ProductImage as ProductImageData } from '@/lib/api/types';
 
@@ -32,7 +33,16 @@ export function ProductImage({
 }: ProductImageProps) {
   return (
     <div className={cn('relative aspect-[4/5] overflow-hidden rounded-card bg-placeholder', className)}>
-      {image ? (
+      {image?.sources?.length ? (
+        // API siqqan AVIF/WebP — Next optimizatorisiz (lokal/ichki media serverida u o'chiq, asl fayl ketardi)
+        <ProductPicture
+          image={{ url: image.url, width: image.width, height: image.height, sources: image.sources }}
+          alt={image.alt || alt}
+          sizes={sizes}
+          priority={priority}
+          className={cn('absolute inset-0 h-full w-full object-cover', dimmed && 'opacity-60')}
+        />
+      ) : image ? (
         <Image
           src={image.url}
           alt={image.alt || alt}

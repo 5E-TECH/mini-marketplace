@@ -60,7 +60,7 @@ export function TypeChipsRow({
   if (!types.options.length) return null;
   const chip = (current: boolean) =>
     cn(
-      'hit-area flex h-9 shrink-0 snap-start items-center rounded-full border px-4 text-sm whitespace-nowrap no-underline',
+      'hit-area flex h-9 shrink-0 snap-start items-center rounded-full border px-4 text-sm whitespace-nowrap no-underline [--hit-border:1px]',
       current
         ? 'border-ink bg-ink font-semibold text-white hover:text-white'
         : 'border-field bg-white font-medium text-ink hover:border-ink hover:text-ink',

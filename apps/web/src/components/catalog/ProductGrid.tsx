@@ -1,9 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { RefreshOnExpiry } from '@/components/home/RefreshOnExpiry';
 import { Button } from '@/components/ui/Button';
-import { Toast } from '@/components/ui/Notice';
+import { Toast, ToastRetryButton } from '@/components/ui/Notice';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { useLocale, useT } from '@/i18n/provider';
 import type { CatalogQuery, ProductCardData } from '@/lib/api/types';
@@ -18,6 +18,7 @@ import {
   type CatalogFilters,
 } from '@/lib/catalog/params';
 import { formatNumber } from '@/lib/format';
+import { useRetryOnReconnect } from '@/lib/network/retry';
 import { nextExpiry } from '@/lib/sale';
 import { useCatalog } from './CatalogContext';
 
@@ -28,6 +29,17 @@ export const SCROLL_HISTORY_KEY = 'nafisCatalogScroll';
 const SIZES = '(min-width: 1200px) 300px, (min-width: 900px) 30vw, (min-width: 600px) 33vw, 50vw';
 /** Mobil ekranda birinchi ko'rinadigan 2 ta rasm darhol yuklanadi (LCP) */
 const EAGER_CARDS = 2;
+
+/**
+ * Katalogdan boshqa ro'yxat (qidiruv natijalari, FE-05): kartochkalar va URL'dagi `?page=` havolasi shu yerdan.
+ * Berilsa `query` va `filters` ishlatilmaydi, filtr oynasi uchun «Orqaga» tuzatishi ham o'chadi.
+ */
+export interface ProductGridSource {
+  /** Tartiblangan ro'yxatdan `[offset, offset + limit)` va jami son */
+  load: (offset: number, limit: number, signal: AbortSignal) => Promise<{ items: ProductCardData[]; total: number }>;
+  /** `pages` sahifa yuklangan ro'yxat havolasi */
+  href: (pages: number) => string;
+}
 
 export interface ProductGridProps {
   /** API so'rovi (`page`/`pageSize`siz) — «Yana yuklash» shu bilan keyingi sahifani oladi */
@@ -41,6 +53,8 @@ export interface ProductGridProps {
   initialPages: number;
   /** Server chizgan vaqt (epoch ms) — chegirma muddati tugaganda yangilash uchun */
   renderedAt: number;
+  /** Katalogdan boshqa ro'yxat (FE-05 qidiruv) */
+  source?: ProductGridSource;
 }
 
 type LoadState = { status: 'idle' | 'loading' } | { status: 'error'; offline: boolean };
@@ -93,6 +107,7 @@ export function ProductGrid({
   total: initialTotal,
   initialPages,
   renderedAt,
+  source,
 }: ProductGridProps) {
   const t = useT();
   const locale = useLocale();
@@ -133,12 +148,14 @@ export function ProductGrid({
         linkClicks.current !== started.clicks ||
         currentUrl() !== started.url;
       try {
-        const slice = await loadCatalogSlice(
-          browserFetchList(locale, controller.signal),
-          query,
-          fromPage * CATALOG_PAGE_SIZE,
-          count * CATALOG_PAGE_SIZE,
-        );
+        const slice = source
+          ? await source.load(fromPage * CATALOG_PAGE_SIZE, count * CATALOG_PAGE_SIZE, controller.signal)
+          : await loadCatalogSlice(
+              browserFetchList(locale, controller.signal),
+              query,
+              fromPage * CATALOG_PAGE_SIZE,
+              count * CATALOG_PAGE_SIZE,
+            );
         if (stale()) {
           setLoad({ status: 'idle' });
           return 'cancelled';
@@ -151,7 +168,11 @@ export function ProductGrid({
         setLoad({ status: 'idle' });
         // Next yangi URL'ni biladi (router.refresh shu sahifani oladi); javob filtr oynasi ochiq turganda kelsa —
         // oynaning tarix belgisi saqlanadi (× / «Orqaga» bitta bosishda yopadi)
-        window.history.replaceState(customHistoryState(), '', catalogHref(path, filters, loaded));
+        window.history.replaceState(
+          customHistoryState(),
+          '',
+          source ? source.href(loaded) : catalogHref(path, filters, loaded),
+        );
         return 'done';
       } catch {
         if (stale()) {
@@ -165,7 +186,7 @@ export function ProductGrid({
         if (inFlight.current === controller) inFlight.current = null;
       }
     },
-    [locale, query, path, filters, navigationCount],
+    [locale, query, path, filters, navigationCount, source],
   );
 
   // Sahifadan chiqilsa — so'rov to'xtatiladi; istalgan havola bosilsa — kech kelgan javob tashlanadi
@@ -191,8 +212,10 @@ export function ProductGrid({
   };
 
   // Javobdan keyin: bosilgan tugma yo'qolgan bo'lsa — xatoda «Qayta urinish», ro'yxat davom etsa «Yana yuklash»,
-  // tugagan bo'lsa birinchi yangi kartochka (yo'q bo'lsa — «N tadan M tasi»). Fokus boshqa joyda — tegilmaydi
-  useEffect(() => {
+  // tugagan bo'lsa birinchi yangi kartochka (yo'q bo'lsa — «N tadan M tasi»). Fokus boshqa joyda — tegilmaydi.
+  // Layout effekt: javobni chizgan commit ichida, brauzer chizishidan oldin — fokus <body> da qolgan kadr bo'lmaydi
+  // (oddiy `useEffect` keyingi vazifada, chizishdan keyin ishlaydi)
+  useLayoutEffect(() => {
     const request = focusAfterLoad.current;
     if (!request || load.status === 'loading') return;
     focusAfterLoad.current = null;
@@ -205,6 +228,7 @@ export function ProductGrid({
   // Filtr oynasi «Yana yuklash» javobidan keyin yopilsa, tarix oyna ochilishidan oldingi yozuvga (`page`siz)
   // qaytadi, ro'yxat esa joyida — URL'dagi `page` yuklanganiga tenglashtiriladi (yangilash o'sha ro'yxatni beradi)
   useEffect(() => {
+    if (source) return;
     const onPopState = () => {
       if (window.location.pathname !== path) return;
       const current = parseCatalogParams(new URLSearchParams(window.location.search));
@@ -213,7 +237,7 @@ export function ProductGrid({
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [path, filters, pages]);
+  }, [path, filters, pages, source]);
 
   // «Orqaga» qaytilganda: yetishmagan sahifalar va scroll joyi. Faqat birinchi chizilganda — ro'yxat (filtr,
   // server yangilanishi) o'zgarsa komponent kalit bilan qayta yaratiladi
@@ -252,6 +276,9 @@ export function ProductGrid({
     );
   };
 
+  // Internet qaytsa (yoki oflayn xabaridagi «Qayta urinish») — xato bergan sahifa o'zi qayta so'raladi
+  useRetryOnReconnect(load.status === 'error', loadMore);
+
   const shown = items.length;
   const hasMore = !exhausted && pages * CATALOG_PAGE_SIZE < total && shown < total;
   const progress = total > 0 ? Math.min(100, (shown / total) * 100) : 0;
@@ -289,15 +316,7 @@ export function ProductGrid({
             icon={load.offline ? 'offline' : 'alert'}
             title={load.offline ? t('error.offline') : t('catalog.loadError')}
             className="mt-1.5 w-full md:max-w-[420px]"
-            action={
-              <button
-                type="button"
-                onClick={loadMore}
-                className="hit-area h-9 shrink-0 rounded-[10px] border border-sale bg-white px-3 text-caption font-semibold text-sale hover:bg-sale-soft"
-              >
-                {t('common.retry')}
-              </button>
-            }
+            action={<ToastRetryButton onClick={loadMore}>{t('common.retry')}</ToastRetryButton>}
           />
         )}
         {hasMore && load.status !== 'error' && (

@@ -1,0 +1,579 @@
+/* Reklama havolalari (ADM-12, maket docs/design/AdminLinks.dc.html) */
+
+.adm-al {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.adm-al-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+}
+
+.adm-al-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.adm-al-card__title {
+  margin: 0;
+  font-family: var(--adm-font-display);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.adm-al-muted {
+  margin: 0;
+  color: var(--adm-muted);
+}
+
+.adm-al-hint {
+  color: var(--adm-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 17px;
+}
+
+.adm-al-hint--error {
+  color: var(--adm-danger-ink);
+}
+
+/* --- yangi havola ------------------------------------------------------------------------------ */
+
+.adm-al-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.adm-al-label {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-al-label .ant-select,
+.adm-al-picker {
+  width: 100%;
+}
+
+.adm-al-picker__error,
+.adm-al-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fdf0eb;
+  color: var(--adm-danger-ink);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.adm-al-picker__error {
+  margin-top: 6px;
+}
+
+.adm-al-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adm-al-group__label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-al-landing {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.adm-al-landing button {
+  min-height: 44px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--adm-border-strong);
+  border-radius: 12px;
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  font-family: var(--adm-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.adm-al-landing button[aria-pressed='true'] {
+  padding: 10px 12px;
+  border: 2px solid var(--adm-primary);
+  background: #f3f7f4;
+}
+
+.adm-al-landing__label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.adm-al-landing__hint {
+  color: var(--adm-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.adm-al-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adm-al-sources button {
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--adm-border-strong);
+  border-radius: 10px;
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  font-family: var(--adm-font);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.adm-al-sources button[aria-pressed='true'] {
+  border-color: var(--adm-primary);
+  background: var(--adm-primary);
+  color: #ffffff;
+}
+
+.adm-al-landing button:focus-visible,
+.adm-al-sources button:focus-visible,
+.adm-al-period:focus-visible,
+.adm-al-page-link:focus-visible,
+.adm-al-fix:focus-visible {
+  outline: 2px solid var(--adm-primary);
+  outline-offset: 2px;
+}
+
+.adm-al-check {
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.adm-al-check__note {
+  color: var(--adm-muted);
+}
+
+.adm-al-url {
+  display: block;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f4f3ef;
+  color: #2c3038;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 20px;
+  word-break: break-all;
+  user-select: all;
+}
+
+.adm-al-url--empty {
+  color: #6b6f78;
+  font-family: inherit;
+  word-break: normal;
+  user-select: auto;
+}
+
+.adm-al-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* --- tayyorlik va yo'riqnoma ---------------------------------------------------------------------- */
+
+.adm-al-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.adm-al-badge {
+  height: 24px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.adm-al-badge--ready {
+  background: var(--adm-success-soft);
+  color: var(--adm-success);
+}
+
+.adm-al-badge--not-ready {
+  background: #fdf0eb;
+  color: var(--adm-danger-ink);
+}
+
+.adm-al-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--adm-muted);
+}
+
+.adm-al-checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 20px;
+  transition: opacity 0.15s;
+}
+
+.adm-al-body {
+  transition: opacity 0.15s;
+}
+
+.adm-al-checks.is-pending,
+.adm-al-body.is-pending {
+  opacity: 0.6;
+}
+
+.adm-al-checks li {
+  display: flex;
+  gap: 10px;
+}
+
+.adm-al-checks svg {
+  flex: 0 0 18px;
+  margin-top: 1px;
+}
+
+.adm-al-checks .is-ok svg {
+  color: var(--adm-success);
+}
+
+.adm-al-checks .is-bad svg {
+  color: var(--adm-danger);
+}
+
+.adm-al-checks .is-bad {
+  color: var(--adm-danger-ink);
+}
+
+.adm-al-checks__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.adm-al-fix,
+.adm-al-page-link {
+  color: var(--adm-primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.adm-al-fix:hover,
+.adm-al-page-link:hover {
+  color: var(--adm-ink);
+}
+
+.adm-al-page-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.adm-al-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+/* --- havolalar va natijalar ----------------------------------------------------------------------- */
+
+.adm-al-results {
+  gap: 12px;
+}
+
+.adm-al-period {
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--adm-border-strong);
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  font-family: var(--adm-font);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.adm-al-table .ant-table-thead > tr > th {
+  color: var(--adm-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.adm-al-strong {
+  font-weight: 600;
+}
+
+.adm-al-nowrap {
+  white-space: nowrap;
+}
+
+.adm-al-page {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.adm-al-page__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.adm-al-page__kind {
+  color: #2c3038;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.adm-al-page__campaign {
+  color: var(--adm-muted);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.adm-al-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+@keyframes adm-al-fresh {
+  from {
+    background: var(--adm-success-soft);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+.adm-al-table tr.is-fresh > td,
+.adm-al-item.is-fresh {
+  animation: adm-al-fresh 2.4s ease-out;
+}
+
+.adm-al-total > td {
+  font-weight: 700;
+}
+
+.adm-al-footnote {
+  margin: 0;
+  color: var(--adm-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* Telefon kartalari */
+
+.adm-al-item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.adm-al-item__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.adm-al-item__source {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-al-item--total {
+  padding: 14px;
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+  background: #f4f3ef;
+}
+
+.adm-al-stats {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.adm-al-stats dt {
+  color: var(--adm-muted);
+  font-size: 12px;
+}
+
+.adm-al-stats dd {
+  margin: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Kartadagi amallar: «Nusxalash» butun kenglikda, QR va «Oʻchirish» yonma-yon (uchtasiga 390 px da yozuv sig'maydi) */
+.adm-al-item .adm-al-row-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.adm-al-item .adm-al-row-actions > :first-child {
+  grid-column: 1 / -1;
+}
+
+/* --- telefon (maket AdminMobile*) ------------------------------------------------------------------ */
+
+@media (max-width: 899px) {
+  .adm-al {
+    gap: 16px;
+  }
+
+  .adm-al-card {
+    padding: 16px;
+  }
+
+  .adm-al-pair {
+    gap: 16px;
+  }
+
+  .adm-al-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adm-al-actions .ant-btn,
+  .adm-al-item .adm-al-row-actions .ant-btn {
+    width: 100%;
+    height: 44px;
+  }
+
+  .adm-al-sources button,
+  .adm-al-period {
+    height: 44px;
+  }
+
+  .adm-al-sources {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .adm-al-sources button {
+    padding: 0 8px;
+  }
+
+  .adm-al-landing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adm-al-check .ant-checkbox {
+    align-self: flex-start;
+  }
+}
+
+/* Telefon va sensorli ekran (planshet ham) */
+@media (max-width: 899px), (pointer: coarse) {
+  /* Tuzatish havolasi o'z qatorida — 44 px bosiladigan joy matn qatorlarini cho'zmaydi */
+  .adm-al-page-link,
+  .adm-al-fix {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .adm-al-checks__text {
+    gap: 0;
+  }
+
+  /* iOS 16 px dan kichik maydonda sahifani kattalashtiradi */
+  .adm-al-period {
+    font-size: 16px;
+  }
+
+  /* Xatodagi «Qayta urinish» (size small — 33 px) */
+  .adm-al-error .ant-btn-sm,
+  .adm-al-picker__error .ant-btn-sm {
+    min-height: 44px;
+  }
+}
+
+@media (pointer: coarse) {
+  .adm-al-sources button,
+  .adm-al-period,
+  .adm-al-actions .ant-btn,
+  .adm-al-row-actions .ant-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .adm-al-check {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  /* antd Input balandligi qator balandligidan hisoblanadi (43.9 px) — aniq 44 */
+  .adm-al-label .ant-input {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-al-table tr.is-fresh > td,
+  .adm-al-item.is-fresh {
+    animation: none;
+  }
+
+  .adm-al-checks,
+  .adm-al-body {
+    transition: none;
+  }
+}

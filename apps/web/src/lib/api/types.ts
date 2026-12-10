@@ -62,6 +62,8 @@ export interface ProductImage {
   alt: string | null;
   width: number | null;
   height: number | null;
+  /** AVIF/WebP `srcset` (API siqgandan keyin; siqilguncha bo'sh) — `<picture>` uchun */
+  sources?: SiteImage['sources'];
 }
 
 /** Katalog, qidiruv va bloklardagi mahsulot kartochkasi. */
@@ -249,3 +251,77 @@ export interface SitePage {
   /** Faqat «aloqa» sahifasida */
   contacts?: SitePageContacts;
 }
+
+/*
+ * Mahsulot sahifasi (FE-07): `GET /catalog/products/:slug`.
+ */
+
+/** Mahsulot rasmi: asl fayl, AVIF/WebP variantlar va alt (bo'sh bo'lsa — mahsulot nomi) */
+export type ProductPhoto = SiteImage & { alt: string };
+
+/** Non ushoqlari: ota kategoriya, keyin mahsulot kategoriyasi (yashirilgan kategoriya bo'lsa — bo'sh) */
+export interface BreadcrumbItem {
+  slug: string;
+  name: string;
+}
+
+/** GET /catalog/products/:slug — mahsulot sahifasi */
+export interface ProductDetail extends Omit<ProductCardData, 'image'> {
+  image: (SiteImage & { alt: string | null }) | null;
+  sku: string;
+  brand: string | null;
+  /** YouTube havolasi yoki video fayl (http/https) */
+  videoUrl: string | null;
+  shortDescription: string | null;
+  description: EditorDoc | null;
+  /** To'lov va yetkazish: mahsulotning o'z matni (`product`) yoki sozlamalardagi umumiy matn (`default`) */
+  deliveryTerms: { source: 'product' | 'default'; content: EditorDoc | null };
+  images: ProductPhoto[];
+  attributes: { name: string; value: string }[];
+  breadcrumbs: BreadcrumbItem[];
+  /** Mahsulotga narx bergan faol aksiya (taymer `showTimer` bo'lsa) */
+  promotion: { id: number; name: string; endsAt: string; showTimer: boolean } | null;
+  seo: {
+    title: string;
+    description: string | null;
+    /** og:image 1200×630 (rasm siqilguncha null) */
+    ogImage: { url: string; width: number; height: number } | null;
+  };
+  publishedAt: string | null;
+}
+
+/*
+ * Buyurtma sahifasi (FE-08): `GET /catalog/order-page/:slug` — reklama uchun bitta mahsulot va forma.
+ */
+
+/** AVAILABLE — buyurtma berish mumkin; SOLD_OUT — tugagan; UNAVAILABLE — sotuvdan olingan (faqat nomi) */
+export type OrderPageStatus = 'AVAILABLE' | 'SOLD_OUT' | 'UNAVAILABLE';
+
+/** Buyurtma sahifasidagi aloqa (sozlamalardan; kiritilmagani — null) */
+export interface OrderPageContacts {
+  phone: string | null;
+  /** Nom (@ siz) */
+  telegram: string | null;
+  instagram: string | null;
+  address: string | null;
+  workingHours: string | null;
+}
+
+interface OrderPageCommon {
+  /** Tugagan yoki sotuvdan olinganda — boshqa mahsulotlar (sotuvda bo'lsa bo'sh) */
+  suggestions: ProductCardData[];
+  /** Afzalliklar (sozlamalar → «Buyurtma sahifasi») */
+  benefits: { title: string; text: string }[];
+  faq: { question: string; answer: string }[];
+  contacts: OrderPageContacts;
+  /** Statik sahifa sluglari; nashr etilmagan bo'lsa — null (havola chiqmaydi) */
+  legalPages: { offer: string | null; privacy: string | null; delivery: string | null };
+  /** `path` — OG uchun shu sahifa, `canonicalPath` — mahsulot sahifasi */
+  seo: { title: string; description: string | null; path: string; canonicalPath: string };
+}
+
+export type OrderPageData = OrderPageCommon &
+  (
+    | { status: 'AVAILABLE' | 'SOLD_OUT'; statusLabel: string | null; product: ProductDetail }
+    | { status: 'UNAVAILABLE'; statusLabel: string; product: { slug: string; name: string } }
+  );

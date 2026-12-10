@@ -1,0 +1,1130 @@
+/* Mahsulot qo'shish/tahrirlash formasi (ADM-05, maket: docs/design/AdminProduct.dc.html). Prefiks: adm-pf- */
+
+.adm-pf {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* telefonda pastdagi «Saqlash» qatori kontentni yopmasin */
+.adm-pf--mobile {
+  padding-bottom: 64px;
+}
+
+.adm-pf-loading {
+  min-height: 50vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* --- sarlavha --------------------------------------------------------------------- */
+
+.adm-pf-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.adm-pf-header__text {
+  min-width: 0;
+}
+
+.adm-pf-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--adm-muted);
+}
+
+.adm-pf-crumbs a {
+  color: var(--adm-muted);
+  text-decoration: none;
+}
+
+.adm-pf-crumbs a:hover {
+  color: var(--adm-ink);
+  text-decoration: underline;
+}
+
+.adm-pf-title-row {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.adm-pf-title {
+  margin: 0;
+  font-weight: 800;
+  font-size: 26px;
+  line-height: 32px;
+  overflow-wrap: anywhere;
+}
+
+.adm-pf-status {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.adm-pf-status--published {
+  background: var(--adm-success-soft);
+  color: var(--adm-success);
+}
+
+/* Ro'yxatdagi (ADM-04 `--adm-pl-draft*`, `--adm-pl-warn*`) va maketdagi ranglar bilan bir xil */
+.adm-pf-status--draft {
+  background: #eceae4;
+  color: #4e535e;
+}
+
+.adm-pf-status--hidden {
+  background: #fbf1dc;
+  color: #7a4b00;
+}
+
+.adm-pf-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.adm-pf-header__actions .ant-btn {
+  height: 42px;
+  padding-inline: 16px;
+}
+
+.adm-pf-header__actions .adm-pf-save {
+  padding-inline: 20px;
+}
+
+.adm-pf-autosave {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--adm-muted);
+}
+
+.adm-pf-autosave svg {
+  flex: 0 0 auto;
+  color: #1f7a4d;
+}
+
+.adm-pf-autosave--warn,
+.adm-pf-autosave--warn svg {
+  color: var(--adm-danger-ink);
+}
+
+/* --- ogohlantirishlar ------------------------------------------------------------- */
+
+.adm-pf-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.adm-pf-alert-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.adm-pf-errors {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.adm-pf-errors li + li {
+  margin-top: 2px;
+}
+
+.adm-pf-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--adm-primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* --- ikki ustun: chapda matn va rasmlar, o'ngda 320 px (tor ekranda — bitta ustun) ------------------ */
+
+.adm-pf-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.adm-pf-col {
+  flex: 999 1 520px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.adm-pf-col--side {
+  flex: 1 1 320px;
+}
+
+/* --- kartochka ---------------------------------------------------------------------- */
+
+.adm-pf-card {
+  min-width: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+}
+
+.adm-pf-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.adm-pf-card--images .adm-pf-card__head {
+  align-items: baseline;
+}
+
+.adm-pf-card__head > .adm-pf-label .ant-select {
+  font-weight: 400;
+}
+
+.adm-pf-hint {
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.adm-pf-card__title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--adm-font-display);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.adm-pf-card__count {
+  font-family: var(--adm-font);
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--adm-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-pf-lang-chip {
+  height: 22px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--adm-primary-soft);
+  color: var(--adm-primary);
+  font-family: var(--adm-font);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* --- forma maydonlari ------------------------------------------------------------------ */
+
+/* Oraliq kartochka `gap` i bilan; xato matni chiqqanda maydon ostida joy ochiladi */
+.adm-pf-form .ant-form-item {
+  margin-bottom: 0;
+}
+
+.adm-pf-form .ant-form-item-label {
+  padding-bottom: 6px;
+}
+
+.adm-pf-form .ant-form-item-label > label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-pf-form .ant-form-item-label > label:has(.adm-pf-label-row) {
+  width: 100%;
+}
+
+/* antd yorliq oxiriga ko'rinmas «:» joyi qo'yadi — hisoblagich maydon chetiga tekis tursin */
+.adm-pf-form .ant-form-item-label > label:has(.adm-pf-label-row)::after {
+  display: none;
+}
+
+.adm-pf-form .ant-form-item-extra {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+/* faqat ekran o'quvchi uchun izoh — joy egallamasin */
+.adm-pf-form .ant-form-item-extra:has(> .sr-only:only-child) {
+  min-height: 0;
+  margin-top: 0;
+}
+
+.adm-pf-form .ant-select {
+  width: 100%;
+}
+
+.adm-pf-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.adm-pf-label-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.adm-pf-count {
+  font-weight: 400;
+  color: var(--adm-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-pf-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+.adm-pf-label {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-pf-hint {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 17px;
+  color: var(--adm-muted);
+}
+
+.adm-pf-tight-top {
+  margin-top: -4px;
+}
+
+.adm-pf-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f4f3ef;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.adm-pf-note--warn {
+  background: #fdf3e1;
+  color: #7a4a00;
+}
+
+.adm-pf-prefix {
+  color: var(--adm-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* --- til tablari va ruscha nusxa --------------------------------------------------------- */
+
+.adm-pf-tabs {
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: #f4f3ef;
+}
+
+.adm-pf-tabs button {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--adm-muted);
+  font-family: var(--adm-font);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.adm-pf-tabs button[aria-selected='true'] {
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  box-shadow: 0 1px 2px rgba(22, 24, 29, 0.12);
+}
+
+.adm-pf-copy {
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-radius: 10px;
+  background: #f4f3ef;
+}
+
+/* --- rasmlar ----------------------------------------------------------------------------- */
+
+.adm-pf-images {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 12px;
+  outline: none;
+}
+
+/* Xatolar ro'yxatidan yoki rasm o'chirilgach fokus shu guruhga o'tadi — klaviaturada ko'rinsin */
+.adm-pf-images:focus-visible {
+  outline: 2px solid var(--adm-primary);
+  outline-offset: 4px;
+}
+
+/* antd forma `input[type=file]` ni block qiladi — yashirin tanlagich ko'rinmasin */
+.adm-pf-images input[type='file'][hidden] {
+  display: none;
+}
+
+.adm-pf-images--over {
+  outline: 2px dashed var(--adm-primary);
+  outline-offset: 6px;
+  background: #f4f8f5;
+}
+
+.adm-pf-images__grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 12px;
+}
+
+.adm-pf-cell {
+  min-width: 0;
+  height: 150px;
+}
+
+.adm-pf-tile {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #ede7df;
+}
+
+.adm-pf-tile[draggable='true'] {
+  cursor: grab;
+}
+
+.adm-pf-tile__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* asosiy rasm: ramka rasm ustida (rasm uni yopmasin) */
+.adm-pf-tile--main::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--adm-primary);
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+.adm-pf-tile--dragging {
+  opacity: 0.45;
+}
+
+.adm-pf-tile--drop {
+  box-shadow: 0 0 0 3px var(--adm-accent);
+}
+
+.adm-pf-tile__badge {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 1;
+  height: 22px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+  background: var(--adm-primary);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.adm-pf-tile__actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.adm-pf-tile:hover .adm-pf-tile__actions,
+.adm-pf-tile:focus-within .adm-pf-tile__actions {
+  opacity: 1;
+}
+
+.adm-pf-tile__actions button,
+.adm-pf-tile__cancel {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--adm-ink);
+  box-shadow: 0 1px 2px rgba(22, 24, 29, 0.18);
+  cursor: pointer;
+}
+
+.adm-pf-tile__actions button:hover:not(:disabled),
+.adm-pf-tile__cancel:hover {
+  background: #ffffff;
+  color: var(--adm-primary);
+}
+
+.adm-pf-tile__actions button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* sensorli ekran: bitta «⋯» tugma doim ko'rinadi (sichqonchasiz «hover» yo'q), barmoq uchun 44 px */
+.adm-pf-images--touch .adm-pf-tile__actions {
+  top: 4px;
+  right: 4px;
+  opacity: 1;
+}
+
+.adm-pf-images--touch .adm-pf-tile__actions button,
+.adm-pf-images--touch .adm-pf-tile__cancel {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+.adm-pf-images--touch .adm-pf-tile__cancel {
+  top: 4px;
+  right: 4px;
+}
+
+/* yuklanayotgan va xato fayl */
+.adm-pf-tile--upload {
+  background: #f4f3ef;
+}
+
+.adm-pf-tile--upload .adm-pf-tile__img {
+  opacity: 0.55;
+}
+
+.adm-pf-tile__progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 8px 40px 8px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.94);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.adm-pf-tile__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.adm-pf-tile__bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--adm-border);
+  overflow: hidden;
+}
+
+.adm-pf-tile__bar > span {
+  display: block;
+  height: 100%;
+  background: var(--adm-primary);
+  transition: width 0.2s linear;
+}
+
+.adm-pf-tile__percent {
+  color: var(--adm-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-pf-tile__cancel {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+}
+
+.adm-pf-tile--error {
+  background: #fbede7;
+}
+
+.adm-pf-tile__problem {
+  position: absolute;
+  inset: 0;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: auto;
+  background: rgba(251, 237, 231, 0.95);
+  color: var(--adm-danger-ink);
+  font-size: 12px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+/* Xato matni ko'pi bilan 3 qator (to'liq matn — `title` da, ekran o'quvchi hammasini o'qiydi): tugmalar sig'sin */
+.adm-pf-tile__message {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+/* Ikki ikonka tugma yonma-yon: «Qayta urinish» va «Olib tashlash» */
+.adm-pf-tile__buttons {
+  margin-top: auto;
+  display: flex;
+  gap: 6px;
+}
+
+.adm-pf-tile--add {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  overflow: visible;
+  border: 1.5px dashed #b9b6ae;
+  background: #fbfaf8;
+  color: var(--adm-primary);
+  font-family: var(--adm-font);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.adm-pf-tile--add:hover {
+  border-color: var(--adm-primary);
+  background: #f4f8f5;
+}
+
+/* --- xususiyatlar ---------------------------------------------------------------------- */
+
+.adm-pf-attrs {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.adm-pf-attrs__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.adm-pf-attrs__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  gap: 8px;
+  align-items: start;
+}
+
+.adm-pf-attrs__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 8px;
+}
+
+.adm-pf-attrs__pair[hidden] {
+  display: none;
+}
+
+.adm-pf-icon-btn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--adm-muted);
+  cursor: pointer;
+}
+
+.adm-pf-icon-btn:hover {
+  background: #f4f3ef;
+  color: var(--adm-danger);
+}
+
+.adm-pf-soft-btn.ant-btn {
+  align-self: flex-start;
+  height: 36px;
+  padding-inline: 12px;
+  border: 0;
+  background: #f4f3ef;
+  color: var(--adm-primary);
+  font-size: 13px;
+  box-shadow: none;
+}
+
+.adm-pf-soft-btn.ant-btn:not(:disabled):hover {
+  background: #eceae4;
+  color: var(--adm-primary);
+}
+
+/* --- holat ------------------------------------------------------------------------------- */
+
+/* «Yangi» va «Xit»: matn chapda, belgi o'ngda (maket) */
+.adm-pf-check.ant-checkbox-wrapper {
+  margin: 0;
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* antd o'ramaga ko'rinmas `::after` qo'shadi — row-reverse da u chapga o'tib matnni suradi */
+.adm-pf-check.ant-checkbox-wrapper::after {
+  display: none;
+}
+
+.adm-pf-check.ant-checkbox-wrapper > span:last-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 0;
+}
+
+.adm-pf-check--start.ant-checkbox-wrapper {
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+
+/* belgi sarlavha qatori bilan bir chiziqda (antd uni o'rtaga qo'yadi) */
+.adm-pf-check--start .ant-checkbox {
+  align-self: flex-start;
+  margin-top: -1px;
+}
+
+.adm-pf-check .adm-pf-hint {
+  display: block;
+}
+
+/* --- narx va aksiya ------------------------------------------------------------------------ */
+
+.adm-pf-promo {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-radius: 12px;
+  background: #fbede7;
+  color: #5b3a2e;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.adm-pf-promo__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  color: var(--adm-danger-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.adm-pf-promo__badge {
+  flex: 0 0 auto;
+  height: 22px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--adm-danger);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.adm-pf-promo__note {
+  font-size: 12px;
+}
+
+.adm-pf-promo a {
+  align-self: flex-start;
+  color: var(--adm-danger-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Kategoriyalar yuklanmadi — maydon ostida */
+.adm-pf-cat-failed {
+  color: var(--adm-danger-ink);
+}
+
+/* --- to'lov va yetkazish --------------------------------------------------------------------- */
+
+.adm-pf-radios.ant-radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.adm-pf-radios .ant-radio-wrapper {
+  margin: 0;
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.adm-pf-radios .ant-radio {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+.adm-pf-radios .ant-radio-wrapper strong {
+  display: block;
+  font-weight: 600;
+}
+
+.adm-pf-radios .adm-pf-hint {
+  display: block;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+/* --- reklama havolasi ----------------------------------------------------------------------- */
+
+.adm-pf-adlink {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.adm-pf-adlink > .adm-pf-hint {
+  margin-top: -6px;
+}
+
+.adm-pf-segmented {
+  padding: 4px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  border-radius: 12px;
+  background: #f4f3ef;
+}
+
+.adm-pf-segmented button {
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--adm-muted);
+  font-family: var(--adm-font);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.adm-pf-segmented button[aria-pressed='true'] {
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  box-shadow: 0 1px 2px rgba(22, 24, 29, 0.12);
+}
+
+.adm-pf-segmented button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.adm-pf-adlink__url {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f4f3ef;
+  color: #2c3038;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  word-break: break-all;
+}
+
+.adm-pf-adlink__url--empty {
+  color: #6b6f78;
+  font-family: inherit;
+  font-size: 13px;
+  word-break: normal;
+}
+
+.adm-pf-adlink .adm-pf-two .ant-btn {
+  width: 100%;
+}
+
+.adm-pf-adlink__adname {
+  align-items: flex-start;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.adm-pf-adlink__adname .adm-pf-hint {
+  display: block;
+}
+
+.adm-pf-adlink__more {
+  align-self: flex-start;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* --- qidiruv va ulashishda ko'rinishi ---------------------------------------------------------- */
+
+.adm-pf-share {
+  margin: 0;
+  padding: 12px;
+  display: flex;
+  gap: 12px;
+  border: 1px solid var(--adm-border);
+  border-radius: 12px;
+}
+
+.adm-pf-share__img {
+  flex: 0 0 72px;
+  width: 72px;
+  height: 72px;
+  display: block;
+  border-radius: 8px;
+  background: #ede7df;
+  object-fit: cover;
+}
+
+.adm-pf-share__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.adm-pf-share__host {
+  font-size: 12px;
+  color: var(--adm-muted);
+}
+
+.adm-pf-share__title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+}
+
+.adm-pf-share__desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--adm-muted);
+  overflow-wrap: anywhere;
+}
+
+.adm-pf-search-title {
+  overflow-wrap: anywhere;
+}
+
+/* --- telefon: «Saqlash» pastki menyu ustida doim ko'rinadi ------------------------------------------ */
+
+.adm-pf-savebar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--adm-tabbar-h) + var(--adm-safe-bottom));
+  z-index: 99;
+  padding: 10px calc(16px + var(--adm-safe-right)) 10px calc(16px + var(--adm-safe-left));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--adm-surface);
+  border-top: 1px solid var(--adm-border);
+  box-shadow: 0 -4px 12px rgba(22, 24, 29, 0.06);
+}
+
+.adm-pf-savebar .adm-pf-autosave {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.adm-pf-savebar .adm-pf-save {
+  flex: 0 0 auto;
+  min-width: 132px;
+  height: 44px;
+}
+
+/* --- fokus (klaviatura) --------------------------------------------------------------------- */
+
+.adm-pf-tabs button:focus-visible,
+.adm-pf-segmented button:focus-visible,
+.adm-pf-tile__actions button:focus-visible,
+.adm-pf-tile__cancel:focus-visible,
+.adm-pf-tile--add:focus-visible,
+.adm-pf-icon-btn:focus-visible,
+.adm-pf-link:focus-visible {
+  outline: 2px solid var(--adm-primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 899px) {
+  .adm-pf {
+    gap: 14px;
+  }
+
+  .adm-pf-title {
+    font-size: 22px;
+    line-height: 28px;
+  }
+
+  .adm-pf-grid,
+  .adm-pf-col {
+    gap: 14px;
+  }
+
+  .adm-pf-card {
+    padding: 16px;
+  }
+
+  .adm-pf-tabs button {
+    height: 36px;
+  }
+}
+
+/* barmoq bilan bosiladigan joylar ≥ 44 px (loyiha qoidasi) */
+@media (pointer: coarse) {
+  .adm-pf-tabs button {
+    height: 44px;
+  }
+
+  .adm-pf-segmented button {
+    min-height: 44px;
+  }
+
+  .adm-pf-adlink__more {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .adm-pf-soft-btn.ant-btn,
+  .adm-pf .ant-btn-sm,
+  .adm-pf-header__actions .ant-btn {
+    height: 44px;
+  }
+
+  .adm-pf-icon-btn,
+  .adm-pf .ant-btn-sm.ant-btn-icon-only {
+    width: 44px;
+    height: 44px;
+  }
+
+  .adm-pf-attrs__row {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  /* Matnli havolalar ham: yo'l satridagi «Mahsulotlar» va «Aksiyalar boʻlimida tahrirlash» */
+  .adm-pf-crumbs a,
+  .adm-pf-promo a,
+  .adm-pf-cat-failed .adm-pf-link {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+/* telefonda fokuslangan maydon pastdagi «Saqlash» paneli ostida qolmasin (panel menyu ustida) */
+@media (max-width: 899px) {
+  html:has(.adm-pf-savebar) {
+    /* panel balandligi: 10 + 44 + 10 px va chegara */
+    scroll-padding-bottom: calc(var(--adm-tabbar-h) + var(--adm-safe-bottom) + 65px + 8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-pf-tile__actions,
+  .adm-pf-tile__bar > span {
+    transition: none;
+  }
+}
