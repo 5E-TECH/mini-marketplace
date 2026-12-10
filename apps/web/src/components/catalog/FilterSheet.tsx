@@ -65,6 +65,8 @@ export function FilterSheet({ types, priceBounds, total, className }: FilterShee
   const entryToken = useRef<string | null>(null);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>({ type: types.selected, filters });
+  /** Har ochilishda oshadi: narx maydonlaridagi oldingi ochilishdan qolgan yozuv va xabar tashlanadi */
+  const [opened, setOpened] = useState(0);
   // Tanlov uchun so'ralgan son (qaysi havola uchun ekani bilan — eskisi yangi tanlovga ko'rsatilmaydi)
   const [counted, setCounted] = useState<{ href: string; count: number | null } | null>(null);
   const activeCount = activeFilterCount(filters);
@@ -97,6 +99,7 @@ export function FilterSheet({ types, priceBounds, total, className }: FilterShee
     const dialog = dialogRef.current;
     if (!dialog || dialog.open) return;
     setDraft({ type: types.selected, filters });
+    setOpened((current) => current + 1);
     entryToken.current = `${Date.now()}`;
     window.history.pushState({ ...historyState(), [SHEET_HISTORY_KEY]: entryToken.current }, '');
     dialog.showModal();
@@ -159,7 +162,7 @@ export function FilterSheet({ types, priceBounds, total, className }: FilterShee
   }, [requestClose]);
 
   const submit = () => {
-    // «Dan» > «gacha» maydondan chiqmasdan «Ko'rsatish» bosilsa ham — joyi almashtiriladi (draftHref'da)
+    // «Dan» > «gacha» bo'lsa (ikkala maydon yozib bo'lindi) — joyi almashtiriladi (draftHref'da)
     const href = draftHref;
     if (href === currentHref) {
       requestClose();
@@ -249,6 +252,7 @@ export function FilterSheet({ types, priceBounds, total, className }: FilterShee
                   {t('catalog.price')}
                 </h3>
                 <PriceRange
+                  resetKey={opened}
                   size="sheet"
                   priceFrom={draft.filters.priceFrom}
                   priceTo={draft.filters.priceTo}

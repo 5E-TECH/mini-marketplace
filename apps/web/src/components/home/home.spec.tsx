@@ -231,8 +231,19 @@ beforeEach(() => {
       case '/catalog/categories':
         return reply(typeof api.categories === 'number' ? api.categories : { items: api.categories });
       case '/catalog/products': {
-        const items = api.products(url.searchParams);
-        return reply(typeof items === 'number' ? items : { items, total: items.length, page: 1, pageSize: 8 });
+        const list = api.products(url.searchParams);
+        if (typeof list === 'number') return reply(list);
+        // API dek: «Faqat mavjudlar» va sahifalash
+        const items =
+          url.searchParams.get('inStock') === 'true' ? list.filter((item) => item.availability.canOrder) : list;
+        const page = Number(url.searchParams.get('page') ?? 1);
+        const pageSize = Number(url.searchParams.get('pageSize') ?? 24);
+        return reply({
+          items: items.slice((page - 1) * pageSize, page * pageSize),
+          total: items.length,
+          page,
+          pageSize,
+        });
       }
       default:
         return reply(404);
@@ -299,11 +310,14 @@ describe('Bosh sahifa: bloklar tartibi', () => {
     expect(queries).toEqual(
       expect.arrayContaining([
         { lang: 'uz', promotion: '1', sort: 'discount', pageSize: '4' },
-        { lang: 'uz', isNew: 'true', sort: 'new', pageSize: '8' },
-        { lang: 'uz', isHit: 'true', sort: 'popular', pageSize: '8' },
+        // Avval mavjudlar; ular 8 tadan kam — qolgan joyga tugaganlar uchun butun ro'yxat boshi
+        { lang: 'uz', isNew: 'true', inStock: 'true', sort: 'new', page: '1', pageSize: '8' },
+        { lang: 'uz', isNew: 'true', sort: 'new', page: '1', pageSize: '8' },
+        { lang: 'uz', isHit: 'true', inStock: 'true', sort: 'popular', page: '1', pageSize: '8' },
+        { lang: 'uz', isHit: 'true', sort: 'popular', page: '1', pageSize: '8' },
       ]),
     );
-    expect(queries).toHaveLength(3);
+    expect(queries).toHaveLength(5);
   });
 
   it('C: API sekin — sahifa tanasi Suspense ichida, o‘rnida skeleton', async () => {
@@ -653,6 +667,37 @@ describe('Kategoriyalar, yangi va xit bloklari', () => {
     expect(within(section).getAllByRole('listitem')).toHaveLength(8);
     expect(within(section).getAllByText('Yangi', { selector: 'span' })).toHaveLength(8);
     expect(screen.queryByRole('region', { name: 'Xit' })).toBeNull();
+  });
+
+  it('yangi va xit: katalogdagidek tugagan oxirida — mavjudlar 8 tadan ko‘p bo‘lsa chiqmaydi, joyini mavjud oladi', async () => {
+    const soldOut = { code: 'OUT_OF_STOCK', label: 'Tugagan', canOrder: false, maxQuantity: 0 } as const;
+    // API tartibi (yangi): 5-chi tugagan; 9-chi (mavjud) 8 talik blokdan tushib qolardi
+    api.products = (params) =>
+      params.get('isNew') === 'true'
+        ? Array.from({ length: 10 }, (_, i) =>
+            product(i + 1, { isNew: true, ...(i + 1 === 5 ? { availability: soldOut } : {}) }),
+          )
+        : [];
+    const view = await renderHome();
+    const names = (region: string) =>
+      within(screen.getByRole('region', { name: region }))
+        .getAllByRole('link', { name: /Mahsulot/ })
+        .map((link) => link.getAttribute('href'));
+    expect(names('Yangi')).toEqual([1, 2, 3, 4, 6, 7, 8, 9].map((id) => `/uz/product/mahsulot-${id}`));
+    expect(within(screen.getByRole('region', { name: 'Yangi' })).queryByText('Tugagan')).toBeNull();
+    // Bitta so'rov: mavjudlar yetarli
+    expect(requested('/catalog/products').filter((url) => url.searchParams.get('isNew') === 'true')).toHaveLength(1);
+    view.unmount();
+
+    // Mavjudlar kam (3 ta) — ular birinchi, keyin tugaganlar o'sha tartibda («Barchasi» boshidagidek)
+    api.products = (params) =>
+      params.get('isHit') === 'true'
+        ? [1, 2, 3, 4, 5].map((id) =>
+            product(id, { isHit: true, ...(id === 1 || id === 3 ? { availability: soldOut } : {}) }),
+          )
+        : [];
+    await renderHome();
+    expect(names('Xit')).toEqual([2, 4, 5, 1, 3].map((id) => `/uz/product/mahsulot-${id}`));
   });
 
   it('TC4: chegirma muddati o‘tgan mahsulot — oddiy narx, foiz belgisi yo‘q; tekshiruvdan keyin yangilanadi', async () => {

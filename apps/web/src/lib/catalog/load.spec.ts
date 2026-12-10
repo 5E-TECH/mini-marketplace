@@ -1,5 +1,13 @@
 import type { CatalogQuery, ProductCardData, ProductList } from '@/lib/api/types';
-import { appendUnique, countProducts, loadCatalogSlice, type FetchProductList } from './load';
+import {
+  appendUnique,
+  countProducts,
+  loadCatalogMore,
+  loadCatalogSlice,
+  loadShowcase,
+  MAX_EXCLUDE,
+  type FetchProductList,
+} from './load';
 import { CATALOG_PAGE_SIZE, catalogApiQuery, parseCatalogParams } from './params';
 
 /* ---------- Soxta API: sxemasi qat'iy, xuddi `GET /catalog/products` dek ---------- */
@@ -16,6 +24,7 @@ const API_KEYS = new Set([
   'sort',
   'page',
   'pageSize',
+  'exclude',
 ]);
 
 const product = (id: number, canOrder = true, price = 100_000 + id * 1000): ProductCardData => ({
@@ -35,9 +44,12 @@ const product = (id: number, canOrder = true, price = 100_000 + id * 1000): Prod
   category: { slug: 'kiyim', name: 'Kiyim' },
 });
 
-/** `catalog` tartibida (ommabop); `soldOut` — tugaganlar id'lari */
+/**
+ * `catalog` tartibida (ommabop); `soldOut` — tugaganlar id'lari. `reorder` — ommabop tartibni o'zgartirish
+ * (yangi buyurtma: mahsulot yuqoriga chiqadi) — keyingi so'rovlar yangi tartibda.
+ */
 function fakeApi(count: number, soldOut: number[]) {
-  const catalog = Array.from({ length: count }, (_, index) => product(index + 1, !soldOut.includes(index + 1)));
+  let catalog = Array.from({ length: count }, (_, index) => product(index + 1, !soldOut.includes(index + 1)));
   const calls: CatalogQuery[] = [];
   const fetchList = vi.fn<FetchProductList>(async (query) => {
     calls.push(query);
@@ -48,6 +60,12 @@ function fakeApi(count: number, soldOut: number[]) {
     if (query.priceFrom !== undefined && query.priceTo !== undefined && query.priceFrom > query.priceTo)
       throw new Error('400: priceFrom > priceTo');
     let items = catalog;
+    if (query.exclude !== undefined) {
+      if (!/^\d+(,\d+)*$/.test(query.exclude)) throw new Error('400: exclude');
+      const excluded = new Set(query.exclude.split(',').map(Number));
+      if (excluded.size > 500) throw new Error('400: exclude > 500');
+      items = items.filter((item) => !excluded.has(item.id));
+    }
     if (query.inStock) items = items.filter((item) => item.availability.canOrder);
     if (query.sort === 'cheap') items = [...items].sort((a, b) => a.price - b.price);
     if (query.sort === 'expensive') items = [...items].sort((a, b) => b.price - a.price);
@@ -60,7 +78,14 @@ function fakeApi(count: number, soldOut: number[]) {
     };
     return list;
   });
-  return { fetchList, calls, catalog };
+  /** `ids` ro'yxat boshiga (shu tartibda) chiqadi */
+  const reorder = (ids: number[]) => {
+    catalog = [
+      ...ids.map((id) => catalog.find((item) => item.id === id)!),
+      ...catalog.filter((item) => !ids.includes(item.id)),
+    ];
+  };
+  return { fetchList, calls, catalog, reorder };
 }
 
 const ids = (items: ProductCardData[]) => items.map((item) => item.id);
@@ -143,6 +168,95 @@ describe('loadCatalogSlice — tugaganlar oxirida (C)', () => {
   it("bo'sh natija", async () => {
     const { fetchList } = fakeApi(0, []);
     await expect(loadCatalogSlice(fetchList, query, 0, 12)).resolves.toMatchObject({ items: [], total: 0 });
+  });
+});
+
+describe('loadCatalogMore — «Yana yuklash» tartib o‘zgarsa ham to‘liq (s2-catalog-promos-03)', () => {
+  const SOLD_OUT = [2, 5, 13];
+
+  /** Server birinchi sahifani chizdi; keyin «Yana yuklash» oxirigacha (har bosishdan oldin `between`) */
+  async function loadAll(api: ReturnType<typeof fakeApi>, between: (click: number) => void = () => {}) {
+    const first = await loadCatalogSlice(api.fetchList, query, 0, CATALOG_PAGE_SIZE);
+    let shown = first.items;
+    let total = first.total;
+    for (let click = 1; click <= 10 && shown.length < total; click++) {
+      between(click);
+      const slice = await loadCatalogMore(api.fetchList, query, ids(shown), CATALOG_PAGE_SIZE);
+      if (slice.items.length === 0) break;
+      shown = appendUnique(shown, slice.items);
+      total = slice.total;
+    }
+    return { shown, total };
+  }
+
+  it('sahifalar orasida ommabop tartib o‘zgarsa — hech bir mahsulot tushib qolmaydi va takrorlanmaydi', async () => {
+    const api = fakeApi(28, SOLD_OUT);
+    // 1-sahifadan keyin 13- va 14-o'rindagi mavjudlar (16, 17) buyurtma qilindi — ular yuqoriga chiqdi;
+    // 2-sahifadan keyin oxiridagi (28) ham
+    const { shown, total } = await loadAll(api, (click) => {
+      if (click === 1) api.reorder([1, 3, 16, 17]);
+      if (click === 2) api.reorder([28]);
+    });
+    expect(total).toBe(28);
+    expect(shown).toHaveLength(28);
+    expect(new Set(ids(shown)).size).toBe(28);
+    expect(ids(shown).slice(12, 14)).toEqual([16, 17]);
+    // Tugaganlar baribir oxirida (C)
+    expect(ids(shown).slice(-3)).toEqual(SOLD_OUT);
+  });
+
+  it('ko‘rsatilganlar API ga `exclude` bilan boradi: mavjudlar + jami son; oxirida tugaganlar ham ko‘rsatilmaganlardan', async () => {
+    const api = fakeApi(28, SOLD_OUT);
+    const shown = Array.from({ length: 24 }, (_, index) => index + 1).filter((id) => !SOLD_OUT.includes(id));
+    const slice = await loadCatalogMore(api.fetchList, query, shown, CATALOG_PAGE_SIZE);
+    expect(ids(slice.items)).toEqual([25, 26, 27, 28, 2, 5, 13]);
+    expect(slice.total).toBe(28);
+    const exclude = shown.join(',');
+    expect(api.calls).toEqual(
+      expect.arrayContaining([
+        { sort: 'popular', category: 'kiyim', exclude, inStock: true, page: 1, pageSize: 12 },
+        { sort: 'popular', category: 'kiyim', page: 1, pageSize: 1 },
+        { sort: 'popular', category: 'kiyim', exclude, page: 1, pageSize: 60 },
+      ]),
+    );
+    expect(api.calls).toHaveLength(3);
+  });
+
+  it('«Faqat mavjudlar» tanlangan — tugaganlar qidirilmaydi', async () => {
+    const api = fakeApi(28, SOLD_OUT);
+    const inStock = catalogApiQuery({ inStock: true, sort: 'popular' }, 'kiyim');
+    const slice = await loadCatalogMore(api.fetchList, inStock, [1, 3, 4], CATALOG_PAGE_SIZE);
+    expect(ids(slice.items)).toEqual([6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18]);
+    expect(slice.total).toBe(25);
+    expect(api.calls.every((call) => call.inStock)).toBe(true);
+  });
+
+  it(`juda ko'p ko'rsatilgan (> ${MAX_EXCLUDE}) yoki hech narsa — oddiy sahifalash, \`exclude\` siz`, async () => {
+    const api = fakeApi(520, []);
+    const shown = Array.from({ length: MAX_EXCLUDE + 4 }, (_, index) => index + 1);
+    const slice = await loadCatalogMore(api.fetchList, query, shown, CATALOG_PAGE_SIZE);
+    expect(ids(slice.items)).toEqual(Array.from({ length: 12 }, (_, index) => MAX_EXCLUDE + 5 + index));
+    expect(api.calls.some((call) => call.exclude !== undefined)).toBe(false);
+  });
+});
+
+describe('loadShowcase — bosh sahifa bloklari katalogdagidek (s1-home-nav-06)', () => {
+  it('mavjudlar yetarli — faqat ular, tugagan o‘rnini keyingi mavjud oladi; bitta so‘rov', async () => {
+    const api = fakeApi(12, [5]);
+    const items = await loadShowcase(api.fetchList, { isNew: true, sort: 'new', pageSize: 8 }, 8);
+    expect(ids(items)).toEqual([1, 2, 3, 4, 6, 7, 8, 9]);
+    expect(api.calls).toEqual([{ isNew: true, sort: 'new', inStock: true, page: 1, pageSize: 8 }]);
+    // Katalogning («Barchasi») birinchi 8 tasi bilan bir xil
+    const catalog = await loadCatalogSlice(api.fetchList, { isNew: true, sort: 'new' }, 0, 8);
+    expect(ids(items)).toEqual(ids(catalog.items));
+  });
+
+  it('mavjudlar kam — avval ular, keyin tugaganlar o‘sha tartibda (katalog boshidagidek)', async () => {
+    const api = fakeApi(10, [1, 3, 4, 6, 7, 8, 9]);
+    const items = await loadShowcase(api.fetchList, { isHit: true }, 8);
+    expect(ids(items)).toEqual([2, 5, 10, 1, 3, 4, 6, 7]);
+    const catalog = await loadCatalogSlice(api.fetchList, { isHit: true }, 0, 8);
+    expect(ids(items)).toEqual(ids(catalog.items));
   });
 });
 

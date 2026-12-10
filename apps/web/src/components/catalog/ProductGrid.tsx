@@ -9,7 +9,7 @@ import { useLocale, useT } from '@/i18n/provider';
 import type { CatalogQuery, ProductCardData } from '@/lib/api/types';
 import { cn } from '@/lib/cn';
 import { browserFetchList } from '@/lib/catalog/browser';
-import { appendUnique, loadCatalogSlice } from '@/lib/catalog/load';
+import { appendUnique, loadCatalogMore } from '@/lib/catalog/load';
 import {
   CATALOG_PAGE_SIZE,
   catalogHref,
@@ -91,8 +91,9 @@ function readSavedScroll(): number | null {
 }
 
 /**
- * Mahsulotlar to'ri va «Yana yuklash». Birinchi sahifalar serverda chiziladi; «Yana yuklash» keyingi
- * 12 tasini brauzerdan oladi, takrorlar (id bo'yicha) qo'shilmaydi, son «28 tadan 24 tasi» ko'rinishida.
+ * Mahsulotlar to'ri va «Yana yuklash». Birinchi sahifalar serverda chiziladi; «Yana yuklash» hali ko'rsatilmagan
+ * keyingi 12 tasini brauzerdan oladi (ko'rsatilganlar API ga `exclude` bilan boradi: ommabop tartib buyurtmalar
+ * bilan o'zgarsa ham mahsulot tushib qolmaydi), takrorlar (id bo'yicha) qo'shilmaydi, son «28 tadan 24 tasi».
  * Yuklangan sahifalar soni URL'ga yoziladi (`?page=2`): havolani ulashsa yoki sahifani yangilasa — o'sha
  * ro'yxat. Internet uzilsa — xabar va «Qayta urinish», yuklangan kartochkalar joyida qoladi.
  *
@@ -113,6 +114,11 @@ export function ProductGrid({
   const locale = useLocale();
   const { navigationCount } = useCatalog();
   const [items, setItems] = useState(initialItems);
+  /** Ko'rsatilgan kartochkalar — so'rov yuborilayotgan paytdagisi («Yana yuklash» ularni API dan chiqaradi) */
+  const shownRef = useRef(initialItems);
+  useEffect(() => {
+    shownRef.current = items;
+  }, [items]);
   const [total, setTotal] = useState(initialTotal);
   const [pages, setPages] = useState(initialPages);
   const [load, setLoad] = useState<LoadState>({ status: 'idle' });
@@ -150,10 +156,10 @@ export function ProductGrid({
       try {
         const slice = source
           ? await source.load(fromPage * CATALOG_PAGE_SIZE, count * CATALOG_PAGE_SIZE, controller.signal)
-          : await loadCatalogSlice(
+          : await loadCatalogMore(
               browserFetchList(locale, controller.signal),
               query,
-              fromPage * CATALOG_PAGE_SIZE,
+              shownRef.current.map((item) => item.id),
               count * CATALOG_PAGE_SIZE,
             );
         if (stale()) {
@@ -280,7 +286,9 @@ export function ProductGrid({
   useRetryOnReconnect(load.status === 'error', loadMore);
 
   const shown = items.length;
-  const hasMore = !exhausted && pages * CATALOG_PAGE_SIZE < total && shown < total;
+  // Katalog: har javobda faqat yangi kartochkalar keladi — ko'rsatilgani jami sondan kam ekan, davomi bor
+  // (yangi mahsulot qo'shilsa ham). Boshqa ro'yxat (qidiruv) oddiy sahifalanadi: sahifalar jami sondan oshmaguncha
+  const hasMore = !exhausted && shown < total && (!source || pages * CATALOG_PAGE_SIZE < total);
   const progress = total > 0 ? Math.min(100, (shown / total) * 100) : 0;
   const loading = load.status === 'loading';
 

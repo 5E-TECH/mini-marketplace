@@ -73,6 +73,7 @@ const API_KEYS = new Set([
   'sort',
   'page',
   'pageSize',
+  'exclude',
 ]);
 
 /** 28 ta kiyim: 1–5 futbolka, 6–9 ko'ylak, qolgani shim; 2, 5, 13 — tugagan; 1–4 — aksiyada */
@@ -95,6 +96,8 @@ const product = (id: number): ProductCardData => ({
   category: { slug: typeOf(id), name: typeOf(id) },
 });
 const CATALOG = Array.from({ length: 28 }, (_, index) => product(index + 1));
+/** Ommabop tartib (id'lar): sahifa ochiq turganda buyurtmalar bilan o'zgaradi; null — `CATALOG` tartibi */
+let popularOrder: number[] | null = null;
 
 const TYPES = [
   { slug: 'futbolkalar', name: 'Futbolkalar' },
@@ -102,14 +105,43 @@ const TYPES = [
   { slug: 'shimlar', name: 'Shimlar' },
 ];
 
+/** Nashr etilgan mahsuloti yo'q bola kategoriya (a3-04): menyuda yo'q, kategoriya javobida va turlar sonida 0 */
+const EMPTY_TYPE = { slug: 'bosh-kiyim', name: 'Bosh kiyimlar' };
+
 const KIYIM: CategoryPage = {
   slug: 'kiyim',
   name: 'Kiyim',
   parent: null,
   breadcrumbs: [{ slug: 'kiyim', name: 'Kiyim' }],
   count: 28,
-  children: TYPES.map((type) => ({ ...type, count: 1 })),
+  children: [...TYPES.map((type) => ({ ...type, count: 1 })), { ...EMPTY_TYPE, count: 0 }],
 };
+
+/** Bola kategoriya sahifasi (`/catalog/categories/<slug>`) */
+const childPage = (type: { slug: string; name: string }, count: number): CategoryPage => ({
+  slug: type.slug,
+  name: type.name,
+  parent: { slug: 'kiyim', name: 'Kiyim' },
+  breadcrumbs: [{ slug: 'kiyim', name: 'Kiyim' }, type],
+  count,
+  children: [],
+});
+
+/** Menyu (`GET /catalog/categories`): bo'sh kategoriya API'da chiqmaydi */
+const MENU = [
+  {
+    slug: 'kiyim',
+    name: 'Kiyim',
+    icon: null,
+    showOnHome: true,
+    count: 28,
+    children: TYPES.map((type) => ({
+      ...type,
+      icon: null,
+      count: CATALOG.filter((item) => typeOf(item.id) === type.slug).length,
+    })),
+  },
+];
 
 function listProducts(params: URLSearchParams) {
   for (const key of params.keys()) if (!API_KEYS.has(key)) return 400;
@@ -125,10 +157,16 @@ function listProducts(params: URLSearchParams) {
       (params.get('inStock') !== 'true' || item.availability.canOrder) &&
       (params.get('onSale') !== 'true' || item.salePrice !== null),
   );
+  // «Yana yuklash»: ko'rsatilganlar chiqariladi (ro'yxat va jami son; turlar soni — yo'q)
+  const excluded = new Set((params.get('exclude') ?? '').split(',').filter(Boolean).map(Number));
   let items = priced.filter(
-    (item) => (from === undefined || item.price >= from) && (to === undefined || item.price <= to),
+    (item) =>
+      (from === undefined || item.price >= from) && (to === undefined || item.price <= to) && !excluded.has(item.id),
   );
   if (params.get('sort') === 'expensive') items = [...items].sort((a, b) => b.price - a.price);
+  const order = popularOrder;
+  if ((params.get('sort') ?? 'popular') === 'popular' && order)
+    items = [...items].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   return {
     items: items.slice((page - 1) * pageSize, page * pageSize),
     total: items.length,
@@ -136,7 +174,7 @@ function listProducts(params: URLSearchParams) {
     pageSize,
     facets: {
       price: { min: 110_000, max: 380_000 },
-      categories: TYPES.map((type) => ({
+      categories: [...TYPES, EMPTY_TYPE].map((type) => ({
         ...type,
         count: priced.filter((item) => typeOf(item.id) === type.slug).length,
       })),
@@ -162,8 +200,10 @@ const fetchMock = vi.fn<typeof fetch>(async (input) => {
     if (networkDown) throw new TypeError('Failed to fetch');
     return reply(listProducts(url.searchParams));
   }
-  if (url.pathname === '/catalog/categories') return reply({ items: [] });
+  if (url.pathname === '/catalog/categories') return reply({ items: MENU });
   if (url.pathname === '/catalog/categories/kiyim' || url.pathname === '/catalog/categories/KIYIM') return reply(KIYIM);
+  if (url.pathname === '/catalog/categories/futbolkalar') return reply(childPage(TYPES[0]!, 5));
+  if (url.pathname === `/catalog/categories/${EMPTY_TYPE.slug}`) return reply(childPage(EMPTY_TYPE, 0));
   return reply(404);
 });
 const productRequests = () =>
@@ -322,6 +362,7 @@ beforeAll(() => {
 beforeEach(() => {
   networkDown = false;
   productGate = null;
+  popularOrder = null;
   fetchMock.mockClear();
   navigation.push.mockReset();
   navigation.replace.mockReset();
@@ -403,6 +444,37 @@ describe('katalog sahifalari', () => {
     expect(typeTexts().every((text) => text === 'Koʻylaklar')).toBe(true);
   });
 
+  it('bo‘sh bola kategoriya — menyudagidek «Turi» da va chiplarda yo‘q; to‘g‘ridan-to‘g‘ri ochilsa — tanlangan (a3-04)', async () => {
+    // Desktop ro'yxati, mobil chiplar qatori va filtr oynasi chiplari
+    const typeTexts = (name: RegExp) => [
+      ...screen.queryAllByRole('link', { name }).map((link) => link.textContent),
+      ...screen.queryAllByRole('button', { name, hidden: true }).map((button) => button.textContent),
+    ];
+    const view = await renderPage(page('kiyim'));
+    expect(typeTexts(/^Bosh kiyimlar/)).toEqual([]);
+    expect(typeTexts(/^Futbolkalar/).length).toBeGreaterThan(1);
+    view.unmount();
+
+    // Boshqa filtr bilan son 0 bo'lgan (lekin mahsuloti bor) tur — chiqadi, son jonli
+    const sale = await renderPage(page('kiyim', { onSale: '1' }));
+    expect(typeTexts(/^Koʻylaklar/)).toContain('Koʻylaklar0');
+    expect(typeTexts(/^Bosh kiyimlar/)).toEqual([]);
+    sale.unmount();
+
+    // Qardosh bola kategoriya sahifasida ham yo'q
+    const sibling = await renderPage(page('futbolkalar'));
+    expect(typeTexts(/^Bosh kiyimlar/)).toEqual([]);
+    expect(typeTexts(/^Koʻylaklar/).length).toBeGreaterThan(1);
+    sibling.unmount();
+
+    // Bo'sh kategoriyaning o'zi ochilsa (eski havola) — u tanlangan holda ko'rinadi
+    await renderPage(page(EMPTY_TYPE.slug));
+    const current = screen.getAllByRole('link', { name: /^Bosh kiyimlar/ });
+    expect(current.length).toBeGreaterThan(0);
+    expect(current.every((link) => link.getAttribute('aria-current') === 'page')).toBe(true);
+    expect(screen.getByText('0 ta mahsulot')).toBeInTheDocument();
+  });
+
   it("C: URL'da «dan» > «gacha» — sahifa ochiladi, API ga to'g'ri tartibda boradi", async () => {
     await renderPage(page('kiyim', { priceFrom: '300000', priceTo: '150000' }));
     expect(productRequests().every((params) => params.get('priceFrom') === '150000')).toBe(true);
@@ -460,6 +532,28 @@ describe('ProductGrid — «Yana yuklash» (TC5)', () => {
     // Tugagan — belgi bilan
     expect(within(card(27)).getByText('Tugagan')).toBeInTheDocument();
     replaceState.mockRestore();
+  });
+
+  it('ommabop tartib sahifa ochiq turganda o‘zgarsa (yangi buyurtma) — hech bir mahsulot tushib qolmaydi, son jami songa yetadi', async () => {
+    await renderGrid();
+    expect(cardNames()).not.toContain('Mahsulot 16');
+    // Boshqa mijoz 13- va 14-o'rindagi mavjud mahsulotlarni (16, 17) buyurtma qildi — ular 6-7-o'ringa chiqdi
+    const ids = CATALOG.map((item) => item.id).filter((id) => id !== 16 && id !== 17);
+    ids.splice(7, 0, 16, 17);
+    popularOrder = ids;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yana yuklash' }));
+    await waitFor(() => expect(cards()).toHaveLength(24));
+    expect(plain(screen.getByText(/tadan/).textContent)).toBe('28 tadan 24 tasi koʻrsatildi');
+    expect(cardNames().slice(12, 14)).toEqual(['Mahsulot 16', 'Mahsulot 17']);
+    // Ko'rsatilgan 12 tasi API ga `exclude` bilan ketdi
+    expect(productRequests().some((params) => params.get('exclude')?.split(',').length === 12)).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yana yuklash' }));
+    await waitFor(() => expect(cards()).toHaveLength(28));
+    expect(plain(screen.getByText(/tadan/).textContent)).toBe('28 tadan 28 tasi koʻrsatildi');
+    expect(new Set(cardNames()).size).toBe(28);
+    expect(screen.queryByRole('button', { name: 'Yana yuklash' })).not.toBeInTheDocument();
   });
 
   it('javob filtr oynasi ochiq turganda kelsa — oynaning tarix belgisi saqlanadi, Next kalitlari olinmaydi', async () => {
@@ -844,6 +938,43 @@ describe('FilterSheet — mobil filtr oynasi', () => {
     expect(navigation.replace).toHaveBeenCalledWith(`${PATH}?priceFrom=100000&priceTo=500000`, { scroll: true });
   });
 
+  it('oraliqni surish: «dan»dan «gacha»ga o‘tganda joyi almashtirilmaydi, yozib bo‘lingach teskari bo‘lsa — almashadi (s2-catalog-promos-02)', async () => {
+    renderWith(<FilterSheet types={TYPES_PROP} priceBounds={null} total={28} />, {
+      priceFrom: 100_000,
+      priceTo: 200_000,
+      sort: 'popular',
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Filtr/ }));
+    const from = within(dialog()).getByLabelText('Narx, dan') as HTMLInputElement;
+    const to = within(dialog()).getByLabelText('Narx, gacha') as HTMLInputElement;
+    const status = () => within(dialog()).getByRole('status', { hidden: true });
+
+    // 100–200 → 300–400: «dan» ga 300 000, «gacha» ga o'tish — hali teskari, lekin mijoz yozishda davom etadi
+    fireEvent.focus(from);
+    fireEvent.change(from, { target: { value: '300000' } });
+    fireEvent.blur(from, { relatedTarget: to });
+    fireEvent.focus(to);
+    expect([plain(from.value), plain(to.value)]).toEqual(['300 000', '200 000']);
+    expect(status()).toBeEmptyDOMElement();
+    fireEvent.change(to, { target: { value: '400000' } });
+    fireEvent.blur(to, { relatedTarget: sheetButton() });
+    expect([plain(from.value), plain(to.value)]).toEqual(['300 000', '400 000']);
+    fireEvent.click(sheetButton());
+    expect(navigation.replace).toHaveBeenLastCalledWith(`${PATH}?priceFrom=300000&priceTo=400000`, { scroll: true });
+
+    // C: ikkala maydon yozib bo'lingach haqiqatan teskari (600 000 – 150 000) — almashadi, xabar chiqadi
+    fireEvent.click(screen.getByRole('button', { name: /Filtr/ }));
+    expect(status()).toBeEmptyDOMElement();
+    fireEvent.focus(from);
+    fireEvent.change(from, { target: { value: '600000' } });
+    fireEvent.blur(from, { relatedTarget: to });
+    fireEvent.focus(to);
+    fireEvent.change(to, { target: { value: '150000' } });
+    fireEvent.blur(to);
+    expect([plain(from.value), plain(to.value)]).toEqual(['150 000', '600 000']);
+    expect(status()).toHaveTextContent('«Dan» narxi «gacha»dan katta edi — joyini almashtirdik');
+  });
+
   it('oynada narx kiritilsa turlar soni yashiriladi (API facets narxsiz — BE-05)', () => {
     renderWith(<FilterSheet types={TYPES_PROP} priceBounds={null} total={28} />);
     fireEvent.click(screen.getByRole('button', { name: 'Filtr' }));
@@ -977,6 +1108,68 @@ describe('FilterAside — desktop', () => {
     expect(screen.getByLabelText('Narx, gacha')).toBe(to);
     expect((to as HTMLInputElement).value).toBe('5');
     expect(plain((from as HTMLInputElement).value)).toBe('100 000');
+  });
+
+  it('oraliqni surish: «dan»dan «gacha»ga o‘tganda teskari oraliq qo‘llanmaydi, «gacha» yozilgach — 300–400 (s2-catalog-promos-02)', async () => {
+    renderRouted(<FilterAside types={TYPES_PROP} priceBounds={null} />, {
+      priceFrom: 100_000,
+      priceTo: 200_000,
+      sort: 'popular',
+    });
+    const from = screen.getByLabelText('Narx, dan') as HTMLInputElement;
+    const to = screen.getByLabelText('Narx, gacha') as HTMLInputElement;
+    fireEvent.focus(from);
+    fireEvent.change(from, { target: { value: '300000' } });
+    fireEvent.blur(from, { relatedTarget: to });
+    fireEvent.focus(to);
+    // Hali qo'llanmadi va almashtirilmadi
+    expect(navigation.push).not.toHaveBeenCalled();
+    expect([plain(from.value), plain(to.value)]).toEqual(['300 000', '200 000']);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+
+    fireEvent.change(to, { target: { value: '400000' } });
+    await routed(() => fireEvent.keyDown(to, { key: 'Enter' }));
+    expect(navigation.push).toHaveBeenCalledTimes(1);
+    expect(navigation.push).toHaveBeenLastCalledWith(`${PATH}?priceFrom=300000&priceTo=400000`, { scroll: false });
+    await act(async () => finishNavigation());
+    expect([plain(from.value), plain(to.value)]).toEqual(['300 000', '400 000']);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('«Orqaga» fokus narx maydonida turganda — maydon va slayder URL’ga tenglashadi, maydondan chiqish filtrni qayta qo‘llamaydi (s2-catalog-promos-01)', () => {
+    const ui = (filters: CatalogFilters) => (
+      <I18nProvider locale="uz" messages={getMessages('uz')}>
+        <CatalogProvider path={PATH} filters={filters}>
+          <FilterAside types={TYPES_PROP} priceBounds={{ min: 110_000, max: 380_000 }} />
+        </CatalogProvider>
+      </I18nProvider>
+    );
+    const view = render(ui({ sort: 'popular' }));
+    const to = screen.getByLabelText('Narx, gacha') as HTMLInputElement;
+    act(() => to.focus());
+    fireEvent.change(to, { target: { value: '200000' } });
+    fireEvent.keyDown(to, { key: 'Enter' });
+    expect(navigation.push).toHaveBeenLastCalledWith(`${PATH}?priceTo=200000`, { scroll: false });
+    view.rerender(ui({ priceTo: 200_000, sort: 'popular' }));
+    expect(plain(to.value)).toBe('200 000');
+
+    // Brauzer «Orqaga» (Alt+←): fokus hali maydonda
+    view.rerender(ui({ sort: 'popular' }));
+    expect(screen.getByLabelText('Narx, gacha')).toBe(to);
+    expect(document.activeElement).toBe(to);
+    expect(to.value).toBe('');
+    expect(screen.getByRole('slider', { name: 'Eng koʻp narx' })).toHaveValue('380000');
+    // Sahifaning bo'sh joyi bosildi — eski narx qayta qo'llanmaydi
+    fireEvent.blur(to);
+    expect(navigation.push).toHaveBeenCalledTimes(1);
+
+    // «Oldinga» ham
+    act(() => to.focus());
+    view.rerender(ui({ priceTo: 200_000, sort: 'popular' }));
+    expect(plain(to.value)).toBe('200 000');
+    fireEvent.keyDown(to, { key: 'Enter' });
+    fireEvent.blur(to);
+    expect(navigation.push).toHaveBeenCalledTimes(1);
   });
 
   it("chip × (narx boshqa joydan o'zgardi) — maydonlar yangilanadi", async () => {
