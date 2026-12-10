@@ -14,6 +14,7 @@ import {
   INSTAGRAM_PADDING,
   instagramEmbedUrl,
   parseInstagram,
+  pictureSources,
   type EditorImage,
   type EmbedVideo,
 } from './media';
@@ -666,12 +667,19 @@ const IMAGE_ITEMS: Record<string, string> = { left: 'items-start', center: 'item
 function editorImage(attrs: Attrs, ctx: Ctx): EditorImage | null {
   const src = mediaUrl(attrs.src);
   if (!src) return null;
+  // Faylning o'zi — faqat ikkalasi bo'lsa (nisbat aniq)
+  const naturalWidth = int(attrs.naturalWidth, 1, 20_000);
+  const naturalHeight = int(attrs.naturalHeight, 1, 20_000);
+  const natural = naturalWidth !== null && naturalHeight !== null;
   return {
     src,
     alt: str(attrs.alt) ?? str(attrs.caption) ?? ctx.fallbackAlt ?? '',
     // Faqat px o'lcham (son yoki «300px»); foiz — `Figure` da ustun eniga nisbatan
     width: px(attrs.width),
     height: px(attrs.height),
+    naturalWidth: natural ? naturalWidth : null,
+    naturalHeight: natural ? naturalHeight : null,
+    sources: pictureSources(attrs.sources),
   };
 }
 
@@ -681,13 +689,52 @@ const percentWidth = (attrs: Attrs): number | null => {
   return size && 'percent' in size ? size.percent : null;
 };
 
+/**
+ * `<img>` ning `width/height` atributlari — brauzer rasm joyini oldindan ajratadi, rasm kelganda matn sakramaydi
+ * (FE-14 TC7). Admin bergan px o'lcham; faqat eni berilgan bo'lsa — bo'yi fayl nisbatidan; o'lchamsiz (yoki foizli)
+ * rasm — faylning o'zi (ko'rinishi avvalgidek: asl eni, ustunga sig'adi). Fayl o'lchami noma'lum bo'lsa — null.
+ */
+function imageBox(image: EditorImage): { width: number; height: number } | null {
+  const { width, height, naturalWidth, naturalHeight } = image;
+  if (width !== null && height !== null) return { width, height };
+  if (naturalWidth === null || naturalHeight === null) return null;
+  if (width !== null) return { width, height: Math.max(1, Math.round((width * naturalHeight) / naturalWidth)) };
+  return { width: naturalWidth, height: naturalHeight };
+}
+
+/**
+ * Matn ustuni: telefon va planshetda ekran eni − 2×16 px, desktopda (`md`, 900 px dan) ko'pi bilan 780 px
+ * (mahsulot tavsifi 780, statik sahifa 760). Brauzer `srcset` dan shu enga yetadigan eng kichik variantni oladi.
+ */
+const COLUMN = { from: 900, desktop: 780, mobile: 'calc(100vw - 32px)' } as const;
+const COLUMN_SIZES = `(min-width: ${COLUMN.from}px) ${COLUMN.desktop}px, ${COLUMN.mobile}`;
+
+/** Galereya ustunlari: telefonda va desktopda (mahsulotda 4 rasm — desktopda bir qatorda) */
+interface GalleryColumns {
+  mobile: number;
+  desktop: number;
+}
+
+/** `<source sizes>`: rasm ekranda qancha joy egallaydi (galereya katagi, ustunning N% i, px o'lcham yoki butun ustun) */
+function imageSizes(box: { width: number } | null, percent: number | null, gallery: GalleryColumns | null): string {
+  if (gallery) {
+    return `(min-width: ${COLUMN.from}px) ${Math.ceil(COLUMN.desktop / gallery.desktop)}px, calc((100vw - 32px) / ${gallery.mobile})`;
+  }
+  if (percent !== null) {
+    return `(min-width: ${COLUMN.from}px) ${Math.ceil((COLUMN.desktop * percent) / 100)}px, calc((100vw - 32px) * ${percent / 100})`;
+  }
+  // Ustundan tor rasm: ekran undan tor bo'lsa — ustun eni, aks holda o'z eni
+  if (box && box.width < COLUMN.desktop) return `(max-width: ${box.width + 31}px) ${COLUMN.mobile}, ${box.width}px`;
+  return COLUMN_SIZES;
+}
+
 function Figure({
   image,
   attrs,
   group,
   index,
   ctx,
-  inGallery,
+  gallery,
 }: {
   image: EditorImage;
   attrs: Attrs;
@@ -695,11 +742,15 @@ function Figure({
   group: EditorImage[];
   index: number;
   ctx: Ctx;
-  inGallery?: boolean;
+  /** Galereya katagi (ustunlar soni) */
+  gallery?: GalleryColumns;
 }) {
+  const inGallery = gallery !== undefined;
   const caption = str(attrs.caption);
   const percent = inGallery ? null : percentWidth(attrs);
-  const sized = !inGallery && image.width !== null && image.height !== null;
+  const box = imageBox(image);
+  // Mahsulotda joy oldindan ajratiladigan rasm (galereya katagi — o'z kvadrati bilan)
+  const sized = !inGallery && box !== null;
   const img = (
     // Matn ichidagi rasm: o'lchami admin bergandek, ekranga sig'adi; birinchi ekrandan pastda — lazy
     // oxlint-disable-next-line nextjs/no-img-element
@@ -707,8 +758,9 @@ function Figure({
       src={image.src}
       alt={image.alt}
       title={str(attrs.title) ?? undefined}
-      width={image.width ?? undefined}
-      height={image.height ?? undefined}
+      // Fayl o'lchami noma'lum (eski yozuv) — admin bergani, avvalgidek
+      width={box?.width ?? image.width ?? undefined}
+      height={box?.height ?? image.height ?? undefined}
       loading="lazy"
       decoding="async"
       className={cn(
@@ -721,9 +773,26 @@ function Figure({
       )}
     />
   );
+  // Siqilgan variantlar (AVIF, keyin WebP) — telefon 2560 px lik asl fayl o'rniga ekraniga yetadiganini yuklaydi;
+  // variant yo'q bo'lsa (siqilmoqda, eski yozuv) — asl fayl. `<picture>` joylashuvga ta'sir qilmaydi (`contents`)
+  const picture = image.sources.length ? (
+    <picture className="contents">
+      {image.sources.map((source) => (
+        <source
+          key={source.type}
+          type={source.type}
+          srcSet={source.srcset}
+          sizes={imageSizes(box ?? (image.width !== null ? { width: image.width } : null), percent, gallery ?? null)}
+        />
+      ))}
+      {img}
+    </picture>
+  ) : (
+    img
+  );
 
   const zoomLabel = image.alt ? `${ctx.t('product.zoomIn')}: ${image.alt}` : ctx.t('product.zoomIn');
-  let media: ReactNode = img;
+  let media: ReactNode = picture;
   if (ctx.product) {
     const { DeferredMedia, Zoom } = ctx.product;
     // Rasm (kattalashtirish havolasi bilan) gidratsiyadan keyin qo'yiladi — asosiy rasm (LCP) bilan tarmoqni
@@ -738,16 +807,17 @@ function Figure({
           label={zoomLabel}
           className={inGallery || sized ? 'size-full' : 'max-w-full'}
         >
-          {img}
+          {picture}
         </Zoom>
       </DeferredMedia>
     );
     media = inGallery ? (
       <span className="block aspect-square w-full rounded-card bg-placeholder">{deferred}</span>
-    ) : sized ? (
+    ) : box ? (
+      // Foizli rasm figure enini to'ldiradi, qolgani — o'z eni (ustundan oshmaydi); bo'yi — nisbatdan
       <span
         className="block max-w-full rounded-card bg-placeholder"
-        style={{ width: image.width ?? undefined, aspectRatio: `${image.width} / ${image.height}` }}
+        style={{ width: percent !== null ? '100%' : box.width, aspectRatio: `${box.width} / ${box.height}` }}
       >
         {deferred}
       </span>
@@ -764,7 +834,7 @@ function Figure({
         aria-label={zoomLabel}
         className="block cursor-zoom-in rounded-card"
       >
-        {img}
+        {picture}
       </a>
     );
   }
@@ -813,6 +883,8 @@ function Gallery({ node, ctx }: { node: EditorNode; ctx: Ctx }) {
   // Bittasi qolgan bo'lsa (qolganlarining manzili noto'g'ri) — oddiy rasm
   if (items.length === 1 && only)
     return <Figure image={only.image} attrs={only.attrs} group={group} index={0} ctx={ctx} />;
+  const mobile = items.length === 3 ? 3 : 2;
+  const columns: GalleryColumns = { mobile, desktop: ctx.product && items.length === 4 ? 4 : mobile };
   return (
     <div
       className={cn(
@@ -823,7 +895,15 @@ function Gallery({ node, ctx }: { node: EditorNode; ctx: Ctx }) {
       )}
     >
       {items.map((item, index) => (
-        <Figure key={index} image={item.image} attrs={item.attrs} group={group} index={index} ctx={ctx} inGallery />
+        <Figure
+          key={index}
+          image={item.image}
+          attrs={item.attrs}
+          group={group}
+          index={index}
+          ctx={ctx}
+          gallery={columns}
+        />
       ))}
     </div>
   );

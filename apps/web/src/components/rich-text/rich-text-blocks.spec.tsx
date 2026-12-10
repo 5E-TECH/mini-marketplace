@@ -319,6 +319,149 @@ describe('S, C: rasm — 100% ga moslashadi, alt bo‘lmasa mahsulot nomi, joyi 
   });
 });
 
+describe('FE-14 TC7, FE-12 Q: tavsif rasmlari — AVIF/WebP variantlari, lazy, o‘lchami berilgan (asl fayl — zaxira)', () => {
+  /** API saytga beradigan fayl ma'lumoti (docs/editor.md): asl o'lcham va siqilgan variantlar */
+  const file = (name: string, width = 2560, height = 1920) => ({
+    naturalWidth: width,
+    naturalHeight: height,
+    sources: [
+      { type: 'image/avif', srcset: `${MEDIA}/${name}/w400.avif 400w, ${MEDIA}/${name}/w800.avif 800w` },
+      { type: 'image/webp', srcset: `${MEDIA}/${name}/w400.webp 400w, ${MEDIA}/${name}/w800.webp 800w` },
+    ],
+  });
+  const sourcesOf = (img: Element) =>
+    [...(img.closest('picture')?.querySelectorAll('source') ?? [])].map((source) => ({
+      type: source.getAttribute('type'),
+      srcset: source.getAttribute('srcset'),
+      sizes: source.getAttribute('sizes'),
+    }));
+  const COLUMN = '(min-width: 900px) 780px, calc(100vw - 32px)';
+
+  it('mahsulot: o‘lchamsiz rasm — <picture> (avval AVIF, keyin WebP), asl fayl zaxira, fayl o‘lchami bilan joy ajratiladi', () => {
+    const { container } = renderProduct(doc(image('a', { alt: 'Sumka', ...file('a') })));
+    const img = screen.getByRole('img', { name: 'Sumka' });
+    expect(img).toHaveAttribute('src', `${MEDIA}/a.jpg`);
+    expect(img).toHaveAttribute('width', '2560');
+    expect(img).toHaveAttribute('height', '1920');
+    expect(img).toHaveAttribute('loading', 'lazy');
+    expect(sourcesOf(img)).toEqual([
+      { type: 'image/avif', srcset: `${MEDIA}/a/w400.avif 400w, ${MEDIA}/a/w800.avif 800w`, sizes: COLUMN },
+      { type: 'image/webp', srcset: `${MEDIA}/a/w400.webp 400w, ${MEDIA}/a/w800.webp 800w`, sizes: COLUMN },
+    ]);
+    // <picture> joylashuvga ta'sir qilmaydi; joy gidratsiyagacha ham ajratilgan (asl eni, ustundan oshmaydi)
+    expect(img.closest('picture')).toHaveClass('contents');
+    const box = container.querySelector('figure > span') as HTMLElement;
+    expect(box).toHaveClass('block', 'max-w-full');
+    expect(box.style.width).toBe('2560px');
+    expect(box.style.aspectRatio).toBe('2560 / 1920');
+    expect(img).toHaveClass('block', 'size-full');
+  });
+
+  it('50% eni (telefonda 179 px) — sizes ustunning yarmi; faqat eni berilgan rasm — bo‘yi fayl nisbatidan', () => {
+    const { container } = renderProduct(
+      doc(
+        image('yarim', { width: '50%', caption: 'Izoh', ...file('yarim') }),
+        image('tor', { width: 300, ...file('tor') }),
+      ),
+    );
+    const half = screen.getByRole('img', { name: 'yarim' });
+    const narrow = screen.getByRole('img', { name: 'tor' });
+    expect(sourcesOf(half)[0]?.sizes).toBe('(min-width: 900px) 390px, calc((100vw - 32px) * 0.5)');
+    expect(half.closest('figure')).toHaveStyle({ width: '50%' });
+    expect(half.closest('figure > span')).toHaveStyle({ width: '100%' });
+    expect(container.querySelectorAll('img')).toHaveLength(2);
+    expect(narrow).toHaveAttribute('width', '300');
+    expect(narrow).toHaveAttribute('height', '225');
+    expect(sourcesOf(narrow)[0]?.sizes).toBe('(max-width: 331px) calc(100vw - 32px), 300px');
+  });
+
+  it.each([
+    [2, '(min-width: 900px) 390px, calc((100vw - 32px) / 2)'],
+    [3, '(min-width: 900px) 260px, calc((100vw - 32px) / 3)'],
+    [4, '(min-width: 900px) 195px, calc((100vw - 32px) / 2)'],
+  ])('mahsulot galereyasi (%i rasm): har katak — o‘z eniga yetadigan variant', (count, sizes) => {
+    const { container } = renderProduct(
+      doc({
+        type: 'gallery',
+        content: Array.from({ length: count }, (_, index) => image(`g${index}`, file(`g${index}`))),
+      }),
+    );
+    const images = [...container.querySelectorAll('img')];
+    expect(images).toHaveLength(count);
+    for (const img of images) {
+      expect(sourcesOf(img).map((source) => source.sizes)).toEqual([sizes, sizes]);
+      expect(img).toHaveAttribute('loading', 'lazy');
+      expect(img).toHaveAttribute('width', '2560');
+    }
+  });
+
+  it('kattalashtirish oynasi ham variantlarni oladi (×2.5 — asl fayl)', () => {
+    renderProduct(doc(image('z', { alt: 'Mato', ...file('z') })));
+    fireEvent.click(screen.getByRole('link', { name: 'Kattalashtirish: Mato' }));
+    const dialog = screen.getByRole('dialog', { name: 'Futbolka' });
+    const sources = [...dialog.querySelectorAll('source')].map((source) => source.getAttribute('srcset'));
+    expect(sources[0]).toBe(`${MEDIA}/z/w400.avif 400w, ${MEDIA}/z/w800.avif 800w, ${MEDIA}/z.jpg 2560w`);
+  });
+
+  it('siqilmoqda (variant yo‘q) — asl fayl, lekin o‘lchami berilgan (matn sakramaydi); eski yozuv — avvalgidek', () => {
+    const { container } = renderProduct(
+      doc(image('kutilmoqda', { naturalWidth: 1200, naturalHeight: 900, sources: [] }), image('eski')),
+    );
+    const [pending, old] = [...container.querySelectorAll('img')];
+    expect(container.querySelector('picture')).toBeNull();
+    expect(pending).toHaveAttribute('src', `${MEDIA}/kutilmoqda.jpg`);
+    expect(pending).toHaveAttribute('width', '1200');
+    expect(pending).toHaveAttribute('height', '900');
+    expect(old).not.toHaveAttribute('width');
+  });
+
+  it('statik sahifa (ADM-11) — o‘sha renderer: <picture>, o‘lcham, galereya havolasi asl faylni ochadi', () => {
+    const { container } = render(
+      <RichText
+        locale="uz"
+        doc={doc(image('s', { alt: 'Ustaxona', ...file('s', 1600, 900) }), {
+          type: 'gallery',
+          content: [image('g1', file('g1')), image('g2', file('g2'))],
+        })}
+      />,
+    );
+    const img = screen.getByRole('img', { name: 'Ustaxona' });
+    expect(img).toHaveAttribute('width', '1600');
+    expect(img).toHaveAttribute('height', '900');
+    expect(img).toHaveClass('h-auto', 'max-w-full');
+    expect(sourcesOf(img)).toHaveLength(2);
+    const link = screen.getByRole('link', { name: 'Kattalashtirish: g1' });
+    expect(link).toHaveAttribute('href', `${MEDIA}/g1.jpg`);
+    expect(link.querySelector('picture source')).toHaveAttribute('type', 'image/avif');
+    expect(container.querySelectorAll('picture')).toHaveLength(3);
+  });
+
+  it('noto‘g‘ri manba (boshqa tur, javascript:, kengliksiz nomzod) tashlanadi — rasm asl fayl bilan chiqadi', () => {
+    const { container } = render(
+      <RichText
+        locale="uz"
+        doc={doc(
+          image('x', {
+            naturalWidth: 'katta',
+            sources: [
+              { type: 'text/html', srcset: `${MEDIA}/x/w400.html 400w` },
+              { type: 'image/avif', srcset: 'javascript:alert(1) 400w' },
+              { type: 'image/webp', srcset: `${MEDIA}/x/w400.webp` },
+              { type: 'image/webp', srcset: `${MEDIA}/x/w400.webp 400w, data:image/webp;base64,AAAA 800w` },
+              'image/avif',
+              null,
+            ],
+          }),
+        )}
+      />,
+    );
+    expect(container.querySelector('picture')).toBeNull();
+    expect(container.querySelector('img')).toHaveAttribute('src', `${MEDIA}/x.jpg`);
+    expect(container.querySelector('img')).not.toHaveAttribute('width');
+    expect(container.innerHTML).not.toMatch(/javascript:|data:|text\/html/);
+  });
+});
+
 describe('TC5: video — YouTube, Reels, fayl: ijro etiladi, o‘zi boshlanmaydi', () => {
   it('statik sahifa: Instagram Reels — Instagram pleyeri (lazy iframe, manzil faqat koddan)', () => {
     const { container } = render(
