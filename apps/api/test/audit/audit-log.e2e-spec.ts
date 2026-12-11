@@ -288,6 +288,86 @@ describe('Jurnal API', () => {
     expect(rows[1][5]).toBe('Narx: 239 000 → 189 000');
   });
 
+  it('a1-03: ro‘yxat va Excel tafsiloti — sozlama, sahifa, banner, shablon maydonlari va qiymatlari o‘zbekcha', async () => {
+    const a1Admin = await createAdmin(t.prisma, { role: 'ADMIN' });
+    // Servislar jurnalga shu ko'rinishda yozadi (sozlamalar — bo'lim qiymati, sahifa/shablon matni — belgi, eski banner yozuvi — rasm nusxasi bilan)
+    const entries: { section: string; action: string; label: string; changes: Prisma.InputJsonObject }[] = [
+      { section: 'setting', action: 'setting.update', label: 'Doʻkon maʼlumotlari', changes: { phone: { old: '+998901234567', new: '+998712000001' } } },
+      { section: 'setting', action: 'setting.update', label: 'Yuqori eʼlon satri', changes: { enabled: { old: true, new: false }, path: { old: null, new: '/aksiya' } } },
+      { section: 'setting', action: 'setting.update', label: 'Yetkazib berish narxlari', changes: { tashkentCity: { old: 35_000, new: 30_000 } } },
+      { section: 'setting', action: 'setting.update', label: '«Toʻlov va yetkazish» umumiy matni', changes: { uz: { old: '#830fecfe', new: '#9b267593' } } },
+      { section: 'page', action: 'page.create', label: 'Kafolat', changes: { slug: 'kafolat', status: 'DRAFT' } },
+      {
+        section: 'page',
+        action: 'page.update',
+        label: 'Yetkazib berish',
+        changes: { titleUz: { old: 'Eski', new: 'Yangi' }, showInFooter: { old: true, new: false }, contentUz: { old: 'matn #5af1d89e', new: 'matn #b9d12e60' } },
+      },
+      {
+        section: 'banner',
+        action: 'banner.update',
+        label: 'Qishki chegirma',
+        changes: {
+          desktopImageId: { old: 54, new: 55 },
+          'desktopImage.id': { old: null, new: 55 },
+          'mobileImage.storageKey': { old: null, new: 'banners/56/asl.png' },
+          'promotion.id': { old: null, new: 6 },
+          targetType: { old: 'CATEGORY', new: 'PROMOTION' },
+        },
+      },
+      { section: 'template', action: 'template.delete', label: 'Oʻlcham jadvali', changes: { isShared: true, usageCount: 2, updatedProducts: 2 } },
+    ];
+    for (const [index, entry] of entries.entries()) {
+      await t.prisma.auditLog.create({
+        data: {
+          actorType: 'ADMIN',
+          actorId: a1Admin.id,
+          actorName: a1Admin.fullName,
+          action: entry.action,
+          entityType: entry.section,
+          entityId: '1',
+          entityLabel: entry.label,
+          changes: entry.changes,
+          createdAt: at(`2026-11-15T10:${String(index).padStart(2, '0')}`),
+        },
+      });
+    }
+    const expected = {
+      'Doʻkon maʼlumotlari': 'Telefon: +998 90 123 45 67 → +998 71 200 00 01',
+      // Kalitlar tartibi — PostgreSQL jsonb tartibida (qisqasi oldin)
+      'Yuqori eʼlon satri': "Havola: — → /aksiya; Yoqilgan: ha → yo'q",
+      'Yetkazib berish narxlari': 'Toshkent shahri: 35 000 → 30 000',
+      '«Toʻlov va yetkazish» umumiy matni': "UZ: o'zgartirildi",
+      Kafolat: 'Havola: kafolat; Holat: Qoralama',
+      'Yetkazib berish': "Sarlavha (uz): Eski → Yangi; Matn (uz): o'zgartirildi; Footerda: ha → yo'q",
+      'Qishki chegirma': 'Qayerga olib boradi: Kategoriya → Aksiya; Rasm (kompyuter): 54 → 55',
+      'Oʻlcham jadvali': 'Umumiy blok: ha; Ishlatilgan mahsulotlar: 2; Yangilangan mahsulotlar: 2',
+    };
+
+    const agent = await loginAgent(t.server, owner.login, owner.password);
+    const { body } = await agent.get('/admin/audit-logs').query({ actorId: a1Admin.id }).expect(200);
+    expect(Object.fromEntries(body.items.map((item: { entity: { label: string }; summary: string }) => [item.entity.label, item.summary]))).toEqual(expected);
+
+    const res = await agent
+      .get('/admin/audit-logs/export')
+      .query({ actorId: a1Admin.id })
+      .buffer(true)
+      .parse((response, done) => {
+        const chunks: Buffer[] = [];
+        response.on('data', (chunk: Buffer) => chunks.push(chunk));
+        response.on('end', () => done(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(res.body as ExcelJS.Buffer);
+    const rows = workbook.worksheets[0]
+      .getSheetValues()
+      .slice(2)
+      .map((row) => (row as ExcelJS.CellValue[]).slice(1));
+    expect(Object.fromEntries(rows.map((row) => [(row[4] as string).replace(/ #1$/, ''), row[5]]))).toEqual(expected);
+    expect(JSON.stringify(rows)).not.toMatch(/phone|enabled|tashkentCity|titleUz|showInFooter|DRAFT|matn #|desktopImage|storageKey|isShared|targetType/);
+  });
+
   it('noto‘g‘ri filtr → 400, 500 emas', async () => {
     const agent = await loginAgent(t.server, owner.login, owner.password);
     const reversed = await agent.get('/admin/audit-logs').query({ from: '2026-12-10', to: '2026-12-01' }).expect(400);

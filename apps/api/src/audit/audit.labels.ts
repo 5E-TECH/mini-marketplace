@@ -1,3 +1,6 @@
+import { formatTashkent } from '../common/time.js';
+import { REDACTED } from './diff.js';
+
 /**
  * Jurnal bo'limlari va harakatlar nomlari (admin panel va Excel uchun).
  * Yangi bo'lim yoki harakat qo'shgan karta shu ro'yxatni to'ldiradi.
@@ -67,7 +70,10 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   'system.seed': "Sinov ma'lumotlari yozildi",
 };
 
-/** Tafsilotda maydon nomlari o'zbekcha (topilmasa — maydon nomining o'zi) */
+/**
+ * Tafsilotda maydon nomlari o'zbekcha (topilmasa — maydon nomining o'zi). Admin paneldagi jurnal ham xuddi shu
+ * ro'yxat bilan (apps/admin/src/sections/settings/audit-format.ts) — Excel va ekran bir xil yozadi.
+ */
 export const AUDIT_FIELDS: Record<string, string> = {
   price: 'Narx',
   salePrice: 'Chegirmali narx',
@@ -134,6 +140,96 @@ export const AUDIT_FIELDS: Record<string, string> = {
   chatId: 'Guruh (chat ID)',
   notifyNewOrder: 'Yangi buyurtma xabari',
   notifyLowStock: '«Qoldiq kam» xabari',
+  // Sozlamalar (ADM-13)
+  name: 'Nomi',
+  phone: 'Telefon',
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+  youtube: 'YouTube',
+  tiktok: 'TikTok',
+  workingHours: 'Ish vaqti',
+  tashkentCity: 'Toshkent shahri',
+  tashkentRegion: 'Toshkent viloyati',
+  otherRegions: 'Boshqa viloyatlar',
+  freeFrom: 'Bepul yetkazish, dan',
+  pickupAddress: 'Olib ketish manzili',
+  pixelId: 'Pixel ID',
+  capiTokenEnc: 'Conversions API tokeni',
+  capiToken: 'Conversions API tokeni',
+  domainVerification: 'Domen tasdiqlash kodi',
+  testEventCode: 'Test Events kodi',
+  ruEnabled: 'Ruscha',
+  lowStockThreshold: 'Qoldiq chegarasi',
+  enabled: 'Yoqilgan',
+  textUz: 'Matn (uz)',
+  textRu: 'Matn (ru)',
+  path: 'Havola',
+  benefits: 'Afzalliklar',
+  faq: 'Savol-javob',
+  uz: 'UZ',
+  ru: 'RU',
+  // Sahifalar (ADM-11)
+  titleUz: 'Sarlavha (uz)',
+  titleRu: 'Sarlavha (ru)',
+  contentUz: 'Matn (uz)',
+  contentRu: 'Matn (ru)',
+  showInFooter: 'Footerda',
+  position: 'Tartib raqami',
+  // Bannerlar va bosh sahifa bloklari (ADM-10)
+  buttonTextUz: 'Tugma matni (uz)',
+  buttonTextRu: 'Tugma matni (ru)',
+  targetType: 'Qayerga olib boradi',
+  promotionId: 'Aksiya',
+  productId: 'Mahsulot',
+  url: 'Havola',
+  desktopImageId: 'Rasm (kompyuter)',
+  mobileImageId: 'Rasm (telefon)',
+  backgroundColor: 'Fon rangi',
+  BANNERS: 'Slayder (bannerlar)',
+  PROMOTIONS: 'Aksiyalar',
+  CATEGORIES: 'Kategoriyalar',
+  NEW_PRODUCTS: 'Yangi mahsulotlar',
+  HIT_PRODUCTS: 'Xit mahsulotlar',
+  // Muharrir shablonlari (ADM-06)
+  isShared: 'Umumiy blok',
+  usageCount: 'Ishlatilgan mahsulotlar',
+  updatedProducts: 'Yangilangan mahsulotlar',
+  content: 'Mahsulotlardagi matn',
+  // Tizim: sinov ma'lumotlari
+  categories: 'Kategoriyalar',
+  products: 'Mahsulotlar',
+  promotions: 'Aksiyalar',
+  orders: 'Buyurtmalar',
+  admins: 'Adminlar',
+  pages: 'Sahifalar',
+  settings: 'Sozlamalar',
+  adLinks: 'Reklama havolalari',
+  createdAdminId: 'Yaratilgan admin',
+};
+
+/** Qiymat nomlari (maydonning yuqori darajasi bo'yicha): «Holat: Qoralama → Nashr etilgan» */
+export const AUDIT_VALUES: Record<string, Record<string, string>> = {
+  role: { ADMIN: 'Administrator', MANAGER: 'Menejer' },
+  status: {
+    DRAFT: 'Qoralama',
+    PUBLISHED: 'Nashr etilgan',
+    HIDDEN: 'Yashirilgan',
+    NEW: 'Yangi',
+    CONFIRMED: 'Tasdiqlandi',
+    SHIPPED: 'Yuborildi',
+    DELIVERED: 'Yetkazildi',
+    CANCELLED: 'Bekor qilindi',
+    SCHEDULED: 'Rejalashtirilgan',
+    ACTIVE: 'Faol',
+    ENDED: 'Tugagan',
+    DISABLED: "O'chirilgan",
+  },
+  // Buyurtma panelidagidek (buyurtma tarixi ham shu matn bilan)
+  deliveryMethod: { PICKUP: "O'zi olib ketadi", COURIER: 'Kuryer orqali' },
+  type: { PERCENT: 'Foiz', AMOUNT: "Qat'iy summa", FIXED_PRICE: 'Yangi narx' },
+  scope: { PRODUCTS: 'Tanlangan mahsulotlar', CATEGORIES: 'Kategoriyalar', ALL: "Butun do'kon" },
+  source: { CART: 'Savat', ONE_CLICK: 'Bir klikda', ORDER_PAGE: 'Buyurtma sahifasi' },
+  targetType: { PROMOTION: 'Aksiya', CATEGORY: 'Kategoriya', PRODUCT: 'Mahsulot', URL: 'Boshqa havola' },
 };
 
 export const actionLabel = (action: string) => AUDIT_ACTIONS[action] ?? action;
@@ -142,27 +238,68 @@ export const sectionLabel = (section: string | null) =>
 
 const fieldLabel = (path: string) => path.split('.').map((part) => AUDIT_FIELDS[part] ?? part).join(' › ');
 
-function formatValue(value: unknown): string {
+/**
+ * Bannerning bog'langan yozuvlari (rasm, aksiya…) — eski yozuvlarda butunligicha bor («desktopImage › storageKey»).
+ * Ular `…Id` maydonida ham bor — tafsilotga chiqmaydi.
+ */
+const RELATION_NOISE = /^(?:desktopImage|mobileImage|promotion|category|product)\./;
+/** Katta matn o'rniga belgi (sha1 ning 8 belgisi; sahifa, shablon, mahsulot tavsifida — «matn #…») — o'zi ma'nosiz */
+const TEXT_MARK = /^(?:matn )?#[0-9a-f]{8}$/;
+/** Ro'yxat belgisi: «3 ta #…» → «3 ta» */
+const COUNT_MARK = /^(\d+) ta #[0-9a-f]{8}$/;
+const UZ_PHONE = /^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+
+const formatNumber = (value: number) => value.toLocaleString('ru-RU').replace(/\s/g, ' ');
+
+function formatValue(path: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return '—';
+  if (value === REDACTED) return 'yashirilgan';
   if (typeof value === 'boolean') return value ? 'ha' : "yo'q";
-  if (typeof value === 'number') return value.toLocaleString('ru-RU').replace(/ /g, ' ');
-  if (typeof value === 'string') return value;
+  if (typeof value === 'number') return formatNumber(value);
+  if (typeof value === 'string') {
+    const label = AUDIT_VALUES[path.split('.')[0] ?? path]?.[value];
+    if (label) return label;
+    const phone = UZ_PHONE.exec(value);
+    if (phone) return `+998 ${phone[1]} ${phone[2]} ${phone[3]} ${phone[4]}`;
+    if (TEXT_MARK.test(value)) return 'matn';
+    const count = COUNT_MARK.exec(value);
+    if (count) return `${formatNumber(Number(count[1]))} ta`;
+    if (ISO_DATE.test(value) && !Number.isNaN(Date.parse(value))) return formatTashkent(new Date(value));
+    return value;
+  }
+  // Tartib (id lar), mahsulotlar ro'yxati: «3, 1, 2»
+  if (Array.isArray(value) && value.every((item) => item === null || typeof item !== 'object')) {
+    return value.map((item) => formatValue(path, item)).join(', ') || '—';
+  }
   return JSON.stringify(value);
 }
 
+const isHidden = (value: unknown) => value === REDACTED || (typeof value === 'string' && TEXT_MARK.test(value));
+
+/** Matn yoki maxfiy qiymat o'zgarishi — qiymatsiz: «kiritildi», «o'chirildi», «o'zgartirildi» / «almashtirildi» */
+function hiddenChange(change: { old: unknown; new: unknown }): string {
+  if (change.new === null || change.new === undefined || change.new === '') return "o'chirildi";
+  if (change.old === null || change.old === undefined || change.old === '') return 'kiritildi';
+  return change.old === REDACTED || change.new === REDACTED ? 'almashtirildi' : "o'zgartirildi";
+}
+
 /**
- * Jadvaldagi «Tafsilot» ustuni: «Narx: 239 000 → 189 000; Rol: MANAGER → ADMIN».
- * `{ old, new }` bo'lmagan qiymatlar (masalan, sabab) shunchaki «Sabab: Noto'g'ri parol».
+ * Jadvaldagi «Tafsilot» ustuni (jurnal ro'yxati, Excel, buyurtma tarixi): «Narx: 239 000 → 189 000; Rol: Menejer →
+ * Administrator». `{ old, new }` bo'lmagan qiymatlar (masalan, sabab) shunchaki «Sabab: Noto'g'ri parol».
+ * Maydon va qiymat nomlari o'zbekcha, katta matn va maxfiy qiymat — qiymatsiz («Matn (uz): o'zgartirildi»).
  */
 export function summarizeChanges(changes: unknown): string {
   if (!changes || typeof changes !== 'object' || Array.isArray(changes)) return '';
   return Object.entries(changes as Record<string, unknown>)
+    .filter(([key]) => !RELATION_NOISE.test(key))
     .map(([key, value]) => {
       if (value && typeof value === 'object' && 'old' in value && 'new' in value) {
         const change = value as { old: unknown; new: unknown };
-        return `${fieldLabel(key)}: ${formatValue(change.old)} → ${formatValue(change.new)}`;
+        if (isHidden(change.old) || isHidden(change.new)) return `${fieldLabel(key)}: ${hiddenChange(change)}`;
+        return `${fieldLabel(key)}: ${formatValue(key, change.old)} → ${formatValue(key, change.new)}`;
       }
-      return `${fieldLabel(key)}: ${formatValue(value)}`;
+      return `${fieldLabel(key)}: ${formatValue(key, value)}`;
     })
     .join('; ');
 }

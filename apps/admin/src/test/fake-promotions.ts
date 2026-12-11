@@ -161,7 +161,7 @@ export function installFakePromotions(
       };
       if (sample.length < 5)
         sample.push({ ...brief, discountPercent: Math.round((1 - salePrice / product.price) * 100) });
-      if (product.costPrice !== null && salePrice < product.costPrice) belowCost.push(brief);
+      if (typeof product.costPrice === 'number' && salePrice < product.costPrice) belowCost.push(brief);
     }
     const overlaps = state.promotions
       .filter((other) => other.status === 'ACTIVE' || other.status === 'SCHEDULED')

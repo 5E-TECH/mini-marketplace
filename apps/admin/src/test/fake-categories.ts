@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { AdminCategory } from '@/api/categories';
+import type { AdminCategory, CategoryBanner } from '@/api/categories';
 import { slugify } from '@/sections/categories/slug';
 import type { FakeApiState } from './fake-api';
 
@@ -15,6 +15,8 @@ export interface FakeCategory {
   showOnHome: boolean;
   icon: { id: number; url: string } | null;
   oldSlugs: string[];
+  /** Shu kategoriyaga olib boradigan bannerlar — bor bo'lsa o'chirilmaydi (409 `CATEGORY_HAS_BANNERS`) */
+  banners: CategoryBanner[];
   own: { all: number; published: number };
 }
 
@@ -109,6 +111,7 @@ export function makeCategories(seed: Seed[] = SEED): FakeCategory[] {
       showOnHome: true,
       icon: null,
       oldSlugs: [],
+      banners: [],
       own: { all: own, published: own },
       ...extra,
     };
@@ -151,7 +154,7 @@ const slugTaken = () =>
 
 /**
  * `/admin/categories*` va `/admin/media` ning soxta nusxasi (apps/api categories.service.ts qoidalari):
- * band havola, 2 daraja, tartib, o'chirishda bolalar va mahsulotlar. `installFakeApi` dan keyin o'rnatiladi.
+ * band havola, 2 daraja, tartib, o'chirishda bolalar, bannerlar va mahsulotlar. `installFakeApi` dan keyin o'rnatiladi.
  */
 export function installFakeCategories(api: FakeApiState, rows: FakeCategory[] = makeCategories()): FakeCategoriesState {
   const state: FakeCategoriesState = { rows, calls: [], moved: [], uploads: [], failNext: null, hold: null };
@@ -219,6 +222,7 @@ export function installFakeCategories(api: FakeApiState, rows: FakeCategory[] = 
         showOnHome: (input.showOnHome as boolean | undefined) ?? true,
         icon: iconId ? { id: iconId, url: `http://media.test/${iconId}.png` } : null,
         oldSlugs: [],
+        banners: [],
         own: { all: 0, published: 0 },
       };
       state.rows.push(row);
@@ -288,6 +292,16 @@ export function installFakeCategories(api: FakeApiState, rows: FakeCategory[] = 
           {
             childCount,
           },
+        );
+      }
+      if (row.banners.length > 0) {
+        return apiError(
+          409,
+          'CATEGORY_HAS_BANNERS',
+          `Bu kategoriyaga ${row.banners.length} ta banner olib boradi: ${row.banners.map((banner) => `«${banner.title}»`).join(', ')}. ` +
+            "Avval bannerni boshqa sahifaga yo'naltiring yoki o'chiring",
+          undefined,
+          { banners: row.banners },
         );
       }
       const moveTo = url.searchParams.get('moveProductsTo');

@@ -111,6 +111,36 @@ describe('yangi aksiya', () => {
     await waitFor(() => expect(location()).toBe('/promotions'));
   });
 
+  it('a3-05: sana vergulsiz ham yoziladi (banner formasidagidek); tushunilmagani — xato, saqlanmaydi', async () => {
+    const user = userEvent.setup();
+    const { promotions } = setup();
+    renderApp('/promotions/new?products=1');
+    await screen.findByRole('heading', { level: 1, name: 'Yangi aksiya' });
+    await user.type(nameInput(), 'Yil oxiri');
+    await user.type(valueInput(), '10');
+    await user.click(screen.getByRole('button', { name: 'Hozirdan' }));
+
+    const end = screen.getByLabelText(/^Tugashi/, { selector: 'input' });
+    await user.click(end);
+    await user.type(end, '31/12/2099 23:59');
+    await user.click(saveButton());
+    expect(await screen.findByText('Sana va vaqtni «31.12.2026, 23:59» koʻrinishida kiriting')).toBeInTheDocument();
+    expect(end).toHaveValue('31/12/2099 23:59');
+    expect(posts(promotions.calls)).toEqual([]);
+
+    await user.clear(end);
+    await user.type(end, '31.12.2099 23:59');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(end).toHaveValue('31.12.2099, 23:59'));
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByText('Sana va vaqtni «31.12.2026, 23:59» koʻrinishida kiriting')).not.toBeInTheDocument(),
+    );
+    await user.click(saveButton());
+    expect(await screen.findByText(/^«Yil oxiri» saqlandi/)).toBeInTheDocument();
+    expect(bodyOf(posts(promotions.calls)[0])).toMatchObject({ endsAt: '2099-12-31T23:59' });
+  });
+
   it('TC2: «Qatʼiy summa» va «Yangi narx» — oldindan ko‘rish serverdagi hisob bilan', async () => {
     const user = userEvent.setup();
     setup();
@@ -181,6 +211,20 @@ describe('yangi aksiya', () => {
     expect(nbsp(box.textContent)).toContain('Kuzgi kurtka, qora 551 000 soʻm < tannarx 586 000 soʻm');
     expect(nbsp(box.textContent)).toContain('Jun sviter, bej 240 000 soʻm < tannarx 280 000 soʻm');
     expect(box).not.toHaveTextContent('Paxta futbolka');
+  });
+
+  it('a2-01: Menejer — tannarxdan past mahsulotlar roʻyxati bor, tannarx summasi yoʻq', async () => {
+    const user = userEvent.setup();
+    setup({ me: MANAGER });
+    renderApp('/promotions/new?products=1,2,3');
+    await screen.findByRole('heading', { level: 1, name: 'Yangi aksiya' });
+    await user.type(valueInput(), '20');
+    const warning = await screen.findByText('2 ta mahsulotda narx tannarxdan past boʻladi:');
+    const box = warning.closest('.adm-promo-warn') as HTMLElement;
+    expect(box).toHaveTextContent('Kuzgi kurtka, qora');
+    expect(box).toHaveTextContent('Jun sviter, bej');
+    expect(box).not.toHaveTextContent('tannarx 586');
+    expect(box).not.toHaveTextContent('280 000');
   });
 
   it('TC5: boshqa aksiyadagi mahsulot — to‘qnashuv xabari', async () => {

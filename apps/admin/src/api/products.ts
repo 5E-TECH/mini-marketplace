@@ -48,7 +48,8 @@ export interface ProductListItem {
   salePrice: number | null;
   effectivePrice: number;
   discountPercent: number | null;
-  costPrice: number | null;
+  /** Tannarx — faqat Administratorga: Menejer javobida maydon yo'q (API `cost-visibility.ts`) */
+  costPrice?: number | null;
   stock: number;
   isMadeToOrder: boolean;
   availability: { code: AvailabilityCode; label: string; canOrder: boolean; maxQuantity: number };

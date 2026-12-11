@@ -170,10 +170,71 @@ describe('audit-format', () => {
       old: 'avvalgi matn',
       new: 'yangi matn',
     });
-    expect(row({ reason: 'Sabab' })).toBe('api summary');
+    // O'zgarishsiz yozuv — ekrandagi nomlar bilan (API `summary` si faqat boshqa hech narsa bo'lmasa)
+    expect(row({ reason: 'Sabab' })).toBe('Sabab: Sabab');
     expect(row({ reason: 'Sabab' }, '')).toBe('Sabab: Sabab');
+    expect(row(null)).toBe('api summary');
     expect(row(null, '')).toBe('—');
     expect(entityText(makeAudit(1, { entity: { id: 'meta', label: 'Meta' } }))).toBe('Meta');
+  });
+});
+
+describe('a1-03: jurnalda texnik kalit va enum qolmaydi', () => {
+  const row = (changes: Record<string, unknown>) => rowSummary(makeAudit(1, { changes, summary: 'api summary' }));
+
+  it('sahifa: sarlavha, footer, matn, holat', () => {
+    expect(
+      row({
+        titleUz: { old: 'Eski', new: 'Yangi' },
+        showInFooter: { old: true, new: false },
+        contentUz: { old: 'matn #5af1d89e', new: 'matn #b9d12e60' },
+      }),
+    ).toBe('Sarlavha (uz): Eski → Yangi; Footerda: ha → yoʻq; Matn (uz): oʻzgartirildi');
+    expect(splitChanges({ contentRu: { old: 'matn #5af1d89e', new: 'matn #b9d12e60' } }).changes[0]).toEqual({
+      field: 'contentRu',
+      label: 'Matn (ru)',
+      old: 'avvalgi matn',
+      new: 'yangi matn',
+    });
+    // Yaratilgan sahifa: «Holat: DRAFT» emas
+    expect(row({ slug: 'yangi-sahifa', status: 'DRAFT' })).toBe('Havola: yangi-sahifa; Holat: Qoralama');
+    expect(row({ status: 'ENDED' })).toBe('Holat: Tugagan');
+  });
+
+  it('banner: maydonlar o‘zbekcha, bog‘langan rasm va aksiya nusxasi ko‘rsatilmaydi', () => {
+    const changes = {
+      targetType: { old: 'CATEGORY', new: 'PROMOTION' },
+      promotionId: { old: null, new: 6 },
+      'promotion.id': { old: null, new: 6 },
+      'desktopImage.id': { old: null, new: 55 },
+      'mobileImage.mimeType': { old: null, new: 'image/png' },
+      'mobileImage.storageKey': { old: null, new: 'banners/56/asl.png' },
+      'mobileImage.variants': { old: null, new: [{ w: 750, key: 'banners/56/750.webp' }] },
+      buttonTextUz: { old: null, new: 'Koʻrish' },
+    };
+    const { changes: rows, info } = splitChanges(changes);
+    expect(rows.map((item) => `${item.label}: ${item.old} → ${item.new}`)).toEqual([
+      'Qayerga olib boradi: Kategoriya → Aksiya',
+      'Aksiya: — → 6',
+      'Tugma matni (uz): — → Koʻrish',
+    ]);
+    expect(info).toEqual([]);
+    expect(row(changes)).toBe('Qayerga olib boradi: Kategoriya → Aksiya; Aksiya: — → 6; Tugma matni (uz): — → Koʻrish');
+    expect(row({ order: [3, 1, 2] })).toBe('Tartib: 3, 1, 2');
+  });
+
+  it('shablon, reklama havolasi, bosh sahifa bloklari, tizim', () => {
+    expect(row({ isShared: true, usageCount: 2, updatedProducts: 2 })).toBe(
+      'Umumiy blok: ha; Ishlatilgan mahsulotlar: 2; Yangilangan mahsulotlar: 2',
+    );
+    expect(row({ name: { old: 'A', new: 'B' }, contentUz: { old: null, new: 'matn #b9d12e60' } })).toBe(
+      'Nomi: A → B; Matn (uz): kiritildi',
+    );
+    expect(row({ url: 'https://nafis.uz/?utm_source=instagram' })).toBe(
+      'Havola: https://nafis.uz/?utm_source=instagram',
+    );
+    expect(row({ BANNERS: { old: '1', new: '2 (yashirin)' } })).toBe('Slayder (bannerlar): 1 → 2 (yashirin)');
+    expect(row({ pages: 5, admins: 2, createdAdminId: 1 })).toBe('Sahifalar: 5; Adminlar: 2; Yaratilgan admin: 1');
   });
 });
 

@@ -1,6 +1,7 @@
 import { act, configure, createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CategoryBanner } from '@/api/categories';
 import { resetApiStateForTests } from '@/api/client';
 import { ADMIN, installFakeApi } from '@/test/fake-api';
 import { apiError, holdNext, installFakeCategories, makeCategories } from '@/test/fake-categories';
@@ -623,6 +624,7 @@ describe('TC4: o‘chirish', () => {
       showOnHome: true,
       icon: null,
       oldSlugs: [],
+      banners: [],
       own: { all: 0, published: 0 },
     });
     await user.click(within(panel()).getByRole('button', { name: 'Kategoriyani oʻchirish' }));
@@ -642,6 +644,84 @@ describe('TC4: o‘chirish', () => {
     expect(await screen.findByText('«Sharflar» boshqa oynada oʻchirilgan — roʻyxat yangilandi')).toBeInTheDocument();
     await waitFor(() => expect(names()).not.toContain('Sharflar'));
     await waitFor(() => expect(within(panel()).getByRole('heading', { level: 2 })).toHaveTextContent(/^Aksessuarlar$/));
+  });
+});
+
+describe('a3-03: banner olib boradigan kategoriya', () => {
+  const banner = (id: number, title: string, extra: Partial<CategoryBanner> = {}): CategoryBanner => ({
+    id,
+    title,
+    targetType: 'CATEGORY',
+    url: null,
+    state: 'ACTIVE',
+    stateLabel: 'Faol',
+    ...extra,
+  });
+
+  it('o‘chirilmaydi: qaysi bannerlar ekani (tahrirlashga havola, turi, holati) ko‘rsatiladi, so‘rov ketmaydi', async () => {
+    const rows = makeCategories();
+    rows.find((row) => row.id === 13)!.banners = [
+      banner(7, 'Yozgi tuflilar'),
+      banner(9, 'Kuzgi chegirma', {
+        targetType: 'URL',
+        url: '/catalog/tuflilar?sort=new',
+        state: 'SCHEDULED',
+        stateLabel: 'Rejalashtirilgan',
+      }),
+    ];
+    const { fake } = setup(rows);
+    const user = userEvent.setup();
+    await openPage('/categories?id=13');
+    await within(panel()).findByLabelText('Havola (URL)');
+    await user.click(within(panel()).getByRole('button', { name: 'Kategoriyani oʻchirish' }));
+
+    const dialog = await dialogWith('«Tuflilar» ni oʻchirib boʻlmaydi');
+    expect(dialog).toHaveTextContent('Bosh sahifadagi 2 ta banner shu kategoriyaga olib boradi');
+    expect(dialog).toHaveTextContent('Avval bannerni boshqa sahifaga yoʻnaltiring yoki oʻchiring.');
+    const list = within(dialog).getByRole('list', { name: 'Kategoriyaga olib boradigan bannerlar' });
+    const items = within(list).getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Yozgi tuflilarKategoriya · Faol',
+      'Kuzgi chegirmaBoshqa havola: /catalog/tuflilar?sort=new · Rejalashtirilgan',
+    ]);
+    expect(within(list).getByRole('link', { name: 'Yozgi tuflilar' })).toHaveAttribute('href', '/banners?id=7');
+    expect(within(list).getByRole('link', { name: 'Kuzgi chegirma' })).toHaveAttribute('href', '/banners?id=9');
+    // Mahsulotlarni ko'chirish so'ralmaydi — avval banner
+    expect(dialog).not.toHaveTextContent('Mahsulotlar qaysi kategoriyaga');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Tushunarli' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Bosh sahifadagi 2 ta banner shu kategoriyaga olib boradi')).toBeNull(),
+    );
+    expect(mutations(fake)).toEqual([]);
+    expect(names()).toContain('Tuflilar');
+  });
+
+  it('banner boshqa oynada yo‘naltirilgan — server 409: tasdiqdan ham, ko‘chirish oynasidan ham bannerlar ko‘rsatiladi', async () => {
+    const { fake } = setup();
+    const user = userEvent.setup();
+    await openPage('/categories?id=5');
+    await within(panel()).findByLabelText('Havola (URL)');
+    fake.rows.find((row) => row.id === 5)!.banners = [banner(3, 'Uy uchun hammasi')];
+    await user.click(within(panel()).getByRole('button', { name: 'Kategoriyani oʻchirish' }));
+    await user.click(within(await dialogWith('«Uy uchun» oʻchirilsinmi?')).getByRole('button', { name: 'Oʻchirish' }));
+    const refuse = await dialogWith('«Uy uchun» ni oʻchirib boʻlmaydi');
+    expect(within(refuse).getByRole('link', { name: 'Uy uchun hammasi' })).toHaveAttribute('href', '/banners?id=3');
+    await user.click(within(refuse).getByRole('button', { name: 'Tushunarli' }));
+    expect(names()).toContain('Uy uchun');
+
+    // Mahsulotli kategoriya: ko'chirish oynasi ochilgandan keyin banner qo'shildi
+    await user.click(pick('Shimlar'));
+    await waitFor(() => expect(within(panel()).getByRole('heading', { level: 2 })).toHaveTextContent('Shimlar'));
+    fake.rows.find((row) => row.id === 7)!.banners = [banner(4, 'Shimlar haftaligi')];
+    await user.click(within(panel()).getByRole('button', { name: 'Kategoriyani oʻchirish' }));
+    const move = await dialogWith('«Shimlar» ni oʻchirish');
+    await user.click(within(move).getByRole('button', { name: 'Koʻchirib, oʻchirish' }));
+    const blocked = await dialogWith('«Shimlar» ni oʻchirib boʻlmaydi');
+    expect(within(blocked).getByRole('link', { name: 'Shimlar haftaligi' })).toHaveAttribute('href', '/banners?id=4');
+    await waitFor(() => expect(screen.queryByText('Kategoriyada 6 ta mahsulot bor')).toBeNull());
+    expect(fake.moved).toEqual([]);
+    expect(names()).toContain('Shimlar');
   });
 });
 

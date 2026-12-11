@@ -1,15 +1,14 @@
 import { DatePicker, Input } from 'antd';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FocusEvent } from 'react';
+import { DATE_TIME_FORMATS, typedDateTime } from '@/components/date-time-text';
 import { isTashkentTime, TASHKENT_OFFSET_MS, tashkentNow } from './format';
 
 dayjs.extend(utc);
 
 /** API qiymati (Toshkent vaqti) */
 const VALUE_FORMAT = 'YYYY-MM-DDTHH:mm';
-/** Ko'rinishi (maket: «27.11.2026, 00:00») — 24 soatlik, oy-kun adashmaydi */
-const DISPLAY_FORMAT = 'DD.MM.YYYY, HH:mm';
 
 /** «Devordagi soat» UTC rejimida: brauzer mintaqasi va yozgi vaqt sakrashi ta'sir qilmaydi */
 const wallClock = (value: string) => dayjs.utc(`${value}:00Z`);
@@ -33,6 +32,8 @@ interface TashkentDateTimeProps {
  * Toshkent vaqtidagi sana-vaqt («2026-12-01T00:00»). Qiymat soat mintaqasiz «devordagi soat» bo'lib saqlanadi:
  * brauzer qaysi mintaqada bo'lmasin, kiritilgan raqamlar o'zgarmay API'ga boradi (API ularni Toshkent vaqti deb oladi).
  * Kompyuterda — Ant Design DatePicker (UTC rejimida, yozgi vaqt sakrashi yo'q), telefonda — `datetime-local`.
+ * Ko'rinishi maket bo'yicha «27.11.2026, 00:00» (24 soatlik, oy-kun adashmaydi), yozganda vergulsiz ham bo'ladi
+ * (banner formasidagidek); tushunilmagan matn forma qiymati bo'ladi — tekshiruv xato ko'rsatadi.
  */
 export function TashkentDateTime({
   id,
@@ -45,8 +46,13 @@ export function TashkentDateTime({
   ...aria
 }: TashkentDateTimeProps) {
   const describedBy = [aria['aria-describedby'], hintId].filter(Boolean).join(' ') || undefined;
+  // Qiymat tushunilmagan matn bo'lsa, tanlagich oldingi sanada qoladi — yozilgan matn maydonda ko'rinib turadi
+  const settled = !value ? null : isTashkentTime(value) ? value : undefined;
+  const [held, setHeld] = useState(settled ?? null);
+  if (settled !== undefined && settled !== held) setHeld(settled);
+  const shown = settled === undefined ? held : settled;
   // Bir xil qiymat — bir xil obyekt: yangi obyekt kalendardagi tasdiqlanmagan tanlovni bekor qilardi
-  const picked = useMemo(() => (isTashkentTime(value) ? wallClock(value) : null), [value]);
+  const picked = useMemo(() => (shown ? wallClock(shown) : null), [shown]);
   // Bo'sh maydonda kalendar va standart soat ham UTC rejimida, Toshkentdagi «hozir» dan (brauzer soatidan emas)
   const [pickerBase] = useState(() => wallClock(tashkentNow()));
 
@@ -72,11 +78,16 @@ export function TashkentDateTime({
       id={id}
       className="adm-promo-datetime"
       showTime={{ format: 'HH:mm' }}
-      format={DISPLAY_FORMAT}
+      format={DATE_TIME_FORMATS}
       value={picked}
       // Faqat bo'sh maydonda: qiymat bo'lsa kalendar o'sha oyda ochiladi
       defaultPickerValue={picked ? undefined : pickerBase}
       onChange={(date) => onChange?.(date ? date.format(VALUE_FORMAT) : '')}
+      preserveInvalidOnBlur
+      onBlur={(event: FocusEvent<HTMLElement>) => {
+        const typed = typedDateTime((event.target as HTMLInputElement).value ?? '', value);
+        if (typed) onChange?.(typed.value ?? '');
+      }}
       // «Hozir» brauzer vaqtini olardi — o'rniga maydon yonidagi «Hozirdan» (Toshkent vaqti)
       showNow={false}
       placeholder={placeholder}

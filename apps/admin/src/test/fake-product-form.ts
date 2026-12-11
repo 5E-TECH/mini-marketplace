@@ -229,7 +229,7 @@ export function installFakeProductForm(api: FakeApiState, products: ProductFull[
       orderPage: { uz: `/uz/order/${product.slug}`, ru: `/ru/order/${product.slug}` },
     };
     product.warnings =
-      product.costPrice !== null && product.price < product.costPrice
+      typeof product.costPrice === 'number' && product.price < product.costPrice
         ? [{ code: 'PRICE_BELOW_COST', message: 'Narx tannarxdan past' }]
         : [];
   };

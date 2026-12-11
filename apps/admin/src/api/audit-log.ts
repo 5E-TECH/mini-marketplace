@@ -18,7 +18,7 @@ export interface AuditItem {
   section: string | null;
   sectionLabel: string;
   entity: { id: string | null; label: string | null };
-  /** «Narx: 239 000 → 189 000; Rol: MANAGER → ADMIN» */
+  /** «Narx: 239 000 → 189 000; Rol: Menejer → Administrator» (API `summarizeChanges`, Excel ham shu) */
   summary: string;
   /** Ichma-ich maydonlar nuqta bilan: `address.uz`. Maxfiy maydon — «[yashirilgan]» */
   changes: Record<string, AuditChange> | null;
