@@ -5,9 +5,10 @@ export const UZ_PHONE_DIGITS = 9;
 const COUNTRY_CODE = '998';
 
 /**
- * Prefiks olib tashlangandan keyin qolgan raqamlar O'zbekiston raqamiga o'xshaydimi: kodlar 0 yoki 1 bilan
- * boshlanmaydi, 8 bilan boshlanadigani — faqat 88. O'xshamasa, oldingi raqamlar prefiks emas, raqamning o'zi
- * («99 812 34 56» yoki «88 123 45 67» ga bitta ortiqcha raqam yozildi — ortig'i kesiladi).
+ * Raqamlar O'zbekiston raqamiga o'xshaydimi: kodlar 0 yoki 1 bilan boshlanmaydi, 8 bilan boshlanadigani — faqat 88.
+ * Prefiks olib tashlangandan keyin qolgani o'xshamasa, oldingi raqamlar prefiks emas, raqamning o'zi («99 812 34 56»
+ * yoki «88 123 45 67» ga bitta ortiqcha raqam yozildi — ortig'i kesiladi). To'liq raqam tekshiruvi ham shu qoida bilan
+ * (`isUzPhone`).
  */
 const looksNational = (digits: string) => !/^(?:[01]|8[0-79])/.test(digits);
 
@@ -51,11 +52,12 @@ export function formatPhoneDigits(digits: string): string {
 }
 
 /**
- * To'liq va bo'lishi mumkin bo'lgan raqam: 9 ta raqam, kod 0 yoki 1 bilan boshlanmaydi («09 012 34 56» — mijoz
- * oldiga 0 qo'shib yozgan; bunday raqamga qo'ng'iroq qilib bo'lmaydi, jim yuborilmaydi).
+ * To'liq va bo'lishi mumkin bo'lgan raqam: 9 ta raqam, kod 0 yoki 1 bilan boshlanmaydi, 8 bilan — faqat 88
+ * (`looksNational`). «09 012 34 56» — mijoz oldiga 0 qo'shib yozgan, «89 012 34 56» — eski «8» bilan yozib bitta
+ * raqamni tushirib qoldirgan: bunday raqamga qo'ng'iroq qilib bo'lmaydi, jim yuborilmaydi.
  */
 export function isUzPhone(digits: string): boolean {
-  return /^\d{9}$/.test(digits) && !/^[01]/.test(digits);
+  return /^\d{9}$/.test(digits) && looksNational(digits);
 }
 
 /** API ga yuboriladigan to'liq ko'rinish: +998901234567. To'liq yoki to'g'ri bo'lmasa — null. */

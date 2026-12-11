@@ -40,6 +40,9 @@ describe('Forma tekshiruvi', () => {
   it("9 raqam, lekin bunday raqam bo'lmaydi (oldiga 0 qo'shilgan «09 012 34 56») — «noto'g'ri», jim yuborilmaydi", () => {
     expect(validateOrderForm({ name: 'Ali', phone: '090123456' })).toEqual({ phone: 'phoneInvalid' });
     expect(validateOrderForm({ name: 'Ali', phone: '190123456' })).toEqual({ phone: 'phoneInvalid' });
+    // Eski «8» bilan yozilib bitta raqam tushgan «89 012 34 56»: 8 bilan faqat 88 kodi bor
+    expect(validateOrderForm({ name: 'Ali', phone: '890123456' })).toEqual({ phone: 'phoneInvalid' });
+    expect(validateOrderForm({ name: 'Ali', phone: '801234567' })).toEqual({ phone: 'phoneInvalid' });
     expect(validateOrderForm({ name: 'Ali', phone: '881234567' })).toEqual({});
   });
 

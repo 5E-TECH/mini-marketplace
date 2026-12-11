@@ -57,7 +57,7 @@ import { cn } from '@/lib/cn';
 import { telegramUrl } from '@/lib/contacts';
 import { formatPrice, pluralForm } from '@/lib/format';
 import { purchaseVisitor, trackInitiateCheckout } from '@/lib/meta/checkout';
-import { cameFromSite } from '@/lib/navigation/site-history';
+import { siteBack } from '@/lib/navigation/site-history';
 import { useRetryOnReconnect } from '@/lib/network/retry';
 import { isUzPhone, toE164, UZ_PHONE_DIGITS } from '@/lib/phone';
 import { CartItemRow, type CartRow } from './CartItemRow';
@@ -156,12 +156,14 @@ function CartHeading({ count }: { count: number | null }) {
           onClick={(event) => {
             // Saytning boshqa sahifasidan (mahsulotdan) kelgan bo'lsa — o'sha sahifaga (skroll joyi bilan), aks holda
             // (reklamadan to'g'ridan-to'g'ri, yangi tab) — bosh sahifaga. Ichki o'tishda `document.referrer` o'zgarmaydi —
-            // tarix yozuvidagi belgiga qaraladi (`lib/navigation/site-history`)
+            // tarix yozuvidagi belgiga qaraladi (`lib/navigation/site-history`). Savatda til almashtirilgan bo'lsa,
+            // orqada savatning o'zi (eski tilda) turibdi — kelingan sahifa joriy tilda ochiladi
             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            if (cameFromSite()) {
-              event.preventDefault();
-              router.back();
-            }
+            const back = siteBack(locale);
+            if (!back) return;
+            event.preventDefault();
+            if (back.kind === 'history') router.back();
+            else router.push(back.href);
           }}
           className="flex size-11 shrink-0 items-center justify-center rounded-btn-sm text-ink hover:bg-surface md:hidden"
         >

@@ -545,7 +545,8 @@ describe('Savat: mahsulotlar va summa', () => {
     await quoted();
     expect(screen.queryByText(/Narxlarni yangilab boʻlmadi/)).not.toBeInTheDocument();
     expect(name).toHaveValue('Test Mijoz');
-    expect(pendingRetries()).toBe(0);
+    // Ro'yxatdan o'chirish — effekt tozalanishida (DOM yangilangandan keyin): yuklangan mashinada bir lahza kechikadi
+    await waitFor(() => expect(pendingRetries()).toBe(0));
   });
 });
 
@@ -627,6 +628,25 @@ describe('Savat: buyurtma formasi', () => {
     expect(phoneInput()).toHaveAccessibleDescription('Telefon raqam notoʻgʻri. Masalan: 90 123 45 67');
     expect(phoneInput()).toHaveFocus();
     expect(calls('/orders')).toHaveLength(0);
+  });
+
+  it('eski «8» bilan yozilib bitta raqam tushib qolgan («89 012 34 56») — maydon ostida xato, yuborilmaydi', async () => {
+    seed();
+    renderCart();
+    await quoted();
+    fill({ phone: '' });
+    await typeKeys(phoneInput(), '890123456');
+    expect(phoneInput()).toHaveValue('89 012 34 56');
+    fireEvent.click(submitButton());
+    expect(phoneInput()).toHaveAccessibleDescription('Telefon raqam notoʻgʻri. Masalan: 90 123 45 67');
+    expect(phoneInput()).toHaveFocus();
+    expect(calls('/orders')).toHaveLength(0);
+    // Tushib qolgan raqam yozilsa — «8» olib tashlanadi, to'g'ri raqam yuboriladi
+    await typeKeys(phoneInput(), '7');
+    expect(phoneInput()).toHaveValue('90 123 45 67');
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
+    expect(bodies<CreateOrderBody>('/orders')[0]?.phone).toBe('+998901234567');
   });
 
   it("TC6: to'g'ri yuborilsa — rahmat sahifasiga, savat bo'shaydi, buyurtma tanasi to'liq", async () => {
@@ -986,13 +1006,18 @@ describe('Savat: «←» va suzuvchi tugma (mobil)', () => {
     window.history.replaceState(null, '', '/');
   });
 
+  /** Next klient o'tishi (yangi yozuv Next holati bilan), keyin `SiteHistory` effekti */
+  const clientNavigate = (path: string) => {
+    window.history.pushState({ __NA: true }, '', path);
+    markHistoryEntry();
+  };
+
   it('QA s3-02: mahsulotdan (ichki o‘tish, referrer bo‘sh) kelgan — «←» o‘sha sahifaga qaytaradi', async () => {
     // Reklamadan mahsulotga tushdi (hujjatning birinchi yozuvi), keyin sarlavhadagi savatga o'tdi (Next klient o'tishi)
     resetSiteHistory();
-    window.history.replaceState(null, '', '/uz/product/paxta-futbolka?utm_source=instagram');
+    window.history.replaceState({ __NA: true }, '', '/uz/product/paxta-futbolka?utm_source=instagram');
     markHistoryEntry();
-    window.history.pushState(null, '', '/uz/cart');
-    markHistoryEntry();
+    clientNavigate('/uz/cart');
     expect(document.referrer).toBe('');
     seed();
     renderCart();
@@ -1004,7 +1029,7 @@ describe('Savat: «←» va suzuvchi tugma (mobil)', () => {
 
   it('savat to‘g‘ridan-to‘g‘ri ochilgan (tarixda saytning oldingi sahifasi yo‘q) — «←» bosh sahifaga (havola)', async () => {
     resetSiteHistory();
-    window.history.replaceState(null, '', '/uz/cart');
+    window.history.replaceState({ __NA: true }, '', '/uz/cart');
     markHistoryEntry();
     seed();
     renderCart();
@@ -1013,6 +1038,26 @@ describe('Savat: «←» va suzuvchi tugma (mobil)', () => {
     backLink().addEventListener('click', (event) => event.preventDefault(), { once: true });
     fireEvent.click(backLink());
     expect(navigation.back).not.toHaveBeenCalled();
+  });
+
+  it('savatda til almashtirilgan (FE-02 TC4) — «←» eski tildagi savatga emas, kelingan mahsulotga joriy tilda', async () => {
+    navigation.push.mockClear();
+    resetSiteHistory();
+    window.history.replaceState({ __NA: true }, '', '/uz/product/paxta-futbolka');
+    markHistoryEntry();
+    clientNavigate('/uz/cart');
+    // Til almashtirgich: /uz/cart → /ru/cart — Next klient o'tishi, tarixda yangi yozuv
+    clientNavigate('/ru/cart');
+    seed();
+    renderCart('ru');
+    await quoted();
+    const back = screen.getByRole('link', { name: 'Назад' });
+    expect(back).toHaveAttribute('href', '/ru');
+    const allowed = fireEvent.click(back);
+    expect(allowed).toBe(false);
+    // `router.back()` /uz/cart ni (o'zbekcha savatni) ochardi
+    expect(navigation.back).not.toHaveBeenCalled();
+    expect(navigation.push).toHaveBeenCalledExactlyOnceWith('/ru/product/paxta-futbolka');
   });
 
   it('QA s1-07: suzuvchi Telegram tugmasi savat formasi ekranda turganda yashiriladi — maydonlarni yopmaydi', async () => {
@@ -1231,6 +1276,11 @@ describe('validateCheckout va normalizeComment', () => {
     expect(validateCheckout({ ...draft, phone: '090123456', address: 'x' }, t as never)).toEqual({
       phone: 'cart.errors.phoneInvalid',
     });
+    // 8 bilan faqat 88 kodi bor: «89 012 34 56» (eski «8» bilan yozilib bitta raqam tushgan) — «noto'g'ri»
+    expect(validateCheckout({ ...draft, phone: '890123456', address: 'x' }, t as never)).toEqual({
+      phone: 'cart.errors.phoneInvalid',
+    });
+    expect(validateCheckout({ ...draft, phone: '881234567', address: 'x' }, t as never)).toEqual({});
   });
 
   it('qator ko‘chishi bo‘shliqqa almashadi, emoji qoladi', () => {

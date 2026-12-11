@@ -84,4 +84,17 @@ describe('telefon niqobi', () => {
     expect(isUzPhone('881234567')).toBe(true);
     expect(isUzPhone('90123456')).toBe(false);
   });
+
+  it('eski «8» bilan yozilib bitta raqam tushib qolgan («89 012 34 56») — 8 bilan faqat 88 kodi bor, to‘liq hisoblanmaydi', () => {
+    // 8 90 123 45 6 — 9 raqam, «8» prefiks deb olinmaydi (10 raqam emas): maydonda to'liq ko'rinadi, lekin bunday kod yo'q
+    expect(typeKeys('890123456').at(-1)).toBe('89 012 34 56');
+    expect(isUzPhone('890123456')).toBe(false);
+    expect(toE164('890123456')).toBeNull();
+    for (const code of ['80', '81', '82', '83', '84', '85', '86', '87', '89'])
+      expect(isUzPhone(`${code}1234567`), code).toBe(false);
+    expect(isUzPhone('881234567')).toBe(true);
+    expect(toE164('881234567')).toBe('+998881234567');
+    // Yetishmagan raqam yozilsa — eski «8» prefiksi olib tashlanadi, to'g'ri raqam
+    expect(typeKeys('8901234567').at(-1)).toBe('90 123 45 67');
+  });
 });
