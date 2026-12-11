@@ -3,6 +3,7 @@ import { visibleCategoryWhere } from '../categories/category-visibility.js';
 import { AppException, ErrorCode } from '../common/errors.js';
 import { type Locale, localized } from '../common/locale.js';
 import { EditorService } from '../editor/editor.service.js';
+import { SiteImagesService } from '../editor/site-images.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { ProductStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -82,6 +83,7 @@ export class CatalogService {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly editor: EditorService,
+    private readonly siteImages: SiteImagesService,
   ) {}
 
   async list(query: CatalogQuery) {
@@ -145,7 +147,7 @@ export class CatalogService {
   async bySlug(slug: string, locale: Locale): Promise<ProductLookup> {
     const product = await this.prisma.product.findUnique({ where: { slug }, select: { ...detailSelect, status: true } });
     if (product?.status === ProductStatus.PUBLISHED) {
-      return { found: this.detailView(product, locale, await this.defaultDeliveryTerms()) };
+      return { found: await this.detail(product, locale) };
     }
     if (!product) {
       const redirect = await this.prisma.productSlugRedirect.findUnique({
@@ -171,7 +173,7 @@ export class CatalogService {
     if (product.status !== ProductStatus.PUBLISHED) {
       return { unavailable: { slug: product.slug, name: localized(product.nameUz, product.nameRu, locale) }, productId: product.id, categoryId: product.categoryId };
     }
-    return { product: this.detailView(product, locale, await this.defaultDeliveryTerms()), productId: product.id, categoryId: product.categoryId };
+    return { product: await this.detail(product, locale), productId: product.id, categoryId: product.categoryId };
   }
 
   /**
@@ -235,6 +237,13 @@ export class CatalogService {
       image: image ? { ...siteImage(image.media, this.storage), alt: localized(image.altUz, image.altRu, locale) } : null,
       category: product.category && { slug: product.category.slug, name: localized(product.category.nameUz, product.category.nameRu, locale) },
     };
+  }
+
+  /** Mahsulot sahifasi ma'lumoti: tavsif va «To'lov va yetkazish» rasmlari — siqilgan variantlari bilan (FE-12, FE-14) */
+  private async detail(product: DetailProduct, locale: Locale) {
+    const view = this.detailView(product, locale, await this.defaultDeliveryTerms());
+    const [description, terms] = await this.siteImages.attach(view.description, view.deliveryTerms.content);
+    return { ...view, description, deliveryTerms: { ...view.deliveryTerms, content: terms } };
   }
 
   detailView(product: DetailProduct, locale: Locale, defaultTerms: { uz: unknown; ru: unknown } | null) {

@@ -325,3 +325,70 @@ describe('Katta kontent, sahifalar, rollar, xatolar', () => {
     expect((await manager.post('/admin/editor/clean').send({ content: null }).expect(400)).body.fields[0].field).toBe('content');
   });
 });
+
+describe('FE-12, FE-14 TC7: saytda muharrir rasmlari — siqilgan AVIF/WebP variantlari va asl o‘lchami bilan', () => {
+  it('mahsulot tavsifi, to‘lov matni, buyurtma sahifasi va statik sahifa: rasmga sources, naturalWidth/Height; bazada saqlanmaydi', async () => {
+    const folder = 'media/2026/12/7a1c2d3e-4f5a-4b6c-8d7e-000000000001';
+    const variant = (format: string, width: number) => ({ format, purpose: 'responsive', width, height: (width * 3) / 4, key: `${folder}/w${width}.${format}`, sizeBytes: width });
+    await t.prisma.media.create({
+      data: {
+        storageKey: `${folder}/original.jpg`,
+        mimeType: 'image/jpeg',
+        sizeBytes: 1_060_000,
+        width: 2560,
+        height: 1920,
+        status: 'READY',
+        variants: [variant('webp', 400), variant('avif', 400), variant('webp', 800), variant('avif', 800)],
+      },
+    });
+    // Siqilishi hali tugamagan rasm: o'lchami bor, variant yo'q — sayt asl faylni ko'rsatadi
+    const pending = 'media/2026/12/7a1c2d3e-4f5a-4b6c-8d7e-000000000002';
+    await t.prisma.media.create({ data: { storageKey: `${pending}/original.png`, mimeType: 'image/png', sizeBytes: 900_000, width: 1200, height: 900 } });
+
+    const ready = `${base}${folder}/original.jpg`;
+    const description = doc(
+      { type: 'image', attrs: { src: ready, alt: 'Sumka', caption: 'Yaqindan', width: '50%' } },
+      { type: 'gallery', content: [{ type: 'image', attrs: { src: ready } }, { type: 'image', attrs: { src: `${base}${pending}/original.png` } }, { type: 'image', attrs: { src: media(9) } }] },
+    );
+    const terms = doc(p('Toshkent boʻylab'), { type: 'image', attrs: { src: ready } });
+    const created = await product({ descriptionUz: description, deliveryTermsUz: terms });
+
+    const sources = [
+      { type: 'image/avif', srcset: `${base}${folder}/w400.avif 400w, ${base}${folder}/w800.avif 800w` },
+      { type: 'image/webp', srcset: `${base}${folder}/w400.webp 400w, ${base}${folder}/w800.webp 800w` },
+    ];
+    const withFile = { naturalWidth: 2560, naturalHeight: 1920, sources };
+    const expected = doc(
+      { type: 'image', attrs: { src: ready, alt: 'Sumka', caption: 'Yaqindan', width: '50%', ...withFile } },
+      {
+        type: 'gallery',
+        content: [
+          { type: 'image', attrs: { src: ready, ...withFile } },
+          { type: 'image', attrs: { src: `${base}${pending}/original.png`, naturalWidth: 1200, naturalHeight: 900, sources: [] } },
+          // Bazada yo'q fayl — o'zgarishsiz (asl manzil)
+          { type: 'image', attrs: { src: media(9) } },
+        ],
+      },
+    );
+    const view = await site(created.slug);
+    expect(view.description).toEqual(expected);
+    expect(view.deliveryTerms).toEqual({ source: 'product', content: doc(p('Toshkent boʻylab'), { type: 'image', attrs: { src: ready, ...withFile } }) });
+    // Ruscha tavsif yo'q — o'zbekchasi, rasmlari bilan
+    expect((await site(created.slug, 'ru')).description).toEqual(expected);
+
+    // Reklama buyurtma sahifasi ham xuddi shunday
+    const orderPage = (await request(t.server).get(`/catalog/order-page/${created.slug}`).query({ lang: 'uz' }).expect(200)).body;
+    expect(orderPage.product.description).toEqual(expected);
+
+    // Bazada (admin panel) — faqat muharrir atributlari; sayt javobi qayta saqlansa ham qo'shimcha atributlar tushib qoladi
+    expect((await adminProduct(created.id)).descriptionUz).toEqual(description);
+    await patch(created.id, { descriptionUz: view.description });
+    expect((await adminProduct(created.id)).descriptionUz).toEqual(description);
+
+    // Statik sahifa (ADM-11) — o'sha renderer, o'sha variantlar
+    const page = await admin.post('/admin/pages').send({ titleUz: 'Biz haqimizda rasm bilan', status: 'PUBLISHED', contentUz: doc(p('Ustaxona'), { type: 'image', attrs: { src: ready, alt: 'Ustaxona' } }) }).expect(201);
+    const pageView = (await request(t.server).get(`/site/pages/${page.body.slug}`).expect(200)).body;
+    expect(pageView.content).toEqual(doc(p('Ustaxona'), { type: 'image', attrs: { src: ready, alt: 'Ustaxona', ...withFile } }));
+    expect(page.body.contentUz.content[1].attrs).not.toHaveProperty('sources');
+  });
+});

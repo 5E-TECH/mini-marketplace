@@ -10,7 +10,7 @@ Kod: `apps/api/src/editor/` (`sanitize-doc.ts` — qoidalar, `html-to-doc.ts` �
 | --- | --- |
 | Saqlash: mahsulot (`descriptionUz/Ru`, `deliveryTermsUz/Ru`), sahifa (`contentUz/Ru`), `PATCH /admin/settings/deliveryTerms`, shablon | Hujjat yoki HTML tozalanadi, keyin saqlanadi. Ko'rinadigan narsa qolmasa — `null` |
 | Avtosaqlash (`PUT /admin/products/:id/draft`, `PUT /admin/pages/:id/draft`) | Forma ichidagi shu maydonlar ham tozalanadi, qolgani o'zgarmaydi |
-| Saytga berish (`/catalog/products/:slug`, `/catalog/order-page/:slug`, `/site/pages/:slug`) | Bazadagi matn **yana** tozalanadi (eski yoki qo'lda yozilgan yozuv ham), umumiy blok oddiy matnga aylanadi, rasm manzili joriy `MEDIA_PUBLIC_URL` ga o'giriladi |
+| Saytga berish (`/catalog/products/:slug`, `/catalog/order-page/:slug`, `/site/pages/:slug`) | Bazadagi matn **yana** tozalanadi (eski yoki qo'lda yozilgan yozuv ham), umumiy blok oddiy matnga aylanadi, rasm manzili joriy `MEDIA_PUBLIC_URL` ga o'giriladi, rasmga fayl ma'lumoti qo'shiladi (pastda «Saytda rasm») |
 | `POST /admin/editor/clean` | Saqlamaydi: toza hujjat + nima olib tashlangani (admin ogohlantirishi uchun) |
 
 Maydonga **HTML matn** ham yuborish mumkin (Word, Google Docs, Telegram nusxasi, eski tizim). U brauzer kabi tuzatib o'qiladi (parse5), keyin shu qoidalar bilan tozalanadi.
@@ -50,6 +50,7 @@ Belgilar (marks): `bold`, `italic`, `underline`, `strike`, `link` (`href`, `targ
 ## Manbalar va havolalar
 
 - **Rasm (`image.src`, `video.poster`):** faqat o'z xotiramizdagi fayl — `POST /admin/media` qaytargan `url` (`…/media/YYYY/MM/<uuid>/original.jpg` yoki variant). Boshqa saytdagi rasm, `data:` — olib tashlanadi: muharrir avval rasmni yuklashi kerak.
+- **Saytda rasm:** saytga berishda fayl bazada bo'lsa (`src` — asl fayl manzili) rasmga qo'shiladi: `naturalWidth`, `naturalHeight` (asl fayl o'lchami) va `sources` — mahsulot rasmlaridagidek AVIF, keyin WebP `srcset` (`[{ "type": "image/avif", "srcset": "…/w400.avif 400w, …/w800.avif 800w" }, …]`; siqish tugaguncha `[]`). Sayt `<picture>` + `sizes` bilan ekranga yetadigan variantni, `width/height` bilan joyni oldindan ajratadi; asl fayl — zaxira. Variant faqat fayl enigacha yasaladi, shuning uchun 1600 px dan tor faylda (infografika, o'lchamlar jadvali) sayt asl faylni ham `srcset` ga eng katta nomzod qilib qo'shadi — rasm 400w dan cho'zilib xira bo'lmaydi. Bu atributlar bazaga saqlanmaydi (saqlashda olib tashlanadi). Bazada yo'q fayl yoki variant manzili — o'zgarishsiz.
 - **Video fayl (`video.src`):** o'z xotiramizdagi MP4 yoki WebM.
 - **YouTube:** `watch`, `youtu.be`, `shorts`, `embed`, `youtube-nocookie` → `https://www.youtube.com/watch?v=<ID>` (`t=` → `start`). Sayt embed manzilini ID'dan o'zi yasaydi.
 - **Instagram:** `/reel/`, `/reels/`, `/tv/` → `https://www.instagram.com/reel/<KOD>/`; videoli post `/p/<KOD>/`.

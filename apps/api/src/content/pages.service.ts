@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { docHasContent } from '../editor/editor-doc.js';
 import { EditorService } from '../editor/editor.service.js';
+import { SiteImagesService } from '../editor/site-images.service.js';
 import type { CreatePageBody, UpdatePageBody } from './pages.schemas.js';
 
 /** Saytning doimiy sahifalari: manzili o'zgarmaydi va o'chirilmaydi (buyurtma formasi, footer, BE-10 shularga havola qiladi) */
@@ -46,6 +47,7 @@ export class PagesService {
     private readonly settings: SettingsService,
     private readonly mediaCleanup: MediaCleanupService,
     private readonly editor: EditorService,
+    private readonly siteImages: SiteImagesService,
   ) {}
 
   // ───────────── Admin ─────────────
@@ -181,10 +183,12 @@ export class PagesService {
     const contentRu = this.editor.forSite(page.contentRu);
     const ruContent = contentRu !== null;
     const fallback = locale === 'ru' && (!ruContent || !page.titleRu);
+    // Matndagi rasmlar — siqilgan variantlari bilan (mahsulot tavsifidagidek)
+    const [content] = await this.siteImages.attach(locale === 'ru' && ruContent ? contentRu : contentUz);
     return {
       slug: page.slug,
       title: localized(page.titleUz, page.titleRu, locale),
-      content: locale === 'ru' && ruContent ? contentRu : contentUz,
+      content,
       /** Matn qaysi tilda qaytdi (ruscha so'ralgan, lekin yo'q bo'lsa — uz) */
       locale: locale === 'ru' && ruContent ? 'ru' : 'uz',
       fallback,
