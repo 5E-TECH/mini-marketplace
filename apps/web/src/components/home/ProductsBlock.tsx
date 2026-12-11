@@ -3,6 +3,7 @@ import { getT } from '@/i18n';
 import { localePath, type Locale } from '@/i18n/config';
 import { getProducts } from '@/lib/api/catalog';
 import type { CatalogQuery } from '@/lib/api/types';
+import { loadShowcase } from '@/lib/catalog/load';
 import { catalogHref, type CatalogFilters } from '@/lib/catalog/params';
 import { cn } from '@/lib/cn';
 import { nextExpiry } from '@/lib/sale';
@@ -11,6 +12,9 @@ import { SectionHeader } from './SectionHeader';
 
 export type ProductsBlockType = 'NEW_PRODUCTS' | 'HIT_PRODUCTS';
 
+/** Blokda shuncha kartochka */
+const PRODUCT_LIMIT = 8;
+
 /**
  * Blok so'rovi va «Barchasi» manzili: katalogda (FE-04) xuddi shu mahsulotlar — `/catalog?isNew=1&sort=new`,
  * `/catalog?isHit=1` (filtr chip bilan ko'rinadi, olib tashlansa — butun katalog).
@@ -18,12 +22,12 @@ export type ProductsBlockType = 'NEW_PRODUCTS' | 'HIT_PRODUCTS';
 const BLOCKS = {
   NEW_PRODUCTS: {
     id: 'home-new',
-    query: { isNew: true, sort: 'new', pageSize: 8 },
+    query: { isNew: true, sort: 'new' },
     all: { isNew: true, sort: 'new' },
   },
   HIT_PRODUCTS: {
     id: 'home-hit',
-    query: { isHit: true, sort: 'popular', pageSize: 8 },
+    query: { isHit: true, sort: 'popular' },
     all: { isHit: true, sort: 'popular' },
   },
 } as const satisfies Record<
@@ -37,7 +41,8 @@ const SIZES = '(min-width: 1200px) 290px, (min-width: 900px) 33vw, 156px';
 const EAGER_CARDS = 2;
 
 /**
- * «Yangi mahsulotlar» / «Xit mahsulotlar» bloki: 8 ta kartochka. Mobil — barmoq bilan suriladigan qator,
+ * «Yangi mahsulotlar» / «Xit mahsulotlar» bloki: 8 ta kartochka — katalogdagi «Barchasi» ro'yxatining boshidagidek,
+ * tugaganlar oxirida (mavjudlar yetarli bo'lsa — umuman chiqmaydi). Mobil — barmoq bilan suriladigan qator,
  * desktop — bitta qator (md — 3, lg — 4). Mahsulot yo'q yoki olinmasa — blok chiqmaydi.
  * `eager` — sahifadagi birinchi mahsulotlar bloki: birinchi kartochkalar rasmi mobilda LCP, darhol yuklanadi.
  */
@@ -53,11 +58,11 @@ export async function ProductsBlock({
   eager?: boolean;
 }) {
   const { id, query, all } = BLOCKS[type];
-  const list = await getProducts(locale, query).catch((error: unknown) => {
+  const items = await loadShowcase((q) => getProducts(locale, q), query, PRODUCT_LIMIT).catch((error: unknown) => {
     console.error(`[home] ${type}:`, error);
     return null;
   });
-  if (!list?.items.length) return null;
+  if (!items?.length) return null;
   const t = getT(locale);
   const now = Date.now();
 
@@ -73,7 +78,7 @@ export async function ProductsBlock({
       />
       {/* Oxiridagi ::after — so'nggi kartochkadan keyin 16 px (barcha brauzerlarda; padding-right surilishda yo'qolardi) */}
       <ul className="relative -my-1 flex snap-x snap-mandatory scroll-pl-4 gap-3 overflow-x-auto py-1 pl-4 scrollbar-none after:w-1 after:shrink-0 after:content-[''] md:my-0 md:grid md:grid-cols-3 md:gap-x-5 md:gap-y-7 md:overflow-visible md:p-0 md:after:content-none lg:grid-cols-4">
-        {list.items.map((product, index) => (
+        {items.map((product, index) => (
           <li
             key={product.id}
             className={cn(
@@ -89,7 +94,7 @@ export async function ProductsBlock({
       </ul>
       <RefreshOnExpiry
         at={nextExpiry(
-          list.items.map((product) => product.saleEndsAt),
+          items.map((product) => product.saleEndsAt),
           now,
         )}
         renderedAt={now}

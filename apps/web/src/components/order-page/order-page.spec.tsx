@@ -276,6 +276,20 @@ async function submit() {
   });
 }
 
+const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+
+/** Telefon maydoniga tugmama-tugma yozish (kursor oxirida, brauzerdagidek `input` hodisasi) */
+async function typeKeys(input: HTMLInputElement, text: string) {
+  for (const key of text) {
+    const raw = `${input.value}${key}`;
+    await act(async () => {
+      valueSetter?.call(input, raw);
+      input.setSelectionRange(raw.length, raw.length);
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: key }));
+    });
+  }
+}
+
 /** Brauzer kabi Enter: tugma — bosiladi; forma maydoni — forma yuboriladi (implicit submission); boshqasi — hech narsa */
 async function pressEnter() {
   const active = document.activeElement;
@@ -699,6 +713,28 @@ describe('Buyurtma formasi', () => {
     expect(phoneInput().value).toBe('90 123 45 67');
     await submit();
     expect(orderPosts()[0]?.body.phone).toBe('+998901234567');
+  });
+
+  it('QA s4-01: telefon 998 / +998 bilan tugmama-tugma — «90 123 45 67», buyurtma +998901234567 ga', async () => {
+    await renderOrder();
+    fill('QA Test Repro', '');
+    await typeKeys(phoneInput(), '998901234567');
+    expect(phoneInput().value).toBe('90 123 45 67');
+    fireEvent.change(phoneInput(), { target: { value: '' } });
+    await typeKeys(phoneInput(), '+998 90 123 45 67');
+    expect(phoneInput().value).toBe('90 123 45 67');
+    expect(phoneInput()).not.toHaveAttribute('aria-invalid');
+    await submit();
+    expect(orderPosts()[0]?.body.phone).toBe('+998901234567');
+  });
+
+  it("bunday raqam bo'lmaydi (oldiga 0 qo'shilgan) — «noto'g'ri», so'rov ketmaydi", async () => {
+    await renderOrder();
+    fill('QA Test Repro', '');
+    await typeKeys(phoneInput(), '0901234567');
+    await submit();
+    expect(phoneInput()).toHaveAccessibleDescription('Telefon raqam notoʻgʻri. Masalan: 90 123 45 67');
+    expect(orderPosts()).toHaveLength(0);
   });
 
   it('TC5: miqdor 3 — jami 567 000; qoldiqdan ko‘p tanlab bo‘lmaydi', async () => {

@@ -33,7 +33,9 @@ export class CatalogController {
   @Get()
   @ApiOperation({
     summary: 'Katalog: kategoriya (bolalari bilan), narx oralig‘i, mavjud, aksiyada; saralash: ommabop, arzon, qimmat, yangi',
-    description: 'Arzon/qimmat — chegirmali (saytdagi) narx bo‘yicha. `facets` — filtr oynasi uchun (narx chegaralari va bola kategoriyalar soni).',
+    description:
+      'Arzon/qimmat — chegirmali (saytdagi) narx bo‘yicha. `facets` — filtr oynasi uchun (narx chegaralari va bola kategoriyalar soni). ' +
+      '`exclude=12,5,7` — «Yana yuklash»: saytda ko‘rsatilganlar ro‘yxatdan va `total` dan chiqariladi (tartib o‘zgarsa ham tushib qolgan va takror mahsulot bo‘lmaydi).',
   })
   @ApiOkResponse({
     example: {

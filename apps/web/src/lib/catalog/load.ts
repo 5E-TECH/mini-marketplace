@@ -10,6 +10,11 @@ export interface CatalogSlice {
   total: number;
   /** Narx chegaralari va bola kategoriyalar soni (filtr oynasi uchun) */
   facets: ProductList['facets'];
+  /**
+   * Faqat «Yana yuklash» (`loadCatalogMore`, `exclude` bilan): shu javobdan keyin ham ko'rsatilmay qolgan, filtrga
+   * mos mahsulotlar soni. Yo'q — noma'lum (oddiy sahifalash)
+   */
+  remaining?: number;
 }
 
 /** API bir so'rovda ko'pi bilan shuncha beradi */
@@ -18,6 +23,11 @@ const API_PAGE_MAX = 60;
 const MAX_SCAN_PAGES = 50;
 /** Tugaganlarni qidirishda bir vaqtda shuncha sahifa so'raladi */
 const SCAN_BATCH = 4;
+/**
+ * «Yana yuklash» da API ga (`exclude`) shuncha ko'rsatilgan id'gacha yuboriladi (API cheklovi, so'rov manzili
+ * uzun bo'lib ketmasin). Undan ko'pi ko'rsatilgan bo'lsa — oddiy sahifalash.
+ */
+export const MAX_EXCLUDE = 500;
 
 type BaseQuery = Omit<CatalogQuery, 'page' | 'pageSize'>;
 
@@ -55,8 +65,9 @@ async function fetchRange(fetchList: FetchProductList, base: BaseQuery, offset: 
 
 /**
  * Tugagan (buyurtma qilib bo'lmaydigan) mahsulotlar tartib bo'yicha: `skip` tasidan keyin `count` tasi.
- * API da «faqat tugaganlar» filtri yo'q — umumiy ro'yxat (`total` ta) 60 talik sahifalab ko'rib chiqiladi,
- * kutish kamroq bo'lishi uchun 4 tadan parallel (bu faqat ro'yxat oxiriga yetganda kerak bo'ladi).
+ * API da «faqat tugaganlar» filtri yo'q — umumiy ro'yxat (ko'pi bilan `total` ta) 60 talik sahifalab ko'rib
+ * chiqiladi, kutish kamroq bo'lishi uchun 4 tadan parallel (bu faqat ro'yxat oxiriga yetganda kerak bo'ladi).
+ * To'lmagan sahifa — ro'yxat oxiri: keyingilari so'ralmaydi.
  */
 async function fetchUnavailable(
   fetchList: FetchProductList,
@@ -77,6 +88,7 @@ async function fetchUnavailable(
       out.push(item);
       if (out.length === count) break;
     }
+    if (lists.some((list) => list.items.length < API_PAGE_MAX)) break;
   }
   return out;
 }
@@ -115,6 +127,64 @@ export async function loadCatalogSlice(
     items = [...items, ...(await fetchUnavailable(fetchList, base, total, start - availableTotal, end - start))];
   }
   return { items, total, facets: all.facets };
+}
+
+/**
+ * «Yana yuklash»: hali ko'rsatilmagan keyingi `limit` ta mahsulot (tugaganlar — oxirida, `loadCatalogSlice`
+ * dagidek). Ko'rsatilganlar API ga `exclude` bilan boradi, shuning uchun ro'yxat tartibi sahifalar orasida
+ * o'zgarsa ham (ommabop — buyurtma soni har buyurtmada oshadi, mahsulot yuqoriga chiqadi) hech bir mahsulot
+ * tushib qolmaydi va takrorlanmaydi: har bosishda faqat yangilari keladi, oxirida son jami songa yetadi.
+ * `total` — butun ro'yxat (alohida `pageSize=1` so'rovi), «N tadan M tasi» uchun. `remaining` — ko'rsatilmaganlar
+ * (`exclude` bilan `pageSize=1`; «Faqat mavjudlar» da — ro'yxat so'rovining o'zi): ko'rsatilgan mahsulot filtrdan
+ * chiqsa (oxirgisi sotildi, narxi o'zgardi) ham davomi borligi shundan bilinadi.
+ *
+ * Juda ko'p ko'rsatilgan bo'lsa (> 500) — oddiy sahifalash, `offset` dan (yuklangan sahifalar × 12): har bosishda
+ * oldinga siljiydi — tartib o'zgarib ko'rsatilganlar qayta kelsa ham bir joyda aylanib qolmaydi.
+ */
+export async function loadCatalogMore(
+  fetchList: FetchProductList,
+  query: CatalogQuery,
+  shownIds: readonly number[],
+  offset: number,
+  limit: number,
+): Promise<CatalogSlice> {
+  if (shownIds.length === 0 || shownIds.length > MAX_EXCLUDE) {
+    return loadCatalogSlice(fetchList, query, Math.max(shownIds.length, offset), limit);
+  }
+  const base = baseOf(query);
+  const rest: CatalogQuery = { ...base, exclude: shownIds.join(',') };
+  const [next, unshown, all] = await Promise.all([
+    // «Faqat mavjudlar» tanlanmagan bo'lsa — avval mavjudlar
+    fetchRange(fetchList, { ...rest, inStock: true }, 0, limit),
+    base.inStock ? null : fetchList({ ...rest, page: 1, pageSize: 1 }),
+    fetchList({ ...base, page: 1, pageSize: 1 }),
+  ]);
+  const unshownTotal = unshown?.total ?? next.total;
+  let items = next.items;
+  // Ko'rsatilmagan mavjudlar tugadi — ko'rsatilmagan tugaganlar (o'sha tartibda)
+  if (!base.inStock && items.length < limit) {
+    items = [...items, ...(await fetchUnavailable(fetchList, rest, unshownTotal, 0, limit - items.length))];
+  }
+  return { items, total: all.total, facets: all.facets, remaining: Math.max(0, unshownTotal - items.length) };
+}
+
+/**
+ * Bosh sahifa bloklari («Yangi», «Xit»): katalogdagi o'sha ro'yxatning («Barchasi») birinchi `limit` tasi —
+ * tugaganlar oxirida (C: FE-04), ya'ni mavjudlar yetarli bo'lsa hammasi buyurtma qilsa bo'ladigan mahsulotlar.
+ * Odatda bitta so'rov (mavjudlar). Mavjudlar `limit` dan kam bo'lsa — qolgan joy tugaganlar bilan to'ldiriladi,
+ * o'sha tartibda: ular butun ro'yxatning birinchi `limit` tasi ichida (mavjudlar ko'pi bilan shuncha).
+ */
+export async function loadShowcase(
+  fetchList: FetchProductList,
+  query: CatalogQuery,
+  limit: number,
+): Promise<ProductCardData[]> {
+  const base = baseOf(query);
+  const available = await fetchList({ ...base, inStock: true, page: 1, pageSize: limit });
+  if (base.inStock || available.items.length >= limit) return available.items.slice(0, limit);
+  const head = await fetchList({ ...base, page: 1, pageSize: limit });
+  const soldOut = head.items.filter((item) => !item.availability.canOrder);
+  return appendUnique(available.items, soldOut).slice(0, limit);
 }
 
 /** Filtr oynasidagi «N ta mahsulotni ko'rsatish» uchun: faqat son (`pageSize=1`) */
