@@ -3,6 +3,7 @@ import { SIDEBAR, sectionsFor } from '@/app/sections';
 import { useAdmin } from '@/auth/session';
 import { CountBadge } from '@/components/CountBadge';
 import { Logo } from '@/components/Logo';
+import { APP_TITLE } from '@/hooks/useDocumentTitle';
 import { newOrdersLabel, useNewOrders } from './new-orders';
 import { UserCard } from './UserCard';
 
@@ -12,8 +13,8 @@ export function Sidebar() {
   const { count } = useNewOrders();
   return (
     <aside className="adm-sidebar">
-      <Link to="/" className="adm-sidebar__logo" aria-label="Nafis admin — Dashboard">
-        <Logo />
+      <Link to="/" className="adm-sidebar__logo" aria-label={`${APP_TITLE} — Dashboard`}>
+        <Logo onDark />
       </Link>
       <nav aria-label="Admin menyusi" className="adm-nav">
         <ul>

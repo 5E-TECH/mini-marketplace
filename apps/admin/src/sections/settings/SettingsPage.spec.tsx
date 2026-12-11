@@ -157,13 +157,13 @@ describe('Sozlamalar (ADM-13)', () => {
     fake.failSections.add('delivery');
     await openSettings();
 
-    await replaceText(user, field('Doʻkon nomi'), 'Nafis Home');
+    await replaceText(user, field('Doʻkon nomi'), 'Tarvuz Home');
     await replaceText(user, money('Toshkent shahri, soʻm'), '30000');
     await user.click(screen.getByRole('button', { name: SAVE }));
 
     expect(await screen.findByText('Baʼzi oʻzgarishlar saqlanmadi, qolganlari saqlandi')).toBeInTheDocument();
     expect(screen.getByText(/Yetkazib berish narxlari: /)).toBeInTheDocument();
-    expect(fake.settings.shop.name).toBe('Nafis Home');
+    expect(fake.settings.shop.name).toBe('Tarvuz Home');
     expect(fake.settings.delivery.tashkentCity).toBe(25_000);
 
     // Qayta saqlash — faqat saqlanmagani yuboriladi
@@ -178,7 +178,7 @@ describe('Sozlamalar (ADM-13)', () => {
     setup();
     const { location } = await openSettings();
 
-    await replaceText(user, field('Doʻkon nomi'), 'Nafis Home');
+    await replaceText(user, field('Doʻkon nomi'), 'Tarvuz Home');
     await user.click(
       within(screen.getByRole('navigation', { name: 'Admin menyusi' })).getByRole('link', { name: 'Dashboard' }),
     );
@@ -187,7 +187,7 @@ describe('Sozlamalar (ADM-13)', () => {
     expect(dialog).toHaveTextContent('Saqlanmagan oʻzgarishlar bor');
     await user.click(within(dialog).getByRole('button', { name: 'Qolish' }));
     expect(location()).toBe('/settings');
-    expect(field('Doʻkon nomi')).toHaveValue('Nafis Home');
+    expect(field('Doʻkon nomi')).toHaveValue('Tarvuz Home');
   });
 
   it('C: tokenlar koʻrinmaydi va nusxalanmaydi — faqat almashtiriladi', async () => {
@@ -383,7 +383,7 @@ describe('Sozlamalar (ADM-13)', () => {
 
       await user.click(within(telegram).getByRole('button', { name: 'Test xabar yuborish' }));
       expect(
-        await within(telegram).findByText('Test xabar «Nafis buyurtmalar» guruhiga yuborildi (@nafis_bot)'),
+        await within(telegram).findByText('Test xabar «Tarvuz market buyurtmalar» guruhiga yuborildi (@nafis_bot)'),
       ).toBeInTheDocument();
       expect(fake.calls).toContain('POST /admin/settings/telegram/test {}');
     });

@@ -84,7 +84,7 @@ export function LinkDialog({ editor, onClose }: { editor: Editor; onClose(): voi
   const save = () => {
     const href = normalizeLinkInput(address);
     if (!href) {
-      setError('Manzil notoʻgʻri. Masalan: https://nafis.uz/katalog, /sahifa, +998 90 123 45 67 yoki email');
+      setError('Manzil notoʻgʻri. Masalan: https://tarvuz.uz/katalog, /sahifa, +998 90 123 45 67 yoki email');
       return;
     }
     if (needsText) {

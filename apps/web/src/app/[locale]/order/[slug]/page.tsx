@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   ]);
   if (data === undefined) return {};
   // Bunday mahsulot yo'q — metadata'ning o'zi ham 404: Next `[locale]/not-found` metadata'sini («Bu sahifa
-  // topilmadi — Nafis», kanoniksiz) RSC payload'ga ham qo'yadi. `{}` qaytarilsa gidratsiyadan keyin head bosh
+  // topilmadi — Tarvuz market», kanoniksiz) RSC payload'ga ham qo'yadi. `{}` qaytarilsa gidratsiyadan keyin head bosh
   // sahifaniki bo'lib qolardi (sarlavha, kanonik, hreflang) — faqat SSR HTML to'g'ri bo'lardi.
   if (data === null) notFound();
   const t = getT(locale);

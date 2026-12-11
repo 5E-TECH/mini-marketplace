@@ -11,7 +11,7 @@ const CACHE_60 = 'public, max-age=60';
 const doc = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
 const delivery = { tashkentCity: 30_000, tashkentRegion: 45_000, otherRegions: null, freeFrom: 500_000, pickupAddress: 'Toshkent, Chilonzor tumani, Bunyodkor koʻchasi 1' };
 const shop = {
-  name: 'Nafis',
+  name: 'Tarvuz market',
   phone: '+998712000000',
   telegram: 'nafis_uz',
   instagram: 'nafis.uz',

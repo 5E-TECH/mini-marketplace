@@ -79,7 +79,7 @@ describe('SettingsService', () => {
       phone: '+998712000000',
       telegram: 'nafis_uz',
       instagram: 'nafis.uz',
-      name: 'Nafis',
+      name: 'Tarvuz market',
     });
   });
 

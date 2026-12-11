@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { FacebookIcon, InstagramIcon, TelegramIcon, TiktokIcon, YoutubeIcon } from '@/components/icons';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { Logo } from '@/components/ui/Logo';
 import { localePath, type Locale } from '@/i18n/config';
 import type { Translate } from '@/i18n/translator';
 import type { MenuCategory, ShopInfo } from '@/lib/api/types';
@@ -86,13 +87,7 @@ export function SiteFooter({ locale, t, shop, categories, pages, showPromotions 
       <div className="mx-auto flex max-w-[1280px] flex-col gap-5 px-4 pt-7 pb-[calc(104px+env(safe-area-inset-bottom))] md:gap-8 md:px-8 md:pt-12 md:pb-8">
         <div className="grid gap-5 md:grid-cols-[repeat(auto-fit,minmax(200px,1fr))] md:gap-8">
           <div>
-            <Link
-              href={localePath(locale)}
-              aria-label={shop.name}
-              className="inline-flex min-h-11 items-center font-display text-2xl font-extrabold tracking-[-0.02em] text-white no-underline hover:text-white md:text-[28px]"
-            >
-              nafis<span className="text-on-dark-accent">.</span>
-            </Link>
+            <Logo locale={locale} onDark />
             <p className="mt-1 text-sm leading-5 text-on-dark-muted md:mt-1.5 md:max-w-[260px] md:leading-[21px]">
               {t('footer.tagline')}
             </p>

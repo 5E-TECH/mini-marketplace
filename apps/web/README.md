@@ -1,4 +1,4 @@
-# Nafis — foydalanuvchi sayti
+# Tarvuz market — foydalanuvchi sayti
 
 Next.js 16 (App Router, SSR) + Tailwind CSS 4. Mobil birinchi navbatda, ikki til: `/uz` va `/ru`.
 
@@ -354,7 +354,7 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   bilan IP bo'yicha cheklaydi — IP uzatilmasa reklama tushganda hamma mijoz bitta IP bo'lib 429 oladi. Sayt oldidagi
   proksi `X-Forwarded-For` ni qo'yishi kerak (oxirgi qiymat olinadi).
 - **Manzil:** eski slug → 308 yangisiga, utm va fbclid saqlanadi. Hech qachon bo'lmagan slug — 404 («Bu sahifa
-  topilmadi — Nafis», `noindex`, kanoniksiz; `generateMetadata` ham `notFound()` — gidratsiyadan keyin ham); tugagan yoki sotuvdan olingan mahsulot 404 emas: «Tugagan», «Telegramda so'rash»,
+  topilmadi — Tarvuz market», `noindex`, kanoniksiz; `generateMetadata` ham `notFound()` — gidratsiyadan keyin ham); tugagan yoki sotuvdan olingan mahsulot 404 emas: «Tugagan», «Telegramda so'rash»,
   qo'ng'iroq va boshqa mahsulotlar (`OrderSoldOut`).
   Kanonik — mahsulot sahifasi, `og:url` — buyurtma sahifasi; og:title — «nom — narx», og:description boshida narx
   (chegirmada — eski narx bilan). Sotuvdan olingani va rahmat sahifasi — `noindex`, kanoniksiz (bosh sahifaniki meros
@@ -499,7 +499,7 @@ ulashish. Ikkala oyna bitta asosda: `components/quick-order/SheetDialog.tsx` (br
   `execCommand('copy')`, u ham ishlamasa havola maydonda belgilanadi va izoh chiqadi (`lib/share/clipboard.ts`).
 - **QR-kod** (faqat desktop, `QrPanel` dinamik yuklanadi — kodlovchi mahsulot sahifasining JS'iga qo'shilmaydi):
   `qr` paketi (bog'liqliksiz), xatoni tuzatish `medium`, 4 katak oq hoshiya. Ekranda SVG, yuklab olinadigani PNG
-  (≥ 1024 px, `nafis-<slug>-qr.png`), canvas bo'lmasa SVG. QR qismi ishlamay qolsa (`QrBoundary`) faqat shu bo'lim
+  (≥ 1024 px, `tarvuz-market-<slug>-qr.png`), canvas bo'lmasa SVG. QR qismi ishlamay qolsa (`QrBoundary`) faqat shu bo'lim
   yo'qoladi.
 - **Bildirishnomalar oyna ichida** (FE-13): oyna ochiq bo'lsa bildirishnomalar uning ichiga ko'chadi va faqat oynadagi
   `data-toast-avoid` to'siqlar ustiga ko'tariladi. Belgilanganlar: «Buyurtma berish» va oferta qatori, savol
@@ -607,7 +607,7 @@ languages, robots, canonicalPath, og })` orqali: sarlavha, tavsif, kanonik, href
   solishtiradi: brend/model nomli, tavsifi ruscha mahsulotning `/ru/…` sahifasi sitemap'da yo'q, lekin o'z kanonigi va
   `/uz/…` dagi hreflang orqali topiladi. Javob 15 daqiqa keshlanadi, API xatosida 503 (`Retry-After`).
 - **Havola ko'rinishi (Open Graph, META-01, TZ 7.1):** hamma sahifada `og:title`, `og:description`, `og:url`, `og:image`
-  (1200×630; rasm yo'q bo'lsa — logotipli `public/og-default.png`). Mahsulot va buyurtma sahifasida qo'shimcha
+  (1200×630; rasm yo'q bo'lsa — logotipli `public/og-tarvuz-market.png`). Mahsulot va buyurtma sahifasida qo'shimcha
   `og:type=product`, `product:price:amount` (mijoz hozir to'laydigan narx — chegirmali), `product:price:currency=UZS`,
   `product:availability` (`in stock` / `out of stock` / `available for order` — feed bilan bir xil),
   `product:retailer_item_id` (mahsulot ID si = feed `g:id` = Pixel `content_ids`), `product:condition`, `product:brand`.

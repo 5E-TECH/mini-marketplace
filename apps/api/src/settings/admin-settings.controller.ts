@@ -19,7 +19,7 @@ const PATH = '/admin/settings';
 
 const allExample = {
   shop: {
-    name: 'Nafis',
+    name: 'Tarvuz market',
     phone: '+998712000000',
     telegram: 'nafis_uz',
     instagram: 'nafis.uz',

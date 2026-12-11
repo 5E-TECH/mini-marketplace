@@ -80,6 +80,15 @@ describe('Seed', () => {
     expect(await prisma.page.count({ where: { titleRu: null } })).toBe(1);
   });
 
+  it('do‘kon nomi va «Biz haqimizda» — «Tarvuz market» (eski «Nafis» yo‘q)', async () => {
+    const shop = await prisma.setting.findUniqueOrThrow({ where: { key: 'shop' } });
+    expect(shop.value).toMatchObject({ name: 'Tarvuz market' });
+    const about = await prisma.page.findUniqueOrThrow({ where: { slug: 'biz-haqimizda' } });
+    expect(JSON.stringify([about.contentUz, about.contentRu])).toContain('Tarvuz market');
+    expect(JSON.stringify(await prisma.page.findMany())).not.toMatch(/nafis/i);
+    expect(await prisma.product.count({ where: { brand: 'Nafis' } })).toBe(0);
+  });
+
   it('ikkinchi marta ishga tushirish → hech narsa qo‘shilmaydi', async () => {
     const before = await snapshot();
     expect(await seed(prisma, options)).toEqual({ skipped: true });

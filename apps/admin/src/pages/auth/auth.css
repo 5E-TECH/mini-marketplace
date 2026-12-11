@@ -24,7 +24,7 @@
   gap: 10px;
 }
 
-.adm-auth__brand .adm-logo__tag {
+.adm-auth__brand .adm-logo .adm-logo__tag {
   color: #cfe3d6;
   font-size: 13px;
 }
@@ -370,8 +370,8 @@
     padding: calc(14px + var(--adm-safe-top)) calc(16px + var(--adm-safe-right)) 14px calc(16px + var(--adm-safe-left));
   }
 
-  .adm-auth__brand .adm-logo__word {
-    font-size: 26px;
+  .adm-auth__brand .adm-logo--lg .adm-logo__mark {
+    height: 26px;
   }
 
   .adm-auth__pitch,

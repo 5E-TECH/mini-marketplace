@@ -177,7 +177,7 @@ function listProducts(params: URLSearchParams) {
 
 const siteConfig = (telegram: string | null): SiteConfig => ({
   shop: {
-    name: 'Nafis',
+    name: 'Tarvuz market',
     phone: null,
     telegram,
     instagram: null,

@@ -19,7 +19,7 @@ export function OrderHeader({ locale, contacts }: { locale: Locale; contacts: Or
   return (
     <header className="border-b border-line-soft bg-white pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex min-h-14 max-w-[1200px] items-center justify-between gap-4 pr-2 pl-4 md:min-h-[72px] md:px-6">
-        <Logo locale={locale} />
+        <Logo locale={locale} logoClassName="md:h-6" />
         <div className="flex items-center gap-5">
           {phone && (
             <ContactLink

@@ -15,7 +15,7 @@ vi.mock('next/navigation', () => ({
 /* ---------- API ma'lumotlari (lokal seed'dagidek) ---------- */
 
 const shop: SiteConfig['shop'] = {
-  name: 'Nafis',
+  name: 'Tarvuz market',
   phone: '+998901234567',
   telegram: 'nafis_uz',
   instagram: 'nafis.uz',
@@ -148,7 +148,7 @@ describe('Statik sahifa — bitta shablon', () => {
   it('ruscha: so‘rov ?lang=ru, matnlar ruscha', async () => {
     api.pages.set(
       'biz-haqimizda',
-      pageOf('biz-haqimizda', 'О нас', { content: docOf('Nafis — магазин'), locale: 'ru' }),
+      pageOf('biz-haqimizda', 'О нас', { content: docOf('Tarvuz market — магазин'), locale: 'ru' }),
     );
     const { container } = await renderPage('biz-haqimizda', 'ru');
     expect(pageRequests()[0]?.searchParams.get('lang')).toBe('ru');
@@ -223,17 +223,17 @@ describe('Statik sahifa — bitta shablon', () => {
   it('metadata: SEO sarlavhasi va hreflang; sahifa yo‘q — «Bu sahifa topilmadi»', async () => {
     api.pages.set(
       'biz-haqimizda',
-      pageOf('biz-haqimizda', 'Biz haqimizda', { seo: { title: 'Nafis haqida', description: 'Tavsif' } }),
+      pageOf('biz-haqimizda', 'Biz haqimizda', { seo: { title: 'Tarvuz market haqida', description: 'Tavsif' } }),
     );
     const meta = await generateMetadata(params('uz', 'biz-haqimizda'));
-    expect(meta.title).toBe('Nafis haqida');
+    expect(meta.title).toBe('Tarvuz market haqida');
     expect(meta.description).toBe('Tavsif');
     expect(meta.alternates?.canonical).toBe('/uz/page/biz-haqimizda');
     // Layout'dagi umumiy OG maydonlari yo'qolmaydi (Next openGraph ni almashtiradi)
     expect(meta.openGraph).toMatchObject({
-      title: 'Nafis haqida',
+      title: 'Tarvuz market haqida',
       description: 'Tavsif',
-      siteName: 'Nafis',
+      siteName: 'Tarvuz market',
       locale: 'uz_UZ',
       type: 'website',
     });
@@ -374,7 +374,7 @@ describe('Aloqa — kontaktlar va xarita', () => {
     Object.assign(mapArea, { width: 0, height: 0 });
     const { container } = await renderPage('aloqa');
     expect(container.querySelector('iframe')).toBeNull();
-    expect(screen.getByText('Nafis doʻkoni')).toBeInTheDocument();
+    expect(screen.getByText('Tarvuz market doʻkoni')).toBeInTheDocument();
     const caption = container.querySelector('figcaption');
     expect(caption).toHaveTextContent(`Manzil${shop.address}`);
     expect(within(caption as HTMLElement).getByRole('link', { name: /Xaritada ochish/ })).toBeInTheDocument();

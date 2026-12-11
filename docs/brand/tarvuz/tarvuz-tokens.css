@@ -1,0 +1,24 @@
+/* Tarvuz market: brend ranglari va logo o'lchamlari. Yagona manba: sayt (apps/web) va admin (apps/admin) shu qiymatlarni oladi. */
+:root {
+  /* logo ranglari */
+  --tm-ink: #163B22;           /* «tarvuz» harflari */
+  --tm-rind: #1F7A3A;          /* tarvuz po'sti */
+  --tm-band: #DDF2B8;          /* po'st ostidagi och-yashil qatlam */
+  --tm-flesh: #EF4056;         /* tarvuz eti, «market» so'zi */
+  --tm-seed: #1A2A1E;          /* urug'lar */
+
+  /* fonlar */
+  --tm-cream: #FBF7EE;         /* och fon; qorong'i fondagi harflar */
+  --tm-tile: #17402A;          /* ilova belgisi foni, qorong'i fon */
+  --tm-red: #C8283F;           /* bir rangli logo uchun qizil fon */
+
+  /* qorong'i fonda */
+  --tm-rind-on-dark: #4CB05C;  /* po'st */
+  --tm-pink-on-dark: #FF8A97;  /* «market» (#17402A ustida 5.2:1) */
+
+  /* logo o'lchamlari (bir qatorli logo: 605.1 x 75.8, ~7.98:1) */
+  --tm-logo-ratio: 605.1 / 75.8;
+  --tm-logo-h-desktop: 40px;   /* 36-40 px, kengligi 287-319 px */
+  --tm-logo-h-phone: 28px;     /* 390 px telefon, header'da 3 ta ikonka bo'lsa (224 px); 2 ta bo'lsa 32px */
+  --tm-logo-w-sidebar: 184px;  /* admin sidebar 232 px - 2 x 24 px padding, balandligi ~23 px */
+}

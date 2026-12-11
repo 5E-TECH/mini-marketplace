@@ -1,4 +1,4 @@
-# Nafis API
+# Tarvuz market API
 
 Do'kon sayti va admin panel uchun backend: NestJS 12, Prisma 7 (PostgreSQL), Redis + BullMQ, S3 (MinIO).
 

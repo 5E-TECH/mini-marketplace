@@ -23,7 +23,7 @@ const settingsExample = {
   botToken: { set: true, hint: '…x9Qa', source: 'settings', unreadable: false },
   botUsername: 'nafis_shop_bot',
   chatId: '-1001234567890',
-  chatTitle: 'Nafis — buyurtmalar',
+  chatTitle: 'Tarvuz market — buyurtmalar',
   notifyNewOrder: true,
   notifyLowStock: true,
   lowStockThreshold: 3,
@@ -85,7 +85,7 @@ export class TelegramSettingsController {
       "Tokenni tekshiradi va guruhga test xabar yuboradi. `botToken`/`chatId` berilsa — saqlamasdan sinaladi, berilmasa — saqlangani. " +
       'Saqlangan sozlama ishlasa, xato tufayli yuborilmay qolgan buyurtmalar guruhga qayta yuboriladi.',
   })
-  @ApiOkResponse({ example: { ok: true, bot: { username: 'nafis_shop_bot' }, chat: { id: '-1001234567890', title: 'Nafis — buyurtmalar', type: 'supergroup' } } })
+  @ApiOkResponse({ example: { ok: true, bot: { username: 'nafis_shop_bot' }, chat: { id: '-1001234567890', title: 'Tarvuz market — buyurtmalar', type: 'supergroup' } } })
   @ApiBadRequestResponse({
     description: "Telegram rad etdi: token noto'g'ri, guruh topilmadi, bot guruhdan chiqarilgan. `fields` — qaysi maydonni tuzatish kerak",
     examples: {

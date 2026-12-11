@@ -23,7 +23,8 @@ interface Props {
 
 /**
  * Sayt sarlavhasi. Mobil (< 900 px): menyu, logotip, qidiruv va savat ikonkalari.
- * Desktop: logotip, kategoriyalar, qidiruv maydoni, til va «Savat» tugmasi.
+ * Desktop: logotip, kategoriyalar, qidiruv maydoni, til va «Savat» tugmasi. Logotip telefonda 28 px, desktopda 24 px:
+ * 1280–1440 px da 5 ta kategoriya va aksiyalar bilan qator bitta qolishi uchun (sarlavha 72 px, sakramaydi).
  * Sahifa surilganda tepada qotib turadi.
  */
 export function SiteHeader({ locale, t, categories, promo, pages, shop }: Props) {
@@ -45,8 +46,8 @@ export function SiteHeader({ locale, t, categories, promo, pages, shop }: Props)
         <CartLink variant="icon" />
       </div>
 
-      <div className="mx-auto hidden max-w-[1280px] flex-wrap items-center gap-x-8 gap-y-4 px-8 py-3.5 md:flex">
-        <Logo locale={locale} className="text-[28px]" />
+      <div className="mx-auto hidden max-w-[1280px] flex-wrap items-center gap-x-6 gap-y-4 px-8 py-3.5 md:flex">
+        <Logo locale={locale} logoClassName="h-6" />
         {(top.length > 0 || promo) && (
           <nav aria-label={t('header.categories')} className="flex flex-wrap gap-x-[22px] text-[15px] font-medium">
             {top.map((category) => (
@@ -69,7 +70,7 @@ export function SiteHeader({ locale, t, categories, promo, pages, shop }: Props)
             )}
           </nav>
         )}
-        <SearchForm locale={locale} label={t('header.searchPlaceholder')} className="flex-[1_1_240px]" />
+        <SearchForm locale={locale} label={t('header.searchPlaceholder')} className="flex-[1_1_200px]" />
         <div className="flex items-center gap-2">
           <LanguageSwitcher variant="compact" />
           <CartLink variant="button" />

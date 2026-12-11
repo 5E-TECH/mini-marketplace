@@ -65,7 +65,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const shop: ShopInfo = {
-  name: 'Nafis',
+  name: 'Tarvuz market',
   phone: '+998712000000',
   telegram: 'nafis_uz',
   instagram: 'nafis.uz',
@@ -490,7 +490,13 @@ describe('SiteFooter', () => {
     );
     // O'lik havola yo'q
     for (const href of hrefs) expect(href).toMatch(/^(\/(uz|ru)(\/|$)|https:\/\/|tel:\+)/);
-    expect(footer).toHaveTextContent(`© ${new Date().getFullYear()} Nafis`);
+    expect(footer).toHaveTextContent(`© ${new Date().getFullYear()} Tarvuz market`);
+    // Logotip — to'q fon varianti, bosh sahifaga havola
+    const logo = within(footer).getByRole('link', { name: 'Tarvuz market' });
+    expect(logo).toHaveAttribute('href', '/uz');
+    expect(within(logo).getByRole('img', { name: 'Tarvuz market' }).querySelector('path')).toHaveClass(
+      'fill-logo-cream',
+    );
   });
 
   it('C: ijtimoiy tarmoq kiritilmagan — ikonkasi chiqmaydi', () => {
@@ -511,6 +517,26 @@ describe('SiteFooter', () => {
 });
 
 describe('SiteHeader', () => {
+  it('logotip «Tarvuz market»: telefon va desktop qatorida bosh sahifaga havola, och fon varianti', () => {
+    wrap(
+      <SiteHeader locale="ru" t={getT('ru')} categories={categories} promo={null} pages={pages} shop={shop} />,
+      'ru',
+    );
+    const header = screen.getByRole('banner');
+    // Telefon va desktop qatori (CSS bilan bittasi ko'rinadi); yopiq menyudagi logotip hisobga kirmaydi
+    const logos = within(header).getAllByRole('link', { name: 'Tarvuz market' });
+    expect(logos).toHaveLength(2);
+    for (const link of logos) {
+      expect(link).toHaveAttribute('href', '/ru');
+      const img = within(link).getByRole('img', { name: 'Tarvuz market' });
+      expect(img.querySelector('path')).toHaveClass('fill-logo-ink');
+    }
+    // Menyu ochilganda uning sarlavhasida ham logotip
+    fireEvent.click(screen.getByRole('button', { name: 'Меню' }));
+    const dialog = document.querySelector('dialog')!;
+    expect(within(dialog).getByRole('link', { name: 'Tarvuz market', hidden: true })).toHaveAttribute('href', '/ru');
+  });
+
   it('desktop: kategoriyalar, aksiyalar, qidiruv formasi va savat; ko‘p kategoriya → «Barcha kategoriyalar»', () => {
     const many = Array.from({ length: 9 }, (_, i) => ({ ...categories[1]!, slug: `k-${i}`, name: `K${i}` }));
     wrap(
