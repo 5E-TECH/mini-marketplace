@@ -320,13 +320,24 @@ describe('S, C: rasm — 100% ga moslashadi, alt bo‘lmasa mahsulot nomi, joyi 
 });
 
 describe('FE-14 TC7, FE-12 Q: tavsif rasmlari — AVIF/WebP variantlari, lazy, o‘lchami berilgan (asl fayl — zaxira)', () => {
-  /** API saytga beradigan fayl ma'lumoti (docs/editor.md): asl o'lcham va siqilgan variantlar */
+  /**
+   * API saytga beradigan fayl ma'lumoti (docs/editor.md): asl o'lcham va siqilgan variantlar — API dagidek faqat
+   * fayl enigacha (400/800/1200/1600, `image-pipeline.ts`; 400 px dan tor faylda — o'z eni)
+   */
+  const variantWidths = (width: number) => {
+    const widths = [400, 800, 1200, 1600].filter((size) => size <= width);
+    return widths.length ? widths : [width];
+  };
+  const srcsetOf = (name: string, ext: 'avif' | 'webp', width: number) =>
+    variantWidths(width)
+      .map((size) => `${MEDIA}/${name}/w${size}.${ext} ${size}w`)
+      .join(', ');
   const file = (name: string, width = 2560, height = 1920) => ({
     naturalWidth: width,
     naturalHeight: height,
     sources: [
-      { type: 'image/avif', srcset: `${MEDIA}/${name}/w400.avif 400w, ${MEDIA}/${name}/w800.avif 800w` },
-      { type: 'image/webp', srcset: `${MEDIA}/${name}/w400.webp 400w, ${MEDIA}/${name}/w800.webp 800w` },
+      { type: 'image/avif', srcset: srcsetOf(name, 'avif', width) },
+      { type: 'image/webp', srcset: srcsetOf(name, 'webp', width) },
     ],
   });
   const sourcesOf = (img: Element) =>
@@ -344,9 +355,14 @@ describe('FE-14 TC7, FE-12 Q: tavsif rasmlari — AVIF/WebP variantlari, lazy, o
     expect(img).toHaveAttribute('width', '2560');
     expect(img).toHaveAttribute('height', '1920');
     expect(img).toHaveAttribute('loading', 'lazy');
+    // 2560 px lik faylda 1600w bor — u ustunni 2x ekranda ham qoplaydi, ~1 MB lik asl fayl nomzod emas
     expect(sourcesOf(img)).toEqual([
-      { type: 'image/avif', srcset: `${MEDIA}/a/w400.avif 400w, ${MEDIA}/a/w800.avif 800w`, sizes: COLUMN },
-      { type: 'image/webp', srcset: `${MEDIA}/a/w400.webp 400w, ${MEDIA}/a/w800.webp 800w`, sizes: COLUMN },
+      {
+        type: 'image/avif',
+        srcset: `${MEDIA}/a/w400.avif 400w, ${MEDIA}/a/w800.avif 800w, ${MEDIA}/a/w1200.avif 1200w, ${MEDIA}/a/w1600.avif 1600w`,
+        sizes: COLUMN,
+      },
+      { type: 'image/webp', srcset: srcsetOf('a', 'webp', 2560), sizes: COLUMN },
     ]);
     // <picture> joylashuvga ta'sir qilmaydi; joy gidratsiyagacha ham ajratilgan (asl eni, ustundan oshmaydi)
     expect(img.closest('picture')).toHaveClass('contents');
@@ -400,7 +416,55 @@ describe('FE-14 TC7, FE-12 Q: tavsif rasmlari — AVIF/WebP variantlari, lazy, o
     fireEvent.click(screen.getByRole('link', { name: 'Kattalashtirish: Mato' }));
     const dialog = screen.getByRole('dialog', { name: 'Futbolka' });
     const sources = [...dialog.querySelectorAll('source')].map((source) => source.getAttribute('srcset'));
-    expect(sources[0]).toBe(`${MEDIA}/z/w400.avif 400w, ${MEDIA}/z/w800.avif 800w, ${MEDIA}/z.jpg 2560w`);
+    expect(sources[0]).toBe(`${srcsetOf('z', 'avif', 2560)}, ${MEDIA}/z.jpg 2560w`);
+  });
+
+  it('FE-12 S: tor fayl (infografika 691×2560, o‘lchamlar jadvali 1000 px) — asl fayl ham nomzod, 400w cho‘zilmaydi', () => {
+    renderProduct(
+      doc(
+        image('info', { alt: 'Infografika', ...file('info', 691, 2560) }),
+        image('jadval', { alt: 'O‘lchamlar', width: 300, ...file('jadval', 1000, 700) }),
+      ),
+    );
+    const info = screen.getByRole('img', { name: 'Infografika' });
+    expect(info).toHaveAttribute('width', '691');
+    expect(info).toHaveAttribute('height', '2560');
+    // Desktopda 691 px, 3x telefonda ~1074 px kerak: 400w yetmaydi — brauzer asl faylni (691w) oladi
+    const sizes = '(max-width: 722px) calc(100vw - 32px), 691px';
+    expect(sourcesOf(info)).toEqual([
+      { type: 'image/avif', srcset: `${MEDIA}/info/w400.avif 400w, ${MEDIA}/info.jpg 691w`, sizes },
+      { type: 'image/webp', srcset: `${MEDIA}/info/w400.webp 400w, ${MEDIA}/info.jpg 691w`, sizes },
+    ]);
+    // Admin 300 px bergan: 3x ekranda 900 px kerak — 800w dan keyin asl fayl (1000w)
+    const table = screen.getByRole('img', { name: 'O‘lchamlar' });
+    expect(sourcesOf(table).map((source) => source.srcset)).toEqual([
+      `${MEDIA}/jadval/w400.avif 400w, ${MEDIA}/jadval/w800.avif 800w, ${MEDIA}/jadval.jpg 1000w`,
+      `${MEDIA}/jadval/w400.webp 400w, ${MEDIA}/jadval/w800.webp 800w, ${MEDIA}/jadval.jpg 1000w`,
+    ]);
+  });
+
+  it('statik sahifa va galereya katagi ham tor faylda asl faylni nomzod qiladi', () => {
+    render(
+      <RichText
+        locale="uz"
+        doc={doc({ type: 'gallery', content: [image('t1', file('t1', 900, 900)), image('t2', file('t2', 900, 900))] })}
+      />,
+    );
+    const cell = screen.getByRole('img', { name: 't1' });
+    expect(sourcesOf(cell)[0]?.srcset).toBe(
+      `${MEDIA}/t1/w400.avif 400w, ${MEDIA}/t1/w800.avif 800w, ${MEDIA}/t1.jpg 900w`,
+    );
+  });
+
+  it.each([
+    ['1600 px dan keng fayl (1600w bor)', 2560],
+    ['eni variantga teng', 1200],
+    ['400 px dan tor (variant — o‘z eni)', 300],
+  ])('asl fayl qo‘shilmaydi: %s', (_, width) => {
+    renderProduct(doc(image('k', { alt: 'Rasm', ...file('k', width, 600) })));
+    const srcsets = sourcesOf(screen.getByRole('img', { name: 'Rasm' })).map((source) => source.srcset);
+    expect(srcsets).toEqual([srcsetOf('k', 'avif', width), srcsetOf('k', 'webp', width)]);
+    expect(srcsets.join(' ')).not.toContain(`${MEDIA}/k.jpg`);
   });
 
   it('siqilmoqda (variant yo‘q) — asl fayl, lekin o‘lchami berilgan (matn sakramaydi); eski yozuv — avvalgidek', () => {

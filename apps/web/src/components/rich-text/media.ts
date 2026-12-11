@@ -117,6 +117,29 @@ export function pictureSources(value: unknown): SiteImage['sources'] {
   return out;
 }
 
+/** `srcset` dagi eng katta kenglik (`pictureSources` tekshirgan: har nomzod `… 400w`) */
+const widestCandidate = (srcset: string): number =>
+  Math.max(0, ...srcset.split(',').map((part) => Number.parseInt(part.trim().split(/\s+/)[1] ?? '', 10) || 0));
+
+/**
+ * `<source srcset>` + asl fayl. Brauzer mos `<source>` topsa faqat uning nomzodlaridan tanlaydi (`<img src>` ga
+ * qaramaydi), API esa variantni faqat fayl enigacha yasaydi (400/800/1200/1600, `image-pipeline.ts`): 691 px lik
+ * infografika yoki o'lchamlar jadvalida faqat 400w bor — usiz rasm 691 px joyga cho'zilib, matni xira bo'lardi
+ * (FE-12 S). Shuning uchun eng katta variant `cover` px dan (ustun 2x ekranda) tor va fayl undan keng bo'lsa —
+ * asl fayl ham nomzod (brauzer uni faqat variant yetmaganda oladi). Katta faylda (1600w bor) qo'shilmaydi:
+ * 2560 px lik asl fayl (~1 MB) yana yuklanmasin (FE-14 TC7).
+ */
+export function srcsetWithOriginal(
+  srcset: string,
+  image: Pick<EditorImage, 'src' | 'naturalWidth'>,
+  cover: number,
+): string {
+  const widest = widestCandidate(srcset);
+  return image.naturalWidth !== null && image.naturalWidth > widest && widest < cover
+    ? `${srcset}, ${image.src} ${image.naturalWidth}w`
+    : srcset;
+}
+
 /** YouTube o'chirilgan (yoki yo'q) videoning muqovasi o'rniga 120×90 kulrang rasm qaytaradi (status 404) */
 export const isMissingYoutubeThumb = (img: HTMLImageElement) =>
   img.complete && img.naturalWidth > 0 && img.naturalWidth <= 120 && img.naturalHeight <= 90;

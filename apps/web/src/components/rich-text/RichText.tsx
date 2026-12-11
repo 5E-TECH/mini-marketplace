@@ -15,6 +15,7 @@ import {
   instagramEmbedUrl,
   parseInstagram,
   pictureSources,
+  srcsetWithOriginal,
   type EditorImage,
   type EmbedVideo,
 } from './media';
@@ -774,14 +775,15 @@ function Figure({
     />
   );
   // Siqilgan variantlar (AVIF, keyin WebP) — telefon 2560 px lik asl fayl o'rniga ekraniga yetadiganini yuklaydi;
-  // variant yo'q bo'lsa (siqilmoqda, eski yozuv) — asl fayl. `<picture>` joylashuvga ta'sir qilmaydi (`contents`)
+  // variant yo'q bo'lsa (siqilmoqda, eski yozuv) — asl fayl. Tor faylda (1600 px dan kichik) asl fayl ham nomzod —
+  // variantlar uning enigacha yetmaydi. `<picture>` joylashuvga ta'sir qilmaydi (`contents`)
   const picture = image.sources.length ? (
     <picture className="contents">
       {image.sources.map((source) => (
         <source
           key={source.type}
           type={source.type}
-          srcSet={source.srcset}
+          srcSet={srcsetWithOriginal(source.srcset, image, COLUMN.desktop * 2)}
           sizes={imageSizes(box ?? (image.width !== null ? { width: image.width } : null), percent, gallery ?? null)}
         />
       ))}
