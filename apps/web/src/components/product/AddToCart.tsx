@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useId, useState } from 'react';
 import { showToast } from '@/components/feedback/toast';
 import { BagIcon, MinusIcon, PlusIcon } from '@/components/icons';
+import { useShareChosenQuantity } from '@/components/product/ChosenQuantity';
 import { Button } from '@/components/ui/Button';
 import { localePath } from '@/i18n/config';
 import { useLocale, useT } from '@/i18n/provider';
@@ -46,6 +47,8 @@ export function AddToCart({ productId, name, unitPrice, availability, label, sna
   const limit = addableQuantity(availability, inCart);
   const [chosen, setChosen] = useState(1);
   const quantity = clampQuantity(chosen, limit);
+  // «Bir klikda buyurtma» oynasi shu miqdor bilan ochiladi (miqdor ikkala tugma ustida turadi)
+  useShareChosenQuantity(quantity);
   const add = () => {
     if (quantity > limit) return;
     // `addToCart` savat to'la bo'lsa yoki yozib bo'lmasa jim qaytadi — natija savatning o'zidan o'qiladi
