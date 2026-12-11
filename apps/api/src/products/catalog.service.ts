@@ -101,6 +101,8 @@ export class CatalogService {
     if (query.priceTo !== undefined) price.lte = query.priceTo;
     const inCategory: Prisma.ProductWhereInput = category ? { categoryId: { in: category.ids } } : {};
     const where: Prisma.ProductWhereInput = { ...base, ...inCategory, ...(Object.keys(price).length ? { effectivePrice: price } : {}) };
+    // «Yana yuklash»: saytda ko'rsatilganlar chiqariladi (ro'yxat va `total`; narx chegaralari va turlar soni — yo'q)
+    if (query.exclude?.length) where.id = { notIn: query.exclude };
 
     const [items, total, priceRange, childCounts] = await Promise.all([
       this.prisma.product.findMany({

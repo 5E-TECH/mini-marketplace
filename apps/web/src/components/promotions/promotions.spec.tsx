@@ -140,6 +140,7 @@ const API_KEYS = new Set([
   'sort',
   'page',
   'pageSize',
+  'exclude',
 ]);
 
 const effective = (item: ProductCardData) => item.salePrice ?? item.price;
@@ -151,8 +152,11 @@ function listProducts(params: URLSearchParams) {
   const pageSize = Number(params.get('pageSize') ?? 24);
   if (pageSize > 60) return 400;
   const wanted = params.has('promotion') ? Number(params.get('promotion')) : undefined;
+  // «Yana yuklash»: ko'rsatilganlar chiqariladi
+  const excluded = new Set((params.get('exclude') ?? '').split(',').filter(Boolean).map(Number));
   let items = Array.from({ length: 20 }, (_, index) => product(index + 1)).filter(
     (item) =>
+      !excluded.has(item.id) &&
       (params.get('onSale') !== 'true' || item.salePrice !== null) &&
       (wanted === undefined || PROMOTION_OF[item.id] === wanted) &&
       (params.get('inStock') !== 'true' || item.availability.canOrder),

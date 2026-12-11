@@ -175,6 +175,7 @@ const API_KEYS = [
   'sort',
   'page',
   'pageSize',
+  'exclude',
 ] as const satisfies readonly (keyof CatalogQuery)[];
 
 /**
