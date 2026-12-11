@@ -79,6 +79,12 @@ const API_KEYS = new Set([
 /** 28 ta kiyim: 1–5 futbolka, 6–9 ko'ylak, qolgani shim; 2, 5, 13 — tugagan; 1–4 — aksiyada */
 const SOLD_OUT = [2, 5, 13];
 const typeOf = (id: number) => (id <= 5 ? 'futbolkalar' : id <= 9 ? 'koylaklar' : 'shimlar');
+const OUT_OF_STOCK: ProductCardData['availability'] = {
+  code: 'OUT_OF_STOCK',
+  label: 'Tugagan',
+  canOrder: false,
+  maxQuantity: 0,
+};
 const product = (id: number): ProductCardData => ({
   id,
   slug: `mahsulot-${id}`,
@@ -88,7 +94,7 @@ const product = (id: number): ProductCardData => ({
   discountPercent: id <= 4 ? 10 : null,
   saleEndsAt: null,
   availability: SOLD_OUT.includes(id)
-    ? { code: 'OUT_OF_STOCK', label: 'Tugagan', canOrder: false, maxQuantity: 0 }
+    ? OUT_OF_STOCK
     : { code: 'IN_STOCK', label: 'Bor', canOrder: true, maxQuantity: 5 },
   isNew: false,
   isHit: false,
@@ -98,6 +104,10 @@ const product = (id: number): ProductCardData => ({
 const CATALOG = Array.from({ length: 28 }, (_, index) => product(index + 1));
 /** Ommabop tartib (id'lar): sahifa ochiq turganda buyurtmalar bilan o'zgaradi; null — `CATALOG` tartibi */
 let popularOrder: number[] | null = null;
+/** Sahifa ochiq turganda tugaganlar (boshqa mijoz oxirgisini buyurtma qildi) */
+let soldLater = new Set<number>();
+/** Katta katalog (500 dan ko'p kartochka ko'rsatilgan «Yana yuklash» uchun); null — `CATALOG` */
+let bigCatalog: ProductCardData[] | null = null;
 
 const TYPES = [
   { slug: 'futbolkalar', name: 'Futbolkalar' },
@@ -151,7 +161,10 @@ function listProducts(params: URLSearchParams) {
   const to = params.has('priceTo') ? Number(params.get('priceTo')) : undefined;
   if (pageSize > 60 || (from !== undefined && to !== undefined && from > to)) return 400;
   const category = params.get('category');
-  const priced = CATALOG.filter(
+  const catalog = (bigCatalog ?? CATALOG).map((item) =>
+    soldLater.has(item.id) ? { ...item, availability: OUT_OF_STOCK } : item,
+  );
+  const priced = catalog.filter(
     (item) =>
       (!category || category === 'kiyim' || typeOf(item.id) === category) &&
       (params.get('inStock') !== 'true' || item.availability.canOrder) &&
@@ -363,6 +376,8 @@ beforeEach(() => {
   networkDown = false;
   productGate = null;
   popularOrder = null;
+  soldLater = new Set();
+  bigCatalog = null;
   fetchMock.mockClear();
   navigation.push.mockReset();
   navigation.replace.mockReset();
@@ -556,6 +571,55 @@ describe('ProductGrid — «Yana yuklash» (TC5)', () => {
     expect(screen.queryByRole('button', { name: 'Yana yuklash' })).not.toBeInTheDocument();
   });
 
+  it('«Faqat mavjudlar»: ko‘rsatilgan mahsulot sotilib filtrdan chiqsa ham — qolganlari yuklanadi, son oxirigacha yetadi', async () => {
+    await renderGrid({ filters: { inStock: true, sort: 'popular' } });
+    const loadMore = () => screen.getByRole('button', { name: 'Yana yuklash' });
+    expect(plain(screen.getByText(/tadan/).textContent)).toBe('25 tadan 12 tasi koʻrsatildi');
+    // Ko'rsatilgan 1-mahsulotning oxirgisini boshqa mijoz buyurtma qildi: filtrga mos 24 ta, ko'rsatilmagani 13 ta
+    soldLater = new Set([1]);
+
+    fireEvent.click(loadMore());
+    await waitFor(() => expect(cards()).toHaveLength(24));
+    // Bittasi hali ko'rsatilmagan — tugma turadi (avval «24 tadan 24 tasi» bo'lib, 25-mahsulot hech chiqmasdi)
+    expect(plain(screen.getByText(/tadan/).textContent)).toBe('25 tadan 24 tasi koʻrsatildi');
+    fireEvent.click(loadMore());
+    await waitFor(() => expect(cards()).toHaveLength(25));
+    expect(plain(screen.getByText(/tadan/).textContent)).toBe('25 tadan 25 tasi koʻrsatildi');
+    expect(new Set(cardNames()).size).toBe(25);
+    expect(screen.queryByRole('button', { name: 'Yana yuklash' })).not.toBeInTheDocument();
+  });
+
+  it('500 tadan ko‘p ko‘rsatilgach (oddiy sahifalash) tartib o‘zgarsa ham — so‘rov har bosishda oldinga siljiydi, tugma oxirida yo‘qoladi', async () => {
+    bigCatalog = Array.from({ length: 530 }, (_, index) => product(index + 1));
+    await renderGrid({ pages: 42 });
+    // Katta ro'yxat: rol bo'yicha qidiruv sekin — to'g'ridan-to'g'ri selektor
+    const links = () =>
+      Array.from(document.querySelectorAll('a[href^="/uz/product/"]'), (link) => link.getAttribute('href'));
+    const loadMore = () =>
+      Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Yana yuklash');
+    expect(links()).toHaveLength(504);
+    // Ko'rsatilmagan 520 va 521 buyurtma qilindi — ro'yxat boshiga chiqdi: ko'rsatilganlarning oxirgi ikkitasi
+    // keyingi sahifaga suriladi (takror)
+    popularOrder = [520, 521, ...bigCatalog.map((item) => item.id).filter((id) => id !== 520 && id !== 521)];
+    fetchMock.mockClear();
+
+    // 1-bosish: 2 tasi takror (tashlanadi) + 10 yangi; 2-: 12 yangi (oxirgisi tugagan); 3-: qolgan 2 tasi
+    for (const count of [514, 526, 528]) {
+      fireEvent.click(loadMore()!);
+      await waitFor(() => expect(links()).toHaveLength(count));
+    }
+    // Avval: takror kelgani tashlanib, keyingi so'rov o'sha joydan — tugma hech narsa qo'shmay abadiy turardi
+    expect(loadMore()).toBeUndefined();
+    expect(productRequests().some((params) => params.has('exclude'))).toBe(false);
+    const availablePages = productRequests()
+      .filter((params) => params.get('inStock') === 'true')
+      .map((params) => Number(params.get('page')));
+    expect(availablePages).toEqual([43, 44, 45]);
+    expect(new Set(links()).size).toBe(528);
+    // 500 dan ko'pida tartib o'zgarishi bilan yuqoriga chiqqan ikkitasi ko'rinmaydi (oddiy sahifalash cheklovi)
+    expect(links()).not.toContain('/uz/product/mahsulot-520');
+  }, 30_000);
+
   it('javob filtr oynasi ochiq turganda kelsa — oynaning tarix belgisi saqlanadi, Next kalitlari olinmaydi', async () => {
     await renderGrid();
     let release: () => void = () => {};
@@ -598,7 +662,8 @@ describe('ProductGrid — «Yana yuklash» (TC5)', () => {
     networkDown = true;
     fireEvent.click(screen.getByRole('button', { name: 'Yana yuklash' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Yuklab boʻlmadi');
-    expect(pendingRetries()).toBe(1);
+    // Qayta urinish xato chizilgandan keyingi effektda yoziladi (yuklangan mashinada — keyingi vazifada)
+    await waitFor(() => expect(pendingRetries()).toBe(1));
     networkDown = false;
     act(() => {
       retryAll();
@@ -795,33 +860,95 @@ describe('filtr chiplari va saralash', () => {
 
 /* ---------- Narx ---------- */
 
-function PriceHarness({ onValue }: { onValue: (value: PriceValue) => void }) {
-  return <PriceRange size="sheet" bounds={{ min: 110_000, max: 380_000 }} onChange={onValue} priceFrom={undefined} />;
+/** Filtr oynasidagidek: qiymat tashqarida (qoralama), `onCommit` yo'q — narx «Koʻrsatish» da qo'llanadi */
+function SheetPrice({ initial, onValue }: { initial: PriceValue; onValue: (value: PriceValue) => void }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <PriceRange
+      size="sheet"
+      bounds={{ min: 110_000, max: 380_000 }}
+      {...value}
+      onChange={(next) => {
+        setValue(next);
+        onValue(next);
+      }}
+    />
+  );
 }
 
 describe("narx oralig'i", () => {
-  it('C: «dan» 500 000, «gacha» 100 000 — maydondan chiqqanda joyi almashadi va xabar chiqadi', () => {
+  it('C: darhol qo‘llanadigan joyda (desktop) «dan» 500 000, «gacha» 100 000 — maydondan chiqqanda joyi almashadi va xabar chiqadi', () => {
     const onValue = vi.fn();
-    const { rerender } = render(
+    const onCommit = vi.fn();
+    const view = (priceFrom?: number) => (
       <I18nProvider locale="uz" messages={getMessages('uz')}>
-        <PriceHarness onValue={onValue} />
-      </I18nProvider>,
+        <PriceRange size="aside" bounds={null} priceFrom={priceFrom} onChange={onValue} onCommit={onCommit} />
+      </I18nProvider>
     );
+    const { rerender } = render(view());
     const from = screen.getByLabelText('Narx, dan');
     fireEvent.focus(from);
     fireEvent.change(from, { target: { value: '500 000' } });
     fireEvent.blur(from);
-    rerender(
-      <I18nProvider locale="uz" messages={getMessages('uz')}>
-        <PriceRange size="sheet" bounds={null} priceFrom={500_000} onChange={onValue} />
-      </I18nProvider>,
-    );
+    rerender(view(500_000));
     const to = screen.getByLabelText('Narx, gacha');
     fireEvent.focus(to);
     fireEvent.change(to, { target: { value: '100000' } });
     fireEvent.blur(to);
     expect(onValue).toHaveBeenLastCalledWith({ priceFrom: 100_000, priceTo: 500_000 });
+    expect(onCommit).toHaveBeenLastCalledWith(
+      { priceFrom: 100_000, priceTo: 500_000 },
+      { swapped: true, source: 'field' },
+    );
     expect(screen.getByRole('status')).toHaveTextContent('«Dan» narxi «gacha»dan katta edi — joyini almashtirdik');
+  });
+
+  it.each([
+    ['telefon klaviaturasidagi ✓ (Enter)', (input: HTMLElement) => fireEvent.keyDown(input, { key: 'Enter' })],
+    ['iOS «Tayyor» (maydondan chiqish, fokus hech qayerda)', (input: HTMLElement) => fireEvent.blur(input)],
+  ])('filtr oynasida C: %s — joyi almashtirilmaydi, teskari oraliq haqida xabar (s2-catalog-promos-02)', (_, done) => {
+    const onValue = vi.fn();
+    render(
+      <I18nProvider locale="uz" messages={getMessages('uz')}>
+        <SheetPrice initial={{ priceFrom: 100_000, priceTo: 200_000 }} onValue={onValue} />
+      </I18nProvider>,
+    );
+    const from = screen.getByLabelText('Narx, dan') as HTMLInputElement;
+    const to = screen.getByLabelText('Narx, gacha') as HTMLInputElement;
+    fireEvent.focus(from);
+    fireEvent.change(from, { target: { value: '300000' } });
+    // Yozilayotganda xabar yo'q
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    done(from);
+    expect(onValue).toHaveBeenLastCalledWith({ priceFrom: 300_000, priceTo: 200_000 });
+    expect([plain(from.value), plain(to.value)]).toEqual(['300 000', '200 000']);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '«Dan» narxi «gacha»dan katta — koʻrsatishda joyini almashtiramiz',
+    );
+    // Slayder to'g'ri tartibda
+    expect(screen.getByRole('slider', { name: 'Eng kam narx' })).toHaveValue('200000');
+    expect(screen.getByRole('slider', { name: 'Eng koʻp narx' })).toHaveValue('300000');
+
+    // Mijoz «gacha»ni ham yozdi — oraliq to'g'ri, xabar yo'qoladi
+    fireEvent.focus(to);
+    fireEvent.change(to, { target: { value: '400000' } });
+    fireEvent.blur(to);
+    expect(onValue).toHaveBeenLastCalledWith({ priceFrom: 300_000, priceTo: 400_000 });
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('filtr oynasida teskari oraliq: slayder to‘g‘ri tartibda, tutqich bosilsa — oraliq shu tartibda olinadi', () => {
+    const onValue = vi.fn();
+    render(
+      <I18nProvider locale="uz" messages={getMessages('uz')}>
+        <SheetPrice initial={{ priceFrom: 300_000, priceTo: 200_000 }} onValue={onValue} />
+      </I18nProvider>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('koʻrsatishda joyini almashtiramiz');
+    fireEvent.pointerUp(screen.getByRole('slider', { name: 'Eng kam narx' }));
+    expect(onValue).toHaveBeenLastCalledWith({ priceFrom: 200_000, priceTo: 300_000 });
+    expect(plain((screen.getByLabelText('Narx, dan') as HTMLInputElement).value)).toBe('200 000');
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('slayder chegaralari qadamga moslanadi: «gacha» oxirigacha surilsa — chegara olib tashlanadi', () => {
@@ -938,10 +1065,51 @@ describe('FilterSheet — mobil filtr oynasi', () => {
     expect(navigation.replace).toHaveBeenCalledWith(`${PATH}?priceFrom=100000&priceTo=500000`, { scroll: true });
   });
 
-  it('oraliqni surish: «dan»dan «gacha»ga o‘tganda joyi almashtirilmaydi, yozib bo‘lingach teskari bo‘lsa — almashadi (s2-catalog-promos-02)', async () => {
+  it.each([
+    ['«gacha»ga o‘tish', (from: HTMLElement, to: HTMLElement) => fireEvent.blur(from, { relatedTarget: to })],
+    [
+      'klaviaturadagi ✓ (Enter), keyin «gacha»',
+      (from: HTMLElement, to: HTMLElement) => {
+        fireEvent.keyDown(from, { key: 'Enter' });
+        fireEvent.blur(from, { relatedTarget: to });
+      },
+    ],
+    ['iOS «Tayyor» (fokus hech qayerda), keyin «gacha»', (from: HTMLElement) => fireEvent.blur(from)],
+  ])(
+    'oraliqni surish 100–200 → 300–400: «dan» yozilgach %s — joyi almashtirilmaydi (s2-catalog-promos-02)',
+    (_, leave) => {
+      renderWith(<FilterSheet types={TYPES_PROP} priceBounds={null} total={28} />, {
+        priceFrom: 100_000,
+        priceTo: 200_000,
+        sort: 'popular',
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Filtr/ }));
+      const from = within(dialog()).getByLabelText('Narx, dan') as HTMLInputElement;
+      const to = within(dialog()).getByLabelText('Narx, gacha') as HTMLInputElement;
+      const status = () => within(dialog()).getByRole('status', { hidden: true });
+
+      fireEvent.focus(from);
+      fireEvent.change(from, { target: { value: '300000' } });
+      leave(from, to);
+      expect([plain(from.value), plain(to.value)]).toEqual(['300 000', '200 000']);
+      fireEvent.focus(to);
+      expect([plain(from.value), plain(to.value)]).toEqual(['300 000', '200 000']);
+      expect(status()).toBeEmptyDOMElement();
+      fireEvent.change(to, { target: { value: '400000' } });
+      // ✓ / «Tayyor» yoki «Koʻrsatish» ga bosish
+      fireEvent.keyDown(to, { key: 'Enter' });
+      fireEvent.blur(to, { relatedTarget: sheetButton() });
+      expect([plain(from.value), plain(to.value)]).toEqual(['300 000', '400 000']);
+      expect(status()).toBeEmptyDOMElement();
+      fireEvent.click(sheetButton());
+      expect(navigation.replace).toHaveBeenLastCalledWith(`${PATH}?priceFrom=300000&priceTo=400000`, { scroll: true });
+    },
+  );
+
+  it('C: oynada ikkala maydon yozib bo‘lingach haqiqatan teskari (600 000 – 150 000) — xabar, «Koʻrsatish» joyini almashtiradi', async () => {
     renderWith(<FilterSheet types={TYPES_PROP} priceBounds={null} total={28} />, {
       priceFrom: 100_000,
-      priceTo: 200_000,
+      priceTo: 500_000,
       sort: 'popular',
     });
     fireEvent.click(screen.getByRole('button', { name: /Filtr/ }));
@@ -949,30 +1117,25 @@ describe('FilterSheet — mobil filtr oynasi', () => {
     const to = within(dialog()).getByLabelText('Narx, gacha') as HTMLInputElement;
     const status = () => within(dialog()).getByRole('status', { hidden: true });
 
-    // 100–200 → 300–400: «dan» ga 300 000, «gacha» ga o'tish — hali teskari, lekin mijoz yozishda davom etadi
-    fireEvent.focus(from);
-    fireEvent.change(from, { target: { value: '300000' } });
-    fireEvent.blur(from, { relatedTarget: to });
-    fireEvent.focus(to);
-    expect([plain(from.value), plain(to.value)]).toEqual(['300 000', '200 000']);
-    expect(status()).toBeEmptyDOMElement();
-    fireEvent.change(to, { target: { value: '400000' } });
-    fireEvent.blur(to, { relatedTarget: sheetButton() });
-    expect([plain(from.value), plain(to.value)]).toEqual(['300 000', '400 000']);
-    fireEvent.click(sheetButton());
-    expect(navigation.replace).toHaveBeenLastCalledWith(`${PATH}?priceFrom=300000&priceTo=400000`, { scroll: true });
-
-    // C: ikkala maydon yozib bo'lingach haqiqatan teskari (600 000 – 150 000) — almashadi, xabar chiqadi
-    fireEvent.click(screen.getByRole('button', { name: /Filtr/ }));
-    expect(status()).toBeEmptyDOMElement();
     fireEvent.focus(from);
     fireEvent.change(from, { target: { value: '600000' } });
-    fireEvent.blur(from, { relatedTarget: to });
+    fireEvent.keyDown(from, { key: 'Enter' });
+    fireEvent.blur(from);
     fireEvent.focus(to);
     fireEvent.change(to, { target: { value: '150000' } });
-    fireEvent.blur(to);
-    expect([plain(from.value), plain(to.value)]).toEqual(['150 000', '600 000']);
-    expect(status()).toHaveTextContent('«Dan» narxi «gacha»dan katta edi — joyini almashtirdik');
+    fireEvent.keyDown(to, { key: 'Enter' });
+    // Mijoz yozgani joyida (avval «dan» ✓ bosilganda 500 000 – 600 000 bo'lib, 150–500 chiqardi)
+    expect([plain(from.value), plain(to.value)]).toEqual(['600 000', '150 000']);
+    expect(status()).toHaveTextContent('«Dan» narxi «gacha»dan katta — koʻrsatishda joyini almashtiramiz');
+    // Tugmadagi son to'g'ri tartibdagi oraliq uchun
+    await waitFor(() => expect(productRequests().at(-1)?.get('priceFrom')).toBe('150000'));
+    expect(productRequests().at(-1)?.get('priceTo')).toBe('600000');
+    fireEvent.click(sheetButton());
+    expect(navigation.replace).toHaveBeenLastCalledWith(`${PATH}?priceFrom=150000&priceTo=600000`, { scroll: true });
+
+    // Qayta ochilganda — eski xabar yo'q
+    fireEvent.click(screen.getByRole('button', { name: /Filtr/ }));
+    expect(status()).toBeEmptyDOMElement();
   });
 
   it('oynada narx kiritilsa turlar soni yashiriladi (API facets narxsiz — BE-05)', () => {

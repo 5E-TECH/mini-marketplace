@@ -136,17 +136,22 @@ natijani ko'radi, «Orqaga» oldingi filtrlarga qaytaradi.
 - **«Yana yuklash»:** hali ko'rsatilmagan keyingi 12 tasi brauzerdan olinadi (API CORS: dev'da faqat `localhost:3000` va
   `:5173`), son «28 tadan 24 tasi», URL `?page=2` (`history.replaceState`). Ko'rsatilganlar API ga `exclude=12,5,7` bilan
   boradi (`loadCatalogMore`): «Ommabop» tartibi har buyurtmada o'zgaradi, oddiy sahifalashda yuqoriga chiqqan mahsulot
-  tushib qolardi. 500 tadan ko'p ko'rsatilgan bo'lsa — oddiy sahifalash. Xato bo'lsa — xabar va «Qayta urinish»,
-  yuklanganlar qoladi.
+  tushib qolardi. Davomi bormi — ko'rsatilmaganlar soni bo'yicha (`exclude` bilan `pageSize=1`): ko'rsatilgan mahsulot
+  filtrdan chiqsa (oxirgisi sotildi) ham qolganlari yuklanadi, son «25 tadan 25 tasi» gacha yetadi. 500 tadan ko'p
+  ko'rsatilgan bo'lsa — oddiy sahifalash (yuklangan sahifalar × 12 dan, tugma oxirida yo'qoladi; bu yerda tartib
+  o'zgarsa yuqoriga chiqqani ko'rinmay qolishi mumkin). Xato bo'lsa — xabar va «Qayta urinish», yuklanganlar qoladi.
 - **«Orqaga» (mahsulotdan):** bosish paytidagi scroll `history.state` ga yoziladi; server `page` × 12 ni chizadi, keshdagi
   ro'yxat qisqa bo'lsa — yetishmagan sahifalar olinadi, keyin scroll tiklanadi.
 - **Mobil filtr oynasi** (`FilterSheet`, `<dialog>`): tanlov darhol qo'llanmaydi — tugmada son yangilanadi
   (`pageSize=1`), «Koʻrsatish» URL'ni almashtiradi. Ochilganda tarixga yozuv qo'shiladi: telefonning «Orqaga» tugmasi
   oynani yopadi, sahifadan chiqmaydi. Desktop paneli (`FilterAside`) har o'zgarishni darhol qo'llaydi.
 - **Narx maydonlari** (`PriceRange`): yozilgan maydondan chiqqanda yoki Enter — qo'llanadi; yozilmagan maydondan chiqish
-  hech narsa qilmaydi. «Dan» > «gacha» — joyi almashtiriladi (xabar bilan), lekin «dan»dan «gacha»ga o'tilganda emas:
-  oraliqni surish (100–200 → 300–400) yarim yo'lda buzilmaydi. URL'dagi narx o'zgarsa («Orqaga», chip ×) — maydonlar
-  va slayder URL'ga tenglashadi (fokus maydonda bo'lsa ham), faqat mijoz yozib turgan qo'llanmagan raqam saqlanadi.
+  hech narsa qilmaydi. «Dan» > «gacha» — joyi almashtiriladi, lekin faqat oraliq yozib bo'lingach: oraliqni surish
+  (100–200 → 300–400) yarim yo'lda buzilmaydi. Desktopda — Enter yoki narx maydonlaridan chiqqanda (xabar bilan;
+  «dan»dan «gacha»ga o'tilganda emas). Filtr oynasida maydonlarda hech qachon (telefonda ✓/«Tayyor» klaviaturani
+  yopadi, keyin «gacha» ham yoziladi): teskari bo'lsa xabar chiqadi, joyini «Koʻrsatish» almashtiradi. URL'dagi narx
+  o'zgarsa («Orqaga», chip ×) — maydonlar va slayder URL'ga tenglashadi (fokus maydonda bo'lsa ham), faqat mijoz yozib
+  turgan qo'llanmagan raqam saqlanadi.
 - **«Turi»:** butun katalogda — asosiy kategoriyalar, ota kategoriyada — bolalari (son joriy filtrlar bo'yicha, API
   `facets`), bola kategoriyada — qardoshlari. API bitta `category` oladi — tanlov bitta (har tur o'z sahifasi).
   Nashr etilgan mahsuloti yo'q bola kategoriya menyudagidek chiqmaydi (bo'sh sahifaga olib bormaydi); to'g'ridan-to'g'ri

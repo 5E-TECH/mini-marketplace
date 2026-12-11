@@ -93,7 +93,8 @@ function readSavedScroll(): number | null {
 /**
  * Mahsulotlar to'ri va «Yana yuklash». Birinchi sahifalar serverda chiziladi; «Yana yuklash» hali ko'rsatilmagan
  * keyingi 12 tasini brauzerdan oladi (ko'rsatilganlar API ga `exclude` bilan boradi: ommabop tartib buyurtmalar
- * bilan o'zgarsa ham mahsulot tushib qolmaydi), takrorlar (id bo'yicha) qo'shilmaydi, son «28 tadan 24 tasi».
+ * bilan o'zgarsa ham mahsulot tushib qolmaydi; 500 tadan ko'p ko'rsatilgach — oddiy sahifalash), takrorlar
+ * (id bo'yicha) qo'shilmaydi, son «28 tadan 24 tasi».
  * Yuklangan sahifalar soni URL'ga yoziladi (`?page=2`): havolani ulashsa yoki sahifani yangilasa — o'sha
  * ro'yxat. Internet uzilsa — xabar va «Qayta urinish», yuklangan kartochkalar joyida qoladi.
  *
@@ -124,6 +125,11 @@ export function ProductGrid({
   const [load, setLoad] = useState<LoadState>({ status: 'idle' });
   /** API yangi kartochka bermadi (ro'yxat oxiri) — «Yana yuklash» yashiriladi */
   const [exhausted, setExhausted] = useState(false);
+  /**
+   * Katalogda «Yana yuklash» javobidan: hali ko'rsatilmagan, filtrga mos mahsulotlar soni (`exclude` bilan).
+   * `null` — noma'lum: server chizgan ro'yxat, qidiruv yoki 500 dan ko'p ko'rsatilgan (oddiy sahifalash)
+   */
+  const [remaining, setRemaining] = useState<number | null>(null);
   const busy = useRef(false);
   /** Sahifadagi havola bosilgan sari oshadi: javob kelguncha boshqa sahifaga o'tilgan bo'lishi mumkin */
   const linkClicks = useRef(0);
@@ -154,12 +160,13 @@ export function ProductGrid({
         linkClicks.current !== started.clicks ||
         currentUrl() !== started.url;
       try {
-        const slice = source
+        const slice: { items: ProductCardData[]; total: number; remaining?: number } = source
           ? await source.load(fromPage * CATALOG_PAGE_SIZE, count * CATALOG_PAGE_SIZE, controller.signal)
           : await loadCatalogMore(
               browserFetchList(locale, controller.signal),
               query,
               shownRef.current.map((item) => item.id),
+              fromPage * CATALOG_PAGE_SIZE,
               count * CATALOG_PAGE_SIZE,
             );
         if (stale()) {
@@ -169,6 +176,7 @@ export function ProductGrid({
         const loaded = fromPage + count;
         setItems((current) => appendUnique(current, slice.items));
         setTotal(slice.total);
+        setRemaining(slice.remaining ?? null);
         setPages(loaded);
         if (slice.items.length === 0) setExhausted(true);
         setLoad({ status: 'idle' });
@@ -286,10 +294,14 @@ export function ProductGrid({
   useRetryOnReconnect(load.status === 'error', loadMore);
 
   const shown = items.length;
-  // Katalog: har javobda faqat yangi kartochkalar keladi — ko'rsatilgani jami sondan kam ekan, davomi bor
-  // (yangi mahsulot qo'shilsa ham). Boshqa ro'yxat (qidiruv) oddiy sahifalanadi: sahifalar jami sondan oshmaguncha
-  const hasMore = !exhausted && shown < total && (!source || pages * CATALOG_PAGE_SIZE < total);
-  const progress = total > 0 ? Math.min(100, (shown / total) * 100) : 0;
+  // Katalogda «Yana yuklash» dan keyin — ko'rsatilmaganlar soni bo'yicha: ko'rsatilgan mahsulot filtrdan chiqsa
+  // («Faqat mavjudlar» da oxirgisi sotildi) ham qolganlari yuklanadi. Aks holda (server chizgan ro'yxat, qidiruv,
+  // 500 dan ko'p ko'rsatilgan) — sahifalar jami sondan oshmaguncha (tugma oxir-oqibat yo'qoladi)
+  const hasMore =
+    !exhausted && (remaining !== null ? remaining > 0 : shown < total && pages * CATALOG_PAGE_SIZE < total);
+  // Ko'rsatilgan mahsulot filtrdan chiqqan bo'lsa ham son oxirida «25 tadan 25 tasi» (ko'rsatilgan + qolgan)
+  const listTotal = remaining !== null ? Math.max(total, shown + remaining) : total;
+  const progress = listTotal > 0 ? Math.min(100, (shown / listTotal) * 100) : 0;
   const loading = load.status === 'loading';
 
   return (
@@ -313,7 +325,7 @@ export function ProductGrid({
 
       <div ref={controlsRef} className="mt-7 flex flex-col items-center gap-2.5 md:mt-8">
         <p data-shown tabIndex={-1} aria-live="polite" className="text-caption text-muted outline-none md:text-sm">
-          {t('catalog.shown', { total: formatNumber(total), shown: formatNumber(shown) })}
+          {t('catalog.shown', { total: formatNumber(listTotal), shown: formatNumber(shown) })}
         </p>
         <div aria-hidden="true" className="h-1 w-full overflow-hidden rounded-sm bg-line-soft md:w-60">
           <div className="h-1 bg-brand transition-[width] duration-300" style={{ width: `${progress}%` }} />

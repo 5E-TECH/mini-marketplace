@@ -162,7 +162,8 @@ export function FilterSheet({ types, priceBounds, total, className }: FilterShee
   }, [requestClose]);
 
   const submit = () => {
-    // «Dan» > «gacha» bo'lsa (ikkala maydon yozib bo'lindi) — joyi almashtiriladi (draftHref'da)
+    // «Dan» > «gacha» bo'lsa — joyi shu yerda almashtiriladi (draftHref'da). Maydonlarda almashtirilmaydi: mijoz
+    // klaviaturani yopib, keyin ikkinchi maydonni yozishi mumkin (100–200 → «dan» 300 000, «gacha» 400 000)
     const href = draftHref;
     if (href === currentHref) {
       requestClose();

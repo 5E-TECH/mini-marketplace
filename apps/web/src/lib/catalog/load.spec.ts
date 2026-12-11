@@ -85,7 +85,11 @@ function fakeApi(count: number, soldOut: number[]) {
       ...catalog.filter((item) => !ids.includes(item.id)),
     ];
   };
-  return { fetchList, calls, catalog, reorder };
+  /** Oxirgisi sotildi (tugagan bo'ldi), o'rni o'zgarmaydi */
+  const sellOut = (id: number) => {
+    catalog = catalog.map((item) => (item.id === id ? product(id, false, item.price) : item));
+  };
+  return { fetchList, calls, catalog, reorder, sellOut };
 }
 
 const ids = (items: ProductCardData[]) => items.map((item) => item.id);
@@ -174,19 +178,35 @@ describe('loadCatalogSlice — tugaganlar oxirida (C)', () => {
 describe('loadCatalogMore — «Yana yuklash» tartib o‘zgarsa ham to‘liq (s2-catalog-promos-03)', () => {
   const SOLD_OUT = [2, 5, 13];
 
-  /** Server birinchi sahifani chizdi; keyin «Yana yuklash» oxirigacha (har bosishdan oldin `between`) */
-  async function loadAll(api: ReturnType<typeof fakeApi>, between: (click: number) => void = () => {}) {
-    const first = await loadCatalogSlice(api.fetchList, query, 0, CATALOG_PAGE_SIZE);
+  /**
+   * Server birinchi sahifani chizdi; keyin «Yana yuklash» oxirigacha (har bosishdan oldin `between`) — ProductGrid
+   * dagidek: davomi bormi — `remaining` bo'yicha
+   */
+  async function loadAll(
+    api: ReturnType<typeof fakeApi>,
+    between: (click: number) => void = () => {},
+    filters: CatalogQuery = query,
+  ) {
+    const first = await loadCatalogSlice(api.fetchList, filters, 0, CATALOG_PAGE_SIZE);
     let shown = first.items;
     let total = first.total;
-    for (let click = 1; click <= 10 && shown.length < total; click++) {
+    let remaining = first.total - first.items.length;
+    let pages = 1;
+    for (let click = 1; click <= 10 && remaining > 0; click++) {
       between(click);
-      const slice = await loadCatalogMore(api.fetchList, query, ids(shown), CATALOG_PAGE_SIZE);
-      if (slice.items.length === 0) break;
+      const slice = await loadCatalogMore(
+        api.fetchList,
+        filters,
+        ids(shown),
+        pages * CATALOG_PAGE_SIZE,
+        CATALOG_PAGE_SIZE,
+      );
       shown = appendUnique(shown, slice.items);
       total = slice.total;
+      remaining = slice.remaining ?? 0;
+      pages += 1;
     }
-    return { shown, total };
+    return { shown, total, remaining };
   }
 
   it('sahifalar orasida ommabop tartib o‘zgarsa — hech bir mahsulot tushib qolmaydi va takrorlanmaydi', async () => {
@@ -205,38 +225,81 @@ describe('loadCatalogMore — «Yana yuklash» tartib o‘zgarsa ham to‘liq (s
     expect(ids(shown).slice(-3)).toEqual(SOLD_OUT);
   });
 
-  it('ko‘rsatilganlar API ga `exclude` bilan boradi: mavjudlar + jami son; oxirida tugaganlar ham ko‘rsatilmaganlardan', async () => {
+  it('ko‘rsatilganlar API ga `exclude` bilan boradi: mavjudlar + ko‘rsatilmaganlar soni + jami son; oxirida tugaganlar ham ko‘rsatilmaganlardan', async () => {
     const api = fakeApi(28, SOLD_OUT);
     const shown = Array.from({ length: 24 }, (_, index) => index + 1).filter((id) => !SOLD_OUT.includes(id));
-    const slice = await loadCatalogMore(api.fetchList, query, shown, CATALOG_PAGE_SIZE);
+    const slice = await loadCatalogMore(api.fetchList, query, shown, 2 * CATALOG_PAGE_SIZE, CATALOG_PAGE_SIZE);
     expect(ids(slice.items)).toEqual([25, 26, 27, 28, 2, 5, 13]);
     expect(slice.total).toBe(28);
+    expect(slice.remaining).toBe(0);
     const exclude = shown.join(',');
     expect(api.calls).toEqual(
       expect.arrayContaining([
         { sort: 'popular', category: 'kiyim', exclude, inStock: true, page: 1, pageSize: 12 },
+        { sort: 'popular', category: 'kiyim', exclude, page: 1, pageSize: 1 },
         { sort: 'popular', category: 'kiyim', page: 1, pageSize: 1 },
         { sort: 'popular', category: 'kiyim', exclude, page: 1, pageSize: 60 },
       ]),
     );
-    expect(api.calls).toHaveLength(3);
+    expect(api.calls).toHaveLength(4);
   });
 
-  it('«Faqat mavjudlar» tanlangan — tugaganlar qidirilmaydi', async () => {
+  it('«Faqat mavjudlar» tanlangan — tugaganlar qidirilmaydi, ko‘rsatilmaganlar soni ro‘yxat so‘rovining o‘zidan', async () => {
     const api = fakeApi(28, SOLD_OUT);
     const inStock = catalogApiQuery({ inStock: true, sort: 'popular' }, 'kiyim');
-    const slice = await loadCatalogMore(api.fetchList, inStock, [1, 3, 4], CATALOG_PAGE_SIZE);
+    const slice = await loadCatalogMore(api.fetchList, inStock, [1, 3, 4], CATALOG_PAGE_SIZE, CATALOG_PAGE_SIZE);
     expect(ids(slice.items)).toEqual([6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18]);
     expect(slice.total).toBe(25);
+    // 25 − 3 ko'rsatilgan − 12 shu javobda
+    expect(slice.remaining).toBe(10);
     expect(api.calls.every((call) => call.inStock)).toBe(true);
+    expect(api.calls).toHaveLength(2);
+  });
+
+  it('«Faqat mavjudlar»: ko‘rsatilgan mahsulot sotilib filtrdan chiqsa — jami son kamayadi, lekin qolgani baribir yuklanadi', async () => {
+    const api = fakeApi(28, SOLD_OUT);
+    const inStock = catalogApiQuery({ inStock: true, sort: 'popular' }, 'kiyim');
+    // 1-sahifadan keyin ko'rsatilgan 1-mahsulotning oxirgisi sotildi
+    const sellFirst = (click: number) => {
+      if (click === 1) api.sellOut(1);
+    };
+    const { shown, total, remaining } = await loadAll(api, sellFirst, inStock);
+    expect(total).toBe(24);
+    expect(remaining).toBe(0);
+    // 25 tasi ham ko'rsatildi (avval: 24 ta ko'rsatilgach «24 tadan 24 tasi» — 25-mahsulot chiqmasdi)
+    expect(shown).toHaveLength(25);
+    expect(new Set(ids(shown)).size).toBe(25);
   });
 
   it(`juda ko'p ko'rsatilgan (> ${MAX_EXCLUDE}) yoki hech narsa — oddiy sahifalash, \`exclude\` siz`, async () => {
     const api = fakeApi(520, []);
     const shown = Array.from({ length: MAX_EXCLUDE + 4 }, (_, index) => index + 1);
-    const slice = await loadCatalogMore(api.fetchList, query, shown, CATALOG_PAGE_SIZE);
+    const slice = await loadCatalogMore(api.fetchList, query, shown, MAX_EXCLUDE + 4, CATALOG_PAGE_SIZE);
     expect(ids(slice.items)).toEqual(Array.from({ length: 12 }, (_, index) => MAX_EXCLUDE + 5 + index));
+    expect(slice.remaining).toBeUndefined();
     expect(api.calls.some((call) => call.exclude !== undefined)).toBe(false);
+  });
+
+  it(`> ${MAX_EXCLUDE} da tartib o'zgarib ko'rsatilganlar qayta kelsa ham — keyingi so'rov yuklangan sahifalardan, oldinga siljiydi`, async () => {
+    const api = fakeApi(530, []);
+    let shown = (await loadCatalogSlice(api.fetchList, query, 0, 42 * CATALOG_PAGE_SIZE)).items;
+    // Ko'rsatilmagan 520 va 521 ro'yxat boshiga chiqdi: 503- va 504-o'rindagi ko'rsatilganlar keyingi sahifaga suriladi
+    api.reorder([520, 521]);
+    api.calls.length = 0;
+    for (let pages = 42; pages < 45; pages++) {
+      const slice = await loadCatalogMore(
+        api.fetchList,
+        query,
+        ids(shown),
+        pages * CATALOG_PAGE_SIZE,
+        CATALOG_PAGE_SIZE,
+      );
+      shown = appendUnique(shown, slice.items);
+    }
+    // Har bosishda keyingi sahifa (avval: takrorlar tashlanib, ko'rsatilganlar soni o'smay — o'sha joy qayta so'ralardi)
+    expect(api.calls.filter((call) => call.inStock).map((call) => call.page)).toEqual([43, 44, 45]);
+    expect(new Set(ids(shown)).size).toBe(shown.length);
+    expect(shown).toHaveLength(528);
   });
 });
 
