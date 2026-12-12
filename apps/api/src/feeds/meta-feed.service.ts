@@ -13,7 +13,7 @@ import { REDIS } from '../redis/redis.module.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { TelegramNotifier } from '../telegram/telegram.queue.js';
-import { buildMetaFeed, type FeedItem, feedDescription, feedText, feedTitle, metaAvailability, metaContentId, saleEffectiveDate } from './meta-feed.js';
+import { buildMetaFeed, type FeedItem, feedDescription, feedPlainText, feedTitle, metaAvailability, metaContentId, saleEffectiveDate } from './meta-feed.js';
 
 export const FEED_ERROR_KEY = 'feed:meta:error';
 const FEED_NOTIFIED_KEY = 'feed:meta:notified';
@@ -202,7 +202,7 @@ export class MetaFeedService {
           link: `${this.siteUrl}/${lang}/product/${product.slug}`,
           imageLink: images[0],
           additionalImageLinks: images.slice(1, 10),
-          brand: feedText(product.brand, 100) || shopName,
+          brand: feedPlainText(product.brand, 100) || shopName,
           productType: category
             ? [category.parent && localized(category.parent.nameUz, category.parent.nameRu, lang), localized(category.nameUz, category.nameRu, lang)].filter(Boolean).join(' > ')
             : null,

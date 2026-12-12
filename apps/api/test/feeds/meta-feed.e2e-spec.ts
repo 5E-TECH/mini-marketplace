@@ -164,6 +164,38 @@ describe('Feed tarkibi (TC1, TC3, TC5)', () => {
       await t.prisma.product.delete({ where: { id: product.id } });
     }
   });
+
+  it('QA m3-01 (review): «<S>», «<B>» va «&amp;» matni — nom, brend va tavsif saytdagidek', async () => {
+    const image = await media({ storageKey: 'media/2026/12/0b6f3a4e-1c2d-4e5f-8a9b-000000000076/original.png', mimeType: 'image/png', width: 600, height: 600 });
+    const product = await t.prisma.product.create({
+      data: {
+        sku: 'NF-76',
+        slug: 'futbolka-s',
+        nameUz: 'Futbolka <S> qora, AT&amp;T',
+        brand: 'Tom &lt;3 <B>',
+        price: 59_000,
+        stock: 2,
+        status: 'PUBLISHED',
+        publishedAt: new Date(),
+        categoryId: (await t.prisma.category.findUniqueOrThrow({ where: { slug: 'kiyim' } })).id,
+        descriptionUz: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Razmerlar: <S>, <M>, <L>. Vitamin <B> kompleksi, energiya klassi <A>.' }] }] },
+        images: { create: [{ mediaId: image.id, position: 0 }] },
+      },
+    });
+    try {
+      const site = (await request(t.server).get('/catalog/products/futbolka-s').expect(200)).body;
+      expect(site.name).toBe('Futbolka <S> qora, AT&amp;T');
+      const { res, byId } = await feed();
+      expect(byId.get(product.id)).toMatchObject({
+        'g:title': site.name,
+        'g:brand': 'Tom &lt;3 <B>',
+        'g:description': 'Razmerlar: <S>, <M>, <L>. Vitamin <B> kompleksi, energiya klassi <A>.',
+      });
+      expect(res.text).toContain('<g:title>Futbolka &lt;S&gt; qora, AT&amp;amp;T</g:title>');
+    } finally {
+      await t.prisma.product.delete({ where: { id: product.id } });
+    }
+  });
 });
 
 describe('Narx va chegirma saytdagi bilan bir xil (TC4)', () => {
