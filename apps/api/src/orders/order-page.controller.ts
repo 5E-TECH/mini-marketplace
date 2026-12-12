@@ -42,9 +42,9 @@ export class OrderPageController {
       suggestions: [],
       benefits: [{ title: 'Koʻrib, keyin toʻlaysiz', text: 'Toʻlov mahsulot qoʻlingizga yetganda' }],
       faq: [{ question: 'Oldindan toʻlov kerakmi?', answer: 'Yoʻq. Mahsulotni koʻrib, yoqsa toʻlaysiz.' }],
-      contacts: { phone: '+998901234567', telegram: 'nafis_uz', instagram: 'nafis.uz', address: 'Toshkent, Chilonzor tumani', workingHours: 'Har kuni 9:00–21:00' },
+      contacts: { phone: '+998901234567', telegram: 'tarvuz_market', instagram: 'tarvuz.market', address: 'Toshkent, Chilonzor tumani', workingHours: 'Har kuni 9:00–21:00' },
       legalPages: { offer: 'ommaviy-oferta', privacy: 'maxfiylik-siyosati', delivery: 'yetkazib-berish-va-tolov' },
-      seo: { title: 'Paxta futbolka, oversize, oq', description: 'Nafis · Paxta 100%', path: '/uz/order/paxta-futbolka-oversize-oq', canonicalPath: '/uz/product/paxta-futbolka-oversize-oq' },
+      seo: { title: 'Paxta futbolka, oversize, oq', description: 'Tarvuz market · Paxta 100%', path: '/uz/order/paxta-futbolka-oversize-oq', canonicalPath: '/uz/product/paxta-futbolka-oversize-oq' },
     },
   })
   @ApiMovedPermanentlyResponse({

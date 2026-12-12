@@ -871,6 +871,8 @@
 
 .adm-pf-adlink > .adm-pf-hint {
   margin-top: -6px;
+  /* «Havolada: kuzgi_aksiya_2026_…» — uzun kampaniya nomi kartadan chiqmasin, qatorga bo'linadi (a4-02) */
+  overflow-wrap: anywhere;
 }
 
 .adm-pf-segmented {

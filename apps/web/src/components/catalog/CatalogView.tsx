@@ -36,20 +36,33 @@ async function childFacets(locale: Locale, filters: CatalogFilters, parent: stri
   }
 }
 
+type TypeItem = { slug: string; name: string; count?: number | null };
+
+/**
+ * Menyudagi ko'rinish qoidasi (BE-07 C): nashr etilgan mahsuloti yo'q bola kategoriya menyuda chiqmaydi — «Turi»
+ * da ham chiqmaydi (bo'sh sahifaga olib bormaydi). Tanlangani (to'g'ridan-to'g'ri havola) baribir ko'rinadi.
+ * Qolganlarining soni — joriy filtrlar bo'yicha (filtr bilan 0 bo'lsa ham chiqadi). `published` — mahsuloti bor
+ * bolalar; null — noma'lum (menyu olinmadi): hammasi ko'rsatiladi.
+ */
+function menuVisible<T extends TypeItem>(items: T[], published: ReadonlySet<string> | null, selected: string | null) {
+  return published === null ? items : items.filter((item) => published.has(item.slug) || item.slug === selected);
+}
+
 /**
  * «Turi» tanlovlari:
  * - butun katalog — asosiy kategoriyalar (menyudan, sonsiz);
  * - bolalari bor kategoriya — bolalari, son joriy filtrlar bo'yicha;
  * - bola kategoriya — qardoshlari (ota bo'yicha so'rov), o'zi tanlangan, «Hammasi» — ota;
  * - bolasiz asosiy kategoriya — tanlov yo'q.
+ * Bo'sh (mahsuloti yo'q) bola kategoriyalar — menyudagidek ko'rsatilmaydi (`menuVisible`).
  */
 function buildTypes(
   locale: Locale,
   category: CategoryPage | null,
   facets: { slug: string; name: string; count: number }[] | null | undefined,
-  menu: MenuCategory[],
+  menu: MenuCategory[] | null,
 ): CatalogTypes {
-  const option = (item: { slug: string; name: string; count?: number | null }): CatalogTypeOption => ({
+  const option = (item: TypeItem): CatalogTypeOption => ({
     slug: item.slug,
     name: item.name,
     count: item.count ?? null,
@@ -58,21 +71,27 @@ function buildTypes(
   if (!category) {
     return {
       all: { path: localePath(locale, '/catalog'), category: null },
-      options: menu.map((item) => option({ slug: item.slug, name: item.name })),
+      options: (menu ?? []).map((item) => option({ slug: item.slug, name: item.name })),
       selected: null,
     };
   }
   if (category.children.length) {
+    // Bolalar soni (nashr etilganlar, filtrsiz) — kategoriya javobida, menyudagi son bilan bir xil
+    const published = new Set(category.children.filter((child) => child.count > 0).map((child) => child.slug));
     return {
       all: { path: categoryPath(locale, category.slug), category: category.slug },
-      options: (facets ?? category.children).map(option),
+      options: menuVisible(facets ?? category.children, published, null).map(option),
       selected: null,
     };
   }
   if (category.parent) {
+    // Menyudagi ota bo'limning bolalari — mahsuloti borlari (ota menyuda yo'q — hammasi bo'sh)
+    const parent = category.parent.slug;
+    const published =
+      menu === null ? null : new Set(menu.find((item) => item.slug === parent)?.children.map((child) => child.slug));
     return {
-      all: { path: categoryPath(locale, category.parent.slug), category: category.parent.slug },
-      options: (facets ?? []).map(option),
+      all: { path: categoryPath(locale, parent), category: parent },
+      options: menuVisible(facets ?? [], published, category.slug).map(option),
       // Turlar olinmasa ham — shu kategoriya (filtr oynasi «Koʻrsatish» da ota bo'limga o'tib ketmaydi)
       selected: category.slug,
     };
@@ -104,11 +123,13 @@ export async function CatalogView({ locale, category, searchParams }: CatalogVie
   const [slice, siblings, menu] = await Promise.all([
     loadCatalogSlice(fetchList, query, 0, page * CATALOG_PAGE_SIZE),
     isChild && category?.parent ? childFacets(locale, filters, category.parent.slug) : null,
-    category
-      ? ([] as MenuCategory[])
-      : getMenuCategories(locale).catch((error: unknown): MenuCategory[] => {
+    // Butun katalog — turlar menyudan; bola kategoriya — qardoshlarning ko'rinishi menyudagidek (sahifa
+    // shablonidagi menyu bilan bitta so'rov: `cache`)
+    category && !isChild
+      ? null
+      : getMenuCategories(locale).catch((error: unknown): null => {
           console.error('[catalog] Kategoriyalar olinmadi:', error);
-          return [];
+          return null;
         }),
   ]);
 

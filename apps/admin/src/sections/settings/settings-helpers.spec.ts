@@ -1,7 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { OrderStatus } from '@/api/orders';
+import { deliveryLabel, STATUS_LABEL } from '@/sections/orders/format';
 import { makeAudit } from '@/test/fake-settings';
 import { defaultSettings, defaultTelegram } from '@/test/fake-settings';
-import { deviceLabel, entityText, fieldLabel, formatValue, rowSummary, splitChanges } from './audit-format';
+import {
+  deviceLabel,
+  entityText,
+  FIELD_LABELS,
+  fieldLabel,
+  formatValue,
+  rowSummary,
+  splitChanges,
+  VALUE_LABELS,
+} from './audit-format';
 import { apiFilter, apiQuery, logSearchParams, parseLogFilter } from './audit-query';
 import { docToPlainText, isPlainDoc, plainTextToDoc, sameJson } from './editor-doc';
 import { fullTime, logTime, shiftDay, tashkentDay } from './format';
@@ -170,10 +181,119 @@ describe('audit-format', () => {
       old: 'avvalgi matn',
       new: 'yangi matn',
     });
-    expect(row({ reason: 'Sabab' })).toBe('api summary');
+    // O'zgarishsiz yozuv — ekrandagi nomlar bilan (API `summary` si faqat boshqa hech narsa bo'lmasa)
+    expect(row({ reason: 'Sabab' })).toBe('Sabab: Sabab');
     expect(row({ reason: 'Sabab' }, '')).toBe('Sabab: Sabab');
+    expect(row(null)).toBe('api summary');
     expect(row(null, '')).toBe('—');
     expect(entityText(makeAudit(1, { entity: { id: 'meta', label: 'Meta' } }))).toBe('Meta');
+  });
+});
+
+describe('a1-03: jurnalda texnik kalit va enum qolmaydi', () => {
+  const row = (changes: Record<string, unknown>) => rowSummary(makeAudit(1, { changes, summary: 'api summary' }));
+
+  it('sahifa: sarlavha, footer, matn, holat', () => {
+    expect(
+      row({
+        titleUz: { old: 'Eski', new: 'Yangi' },
+        showInFooter: { old: true, new: false },
+        contentUz: { old: 'matn #5af1d89e', new: 'matn #b9d12e60' },
+      }),
+    ).toBe('Sarlavha (uz): Eski → Yangi; Footerda: ha → yoʻq; Matn (uz): oʻzgartirildi');
+    expect(splitChanges({ contentRu: { old: 'matn #5af1d89e', new: 'matn #b9d12e60' } }).changes[0]).toEqual({
+      field: 'contentRu',
+      label: 'Matn (ru)',
+      old: 'avvalgi matn',
+      new: 'yangi matn',
+    });
+    // Yaratilgan sahifa: «Holat: DRAFT» emas
+    expect(row({ slug: 'yangi-sahifa', status: 'DRAFT' })).toBe('Havola: yangi-sahifa; Holat: Qoralama');
+    expect(row({ status: 'ENDED' })).toBe('Holat: Tugagan');
+  });
+
+  it('banner: maydonlar o‘zbekcha, bog‘langan rasm va aksiya nusxasi ko‘rsatilmaydi', () => {
+    const changes = {
+      targetType: { old: 'CATEGORY', new: 'PROMOTION' },
+      promotionId: { old: null, new: 6 },
+      'promotion.id': { old: null, new: 6 },
+      'desktopImage.id': { old: null, new: 55 },
+      'mobileImage.mimeType': { old: null, new: 'image/png' },
+      'mobileImage.storageKey': { old: null, new: 'banners/56/asl.png' },
+      'mobileImage.variants': { old: null, new: [{ w: 750, key: 'banners/56/750.webp' }] },
+      buttonTextUz: { old: null, new: 'Koʻrish' },
+    };
+    const { changes: rows, info } = splitChanges(changes);
+    expect(rows.map((item) => `${item.label}: ${item.old} → ${item.new}`)).toEqual([
+      'Qayerga olib boradi: Kategoriya → Aksiya',
+      'Aksiya: — → 6',
+      'Tugma matni (uz): — → Koʻrish',
+    ]);
+    expect(info).toEqual([]);
+    expect(row(changes)).toBe('Qayerga olib boradi: Kategoriya → Aksiya; Aksiya: — → 6; Tugma matni (uz): — → Koʻrish');
+    expect(row({ order: [3, 1, 2] })).toBe('Tartib: 3, 1, 2');
+  });
+
+  it('shablon, reklama havolasi, bosh sahifa bloklari, tizim', () => {
+    expect(row({ isShared: true, usageCount: 2, updatedProducts: 2 })).toBe(
+      'Umumiy blok: ha; Ishlatilgan mahsulotlar: 2; Yangilangan mahsulotlar: 2',
+    );
+    expect(row({ name: { old: 'A', new: 'B' }, contentUz: { old: null, new: 'matn #b9d12e60' } })).toBe(
+      'Nomi: A → B; Matn (uz): kiritildi',
+    );
+    expect(row({ url: 'https://nafis.uz/?utm_source=instagram' })).toBe(
+      'Havola: https://nafis.uz/?utm_source=instagram',
+    );
+    expect(row({ BANNERS: { old: '1', new: '2 (yashirin)' } })).toBe('Slayder (bannerlar): 1 → 2 (yashirin)');
+    expect(row({ pages: 5, admins: 2, createdAdminId: 1 })).toBe('Sahifalar: 5; Adminlar: 2; Yaratilgan admin: 1');
+  });
+});
+
+describe('jurnal nomlari API bilan bir xil (Excel, buyurtma tarixi)', () => {
+  let api: {
+    AUDIT_FIELDS: Record<string, string>;
+    AUDIT_VALUES: Record<string, Record<string, string>>;
+    summarizeChanges: (changes: unknown) => string;
+  };
+  beforeAll(async () => {
+    // API manbasidan. Yo'l o'zgaruvchida: admin `tsc` uni tekshirmasin, Vite esa
+    // `new URL('…', import.meta.url)` ni asset manziliga aylantirmasin
+    const source = (file: string) => new URL(`../../../../api/src/audit/${file}`, import.meta.url).pathname;
+    api = (await import(/* @vite-ignore */ source('audit.labels.ts'))) as typeof api;
+  });
+
+  it('maydon va qiymat nomlari harfma-harf bir xil («ʻ» bilan)', () => {
+    expect(api.AUDIT_FIELDS).toEqual(FIELD_LABELS);
+    expect(api.AUDIT_VALUES).toEqual(VALUE_LABELS);
+  });
+
+  it('buyurtma tarixi: API matni panelning oʻz nomlari bilan (panel uni oʻzgartirmasdan koʻrsatadi)', () => {
+    for (const status of Object.keys(STATUS_LABEL) as OrderStatus[]) {
+      expect(api.AUDIT_VALUES.status?.[status], status).toBe(STATUS_LABEL[status]);
+    }
+    for (const method of ['PICKUP', 'COURIER'] as const) {
+      expect(api.AUDIT_VALUES.deliveryMethod?.[method], method).toBe(deliveryLabel(method));
+    }
+    expect(api.summarizeChanges({ deliveryMethod: { old: 'COURIER', new: 'PICKUP' } })).toBe(
+      'Qabul qilish usuli: Kuryer orqali → Oʻzi olib ketadi',
+    );
+  });
+
+  it('Excel «Tafsilot» = ekrandagi qator', () => {
+    for (const changes of [
+      { status: { old: 'NEW', new: 'CONFIRMED' }, deliveryMethod: { old: null, new: 'PICKUP' } },
+      {
+        status: { old: 'ACTIVE', new: 'DISABLED' },
+        type: { old: 'PERCENT', new: 'AMOUNT' },
+        scope: { old: 'PRODUCTS', new: 'ALL' },
+      },
+      { isActive: { old: true, new: false }, role: { old: 'MANAGER', new: 'ADMIN' } },
+      { deliveryTermsUz: { old: '#3f9ba6c6', new: '#c78e5eef' } },
+      { movedProducts: 3, status: 'DRAFT' },
+      { contentRu: { old: 'matn #5af1d89e', new: null }, showInFooter: { old: false, new: true } },
+    ]) {
+      expect(rowSummary(makeAudit(1, { changes, summary: '' }))).toBe(api.summarizeChanges(changes));
+    }
   });
 });
 

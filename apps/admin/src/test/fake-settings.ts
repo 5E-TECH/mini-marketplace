@@ -30,6 +30,8 @@ export interface FakeSettingsState {
   /** Eksport so'rovlari (filtr) */
   exports: URLSearchParams[];
   exportTooLarge: boolean;
+  /** Feed hech qachon yasalmagan va hozir ham yasalmayapti — `GET /admin/feeds/meta` 503 */
+  feedUnavailable: boolean;
 }
 
 /** Testdagi soxta tokenlar (haqiqiy emas) */
@@ -54,7 +56,7 @@ const hint = (token: string) => `…${token.slice(-4)}`;
 export function defaultSettings(): AllSettings {
   return {
     shop: {
-      name: 'Nafis',
+      name: 'Tarvuz market',
       phone: '+998712000000',
       telegram: 'nafis_uz',
       instagram: 'nafis.uz',
@@ -93,7 +95,7 @@ export function defaultTelegram(): TelegramSettings {
     botToken: { set: true, hint: SAVED_BOT_TOKEN_HINT, unreadable: false, source: 'settings' },
     botUsername: 'nafis_bot',
     chatId: '-1001234567890',
-    chatTitle: 'Nafis buyurtmalar',
+    chatTitle: 'Tarvuz market buyurtmalar',
     notifyNewOrder: true,
     notifyLowStock: false,
     lowStockThreshold: 3,
@@ -144,6 +146,7 @@ function defaultFeed(): MetaFeedStatus {
     published: 48,
     items: 48,
     excludedCount: 0,
+    excluded: [],
     generatedAt: '2026-12-08T05:00:00.000Z',
     stale: false,
     error: null,
@@ -235,6 +238,7 @@ export function installFakeSettings(
     failSections: new Set(),
     exports: [],
     exportTooLarge: false,
+    feedUnavailable: false,
   };
   const base = globalThis.fetch;
   let nextAdminId = Math.max(0, ...state.admins.map((admin) => admin.id)) + 1;
@@ -349,7 +353,11 @@ export function installFakeSettings(
       state.capi.queue.failed = 0;
       return json(200, { retried, expired: 0 });
     }
-    if (path === '/admin/feeds/meta' && method === 'GET') return json(200, clone(state.feed));
+    if (path === '/admin/feeds/meta' && method === 'GET') {
+      return state.feedUnavailable
+        ? apiError(503, 'FEED_UNAVAILABLE', 'Katalog vaqtincha tayyorlanmadi — keyinroq qayta urinib koʻring')
+        : json(200, clone(state.feed));
+    }
     return null;
   };
 

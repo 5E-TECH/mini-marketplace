@@ -902,6 +902,10 @@ describe('dashboard (telefon, 390 px)', { timeout: 20_000 }, () => {
     await waitForData();
     expect(kpi('Bugungi buyurtmalar')).toHaveAttribute('href', `/orders?from=${today}&to=${today}`);
     expect(kpi('Tushum · 7 kun')).toHaveAttribute('href', `/orders?from=${day(-6)}&to=${today}`);
+    // a1-01: telefonda ham bekor qilinganlar — ochilgan ro'yxatdagi jami summa nimaga katta ekani ko'rinadi
+    const week = listFor(kpi('Tushum · 7 kun').getAttribute('href'));
+    expect(kpi('Tushum · 7 kun')).toHaveTextContent(`soʻm · ${week.total} ta buyurtma · 1 ta bekor`);
+    expect(Number(kpiValue('Tushum · 7 kun')?.replace(/\D/g, ''))).toBe(week.revenue);
     expect(kpi('Koʻrishlar · 7 kun')).toHaveAttribute('href', '/products');
     // Konversiya — reklama havolalari (faqat admin); menejerda oddiy karta
     if (conversion) expect(kpi('Konversiya · 7 kun')).toHaveAttribute('href', conversion);

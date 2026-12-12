@@ -103,6 +103,22 @@ describe('Sozlamalar (ADM-13)', () => {
     expect(patches(fake)).toEqual([]);
   });
 
+  it('Instagram va Telegram: misol nomlar yangi brenddan (@tarvuz.market, @tarvuz_market), xato xabarida ham', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup();
+    await openSettings();
+
+    expect(field('Instagram')).toHaveAttribute('placeholder', '@tarvuz.market');
+    expect(field('Telegram')).toHaveAttribute('placeholder', '@tarvuz_market');
+    // Maydon har bosishda chetdagi bo'shliqni olib tashlaydi — noto'g'ri belgi bilan tekshiriladi
+    await replaceText(user, field('Instagram'), 'tarvuz!');
+    await replaceText(user, field('Telegram'), 'ab');
+    await user.click(screen.getByRole('button', { name: SAVE }));
+    expect(await screen.findByText('Instagram nomi, masalan tarvuz.market')).toBeInTheDocument();
+    expect(screen.getByText('Telegram nomi: 5–32 belgi, masalan tarvuz_market')).toBeInTheDocument();
+    expect(patches(fake)).toEqual([]);
+  });
+
   it('TC2: umumiy toʻlov matni (RU) saqlanadi — muharrir hujjati koʻrinishida', async () => {
     const user = userEvent.setup();
     const { fake } = setup();
@@ -157,13 +173,13 @@ describe('Sozlamalar (ADM-13)', () => {
     fake.failSections.add('delivery');
     await openSettings();
 
-    await replaceText(user, field('Doʻkon nomi'), 'Nafis Home');
+    await replaceText(user, field('Doʻkon nomi'), 'Tarvuz Home');
     await replaceText(user, money('Toshkent shahri, soʻm'), '30000');
     await user.click(screen.getByRole('button', { name: SAVE }));
 
     expect(await screen.findByText('Baʼzi oʻzgarishlar saqlanmadi, qolganlari saqlandi')).toBeInTheDocument();
     expect(screen.getByText(/Yetkazib berish narxlari: /)).toBeInTheDocument();
-    expect(fake.settings.shop.name).toBe('Nafis Home');
+    expect(fake.settings.shop.name).toBe('Tarvuz Home');
     expect(fake.settings.delivery.tashkentCity).toBe(25_000);
 
     // Qayta saqlash — faqat saqlanmagani yuboriladi
@@ -178,7 +194,7 @@ describe('Sozlamalar (ADM-13)', () => {
     setup();
     const { location } = await openSettings();
 
-    await replaceText(user, field('Doʻkon nomi'), 'Nafis Home');
+    await replaceText(user, field('Doʻkon nomi'), 'Tarvuz Home');
     await user.click(
       within(screen.getByRole('navigation', { name: 'Admin menyusi' })).getByRole('link', { name: 'Dashboard' }),
     );
@@ -187,7 +203,7 @@ describe('Sozlamalar (ADM-13)', () => {
     expect(dialog).toHaveTextContent('Saqlanmagan oʻzgarishlar bor');
     await user.click(within(dialog).getByRole('button', { name: 'Qolish' }));
     expect(location()).toBe('/settings');
-    expect(field('Doʻkon nomi')).toHaveValue('Nafis Home');
+    expect(field('Doʻkon nomi')).toHaveValue('Tarvuz Home');
   });
 
   it('C: tokenlar koʻrinmaydi va nusxalanmaydi — faqat almashtiriladi', async () => {
@@ -361,6 +377,46 @@ describe('Sozlamalar (ADM-13)', () => {
       expect(within(meta).queryByText('Meta hodisani qabul qildi')).not.toBeInTheDocument();
     });
 
+    it('m2-06: rad etilgan test — token xatosi bir marta (holat xabari natija bilan takrorlanmaydi), belgi «Xato»', async () => {
+      const user = userEvent.setup();
+      const { fake } = setup();
+      fake.metaTest = 'fail';
+      await openSettings();
+      const meta = card('Meta · Instagram va Facebook');
+      expect(within(meta).queryAllByRole('alert')).toHaveLength(0);
+
+      await user.click(within(meta).getByRole('button', { name: 'Test hodisa yuborish' }));
+      await within(meta).findByText('Invalid OAuth access token');
+      const failure = 'Conversions API tokeni notoʻgʻri yoki muddati oʻtgan — yangi token kiriting';
+      expect(within(meta).getAllByText(failure)).toHaveLength(1);
+      expect(within(meta).getAllByText('Invalid OAuth access token')).toHaveLength(1);
+      expect(within(meta).getAllByRole('alert')).toHaveLength(1);
+      expect(within(meta).getByText('Xato')).toBeInTheDocument();
+    });
+
+    it('holat avvaldan xato bo‘lsa — kartada bir marta; test ham o‘sha xato bilan tugasa — yana bir marta (natija joyida)', async () => {
+      const user = userEvent.setup();
+      const { fake } = setup();
+      fake.capi.status = {
+        state: 'FAILING',
+        kind: 'TEMPORARY',
+        message: 'Meta 503',
+        since: '2026-12-10T09:00:00.000Z',
+        lastSuccessAt: null,
+      };
+      fake.metaTest = 'silent';
+      await openSettings();
+      const meta = card('Meta · Instagram va Facebook');
+      // Holat alohida so'rov bilan keladi (forma tayyor bo'lgach)
+      expect(await within(meta).findAllByText('Meta 503')).toHaveLength(1);
+
+      // Javob kelmadi — holat o'sha (Meta javob bermayapti): natija joyida bir marta, yuqoridagisi yashirinadi
+      await user.click(within(meta).getByRole('button', { name: 'Test hodisa yuborish' }));
+      await waitFor(() => expect(meta.querySelector('.adm-st-result .ant-alert')).not.toBeNull(), { timeout: 5_000 });
+      expect(meta.querySelector('.adm-st-result')).toHaveTextContent('Meta 503');
+      expect(within(meta).getAllByText('Meta 503')).toHaveLength(1);
+    });
+
     it('saqlanmagan oʻzgarish boʻlsa — avval saqlash soʻraladi, hodisa ketmaydi', async () => {
       const user = userEvent.setup();
       const { fake } = setup();
@@ -374,6 +430,140 @@ describe('Sozlamalar (ADM-13)', () => {
     });
   });
 
+  describe('Meta katalog feed (META-04)', () => {
+    const excluded = [
+      {
+        id: 17,
+        sku: 'NF-1017',
+        name: 'Charm kamar',
+        reasons: [{ code: 'NO_IMAGE', message: "Rasm yo'q — Meta rasmsiz mahsulotni qabul qilmaydi" }],
+      },
+      {
+        id: 74,
+        sku: 'NF-1074',
+        name: 'Yashirin kategoriyadagi sumka',
+        reasons: [
+          { code: 'CATEGORY_HIDDEN', message: "Kategoriya yashirilgan — saytdagi ro'yxatlarda ham yo'q" },
+          { code: 'NO_IMAGE', message: "Rasm yo'q — Meta rasmsiz mahsulotni qabul qilmaydi" },
+        ],
+      },
+    ];
+
+    it('m3-02: «N tasi tushmadi» — roʻyxat: nomi (mahsulotga havola), artikul va sababi oʻzbekcha', async () => {
+      const user = userEvent.setup();
+      const { fake } = setup();
+      fake.feed = { ...fake.feed, published: 48, items: 46, excludedCount: 2, excluded };
+      const { location } = await openSettings();
+      const meta = card('Meta · Instagram va Facebook');
+      await waitFor(() => expect(meta).toHaveTextContent('46 ta'));
+
+      await user.click(within(meta).getByRole('button', { name: '2 tasi tushmadi' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Feedga tushmagan mahsulotlar · 2' });
+      expect(dialog).toHaveTextContent('Rasm yoʻq — 2 ta · Kategoriya yashirilgan — 1 ta');
+      const items = within(dialog).getAllByRole('listitem');
+      expect(items).toHaveLength(2);
+      expect(within(items[0]!).getByRole('link', { name: 'Charm kamar' })).toHaveAttribute('href', '/products/17');
+      expect(items[0]).toHaveTextContent('NF-1017');
+      expect(within(items[0]!).getByText('Rasm yoʻq')).toHaveAttribute(
+        'title',
+        "Rasm yo'q — Meta rasmsiz mahsulotni qabul qilmaydi",
+      );
+      expect(items[1]).toHaveTextContent('Kategoriya yashirilgan');
+      expect(items[1]).toHaveTextContent('Rasm yoʻq');
+
+      await user.click(within(items[1]!).getByRole('link', { name: 'Yashirin kategoriyadagi sumka' }));
+      await waitFor(() => expect(location()).toBe('/products/74'));
+    });
+
+    it('m3-03: feed yasalmasa — kartada ogohlantirish (eski nusxa berilmoqda, xato va qachondan beri)', async () => {
+      const { fake } = setup();
+      fake.feed = {
+        ...fake.feed,
+        stale: true,
+        error: { message: 'connection terminated', since: '2026-12-10T09:00:00.000Z' },
+      };
+      await openSettings();
+      const meta = card('Meta · Instagram va Facebook');
+      const warning = await within(meta).findByText('Katalog (feed) yangilanmayapti');
+      const alert = warning.closest('.ant-alert')!;
+      expect(alert).toHaveTextContent('Meta oxirgi tayyor nusxani olmoqda (08.12.2026, 10:00 holati)');
+      expect(alert).toHaveTextContent('Xato: connection terminated (10.12.2026, 14:00 dan beri)');
+    });
+
+    it('xato bor, lekin bu nusxa yangi (stale: false — xato ruscha feeddan) — «oxirgi tayyor nusxa» deyilmaydi', async () => {
+      const { fake } = setup();
+      fake.feed = {
+        ...fake.feed,
+        stale: false,
+        error: { message: 'connection terminated', since: '2026-12-10T09:00:00.000Z', stale: false },
+      };
+      await openSettings();
+      const meta = card('Meta · Instagram va Facebook');
+      const warning = await within(meta).findByText('Katalog (feed) yangilanmayapti');
+      const alert = warning.closest('.ant-alert')!;
+      expect(alert).toHaveTextContent('Xato: connection terminated (10.12.2026, 14:00 dan beri).');
+      expect(alert).not.toHaveTextContent('oxirgi tayyor nusxa');
+      expect(alert).not.toHaveTextContent('holati');
+    });
+
+    it('m3-03: feed hali hech yasalmagan (503) — sababi kartada, sahifa ishlayveradi', async () => {
+      const { fake } = setup();
+      fake.feedUnavailable = true;
+      await openSettings();
+      const meta = card('Meta · Instagram va Facebook');
+      expect(await within(meta).findByText('Katalog feed holati yuklanmadi')).toBeInTheDocument();
+      expect(meta).toHaveTextContent('Katalog vaqtincha tayyorlanmadi');
+    });
+  });
+
+  describe('tepadagi ogohlantirishdan kelish (/settings#…)', () => {
+    afterEach(() => {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    });
+
+    it.each([
+      ['settings-meta', 'Meta · Instagram va Facebook'],
+      ['settings-telegram', 'Telegram bildirishnomalar'],
+    ])('#%s → «%s» kartasiga suriladi', async (anchor, title) => {
+      const scrolled: Element[] = [];
+      Object.defineProperty(Element.prototype, 'scrollIntoView', {
+        configurable: true,
+        writable: true,
+        value(this: Element) {
+          scrolled.push(this);
+        },
+      });
+      setup();
+      renderApp(`/settings#${anchor}`);
+      await screen.findByRole('textbox', { name: 'Telefon' }, { timeout: 8_000 });
+      await waitFor(() => expect(scrolled).toContain(card(title)));
+      expect(card(title)).toHaveAttribute('id', anchor);
+    });
+
+    it.each(['%', '%E0%A4', 'boshqa-joy'])(
+      'noto‘g‘ri yoki begona manzil (#%s) — sahifa yiqilmaydi, hech qayerga surilmaydi',
+      async (anchor) => {
+        const scrolled: Element[] = [];
+        Object.defineProperty(Element.prototype, 'scrollIntoView', {
+          configurable: true,
+          writable: true,
+          value(this: Element) {
+            scrolled.push(this);
+          },
+        });
+        setup();
+        renderApp(`/settings#${anchor}`);
+        await screen.findByRole('textbox', { name: 'Telefon' }, { timeout: 8_000 });
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        });
+        expect(screen.queryByText('Sahifada xato yuz berdi')).not.toBeInTheDocument();
+        expect(field('Telefon')).toBeInTheDocument();
+        expect(scrolled).toHaveLength(0);
+      },
+    );
+  });
+
   describe('TC6: Telegram «Test xabar»', () => {
     it('saqlangan bot va guruhga yuboriladi', async () => {
       const user = userEvent.setup();
@@ -383,7 +573,7 @@ describe('Sozlamalar (ADM-13)', () => {
 
       await user.click(within(telegram).getByRole('button', { name: 'Test xabar yuborish' }));
       expect(
-        await within(telegram).findByText('Test xabar «Nafis buyurtmalar» guruhiga yuborildi (@nafis_bot)'),
+        await within(telegram).findByText('Test xabar «Tarvuz market buyurtmalar» guruhiga yuborildi (@nafis_bot)'),
       ).toBeInTheDocument();
       expect(fake.calls).toContain('POST /admin/settings/telegram/test {}');
     });

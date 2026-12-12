@@ -131,6 +131,27 @@ describe('Bannerlar (TC1, TC2, chekka holatlar)', () => {
     image = await newImage();
   });
 
+  it('a1-03: banner o‘zgarsa jurnalda faqat formadagi maydonlar — rasm, aksiya yozuvi butunligicha yozilmaydi', async () => {
+    const created = await banner({ titleUz: 'Jurnal banneri', isActive: false });
+    const mobile = await newImage(750, 560);
+    await admin.patch(`/admin/banners/${created.id}`).send({ titleRu: 'Журнал', mobileImageId: mobile, targetType: 'CATEGORY', categoryId }).expect(200);
+    const log = await t.prisma.auditLog.findFirstOrThrow({ where: { action: 'banner.update', entityId: String(created.id) }, orderBy: { id: 'desc' } });
+    expect(log.changes).toEqual({
+      titleRu: { old: null, new: 'Журнал' },
+      mobileImageId: { old: null, new: mobile },
+      targetType: { old: 'PROMOTION', new: 'CATEGORY' },
+      promotionId: { old: promotionId, new: null },
+      categoryId: { old: null, new: categoryId },
+    });
+    // Faqat muddat o'zgarsa — boshqa hech narsa (avval har safar «desktopImage › …», «promotion › …» ham yozilardi)
+    await admin.patch(`/admin/banners/${created.id}`).send({ endsAt: '2027-01-31T23:59' }).expect(200);
+    const second = await t.prisma.auditLog.findFirstOrThrow({ where: { action: 'banner.update', entityId: String(created.id) }, orderBy: { id: 'desc' } });
+    expect(second.changes).toEqual({ endsAt: { old: null, new: '2027-01-31T18:59:00.000Z' } });
+    await admin.delete(`/admin/banners/${created.id}`).expect(204);
+    // Banner o'chsa, boshqa joyda ishlatilmagan rasmi ham o'chadi — keyingi testlar uchun yangisi
+    if (!(await t.prisma.media.findUnique({ where: { id: image } }))) image = await newImage();
+  });
+
   it('bitta ham faol banner yo‘q → bosh sahifa buzilmaydi (bo‘sh ro‘yxat)', async () => {
     const res = await site('/site/home').expect(200);
     expect(res.body.banners).toEqual([]);

@@ -22,7 +22,7 @@ import {
   type ProductFull,
 } from '@/api/products';
 import type { Admin, FieldError } from '@/api/types';
-import type { EditorPendingInfo } from '@/components/editor';
+import { refreshTemplates, type EditorPendingInfo } from '@/components/editor';
 import { useAdmin } from '@/auth/session';
 import { config } from '@/config';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -363,6 +363,13 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
     };
   }, []);
 
+  // Shablonlar ro'yxati sahifa (SPA) davomida saqlanadi, umumiy blokning «N ta mahsulotda» soni esa serverda boshqa
+  // joydan ham o'zgaradi: ro'yxatdagi «Nusxa olish», o'chirish, boshqa admin saqlashi. Mahsulot ochilganda — qayta
+  // o'qiladi (ro'yxat hali yuklanmagan bo'lsa hech narsa qilmaydi: muharrir uni baribir birinchi marta o'qiydi)
+  useEffect(() => {
+    refreshTemplates();
+  }, []);
+
   // Taymer va so'rov javoblari oxirgi holatni o'qisin
   const latest = useRef({ saved, base, dirty, saving, editor });
   useLayoutEffect(() => {
@@ -623,6 +630,8 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
     autosave.clear(sent);
     replaceValues(typed ? mergeChanges(sent, now, nextBase) : nextBase);
     notifySaved(result, before);
+    // Umumiy blok qo'yilgan/olib tashlangan bo'lishi mumkin — «Shablonlar» va blokdagi «N ta mahsulotda» soni yangilansin
+    refreshTemplates();
   };
 
   const resolveConflict = async () => {

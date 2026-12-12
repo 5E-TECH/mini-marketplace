@@ -1,7 +1,7 @@
 import './settings.css';
 import { Alert, App, Button, ConfigProvider, Form, Result, Skeleton } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { ApiError, errorMessage, isAbortError } from '@/api/client';
 import {
   fetchMetaCapi,
@@ -30,6 +30,7 @@ import { DeliveryTermsCard, type TermsLang } from './DeliveryTermsCard';
 import { sameJson } from './editor-doc';
 import { LanguagesCard } from './LanguagesCard';
 import { MetaCard } from './MetaCard';
+import { SETTINGS_ANCHOR } from './parts';
 import { ShopCard } from './ShopCard';
 import {
   deliveryValues,
@@ -46,6 +47,8 @@ import {
 import { TelegramCard } from './TelegramCard';
 
 const TITLE = 'Sozlamalar';
+/** `/settings#…` bilan ochiladigan kartalar (tepadagi ogohlantirish, «Reklamaga tayyorlik») */
+const ANCHORS: readonly string[] = Object.values(SETTINGS_ANCHOR);
 const DESCRIPTION = 'Faqat Administrator rolida koʻrinadi';
 const SAVE_LABEL = 'Oʻzgarishlarni saqlash';
 
@@ -168,6 +171,7 @@ function SettingsForm({ initial }: { initial: Loaded }) {
   const [overview, setOverview] = useState<MetaCapiOverview | null>(null);
   const [overviewError, setOverviewError] = useState<unknown>(null);
   const [feed, setFeed] = useState<MetaFeedStatus | null>(null);
+  const [feedError, setFeedError] = useState<unknown>(null);
 
   const loadOverview = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -183,10 +187,20 @@ function SettingsForm({ initial }: { initial: Loaded }) {
     fetchMetaCapi(controller.signal).then(setOverview, (error: unknown) => {
       if (!isAbortError(error)) setOverviewError(error);
     });
-    // Feed holati — faqat ma'lumot uchun; yuklanmasa blok shunchaki ko'rsatilmaydi
-    fetchMetaFeed(controller.signal).then(setFeed, () => undefined);
+    // Feed holati: yasab bo'lmasa (503 — hali hech qachon yasalmagan) Meta kartasida sababi bilan ko'rinadi
+    fetchMetaFeed(controller.signal).then(setFeed, (error: unknown) => {
+      if (!isAbortError(error)) setFeedError(error);
+    });
     return () => controller.abort();
   }, []);
+
+  // `/settings#settings-meta` (tepadagi ogohlantirish, «Reklamaga tayyorlik») — o'sha kartaga. Faqat o'z kartalarimiz:
+  // qo'lda yozilgan yoki kesilgan manzil (`#%`, `#%E0%A4`) dekodlanmaydi va sahifani yiqitmaydi
+  const { hash } = useLocation();
+  useEffect(() => {
+    const anchor = hash.slice(1);
+    if (ANCHORS.includes(anchor)) document.getElementById(anchor)?.scrollIntoView?.({ block: 'start' });
+  }, [hash]);
 
   // Hamma qiymatlar, ko'rinmayotgan maydonlar ham (yopilgan token maydoni, boshqa tildagi matn)
   const values = Form.useWatch([], { form, preserve: true }) as SettingsFormValues | undefined;
@@ -381,6 +395,7 @@ function SettingsForm({ initial }: { initial: Loaded }) {
               overviewError={overviewError}
               onOverview={setOverview}
               feed={feed}
+              feedError={feedError}
               replacingToken={replacingCapi}
               onReplacingToken={setReplacingCapi}
             />

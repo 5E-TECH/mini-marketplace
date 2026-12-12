@@ -144,8 +144,8 @@ export function RequestStep({ initialLogin, hasCode, submitRef, onSend, onResume
           <path d="M22 2l-7 20-4-9-9-4 20-7z" />
         </svg>
         <span>
-          Kod «nafis admin» botidan keladi. Telegram bogʻlanmagan boʻlsa, Administrator bilan bogʻlaning — u parolni
-          Sozlamalar › Adminlar boʻlimidan yangilaydi.
+          Kod «Tarvuz market admin» botidan keladi. Telegram bogʻlanmagan boʻlsa, Administrator bilan bogʻlaning — u
+          parolni Sozlamalar › Adminlar boʻlimidan yangilaydi.
         </span>
       </div>
       {/* Kutish xabari faqat o'sha login yozilgan va vaqt tugamagan paytda (aks holda tugma faol — xabar chalg'itadi) */}
@@ -343,7 +343,7 @@ export function CodeStep(props: CodeStepProps) {
   return (
     <form className="adm-auth__form" noValidate onSubmit={onSubmit}>
       <StepHead title="Kodni kiriting">
-        {`«nafis admin» boti Telegramga ${CODE_LENGTH} xonali kod yubordi. Kod ${minutes} daqiqa amal qiladi.`}
+        {`«Tarvuz market admin» boti Telegramga ${CODE_LENGTH} xonali kod yubordi. Kod ${minutes} daqiqa amal qiladi.`}
       </StepHead>
       <CodeInput
         ref={codeRef}

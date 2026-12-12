@@ -11,7 +11,7 @@ import {
 import { ErrorCode } from '@/api/types';
 import { apiFieldName } from '@/hooks/useScrollToField';
 import { fullTime } from './format';
-import { savedHint, SecretField, SettingsCard, StatusBadge, trimValue } from './parts';
+import { savedHint, SecretField, SETTINGS_ANCHOR, SettingsCard, StatusBadge, trimValue } from './parts';
 import { MESSAGES, PATTERNS } from './settings-form';
 
 type TestResult = { type: 'success' | 'warning' | 'error'; title: string; text?: string };
@@ -121,7 +121,7 @@ export function TelegramCard({ saved, replacingToken, onReplacingToken, onTested
         : undefined;
 
   return (
-    <SettingsCard title="Telegram bildirishnomalar" aside={badge}>
+    <SettingsCard id={SETTINGS_ANCHOR.telegram} title="Telegram bildirishnomalar" aside={badge}>
       <SecretField
         name={['telegram', 'botToken']}
         label="Bot tokeni"

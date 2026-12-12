@@ -27,8 +27,10 @@ const PAGE_LINK: Record<AdLinkTargetInput['type'], string> = {
 /** Muammo bo'lsa — qayerda tuzatiladi */
 function fixLink(check: ReadinessCheck, target: AdLinkTargetInput | null): { to: string; label: string } | null {
   if (check.ok) return null;
-  const settings: ReadinessCode[] = ['PIXEL', 'DOMAIN', 'LEGAL'];
-  if (settings.includes(check.code)) return { to: '/settings', label: 'Sozlamalarni ochish' };
+  // Pixel, Conversions API va domen — Sozlamalardagi Meta kartasi
+  const meta: ReadinessCode[] = ['PIXEL', 'DOMAIN'];
+  if (meta.includes(check.code)) return { to: '/settings#settings-meta', label: 'Sozlamalarni ochish' };
+  if (check.code === 'LEGAL') return { to: '/settings', label: 'Sozlamalarni ochish' };
   if (target && (check.code === 'TARGET' || check.code === 'OPEN_GRAPH')) {
     if (target.type === 'ORDER_PAGE' || target.type === 'PRODUCT_PAGE') {
       return { to: `/products/${target.productId}`, label: 'Mahsulotni ochish' };

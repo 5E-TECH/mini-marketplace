@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApiStateForTests } from '@/api/client';
@@ -41,6 +41,16 @@ describe('kirish sahifasi (ADM-02)', { timeout: 30_000 }, () => {
     expect(screen.getByRole('checkbox', { name: 'Eslab qolish' })).toBeChecked();
     expect(screen.getByRole('link', { name: 'Parolni unutdingizmi?' })).toHaveAttribute('href', '/login/reset');
     expect(screen.getByText(/5 marta notoʻgʻri urinishdan keyin/)).toBeInTheDocument();
+  });
+
+  it('yashil panelda «Tarvuz market» logotipi va «© yil Tarvuz market»; tab nomi «Kirish · Tarvuz market admin»', async () => {
+    installFakeAuthApi({ me: null });
+    renderApp('/login');
+    await screen.findByRole('heading', { name: 'Kirish', level: 1 });
+    const brand = screen.getByRole('banner');
+    expect(within(brand).getByRole('img', { name: 'Tarvuz market' })).toBeInTheDocument();
+    expect(brand).toHaveTextContent(`© ${new Date().getFullYear()} Tarvuz market`);
+    await waitFor(() => expect(document.title).toBe('Kirish · Tarvuz market admin'));
   });
 
   it('TC1: to‘g‘ri login → dashboard', async () => {

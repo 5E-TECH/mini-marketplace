@@ -1,20 +1,28 @@
 import Link from 'next/link';
 import { localePath, type Locale } from '@/i18n/config';
 import { cn } from '@/lib/cn';
+import { TarvuzLogo } from './TarvuzLogo';
 
-/** Vaqtinchalik logotip «nafis.» — mijozning brendi bilan almashtiriladi. */
-export function Logo({ locale, className, onClick }: { locale: Locale; className?: string; onClick?: () => void }) {
+interface LogoProps {
+  locale: Locale;
+  /** Havola (bosish maydoni kamida 44 px balandlikda) */
+  className?: string;
+  /** Logotip balandligi, standart `h-7` (28 px); kenglik nisbatdan */
+  logoClassName?: string;
+  /** To'q fonda (footer) */
+  onDark?: boolean;
+  onClick?: () => void;
+}
+
+/** «Tarvuz market» logotipi — bosh sahifaga havola. Havolaning nomi logotipdan: «Tarvuz market». */
+export function Logo({ locale, className, logoClassName, onDark, onClick }: LogoProps) {
   return (
     <Link
       href={localePath(locale)}
-      aria-label="Nafis"
       onClick={onClick}
-      className={cn(
-        'inline-flex min-h-11 items-center font-display text-2xl font-extrabold tracking-[-0.02em] text-ink no-underline hover:text-ink',
-        className,
-      )}
+      className={cn('inline-flex min-h-11 min-w-0 items-center no-underline', className)}
     >
-      nafis<span className="text-sale">.</span>
+      <TarvuzLogo onDark={onDark} className={logoClassName} />
     </Link>
   );
 }

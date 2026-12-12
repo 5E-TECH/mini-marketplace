@@ -281,8 +281,8 @@ export const PATTERNS = {
 } as const;
 
 export const MESSAGES = {
-  telegram: 'Telegram nomi: 5–32 belgi, masalan nafis_uz',
-  instagram: 'Instagram nomi, masalan nafis.uz',
+  telegram: 'Telegram nomi: 5–32 belgi, masalan tarvuz_market',
+  instagram: 'Instagram nomi, masalan tarvuz.market',
   httpsUrl: 'Havola https:// bilan boshlanishi kerak',
   phone: 'Telefon raqam notoʻgʻri. Masalan: +998 71 200 00 00',
   pixelId: 'Pixel ID — 10–20 ta raqam (Events Manager’dan)',

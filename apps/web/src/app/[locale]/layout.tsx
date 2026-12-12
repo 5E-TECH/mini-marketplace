@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { FeedbackLayer } from '@/components/feedback/FeedbackLayer';
 import { AttributionCapture } from '@/components/layout/AttributionCapture';
+import { SiteHistory } from '@/components/layout/SiteHistory';
 import { MetaPixel } from '@/components/meta/MetaPixel';
 import { getMessages, getT, isLocale } from '@/i18n';
 import { I18nProvider } from '@/i18n/provider';
@@ -11,6 +12,7 @@ import { ogLocale } from '@/lib/seo/metadata';
 import { defaultOgImage, metaAppId } from '@/lib/seo/open-graph';
 import { siteUrl } from '@/lib/site-url';
 import { inter, manrope } from '../fonts';
+import { siteViewport } from '../viewport';
 import '../globals.css';
 
 /*
@@ -46,12 +48,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   };
 }
 
-export const viewport: Viewport = {
-  width: 'device-width',
-  initialScale: 1,
-  viewportFit: 'cover',
-  themeColor: 'white',
-};
+export const viewport: Viewport = siteViewport;
 
 export default async function LocaleLayout({ children, params }: { children: ReactNode; params: Params }) {
   const { locale } = await params;
@@ -66,6 +63,8 @@ export default async function LocaleLayout({ children, params }: { children: Rea
           <FeedbackLayer />
         </I18nProvider>
         <AttributionCapture />
+        {/* Savatdagi «←» kelgan sahifaga qaytsin: tarix yozuvlariga ichki o'tish belgisi */}
+        <SiteHistory />
       </body>
     </html>
   );

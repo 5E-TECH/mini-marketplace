@@ -2,10 +2,12 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { StrictMode, useState } from 'react';
 import { FeedbackLayer } from '@/components/feedback/FeedbackLayer';
 import { resetToasts, showToast } from '@/components/feedback/toast';
+import { ProductActions } from '@/components/product/ProductActions';
 import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
 import { captureAttribution, resetAttributionMemory } from '@/lib/analytics/attribution';
+import { clearCart } from '@/lib/cart/store';
 import { resetMetaSentMemory } from '@/lib/meta/checkout';
 import { clearQuickAttempt } from '@/lib/quick-order/form';
 import { QuickOrder } from './QuickOrder';
@@ -161,6 +163,49 @@ function fill(name = 'FE09 Test', phone = '900000901') {
   fireEvent.change(phoneInput(), { target: { value: phone } });
 }
 
+/** Sahifadagidek: «Miqdor», «Savatga qo'shish» va «Bir klikda buyurtma» bitta blokda (`ProductActions`) */
+function renderOnPage({ maxQuantity = 15 }: { maxQuantity?: number } = {}) {
+  return render(
+    <I18nProvider locale="uz" messages={getMessages('uz')}>
+      <main>
+        <ProductActions
+          product={{
+            id: PRODUCT.id,
+            slug: PRODUCT.slug,
+            name: PRODUCT.name,
+            availability: { code: 'IN_STOCK', label: 'Mavjud', canOrder: true, maxQuantity },
+          }}
+          unitPrice={151_000}
+          shop={{ telegram: 'nafis_uz', phone: '+998712000000' }}
+          locale="uz"
+          quickOrder={
+            <QuickOrder
+              product={PRODUCT}
+              unitPrice={151_000}
+              maxQuantity={maxQuantity}
+              telegram="https://t.me/nafis_uz"
+            />
+          }
+        />
+      </main>
+    </I18nProvider>,
+  );
+}
+
+const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+
+/** Telefon maydoniga tugmama-tugma yozish (kursor oxirida, brauzerdagidek `input` hodisasi) */
+async function typeKeys(input: HTMLInputElement, text: string) {
+  for (const key of text) {
+    const raw = `${input.value}${key}`;
+    await act(async () => {
+      valueSetter?.call(input, raw);
+      input.setSelectionRange(raw.length, raw.length);
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: key }));
+    });
+  }
+}
+
 async function send() {
   await act(async () => {
     fireEvent.click(submit());
@@ -226,6 +271,26 @@ describe('«Bir klikda buyurtma» oynasi', () => {
     await send();
     expect(nameInput()).toHaveAttribute('aria-invalid', 'true');
     expect(document.activeElement).toBe(nameInput());
+  });
+
+  it('QA s3-01: telefon 998 bilan tugmama-tugma yozilsa — «90 123 45 67», buyurtma o‘sha raqamga', async () => {
+    renderQuick();
+    openSheet();
+    fill('QA Test Tel', '');
+    await typeKeys(phoneInput(), '998901234567');
+    expect(phoneInput().value).toBe('90 123 45 67');
+    await send();
+    expect(orderPosts()[0]?.body.phone).toBe('+998901234567');
+  });
+
+  it("bunday raqam bo'lmaydi («09 012 34 56») — maydon ostida «noto‘g‘ri», so‘rov ketmaydi", async () => {
+    renderQuick();
+    openSheet();
+    fill('QA Test Tel', '090123456');
+    await send();
+    expect(phoneInput()).toHaveAccessibleDescription('Telefon raqam notoʻgʻri. Masalan: 90 123 45 67');
+    expect(document.activeElement).toBe(phoneInput());
+    expect(orderPosts()).toHaveLength(0);
   });
 
   it('META-05 TC5: «Bir klikda» buyurtmasida reklama manbasi — utm, fbclid, tushgan sahifa', async () => {
@@ -575,6 +640,57 @@ describe('«Bir klikda buyurtma» oynasi', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Купить в один клик' }));
     expect(sheet().getByRole('heading', { name: 'Заказ в один клик' })).toBeInTheDocument();
     expect(plain(submit().textContent)).toBe('Оформить заказ · 151 000 сум');
+  });
+});
+
+describe('Sahifadagi «Miqdor» (QA s3-04)', () => {
+  beforeEach(() => clearCart());
+  afterEach(() => clearCart());
+
+  const pageStep = (name: 'Koʻpaytirish' | 'Kamaytirish') =>
+    within(screen.getByRole('main'))
+      .getAllByRole('button', { name })
+      .find((button) => !dialogElement().contains(button))!;
+  const close = async () => {
+    fireEvent.click(sheet().getByRole('button', { name: 'Yopish' }));
+    await waitFor(() => expect(dialogElement()).not.toHaveAttribute('open'));
+  };
+
+  it('sahifada 3 tanlangan — oyna 3 bilan ochiladi (jami 453 000), buyurtmada ham 3', async () => {
+    renderOnPage();
+    fireEvent.click(pageStep('Koʻpaytirish'));
+    fireEvent.click(pageStep('Koʻpaytirish'));
+    openSheet();
+    expect(plain(submit().textContent)).toBe('Buyurtma berish · 453 000 soʻm');
+    expect(fbqEvents('InitiateCheckout')[0]?.[2]).toMatchObject({ value: 453_000, num_items: 3 });
+    fill();
+    await send();
+    expect(orderPosts()[0]?.body.items).toEqual([{ productId: 7, quantity: 3, price: 151_000 }]);
+  });
+
+  it('oynada o‘zgartirilgan miqdor yopib-ochilganda qoladi; sahifada qayta tanlansa — sahifadagisi', async () => {
+    renderOnPage();
+    fireEvent.click(pageStep('Koʻpaytirish'));
+    openSheet();
+    expect(plain(submit().textContent)).toBe('Buyurtma berish · 302 000 soʻm');
+    fireEvent.click(sheet().getByRole('button', { name: 'Koʻpaytirish' }));
+    expect(plain(submit().textContent)).toBe('Buyurtma berish · 453 000 soʻm');
+    await close();
+    openSheet();
+    expect(plain(submit().textContent)).toBe('Buyurtma berish · 453 000 soʻm');
+    await close();
+    fireEvent.click(pageStep('Kamaytirish'));
+    openSheet();
+    expect(plain(submit().textContent)).toBe('Buyurtma berish · 151 000 soʻm');
+  });
+
+  it('qoldiqdan ko‘p bo‘lmaydi: sahifa miqdori oyna chegarasiga tushiriladi', () => {
+    renderOnPage({ maxQuantity: 2 });
+    fireEvent.click(pageStep('Koʻpaytirish'));
+    expect(pageStep('Koʻpaytirish')).toBeDisabled();
+    openSheet();
+    expect(plain(submit().textContent)).toBe('Buyurtma berish · 302 000 soʻm');
+    expect(sheet().getByRole('button', { name: 'Koʻpaytirish' })).toBeDisabled();
   });
 });
 

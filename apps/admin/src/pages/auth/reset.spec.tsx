@@ -376,7 +376,7 @@ describe('parolni tiklash (ADM-02)', { timeout: 30_000 }, () => {
     await requestCode(user);
 
     await user.click(boxes()[2]!);
-    await user.paste('Nafis admin: parolni tiklash kodi — 482 120\nKod 10 daqiqa amal qiladi.');
+    await user.paste('Tarvuz market admin: parolni tiklash kodi — 482 120\nKod 10 daqiqa amal qiladi.');
     expect(codeValue()).toBe(TEST_RESET_CODE);
     expect(boxes()[5]).toHaveFocus();
 

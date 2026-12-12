@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useId, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import { fieldClass } from '@/components/ui/TextField';
 import { useLocale, useT } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
@@ -16,7 +16,7 @@ export interface PriceValue {
 export interface PriceCommit {
   /** «Dan» va «gacha» joyi almashtirildi */
   swapped: boolean;
-  /** `field` — maydondan chiqildi yoki Enter; `pointer` — slayder qo'yib yuborildi; `key` — slayder strelka bilan */
+  /** `field` — o'zgartirilgan maydondan chiqildi yoki Enter; `pointer` — slayder qo'yib yuborildi; `key` — slayder strelka bilan */
   source: 'field' | 'pointer' | 'key';
 }
 
@@ -25,10 +25,19 @@ interface PriceRangeProps extends PriceValue {
   bounds: PriceBounds | null;
   /** Har o'zgarishda (filtr oynasi: tugmadagi son yangilanadi) */
   onChange: (value: PriceValue) => void;
-  /** Tugallangan o'zgarish: maydondan chiqildi, Enter, slayder qo'yib yuborildi (desktop: qo'llanadi) */
+  /**
+   * Tugallangan o'zgarish: o'zgartirilgan maydondan chiqildi, Enter, slayder qo'yib yuborildi (desktop: qo'llanadi).
+   * Berilmasa (filtr oynasi) — narx «Koʻrsatish» bosilganda qo'llanadi: maydonlarda teskari oraliq joyi
+   * almashtirilmaydi, faqat xabar chiqadi (joyini oyna o'zi «Koʻrsatish» da almashtiradi).
+   */
   onCommit?: (value: PriceValue, commit: PriceCommit) => void;
   /** `sheet` — mobil oyna (46 px maydon, 24 px tutqich), `aside` — desktop paneli (42 px, 18 px) */
   size: 'sheet' | 'aside';
+  /**
+   * O'zgarsa — yozilgan matn, tugallanmagan o'zgarish va «joyini almashtirdik» xabari tashlanadi (narx tashqaridan
+   * o'zgardi: «Orqaga», chip ×). Maydonlar qayta yaratilmaydi — fokus o'z joyida qoladi.
+   */
+  resetKey?: number;
 }
 
 type Field = 'from' | 'to';
@@ -66,28 +75,62 @@ const thumbSize = {
 
 /**
  * Narx oralig'i: «dan» va «gacha» maydonlari (raqamlar «100 000» ko'rinishida) va ikki tutqichli slayder.
- * «Dan» «gacha»dan katta kiritilsa (C: 500 000 va 100 000) — maydondan chiqqanda joyi almashtiriladi
- * va bu haqda xabar chiqadi (API bunday so'rovni qabul qilmaydi).
+ * O'zgarish mijoz maydonga yozganda tugallanadi (qo'llanadi): maydondan chiqqanda yoki Enter. Yozilmagan
+ * maydondan chiqish hech narsani qo'llamaydi («Orqaga» dan keyin eski qiymat qayta qo'llanmaydi).
+ * «Dan» «gacha»dan katta bo'lsa (C: 500 000 va 100 000) — joyi almashtiriladi (API bunday so'rovni qabul qilmaydi),
+ * lekin faqat mijoz oraliqni yozib bo'lganda — mijoz oraliqni surayotgan bo'lishi mumkin (100–200 → «dan» 300 000,
+ * keyin «gacha» 400 000 = 300–400, 200–400 emas):
+ * - desktop (`onCommit`, darhol qo'llanadi): Enter yoki narx maydonlaridan chiqqanda; «dan»dan «gacha»ga (yoki
+ *   aksincha) o'tilganda — hali yo'q. Almashtirilgani haqida xabar chiqadi;
+ * - filtr oynasi (`onCommit` yo'q): maydonlarda hech qachon — telefonda «Tayyor»/✓ klaviaturani yopadi (Enter yoki
+ *   maydondan chiqish), keyin mijoz «gacha»ni ham yozishi mumkin. Oraliq teskari ekani haqida xabar chiqadi, joyini
+ *   oyna «Koʻrsatish» bosilganda almashtiradi.
  */
-export function PriceRange({ priceFrom, priceTo, bounds, onChange, onCommit, size }: PriceRangeProps) {
+export function PriceRange({ priceFrom, priceTo, bounds, onChange, onCommit, size, resetKey }: PriceRangeProps) {
   const t = useT();
   const locale = useLocale();
   const id = useId();
   // Yozilayotgan maydon matni («100 0» kabi chala ham); qolgan paytda maydonda — qiymatning chiroyli ko'rinishi
   const [editing, setEditing] = useState<{ field: Field; text: string } | null>(null);
+  // Maydonlarga yozilgan, hali tugallanmagan (qo'llanmagan) o'zgarish bor
+  const [dirty, setDirty] = useState(false);
   const [swapped, setSwapped] = useState(false);
+  const [seenReset, setSeenReset] = useState(resetKey);
+  if (seenReset !== resetKey) {
+    setSeenReset(resetKey);
+    setEditing(null);
+    setDirty(false);
+    setSwapped(false);
+  }
 
   const values: Record<Field, number | undefined> = { from: priceFrom, to: priceTo };
   const shown = (field: Field) => (editing?.field === field ? editing.text : text(values[field]));
+  const range = () => normalizePriceRange(parsePrice(shown('from')), parsePrice(shown('to')));
+  // Slayder doim to'g'ri tartibda (oynada maydonlar teskari bo'lib turishi mumkin)
+  const ordered = normalizePriceRange(priceFrom, priceTo);
+  // Oynada: maydonlar yozib bo'lingan (birortasida yozilmayapti), oraliq teskari — «Koʻrsatish» da almashadi
+  const reversed = !onCommit && editing === null && ordered.swapped;
 
-  /** Maydondan chiqildi yoki Enter: chiroyli ko'rinish, kerak bo'lsa joyini almashtirish */
+  /** Oraliq tugallandi: chiroyli ko'rinish; darhol qo'llanadigan joyda — kerak bo'lsa joyini almashtirish, qo'llash */
   const finish = () => {
-    const range = normalizePriceRange(parsePrice(shown('from')), parsePrice(shown('to')));
+    const typed = { priceFrom: parsePrice(shown('from')), priceTo: parsePrice(shown('to')), swapped: false };
+    const { priceFrom: from, priceTo: to, swapped: swap } = onCommit ? range() : typed;
     setEditing(null);
-    setSwapped(range.swapped);
-    const value = { priceFrom: range.priceFrom, priceTo: range.priceTo };
+    setDirty(false);
+    setSwapped(swap);
+    const value = { priceFrom: from, priceTo: to };
     onChange(value);
-    onCommit?.(value, { swapped: range.swapped, source: 'field' });
+    onCommit?.(value, { swapped: swap, source: 'field' });
+  };
+
+  /** Maydondan chiqildi: yozilmagan bo'lsa — hech narsa; ikkinchi maydonga o'tildi va oraliq teskari — kutiladi */
+  const leave = (field: Field, event: FocusEvent<HTMLInputElement>) => {
+    const other = document.getElementById(`${id}-${field === 'from' ? 'to' : 'from'}`);
+    if (!dirty || (event.relatedTarget !== null && event.relatedTarget === other && range().swapped)) {
+      setEditing(null);
+      return;
+    }
+    finish();
   };
 
   const input = (field: Field) => (
@@ -104,14 +147,15 @@ export function PriceRange({ priceFrom, priceTo, bounds, onChange, onCommit, siz
       onChange={(event) => {
         const typed = event.target.value.replace(/[^\d\s]/g, '');
         setEditing({ field, text: typed });
+        setDirty(true);
         setSwapped(false);
         onChange({ priceFrom, priceTo, [field === 'from' ? 'priceFrom' : 'priceTo']: parsePrice(typed) });
       }}
-      onBlur={finish}
+      onBlur={(event) => leave(field, event)}
       onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
         if (event.key !== 'Enter') return;
         event.preventDefault();
-        finish();
+        if (dirty) finish();
       }}
       className={fieldClass(
         false,
@@ -130,7 +174,7 @@ export function PriceRange({ priceFrom, priceTo, bounds, onChange, onCommit, siz
       {bounds !== null && bounds.max > bounds.min && (
         <PriceSlider
           bounds={bounds}
-          value={{ priceFrom, priceTo }}
+          value={{ priceFrom: ordered.priceFrom, priceTo: ordered.priceTo }}
           size={size}
           labels={{ min: t('catalog.priceMin'), max: t('catalog.priceMax') }}
           valueText={(value) => formatPrice(value, locale)}
@@ -138,13 +182,18 @@ export function PriceRange({ priceFrom, priceTo, bounds, onChange, onCommit, siz
             setSwapped(false);
             onChange(value);
           }}
-          // Qo'yib yuborilganda: oxirgi `input` hodisasi allaqachon chizilgan — props yangi qiymatda
-          onRelease={(source) => onCommit?.({ priceFrom, priceTo }, { swapped: false, source })}
+          // Qo'yib yuborilganda: oxirgi `input` hodisasi allaqachon chizilgan — props yangi qiymatda. Maydonlar teskari
+          // turgan bo'lsa (tutqich surilmay bosildi) — slayderdagi to'g'ri tartib olinadi
+          onRelease={(source) => {
+            const value = { priceFrom: ordered.priceFrom, priceTo: ordered.priceTo };
+            if (ordered.swapped) onChange(value);
+            onCommit?.(value, { swapped: false, source });
+          }}
         />
       )}
 
-      <p role="status" className={cn('text-caption text-info', swapped ? 'mt-2' : 'sr-only')}>
-        {swapped ? t('catalog.priceSwapped') : ''}
+      <p role="status" className={cn('text-caption text-info', swapped || reversed ? 'mt-2' : 'sr-only')}>
+        {swapped ? t('catalog.priceSwapped') : reversed ? t('catalog.priceReversed') : ''}
       </p>
     </div>
   );

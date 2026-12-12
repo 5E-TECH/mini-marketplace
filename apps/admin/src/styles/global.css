@@ -97,48 +97,36 @@ body {
   line-height: 19px;
 }
 
-/* --- logo --- */
+/* --- logo («Tarvuz market», docs/brand/tarvuz): bir qatorli logotip 605.1 × 75.8, o'lchami — faqat balandlik --- */
 
 .adm-logo {
   display: inline-flex;
-  align-items: baseline;
+  align-items: flex-end;
   gap: 8px;
 }
 
-.adm-logo__word {
-  font-family: var(--adm-font-display);
-  font-weight: 800;
-  font-size: 24px;
-  letter-spacing: -0.02em;
-  line-height: 1;
-}
-
-.adm-logo__dot {
-  color: var(--adm-accent);
+.adm-logo__mark {
+  display: block;
+  flex: none;
+  width: auto;
+  height: 24px;
 }
 
 .adm-logo__tag {
   font-size: 12px;
   font-weight: 600;
+  line-height: 1;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--adm-subtle);
-}
-
-.adm-logo--light .adm-logo__word {
-  color: #ffffff;
-}
-
-.adm-logo--dark .adm-logo__word {
-  color: var(--adm-ink);
-}
-
-.adm-logo--dark .adm-logo__tag {
   color: var(--adm-muted);
 }
 
-.adm-logo--lg .adm-logo__word {
-  font-size: 32px;
+.adm-logo--on-dark .adm-logo__tag {
+  color: var(--adm-subtle);
+}
+
+.adm-logo--lg .adm-logo__mark {
+  height: 36px;
 }
 
 /* --- qobiq --- */
@@ -195,6 +183,18 @@ body {
   padding: 4px 10px;
   border-radius: 10px;
   text-decoration: none;
+}
+
+/* Yon menyuda logotip menyu kengligida (232 − 2 × 14 − 2 × 10 = 184 px, balandligi ~23 px), «admin» uning tagida */
+.adm-sidebar__logo .adm-logo {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.adm-sidebar__logo .adm-logo__mark {
+  width: 184px;
+  height: auto;
 }
 
 .adm-nav ul {
@@ -364,8 +364,8 @@ body {
   text-decoration: none;
 }
 
-.adm-mheader .adm-logo__word {
-  font-size: 22px;
+.adm-mheader .adm-logo__mark {
+  height: 22px;
 }
 
 .adm-mheader .adm-logo__tag {
@@ -569,6 +569,50 @@ body {
 .adm-session-alert,
 .adm-connection-alert {
   border-radius: 12px;
+}
+
+/* tizim ogohlantirishlari (Telegram, Meta) — har bo'lim tepasida; uzun xato matni ekrandan chiqmaydi */
+.adm-system-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.adm-system-alert {
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.adm-system-alert__fix {
+  display: block;
+  width: fit-content;
+  margin-top: 6px;
+  font-weight: 600;
+}
+
+a.adm-system-alert__fix {
+  color: var(--adm-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+a.adm-system-alert__fix:hover {
+  color: var(--adm-ink);
+}
+
+/* telefonda: bitta ixcham qator — sarlavha va «Batafsil» (to'liq matn bosilganda) */
+.adm-system-alert--compact .ant-alert-title {
+  font-weight: 600;
+}
+
+.adm-system-alert__toggle.ant-btn {
+  padding-inline: 4px;
+  font-weight: 600;
+}
+
+.adm-system-alerts__collapse.ant-btn {
+  align-self: flex-start;
 }
 
 /* jadval → kartalar (telefonda) */
@@ -823,6 +867,22 @@ body {
   .adm-user__logout {
     flex-basis: 44px;
     width: 44px;
+  }
+
+  a.adm-system-alert__fix {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 0;
+  }
+
+  .adm-system-alert__toggle.ant-btn {
+    min-height: 44px;
+  }
+
+  /* bosiladigan joy 44 px, ixcham qator esa balandlashmaydi */
+  .adm-system-alert--compact .adm-system-alert__toggle.ant-btn {
+    margin-block: -10px;
   }
 }
 

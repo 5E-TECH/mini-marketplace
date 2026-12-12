@@ -27,7 +27,7 @@ const itemExample = {
   section: 'admin',
   sectionLabel: 'Adminlar',
   entity: { id: '2', label: 'Menejer (menejer)' },
-  summary: 'Rol: MANAGER → ADMIN',
+  summary: 'Rol: Menejer → Administrator',
   changes: { role: { old: 'MANAGER', new: 'ADMIN' } },
   ip: '203.0.113.7',
 };

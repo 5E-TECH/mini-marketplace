@@ -276,9 +276,16 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-width: 220px;
+  min-width: 200px;
   color: var(--adm-ink);
   text-decoration: none;
+}
+
+/* Tor noutbukda (< 1280 px; kategoriya va ko'rishlar yashirin) amallar ustuni ham sig'sin — 1 024 px da ham */
+@media (max-width: 1279px) {
+  .adm-pl-product {
+    min-width: 168px;
+  }
 }
 
 .adm-pl-product:hover .adm-pl-product__name {
@@ -292,7 +299,14 @@
   min-width: 0;
 }
 
+/* Uzun nom (200 belgigacha) jadvalni kengaytirmaydi: ko'pi bilan 2 qator, oxiri «…», to'liq nomi — `title` da */
 .adm-pl-product__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
   font-weight: 600;
 }
 

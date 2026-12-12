@@ -78,7 +78,7 @@ Reklamaga tayyorlik (`readiness.checks`):
 | --- | --- |
 | `TARGET` | Mahsulot nashr etilgan va sotuvda (yoki buyurtma asosida); kategoriya ko'rinadi; aksiya faol |
 | `OPEN_GRAPH` | Mahsulotning asosiy rasmidan 1200×630 tayyor (faqat mahsulot sahifalari uchun) |
-| `PIXEL` | Meta Pixel ID va Conversions API tokeni kiritilgan |
+| `PIXEL` | Meta Pixel ID va Conversions API tokeni kiritilgan, token o'qiladi va Conversions API ishlayapti (holati `FAILING` bo'lsa — token rad etilgan, Meta javob bermaydi — sababi bilan xato) |
 | `DOMAIN` | Domen tasdiqlash kodi kiritilgan |
 | `LEGAL` | Oferta va maxfiylik siyosati nashr etilgan, do'kon telefoni bor |
 

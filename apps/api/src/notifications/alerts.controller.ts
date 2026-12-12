@@ -3,7 +3,7 @@ import { ApiCookieAuth, ApiOkResponse, ApiOperation, ApiTags, ApiUnauthorizedRes
 import { Roles } from '../auth/decorators.js';
 import { ErrorCode } from '../common/errors.js';
 import { errorExample } from '../common/swagger.js';
-import { FEED_ERROR_KEY } from '../feeds/meta-feed.service.js';
+import { FEED_ADMIN_PLACE, FEED_ERROR_KEY, type FeedError, feedFailureEffect } from '../feeds/meta-feed.service.js';
 import { AdminRole } from '../generated/prisma/enums.js';
 import { META_CAPI_STATUS_KEY, type MetaCapiStatus } from '../meta/meta.constants.js';
 import { Redis } from 'ioredis';
@@ -56,7 +56,7 @@ export class AlertsController {
         status.kind === 'TOKEN'
           ? "Conversions API tokeni noto'g'ri yoki muddati o'tgan — Sozlamalar › Meta'da yangi token kiriting. Hodisalar navbatda: token tuzatilgach qayta yuboriladi"
           : status.kind === 'REQUEST'
-            ? "Meta hodisani qabul qilmadi — Pixel ID va Test Events kodini tekshiring"
+            ? "Meta hodisani qabul qilmadi — Sozlamalar › Meta'da Pixel ID va Test Events kodini tekshiring"
             : "Meta javob bermayapti — hodisalar 5 marta qayta yuborildi, yetmaganlari xato ro'yxatida (Sozlamalar › Meta)";
       return [
         {
@@ -78,13 +78,14 @@ export class AlertsController {
     try {
       const raw = await this.redis.get(FEED_ERROR_KEY);
       if (!raw) return [];
-      const error = JSON.parse(raw) as { message: string; since: string };
+      const error = JSON.parse(raw) as FeedError;
       return [
         {
           code: 'META_FEED_FAILED',
           level: 'error',
           title: 'Meta katalog (feed) yangilanmayapti',
-          message: `Commerce Manager eski narx va mavjudlikni ko'rsatishi mumkin. Xato: ${error.message}`,
+          // «Oxirgi tayyor nusxa berilmoqda» — faqat nusxa haqiqatan berilgan bo'lsa (API qayta ishga tushgan bo'lsa nusxa yo'q, 503)
+          message: `${feedFailureEffect(error.stale)}. Holati: ${FEED_ADMIN_PLACE}. Xato: ${error.message}`,
           since: error.since,
           section: 'feeds.meta',
         },

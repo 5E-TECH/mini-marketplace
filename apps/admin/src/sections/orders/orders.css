@@ -986,6 +986,8 @@
 
 .adm-od--mobile .adm-od-summary {
   margin: 0;
+  /* bekor qilinganlar va tushum bilan 390 px ga sig'maydi — qatorga bo'linadi (raqamlar ichida bo'linmaydi) */
+  white-space: normal;
 }
 
 /* Holat segmenti: suriladi, tanlangani oq */

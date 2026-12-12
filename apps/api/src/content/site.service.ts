@@ -59,7 +59,7 @@ export class SiteService {
 
   private shop(shop: Json, locale: Locale) {
     return {
-      name: str(shop.name) ?? 'Nafis',
+      name: str(shop.name) ?? 'Tarvuz market',
       phone: str(shop.phone),
       telegram: str(shop.telegram),
       instagram: str(shop.instagram),

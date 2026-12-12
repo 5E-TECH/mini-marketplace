@@ -64,6 +64,8 @@ export const ChevronIcon = () => (
 // --- karta ----------------------------------------------------------------------------------------------
 
 interface SettingsCardProps {
+  /** Sahifa ichidagi manzil: `/settings#settings-meta` shu kartaga olib keladi (tepadagi ogohlantirishdan) */
+  id?: string;
   title: string;
   description?: ReactNode;
   /** Sarlavha yonida (o'ngda): holat belgisi yoki tugma */
@@ -72,11 +74,14 @@ interface SettingsCardProps {
   className?: string;
 }
 
+/** Kartalar manzili (`/settings#…`): admin panel tepasidagi ogohlantirish shu yerga olib keladi (layout/SystemAlerts) */
+export const SETTINGS_ANCHOR = { meta: 'settings-meta', telegram: 'settings-telegram' } as const;
+
 /** Sozlamalar bloki (maket: oq karta, 16 px burchak, sarlavha 16 px) */
-export function SettingsCard({ title, description, aside, children, className }: SettingsCardProps) {
+export function SettingsCard({ id, title, description, aside, children, className }: SettingsCardProps) {
   const titleId = useId();
   return (
-    <section className={['adm-st-card', className].filter(Boolean).join(' ')} aria-labelledby={titleId}>
+    <section id={id} className={['adm-st-card', className].filter(Boolean).join(' ')} aria-labelledby={titleId}>
       <div className="adm-st-card__head">
         <div className="adm-st-card__heading">
           <h2 id={titleId} className="adm-st-card__title">

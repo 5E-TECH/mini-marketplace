@@ -2,6 +2,7 @@ import { act, configure, fireEvent, screen, waitFor, within } from '@testing-lib
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApiStateForTests } from '@/api/client';
+import { APP_TITLE } from '@/hooks/useDocumentTitle';
 import { ADMIN, installFakeApi, MANAGER } from '@/test/fake-api';
 import { changeByOther, installFakeOrders, makeItem, makeOrder, makeOrders, type FakeOrder } from '@/test/fake-orders';
 import { renderApp } from '@/test/render-app';
@@ -433,6 +434,87 @@ describe('META-06 TC6: reklama buyurtmasi — kampaniya va eʼlon nomi', () => {
     expect(detail).toHaveTextContent('Reklama manbasi (UTM)');
     expect(detail).toHaveTextContent('instagram / paid_social / kuzgi_aksiya');
     expect(within(detail).getByText('eʼlon: Kuzgi video 1 — qoʻl soati')).toBeInTheDocument();
+  });
+});
+
+describe('QA: dashboard tushumi, sahifa nomi va fbclid', () => {
+  const day = (date: string, hour: number) =>
+    new Date(`${date}T${String(hour).padStart(2, '0')}:00:00+05:00`).toISOString();
+  /** Dashboard «7 kunlik tushum» kartasi ochadigan oraliq: 3 buyurtma, bittasi bekor qilingan */
+  const range = () => [
+    makeOrder(1, {
+      status: 'DELIVERED',
+      items: [makeItem(11, { unitPrice: 300_000 })],
+      createdAt: day('2026-12-01', 10),
+    }),
+    makeOrder(2, {
+      status: 'CANCELLED',
+      items: [makeItem(21, { unitPrice: 100_000 })],
+      createdAt: day('2026-12-02', 9),
+    }),
+    makeOrder(3, { status: 'NEW', items: [makeItem(31, { unitPrice: 200_000 })], createdAt: day('2026-12-02', 11) }),
+  ];
+
+  it('a1-01: sana oralig‘ida bekor qilingan bo‘lsa — jami summa yonida «N ta bekor» va dashboard bilan bir xil tushum', async () => {
+    const user = userEvent.setup();
+    setup(range());
+    renderApp('/orders?from=2026-12-01&to=2026-12-02');
+    await waitRows(3);
+    // Oldin faqat «3 ta buyurtma · 600 000 soʻm» (bekor qilingani bilan) — dashboard'dagi 500 000 bilan farqi tushuntirilmasdi
+    expect(screen.getByText(/3 ta buyurtma ·/)).toHaveTextContent(
+      `3 ta buyurtma · ${money('600 000')} · 1 ta bekor · tushum ${money('500 000')}`,
+    );
+    // Holat tanlansa bekor qilinganlar yo'q — tushum qatori ham yo'q (Excel bilan bir xil son va summa)
+    await user.click(screen.getByRole('tab', { name: 'Yangi 1' }));
+    await waitRows(1);
+    expect(screen.getByText(/1 ta buyurtma ·/).textContent?.replace(/\s/g, ' ')).toBe(
+      `1 ta buyurtma · ${money('200 000')}`,
+    );
+  });
+
+  it('a1-01 (telefon 390 px): filtrlangan roʻyxatda ham tushum va bekor qilinganlar', async () => {
+    setViewportWidth(390);
+    setup(range(), {}, MANAGER);
+    renderApp('/orders?from=2026-12-01&to=2026-12-02');
+    await waitCards(3);
+    expect(screen.getByText(/3 ta buyurtma ·/)).toHaveTextContent(
+      `3 ta buyurtma · ${money('600 000')} · 1 ta bekor · tushum ${money('500 000')}`,
+    );
+  });
+
+  it('a1-04: kompyuterda ham tafsilot ochiq — «Buyurtma #N · <admin nomi>»; yopilganda «Buyurtmalar»', async () => {
+    const user = userEvent.setup();
+    setup(makeOrders(3));
+    const { location } = renderApp('/orders/1002');
+    await loadedPanel(1002);
+    await waitFor(() => expect(document.title).toBe(`Buyurtma #1002 · ${APP_TITLE}`));
+    await user.click(screen.getByRole('link', { name: 'Buyurtma #1003: tafsilot' }));
+    await loadedPanel(1003);
+    await waitFor(() => expect(document.title).toBe(`Buyurtma #1003 · ${APP_TITLE}`));
+    await user.click(screen.getByRole('button', { name: 'Tafsilotni yopish' }));
+    await waitFor(() => expect(location()).toBe('/orders'));
+    await waitFor(() => expect(document.title).toBe(`Buyurtmalar · ${APP_TITLE}`));
+  });
+
+  it('a4-01: fbclid tafsilotdagi reklama blokida (kompyuter va telefon); fbclid yoʻq buyurtmada qator yoʻq', async () => {
+    const ad = makeOrder(1060, {
+      source: 'ORDER_PAGE',
+      utmSource: 'instagram',
+      utmMedium: 'paid_social',
+      utmCampaign: 'kuzgi_aksiya',
+      fbclid: 'IwAR0qaFbclid123',
+      landingPath: '/uz/order/paxta-futbolka',
+    });
+    setup([ad, makeOrder(1059)]);
+    renderApp('/orders/1060');
+    const aside = await loadedPanel(1060);
+    expect(within(aside).getByText('fbclid: IwAR0qaFbclid123')).toHaveClass('adm-od-utm-extra');
+    renderApp('/orders/1059');
+    expect(await loadedPanel(1059)).not.toHaveTextContent('fbclid');
+
+    setViewportWidth(390);
+    renderApp('/orders/1060');
+    expect(within(await loadedPanel(1060, 'region')).getByText('fbclid: IwAR0qaFbclid123')).toBeInTheDocument();
   });
 });
 

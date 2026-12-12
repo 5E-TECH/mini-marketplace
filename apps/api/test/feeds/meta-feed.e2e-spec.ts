@@ -87,7 +87,9 @@ afterAll(async () => {
 
 describe('Feed tarkibi (TC1, TC3, TC5)', () => {
   it('TC1: yaroqli XML, har mahsulotda majburiy maydonlar; TC3: faqat faol mahsulotlar', async () => {
-    const { items, byId } = await feed();
+    const { res, items, byId } = await feed();
+    // Kanal nomi — do'kon nomi; sozlamada yo'q bo'lsa «Tarvuz market»
+    expect(parser.parse(res.text).rss.channel).toMatchObject({ title: 'Tarvuz market', description: 'Tarvuz market — mahsulotlar katalogi' });
     const byNumber = (a: number, b: number) => a - b;
     expect([...byId.keys()].sort(byNumber)).toEqual([ids.jpeg, ids.webp, ids.order].sort(byNumber));
     for (const item of items) {
@@ -109,9 +111,9 @@ describe('Feed tarkibi (TC1, TC3, TC5)', () => {
     });
     expect(item['g:image_link']).toMatch(/\/media\/2026\/12\/.+000000000001\/original\.jpg$/);
     expect(item['g:additional_image_link']).toEqual([expect.stringMatching(/000000000002\/original\.png$/)]);
-    // WebP asl — OG JPEG; brend yo'q — do'kon nomi
+    // WebP asl — OG JPEG; brend yo'q — do'kon nomi (sozlamada yo'q — «Tarvuz market»)
     expect(byId.get(ids.webp)!['g:image_link']).toMatch(/og\.jpg$/);
-    expect(byId.get(ids.webp)!['g:brand']).toBe('Nafis');
+    expect(byId.get(ids.webp)!['g:brand']).toBe('Tarvuz market');
   });
 
   it('TC5: qoldiq 0 → «out of stock»; «Buyurtma asosida» → «available for order»; tavsif bo‘lmasa — qisqa tavsif yoki nom', async () => {
@@ -268,22 +270,41 @@ describe('Feed xato bersa — monitoring', () => {
     expect(stale.headers['x-feed-stale']).toBe('1');
     expect(XMLValidator.validate(stale.text)).toBe(true);
     const alerts = (await manager.get('/admin/alerts').expect(200)).body as { code: string; message: string }[];
-    expect(alerts.find((alert) => alert.code === 'META_FEED_FAILED')?.message).toContain('connection terminated');
+    const feedAlert = alerts.find((alert) => alert.code === 'META_FEED_FAILED');
+    expect(feedAlert?.message).toContain('connection terminated');
+    // Admin panelda bor joy: menyu «Sozlamalar», karta «Meta» (oldin — yo'q «Reklama › Katalog feed»)
+    expect(feedAlert?.message).toContain('Sozlamalar › Meta');
+    // Nusxa haqiqatan berildi — ogohlantirish shuni aytadi (nusxasiz holat — keyingi testda)
+    expect(feedAlert?.message).toContain("Meta'ga oxirgi tayyor nusxa berilmoqda");
     const message = await t.telegram.waitFor(GROUP, 5_000, (text) => text.includes('Meta katalog'));
     expect(message?.text).toContain('connection terminated');
+    expect(message?.text).toContain("Meta'ga oxirgi tayyor nusxa berilmoqda");
+    expect(message?.text).toContain('Admin panel › Sozlamalar › Meta (Katalogdagi mahsulotlar)');
+    expect(message?.text).not.toContain('Reklama ›');
     expect((await manager.get('/admin/feeds/meta').expect(200)).body.error).toBeNull(); // shu so'rovda qayta yasaldi va tuzaldi
 
     expect((await manager.get('/admin/alerts').expect(200)).body.some((alert: { code: string }) => alert.code === 'META_FEED_FAILED')).toBe(false);
     findMany.mockRestore();
   });
 
-  it('hech qachon yasalmagan bo‘lsa — 503 (Meta keyinroq qayta oladi)', async () => {
+  it('hech qachon yasalmagan bo‘lsa — 503 (Meta keyinroq qayta oladi); ogohlantirish «nusxa berilmoqda» demaydi', async () => {
     const service = t.app.get(MetaFeedService);
-    (service as unknown as { cache: Map<string, unknown> }).cache.clear();
+    (service as unknown as { cache: Map<string, unknown> }).cache.clear(); // API qayta ishga tushgandagidek — nusxa yo'q
     const findMany = vi.spyOn(t.prisma.product, 'findMany').mockRejectedValueOnce(new Error('db down'));
     const res = await request(t.server).get('/feeds/meta.xml').expect(503);
     expect(res.body).toMatchObject({ code: 'FEED_UNAVAILABLE' });
     findMany.mockRestore();
+
+    const alerts = (await manager.get('/admin/alerts').expect(200)).body as { code: string; message: string }[];
+    const feedAlert = alerts.find((alert) => alert.code === 'META_FEED_FAILED');
+    expect(feedAlert?.message).toContain("Meta katalogni ololmayapti (tayyor nusxa yo'q — feed 503 qaytarmoqda)");
+    expect(feedAlert?.message).not.toContain('nusxa berilmoqda');
+    expect(feedAlert?.message).toContain('Xato: db down');
+    const message = await t.telegram.waitFor(GROUP, 5_000, (text) => text.includes('db down'));
+    expect(message?.text).toContain("tayyor nusxa yo'q");
+    expect(message?.text).not.toContain('nusxa berilmoqda');
+
     await request(t.server).get('/feeds/meta.xml').expect(200);
+    expect((await manager.get('/admin/alerts').expect(200)).body.some((alert: { code: string }) => alert.code === 'META_FEED_FAILED')).toBe(false);
   });
 });

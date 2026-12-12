@@ -34,6 +34,14 @@ export const templatesStore = {
       listeners.delete(listener);
     };
   },
+  /**
+   * Ro'yxat sahifa ochilganda bir marta o'qiladi; umumiy blokning «N ta mahsulotda» soni esa mahsulot saqlanganda
+   * serverda o'zgaradi — shuning uchun ro'yxat yuklangan bo'lsa, qayta o'qiladi (yuklanmagan bo'lsa — kerak emas:
+   * birinchi ochilganda baribir yangisi keladi). Mahsulot saqlangach va «Shablonlar» oynasi ochilganda chaqiriladi.
+   */
+  refresh() {
+    if (state.items !== null || state.loading) templatesStore.load(true);
+  },
   /** Yuklanmagan bo'lsa (yoki `force`) — serverdan */
   load(force = false) {
     if (!force && (state.loading || state.items)) return;
@@ -66,6 +74,9 @@ export const templatesStore = {
     state = { items: null, loading: false, error: null };
   },
 };
+
+/** Mahsulot saqlangach — umumiy bloklar soni («N ta mahsulotda») yangilansin (ro'yxat yuklangan bo'lsa) */
+export const refreshTemplates = () => templatesStore.refresh();
 
 export function useTemplates(): TemplatesState {
   return useSyncExternalStore(templatesStore.subscribe, templatesStore.get);
