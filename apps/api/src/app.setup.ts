@@ -42,7 +42,7 @@ export function configureApp(app: NestExpressApplication) {
 
   if (config.get('SWAGGER_ENABLED', { infer: true }) ?? !isProduction) {
     const document = new DocumentBuilder()
-      .setTitle('Nafis API')
+      .setTitle('Tarvuz market API')
       .setDescription("Do'kon sayti va admin panel uchun API. Xatolar formati: `{ statusCode, code, message, fields?, path, requestId, timestamp }`.")
       .setVersion('0.1')
       .addCookieAuth(SESSION_COOKIE, { type: 'apiKey', in: 'cookie', name: SESSION_COOKIE, description: 'POST /admin/auth/login dan keyin brauzer o‘zi yuboradi' })

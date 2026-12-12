@@ -29,9 +29,20 @@ export function EditorZoom({ images, index, name, label, children, className }: 
   const photos = useMemo<ProductPhoto[]>(
     () =>
       images.map((image) => {
-        // Muharrir o'lchami — ko'rsatish o'lchami, faylniki emas. Faqat ikkalasi bo'lsa (nisbat aniq) beriladi;
-        // bittasi bo'lsa oyna ×2.5 da uni faylning haqiqiy ikkinchi o'lchami bilan qo'shib, rasmni cho'zib yuborardi —
-        // shuning uchun ikkalasi ham null: oyna yuklangan rasmning `naturalWidth/Height` ini oladi
+        // Fayl o'lchami (API bergan) bo'lsa — o'sha va siqilgan variantlar: oyna mahsulot galereyasidagidek ekranga
+        // yetadigan AVIF/WebP ni, ×2.5 da asl faylni oladi
+        if (image.naturalWidth !== null && image.naturalHeight !== null) {
+          return {
+            url: image.src,
+            width: image.naturalWidth,
+            height: image.naturalHeight,
+            sources: image.sources,
+            alt: image.alt,
+          };
+        }
+        // Aks holda muharrir o'lchami — ko'rsatish o'lchami, faylniki emas. Faqat ikkalasi bo'lsa (nisbat aniq)
+        // beriladi; bittasi bo'lsa oyna ×2.5 da uni faylning haqiqiy ikkinchi o'lchami bilan qo'shib, rasmni cho'zib
+        // yuborardi — shuning uchun ikkalasi ham null: oyna yuklangan rasmning `naturalWidth/Height` ini oladi
         const both = image.width !== null && image.height !== null;
         return {
           url: image.src,

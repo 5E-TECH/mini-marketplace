@@ -84,7 +84,7 @@ describe('TC1–TC4: buyurtma berish', () => {
 
     const message = await t.telegram.waitFor(GROUP_CHAT);
     expect(message.text).toContain(`Yangi buyurtma #${res.body.number}`);
-    expect(message.text).toContain("Jami: 468 000 so'm");
+    expect(message.text).toContain('Jami: 468 000 soʻm');
     expect(message.text).toMatch(/Telefon: \+99890\d{7}/);
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect((await t.prisma.order.findUniqueOrThrow({ where: { id: res.body.number } })).telegramSentAt).not.toBeNull();
@@ -344,6 +344,23 @@ describe('TC9: filtr va Excel', () => {
     expect(rows.reduce((sum, row) => sum + Number(row[9]), 0)).toBe(list.totalSum);
     expect(rows[0][10]).toBe('Buyurtma sahifasi');
     expect(rows[0][11]).toBe('tc9-instagram');
+  });
+
+  it('fbclid — Excel’da alohida ustun, utm_content dan keyin (TZ 4.1: buyurtma UTM va fbclid bilan)', async () => {
+    const item = await product(50_000);
+    await order({ source: 'ORDER_PAGE', deliveryMethod: undefined, items: [{ productId: item.id, quantity: 1 }], utm: { source: 'tc9-fbclid' }, fbclid: 'IwAR-tc9-klik' }).expect(201);
+    await order({ source: 'ORDER_PAGE', deliveryMethod: undefined, items: [{ productId: item.id, quantity: 1 }], utm: { source: 'tc9-fbclid' } }).expect(201);
+
+    const res = await binary(manager.get('/admin/orders/export').query({ utmSource: 'tc9-fbclid' })).expect(200);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(res.body as ExcelJS.Buffer);
+    const header = (workbook.worksheets[0].getRow(1).values as ExcelJS.CellValue[]).slice(1);
+    const column = header.indexOf('fbclid');
+    expect(column).toBe(header.indexOf('utm_content') + 1);
+    expect(header.at(-1)).toBe('Izoh');
+    const rows = await xlsxRows(res);
+    // Yangisi birinchi: fbclid'siz buyurtmada katak bo'sh
+    expect(rows.map((row) => row[column] ?? null)).toEqual([null, 'IwAR-tc9-klik']);
   });
 
   it('telefonning oxirgi 4 raqami bo‘yicha qidiruv; Menejerga ochiq, kirmaganga 401', async () => {

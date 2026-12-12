@@ -11,9 +11,9 @@ export type FeedQuery = z.infer<typeof feedQuerySchema>;
 const sample = `<?xml version="1.0" encoding="UTF-8"?>
 <rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">
   <channel>
-    <title>Nafis</title>
-    <link>https://nafis.uz</link>
-    <description>Nafis — mahsulotlar katalogi</description>
+    <title>Tarvuz market</title>
+    <link>https://tarvuz.uz</link>
+    <description>Tarvuz market — mahsulotlar katalogi</description>
     <item>
       <g:id>12</g:id>
       <g:title>Paxta futbolka, oversize</g:title>
@@ -23,9 +23,9 @@ const sample = `<?xml version="1.0" encoding="UTF-8"?>
       <g:price>239000 UZS</g:price>
       <g:sale_price>189000 UZS</g:sale_price>
       <g:sale_price_effective_date>2026-12-01T00:00+05:00/2026-12-31T23:59+05:00</g:sale_price_effective_date>
-      <g:link>https://nafis.uz/uz/product/paxta-futbolka-oversize</g:link>
-      <g:image_link>https://cdn.nafis.uz/media/2026/12/…/original.jpg</g:image_link>
-      <g:brand>Nafis</g:brand>
+      <g:link>https://tarvuz.uz/uz/product/paxta-futbolka-oversize</g:link>
+      <g:image_link>https://cdn.tarvuz.uz/media/2026/12/…/original.jpg</g:image_link>
+      <g:brand>Tarvuz market</g:brand>
       <g:product_type>Kiyim &gt; Futbolkalar</g:product_type>
     </item>
   </channel>

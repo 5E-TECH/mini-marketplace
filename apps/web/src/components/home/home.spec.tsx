@@ -5,12 +5,12 @@ import {
   createElement,
   Fragment,
   isValidElement,
-  Suspense,
   type ReactElement,
   type ReactNode,
 } from 'react';
 import { renderToString } from 'react-dom/server';
 import HomePage from '@/app/[locale]/(site)/page';
+import { NavSuspense } from '@/components/ui/NavSuspense';
 import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
@@ -26,6 +26,9 @@ import type {
 import { HomeSkeleton } from './HomeSkeleton';
 import { PromoTimer } from './PromoTimer';
 import { RefreshOnExpiry, resetRefreshOnExpiry } from './RefreshOnExpiry';
+
+// Hujjat so'rovi (birinchi ochilish): sahifa mazmuni muddat ichida tayyor bo'lsa HTML ning o'zida (`inlineWhenReady`)
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 
 vi.mock('next/image', () => ({
   // Next kabi: `priority` bo'lmasa rasm lazy; `fetchPriority` o'zgarmasdan o'tadi
@@ -231,8 +234,19 @@ beforeEach(() => {
       case '/catalog/categories':
         return reply(typeof api.categories === 'number' ? api.categories : { items: api.categories });
       case '/catalog/products': {
-        const items = api.products(url.searchParams);
-        return reply(typeof items === 'number' ? items : { items, total: items.length, page: 1, pageSize: 8 });
+        const list = api.products(url.searchParams);
+        if (typeof list === 'number') return reply(list);
+        // API dek: «Faqat mavjudlar» va sahifalash
+        const items =
+          url.searchParams.get('inStock') === 'true' ? list.filter((item) => item.availability.canOrder) : list;
+        const page = Number(url.searchParams.get('page') ?? 1);
+        const pageSize = Number(url.searchParams.get('pageSize') ?? 24);
+        return reply({
+          items: items.slice((page - 1) * pageSize, page * pageSize),
+          total: items.length,
+          page,
+          pageSize,
+        });
       }
       default:
         return reply(404);
@@ -262,7 +276,9 @@ afterEach(() => {
 describe('Bosh sahifa: bloklar tartibi', () => {
   it('TC1: bloklar admin tartibida (banner, aksiyalar, kategoriyalar, yangi, xit), oxirida afzalliklar', async () => {
     await renderHome();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Nafis — kundalik kiyim va aksessuarlar');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Tarvuz market — kundalik kiyim va aksessuarlar',
+    );
     expect(headings()).toEqual(['Banner 1', 'Aksiyalar', 'Kategoriyalar', 'Yangi', 'Xit', 'Afzalliklar']);
     // Mobil qidiruv qatori saqlangan
     expect(screen.getByRole('search')).toHaveAttribute('action', '/uz/search');
@@ -299,22 +315,25 @@ describe('Bosh sahifa: bloklar tartibi', () => {
     expect(queries).toEqual(
       expect.arrayContaining([
         { lang: 'uz', promotion: '1', sort: 'discount', pageSize: '4' },
-        { lang: 'uz', isNew: 'true', sort: 'new', pageSize: '8' },
-        { lang: 'uz', isHit: 'true', sort: 'popular', pageSize: '8' },
+        // Avval mavjudlar; ular 8 tadan kam — qolgan joyga tugaganlar uchun butun ro'yxat boshi
+        { lang: 'uz', isNew: 'true', inStock: 'true', sort: 'new', page: '1', pageSize: '8' },
+        { lang: 'uz', isNew: 'true', sort: 'new', page: '1', pageSize: '8' },
+        { lang: 'uz', isHit: 'true', inStock: 'true', sort: 'popular', page: '1', pageSize: '8' },
+        { lang: 'uz', isHit: 'true', sort: 'popular', page: '1', pageSize: '8' },
       ]),
     );
-    expect(queries).toHaveLength(3);
+    expect(queries).toHaveLength(5);
   });
 
-  it('C: API sekin — sahifa tanasi Suspense ichida, o‘rnida skeleton', async () => {
+  it('C: API sekin — sahifa tanasi o‘z chegarasida, o‘rnida skeleton (birinchi ochilishda muddatdan keyin, sayt ichida darhol)', async () => {
     const page = (await pageElement('uz')) as ReactElement<{ children: ReactNode }>;
     const main = Children.toArray(page.props.children).find(
       (child): child is ReactElement<{ children: ReactNode }> => isValidElement(child) && child.type === 'main',
     );
-    const suspense = Children.toArray(main?.props.children).find(
-      (child): child is ReactElement<{ fallback: ReactElement }> => isValidElement(child) && child.type === Suspense,
+    const boundary = Children.toArray(main?.props.children).find(
+      (child): child is ReactElement<{ fallback: ReactElement }> => isValidElement(child) && child.type === NavSuspense,
     );
-    expect(suspense?.props.fallback.type).toBe(HomeSkeleton);
+    expect(boundary?.props.fallback.type).toBe(HomeSkeleton);
 
     const { container } = render(<HomeSkeleton />);
     expect(container.querySelectorAll('.animate-shimmer').length).toBeGreaterThan(10);
@@ -476,6 +495,33 @@ describe('Banner slayderi', () => {
     const dark = screen.getByRole('link', { name: /Banner 2/ });
     expect(dark.style.getPropertyValue('--banner-bg')).toBe('var(--color-brand)');
     expect(dark.className).toContain('text-white');
+  });
+
+  it('a3-02: uzun nom (150 belgigacha) slayd bo‘yini oshirmaydi — bo‘yi qat’iy, nom qatorlari kesiladi', async () => {
+    const long =
+      'Qishki kolleksiya: issiq kurtkalar, sviterlar va sharflarga katta chegirmalar, faqat shu haftada! '.repeat(2);
+    api.home = {
+      blocks: [{ type: 'BANNERS', title: null }],
+      banners: [banner(1, { title: long.slice(0, 150) }), banner(2, { title: 'Qisqa' })],
+    };
+    await renderHome();
+    for (const slide of screen.getAllByRole('link', { name: /Qishki|Qisqa/ })) {
+      // Telefon: 224 px (rasm 116×184), desktop: 420 px — admindagi qirqish ramkasi shu o'lchamlar bilan
+      expect(slide).toHaveClass('h-56', 'md:h-[420px]');
+      expect(slide.className).not.toMatch(/min-h-/);
+      const [text, picture] = [...slide.children] as HTMLElement[];
+      expect(text).toHaveClass('overflow-hidden');
+      expect(text!.className).not.toMatch(/min-h-\[420px\]/);
+      expect(picture!.className).not.toMatch(/min-h-/);
+      // Nom: telefon 4 qator, 900–1199 px 5 qator (44 px), kattaroq ekranda 4 qator (54 px)
+      expect(within(slide).getByRole('heading', { level: 2 })).toHaveClass(
+        'line-clamp-4',
+        'md:line-clamp-5',
+        'lg:line-clamp-4',
+      );
+    }
+    // Ekran o'quvchi va qidiruv uchun nom to'liq (kesish faqat ko'rinishda)
+    expect(screen.getByRole('heading', { name: long.slice(0, 150) })).toBeInTheDocument();
   });
 
   it("C: banner yo'q — joyi yopiladi (karusel umuman chiqmaydi)", async () => {
@@ -653,6 +699,37 @@ describe('Kategoriyalar, yangi va xit bloklari', () => {
     expect(within(section).getAllByRole('listitem')).toHaveLength(8);
     expect(within(section).getAllByText('Yangi', { selector: 'span' })).toHaveLength(8);
     expect(screen.queryByRole('region', { name: 'Xit' })).toBeNull();
+  });
+
+  it('yangi va xit: katalogdagidek tugagan oxirida — mavjudlar 8 tadan ko‘p bo‘lsa chiqmaydi, joyini mavjud oladi', async () => {
+    const soldOut = { code: 'OUT_OF_STOCK', label: 'Tugagan', canOrder: false, maxQuantity: 0 } as const;
+    // API tartibi (yangi): 5-chi tugagan; 9-chi (mavjud) 8 talik blokdan tushib qolardi
+    api.products = (params) =>
+      params.get('isNew') === 'true'
+        ? Array.from({ length: 10 }, (_, i) =>
+            product(i + 1, { isNew: true, ...(i + 1 === 5 ? { availability: soldOut } : {}) }),
+          )
+        : [];
+    const view = await renderHome();
+    const names = (region: string) =>
+      within(screen.getByRole('region', { name: region }))
+        .getAllByRole('link', { name: /Mahsulot/ })
+        .map((link) => link.getAttribute('href'));
+    expect(names('Yangi')).toEqual([1, 2, 3, 4, 6, 7, 8, 9].map((id) => `/uz/product/mahsulot-${id}`));
+    expect(within(screen.getByRole('region', { name: 'Yangi' })).queryByText('Tugagan')).toBeNull();
+    // Bitta so'rov: mavjudlar yetarli
+    expect(requested('/catalog/products').filter((url) => url.searchParams.get('isNew') === 'true')).toHaveLength(1);
+    view.unmount();
+
+    // Mavjudlar kam (3 ta) — ular birinchi, keyin tugaganlar o'sha tartibda («Barchasi» boshidagidek)
+    api.products = (params) =>
+      params.get('isHit') === 'true'
+        ? [1, 2, 3, 4, 5].map((id) =>
+            product(id, { isHit: true, ...(id === 1 || id === 3 ? { availability: soldOut } : {}) }),
+          )
+        : [];
+    await renderHome();
+    expect(names('Xit')).toEqual([2, 4, 5, 1, 3].map((id) => `/uz/product/mahsulot-${id}`));
   });
 
   it('TC4: chegirma muddati o‘tgan mahsulot — oddiy narx, foiz belgisi yo‘q; tekshiruvdan keyin yangilanadi', async () => {

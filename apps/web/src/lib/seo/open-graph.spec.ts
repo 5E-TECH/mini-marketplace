@@ -95,13 +95,18 @@ describe('META-01: standart ulashish rasmi', () => {
     expect(file.subarray(1, 4).toString('ascii')).toBe('PNG');
     // IHDR: kenglik va balandlik 16–24 baytlarda
     expect([file.readUInt32BE(16), file.readUInt32BE(20)]).toEqual([1200, 630]);
-    expect(DEFAULT_OG_IMAGE).toEqual({ url: '/og-default.png', width: 1200, height: 630 });
+    expect(DEFAULT_OG_IMAGE).toEqual({ url: '/og-tarvuz-market.png', width: 1200, height: 630 });
   });
 
   it('rasm berilmagan sahifa — standart rasm (alt — do‘kon nomi); berilgani — o‘zi', () => {
-    expect(defaultOgImage('ru')).toEqual({ url: '/og-default.png', width: 1200, height: 630, alt: 'Nafis' });
+    expect(defaultOgImage('ru')).toEqual({
+      url: '/og-tarvuz-market.png',
+      width: 1200,
+      height: 630,
+      alt: 'Tarvuz market',
+    });
     const bare = pageMetadata({ locale: 'uz', path: '/catalog', title: 'Katalog', description: 'x' });
-    expect(bare.openGraph).toMatchObject({ images: [{ url: '/og-default.png', width: 1200, height: 630 }] });
+    expect(bare.openGraph).toMatchObject({ images: [{ url: '/og-tarvuz-market.png', width: 1200, height: 630 }] });
     const own = pageMetadata({
       locale: 'uz',
       path: '/product/a',

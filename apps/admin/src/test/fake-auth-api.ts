@@ -108,7 +108,7 @@ export function installFakeAuthApi(initial: Parameters<typeof installFakeApi>[0]
       state.cooldown.add(login);
       state.codes.set(login, { attempts: CODE_ATTEMPTS });
       return json(200, {
-        message: "Agar bu login mavjud va Telegram ulangan bo'lsa, «nafis admin» botidan 6 xonali kod keladi.",
+        message: "Agar bu login mavjud va Telegram ulangan bo'lsa, «Tarvuz market admin» botidan 6 xonali kod keladi.",
         codeTtlSeconds: 600,
         resendAfterSeconds: RESEND_SECONDS,
       });

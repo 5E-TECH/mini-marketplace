@@ -458,6 +458,7 @@ export class OrdersService {
           utmSource: order.utmSource ?? "To'g'ridan-to'g'ri",
           utmCampaign: order.utmCampaign,
           utmContent: order.utmContent,
+          fbclid: order.fbclid,
           comment: order.comment,
         };
       }
@@ -474,13 +475,15 @@ export class OrdersService {
         { header: 'Telefon', key: 'phone', width: 16 },
         { header: 'Manzil', key: 'address', width: 32 },
         { header: 'Mahsulotlar', key: 'items', width: 50 },
-        { header: "Mahsulotlar, so'm", key: 'subtotal', width: 16, numFmt: '#,##0' },
-        { header: "Yetkazish, so'm", key: 'deliveryFee', width: 14, numFmt: '#,##0' },
-        { header: "Jami, so'm", key: 'total', width: 14, numFmt: '#,##0' },
+        { header: 'Mahsulotlar, soʻm', key: 'subtotal', width: 16, numFmt: '#,##0' },
+        { header: 'Yetkazish, soʻm', key: 'deliveryFee', width: 14, numFmt: '#,##0' },
+        { header: 'Jami, soʻm', key: 'total', width: 14, numFmt: '#,##0' },
         { header: 'Manba', key: 'source', width: 18 },
         { header: 'utm_source', key: 'utmSource', width: 16 },
         { header: 'utm_campaign', key: 'utmCampaign', width: 20 },
         { header: 'utm_content', key: 'utmContent', width: 20 },
+        // Meta klik ID si (TZ 4.1: buyurtma UTM va fbclid bilan) — qo'lda solishtirish uchun
+        { header: 'fbclid', key: 'fbclid', width: 24 },
         { header: 'Izoh', key: 'comment', width: 30 },
       ],
       rows: rows(),

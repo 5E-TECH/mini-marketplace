@@ -11,12 +11,12 @@ import type { OgImage } from './metadata';
  */
 
 /**
- * Standart ulashish rasmi: do'kon logotipi, 1200×630 (`public/og-default.png`). Rasmsiz mahsulot, bosh sahifa,
- * katalog, kategoriya va aksiyalar shu rasm bilan ulashiladi. Manzil nisbiy — Next `metadataBase` (sayt domeni)
- * bilan to'liq qiladi. Logotip almashsa fayl nomini ham almashtiring: Meta va Telegram rasmni manzil bo'yicha
- * keshlaydi.
+ * Standart ulashish rasmi: do'kon logotipi, 1200×630 (`public/og-tarvuz-market.png`, manbasi
+ * docs/brand/tarvuz/og-default-1200x630.png). Rasmsiz mahsulot, bosh sahifa, katalog, kategoriya va aksiyalar shu
+ * rasm bilan ulashiladi. Manzil nisbiy — Next `metadataBase` (sayt domeni) bilan to'liq qiladi. Logotip almashsa fayl
+ * nomini ham almashtiring: Meta va Telegram rasmni manzil bo'yicha keshlaydi (eski «nafis.» rasmi `og-default.png` edi).
  */
-export const DEFAULT_OG_IMAGE = { url: '/og-default.png', width: 1200, height: 630 } as const;
+export const DEFAULT_OG_IMAGE = { url: '/og-tarvuz-market.png', width: 1200, height: 630 } as const;
 
 export function defaultOgImage(locale: Locale): Required<{ [K in keyof OgImage]: NonNullable<OgImage[K]> }> {
   return { ...DEFAULT_OG_IMAGE, alt: getT(locale)('meta.siteName') };

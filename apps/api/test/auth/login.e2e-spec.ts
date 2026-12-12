@@ -84,11 +84,35 @@ describe('TC2: noto‘g‘ri parol', () => {
     expect(sessionCookie(wrongPassword)).toBeUndefined();
   });
 
-  it('bloklangan (isActive=false) admin to‘g‘ri parol bilan ham kira olmaydi — xuddi shu xabar', async () => {
+  it('QA a1-02: bloklangan (isActive=false) admin kira olmaydi: xato parolda — umumiy xabar; to‘g‘ri parolda — «Hisobingiz bloklangan», urinish sanalmaydi', async () => {
     const admin = await createAdmin(t.prisma);
     await t.prisma.adminUser.update({ where: { id: admin.id }, data: { isActive: false } });
+    // Parolsiz blok holati oshkor bo'lmaydi: xato parol — mavjud bo'lmagan login bilan bir xil javob
+    const wrong = await login({ login: admin.login, password: 'Noto-gri-1' }).expect(401);
+    expect(wrong.body).toMatchObject({ code: 'INVALID_CREDENTIALS', message: "Login yoki parol noto'g'ri", details: { remainingAttempts: 4 } });
+
+    // To'g'ri parol 5 marta ham — blokka olib kelmaydi, sessiya ochilmaydi
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      const res = await login({ login: admin.login, password: admin.password }).expect(403);
+      expect(res.body).toMatchObject({ code: 'ACCOUNT_BLOCKED', message: 'Hisobingiz bloklangan — Administratorga murojaat qiling' });
+      expect(sessionCookie(res)).toBeUndefined();
+    }
+    expect(await t.prisma.adminSession.count({ where: { adminId: admin.id } })).toBe(0);
+    expect((await login({ login: admin.login, password: 'Noto-gri-1' }).expect(401)).body.details.remainingAttempts).toBe(3);
+    // Jurnalda — muvaffaqiyatsiz kirish, sababi bilan
+    const failed = await t.prisma.auditLog.findMany({ where: { action: 'auth.login_failed', entityLabel: admin.login }, orderBy: { id: 'asc' } });
+    expect(failed.map((log) => (log.changes as { reason: string }).reason)).toEqual([
+      "Admin bloklangan yoki o'chirilgan",
+      ...Array<string>(5).fill("Bloklangan admin: parol to'g'ri"),
+      "Admin bloklangan yoki o'chirilgan",
+    ]);
+  });
+
+  it('o‘chirilgan admin to‘g‘ri parol bilan ham — mavjud bo‘lmagan login kabi (401, sanaladi)', async () => {
+    const admin = await createAdmin(t.prisma);
+    await t.prisma.adminUser.update({ where: { id: admin.id }, data: { isActive: false, deletedAt: new Date() } });
     const res = await login({ login: admin.login, password: admin.password }).expect(401);
-    expect(res.body.code).toBe('INVALID_CREDENTIALS');
+    expect(res.body).toMatchObject({ code: 'INVALID_CREDENTIALS', details: { remainingAttempts: 4 } });
   });
 
   it('C: 1000 belgili parol → server osilib qolmaydi, aniq 400', async () => {

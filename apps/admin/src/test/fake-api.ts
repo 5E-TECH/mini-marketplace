@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import type { AdminAlert } from '@/api/alerts';
 import type { Admin } from '@/api/types';
 
 export const ADMIN: Admin = { id: 1, login: 'admin', fullName: 'Administrator', role: 'ADMIN' };
@@ -13,6 +14,8 @@ export interface FakeApiState {
   expired: boolean;
   newOrders: number;
   activePromotions: number;
+  /** `GET /admin/alerts` javobi (ikkala rolga); `'down'` — 500 */
+  alerts: AdminAlert[] | 'down';
   calls: string[];
 }
 
@@ -27,7 +30,15 @@ const error = (status: number, code: string, message: string, extra: object = {}
 
 /** `fetch` o'rniga API'ning soxta nusxasi (apps/api javoblari shaklida). */
 export function installFakeApi(initial: Partial<Omit<FakeApiState, 'calls'>> = {}): FakeApiState {
-  const state: FakeApiState = { me: null, expired: false, newOrders: 0, activePromotions: 0, ...initial, calls: [] };
+  const state: FakeApiState = {
+    me: null,
+    expired: false,
+    newOrders: 0,
+    activePromotions: 0,
+    alerts: [],
+    ...initial,
+    calls: [],
+  };
 
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = new URL(String(input));
@@ -71,6 +82,9 @@ export function installFakeApi(initial: Partial<Omit<FakeApiState, 'calls'>> = {
           CANCELLED: 0,
         },
       });
+    }
+    if (url.pathname === '/admin/alerts') {
+      return state.alerts === 'down' ? error(500, 'INTERNAL', 'Server xatosi') : json(200, state.alerts);
     }
     if (url.pathname === '/admin/promotions') {
       return json(200, {

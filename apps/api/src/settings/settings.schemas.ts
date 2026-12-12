@@ -17,7 +17,7 @@ const text = (max: number) =>
 const localized = (max: number, label: string) =>
   z.strictObject({ uz: z.string({ error: `${label}ni kiriting` }).trim().min(1, `${label}ni kiriting`).max(max, `Ko'pi bilan ${max} belgi`), ru: text(max) });
 
-const price = z.number({ error: 'Narx so‘mda, butun son' }).int('Butun son').min(0, "Manfiy bo'lmaydi").max(100_000_000).nullable();
+const price = z.number({ error: 'Narx soʻmda, butun son' }).int('Butun son').min(0, "Manfiy bo'lmaydi").max(100_000_000).nullable();
 const httpsUrl = z
   .url({ protocol: /^https$/, error: 'Havola https:// bilan boshlanishi kerak' })
   .max(300)
@@ -45,14 +45,14 @@ export const shopSchema = z
     telegram: z
       .string()
       .trim()
-      .regex(/^@?[A-Za-z][A-Za-z0-9_]{4,31}$/, 'Telegram nomi: 5–32 belgi, masalan nafis_uz')
+      .regex(/^@?[A-Za-z][A-Za-z0-9_]{4,31}$/, 'Telegram nomi: 5–32 belgi, masalan tarvuz_market')
       .transform((value) => value.replace(/^@/, ''))
       .nullable()
       .optional(),
     instagram: z
       .string()
       .trim()
-      .regex(/^@?[A-Za-z0-9._]{1,30}$/, 'Instagram nomi, masalan nafis.uz')
+      .regex(/^@?[A-Za-z0-9._]{1,30}$/, 'Instagram nomi, masalan tarvuz.market')
       .transform((value) => value.replace(/^@/, ''))
       .nullable()
       .optional(),

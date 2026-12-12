@@ -1,3 +1,4 @@
+import type { SiteImage } from '@/lib/api/types';
 import type { ProductVideo } from '@/lib/product';
 
 /*
@@ -61,14 +62,82 @@ export const INSTAGRAM_FRAME = {
 export const INSTAGRAM_PADDING = `calc(${INSTAGRAM_FRAME.ratio * 100}% + ${INSTAGRAM_FRAME.chrome}px)`;
 
 /**
- * Muharrir rasmi — kattalashtirish oynasi uchun (`EditorZoom`). API muharrir rasmlariga variant bermaydi,
- * shuning uchun faqat asl fayl.
+ * Muharrir rasmi (`RichText` va kattalashtirish oynasi `EditorZoom`). `src` — asl fayl (siqish tugaguncha ham
+ * ishlaydi, zaxira). API saytga berishda fayl bazada bo'lsa qo'shadi (docs/editor.md): `sources` — AVIF/WebP
+ * `srcset` (mahsulot galereyasidagidek), `naturalWidth/Height` — asl fayl o'lchami.
  */
 export interface EditorImage {
   src: string;
   alt: string;
+  /** Admin bergan ko'rsatish o'lchami (px); foiz yoki berilmagan — null */
   width: number | null;
   height: number | null;
+  /** Faylning o'zi (API `naturalWidth/Height`); eski yozuv yoki bazada yo'q fayl — null */
+  naturalWidth: number | null;
+  naturalHeight: number | null;
+  /** `<picture>` manbalari; siqilguncha (yoki eski yozuvda) bo'sh — faqat asl fayl */
+  sources: SiteImage['sources'];
+}
+
+const SOURCE_TYPES = new Set(['image/avif', 'image/webp']);
+const SRCSET_WIDTH = /^\d{1,5}w$/;
+
+/** `srcset` nomzodi manzili: faqat http(s) (API o'z xotiramizdagi variantni beradi) */
+function httpUrl(value: string | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * API bergan `sources` (rasm tugunining `sources` atributi): faqat AVIF/WebP, har nomzod — http(s) manzil va
+ * kenglik (`… 400w`). Noto'g'ri manba butunlay tashlanadi — rasm asl fayl bilan chiqadi.
+ */
+export function pictureSources(value: unknown): SiteImage['sources'] {
+  if (!Array.isArray(value)) return [];
+  const out: SiteImage['sources'] = [];
+  for (const item of value) {
+    if (typeof item !== 'object' || item === null) continue;
+    const { type, srcset } = item as Record<string, unknown>;
+    if (typeof type !== 'string' || !SOURCE_TYPES.has(type) || typeof srcset !== 'string') continue;
+    if (out.some((source) => source.type === type)) continue;
+    const candidates = srcset.split(',').map((part) => {
+      const [url, width, ...rest] = part.trim().split(/\s+/);
+      const href = httpUrl(url);
+      return href && width && SRCSET_WIDTH.test(width) && !rest.length ? `${href} ${width}` : null;
+    });
+    if (candidates.length && candidates.every((candidate) => candidate !== null)) {
+      out.push({ type, srcset: candidates.join(', ') });
+    }
+  }
+  return out;
+}
+
+/** `srcset` dagi eng katta kenglik (`pictureSources` tekshirgan: har nomzod `… 400w`) */
+const widestCandidate = (srcset: string): number =>
+  Math.max(0, ...srcset.split(',').map((part) => Number.parseInt(part.trim().split(/\s+/)[1] ?? '', 10) || 0));
+
+/**
+ * `<source srcset>` + asl fayl. Brauzer mos `<source>` topsa faqat uning nomzodlaridan tanlaydi (`<img src>` ga
+ * qaramaydi), API esa variantni faqat fayl enigacha yasaydi (400/800/1200/1600, `image-pipeline.ts`): 691 px lik
+ * infografika yoki o'lchamlar jadvalida faqat 400w bor — usiz rasm 691 px joyga cho'zilib, matni xira bo'lardi
+ * (FE-12 S). Shuning uchun eng katta variant `cover` px dan (ustun 2x ekranda) tor va fayl undan keng bo'lsa —
+ * asl fayl ham nomzod (brauzer uni faqat variant yetmaganda oladi). Katta faylda (1600w bor) qo'shilmaydi:
+ * 2560 px lik asl fayl (~1 MB) yana yuklanmasin (FE-14 TC7).
+ */
+export function srcsetWithOriginal(
+  srcset: string,
+  image: Pick<EditorImage, 'src' | 'naturalWidth'>,
+  cover: number,
+): string {
+  const widest = widestCandidate(srcset);
+  return image.naturalWidth !== null && image.naturalWidth > widest && widest < cover
+    ? `${srcset}, ${image.src} ${image.naturalWidth}w`
+    : srcset;
 }
 
 /** YouTube o'chirilgan (yoki yo'q) videoning muqovasi o'rniga 120×90 kulrang rasm qaytaradi (status 404) */

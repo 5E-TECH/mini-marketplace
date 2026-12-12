@@ -87,7 +87,9 @@ afterAll(async () => {
 
 describe('Feed tarkibi (TC1, TC3, TC5)', () => {
   it('TC1: yaroqli XML, har mahsulotda majburiy maydonlar; TC3: faqat faol mahsulotlar', async () => {
-    const { items, byId } = await feed();
+    const { res, items, byId } = await feed();
+    // Kanal nomi — do'kon nomi; sozlamada yo'q bo'lsa «Tarvuz market»
+    expect(parser.parse(res.text).rss.channel).toMatchObject({ title: 'Tarvuz market', description: 'Tarvuz market — mahsulotlar katalogi' });
     const byNumber = (a: number, b: number) => a - b;
     expect([...byId.keys()].sort(byNumber)).toEqual([ids.jpeg, ids.webp, ids.order].sort(byNumber));
     for (const item of items) {
@@ -109,9 +111,9 @@ describe('Feed tarkibi (TC1, TC3, TC5)', () => {
     });
     expect(item['g:image_link']).toMatch(/\/media\/2026\/12\/.+000000000001\/original\.jpg$/);
     expect(item['g:additional_image_link']).toEqual([expect.stringMatching(/000000000002\/original\.png$/)]);
-    // WebP asl — OG JPEG; brend yo'q — do'kon nomi
+    // WebP asl — OG JPEG; brend yo'q — do'kon nomi (sozlamada yo'q — «Tarvuz market»)
     expect(byId.get(ids.webp)!['g:image_link']).toMatch(/og\.jpg$/);
-    expect(byId.get(ids.webp)!['g:brand']).toBe('Nafis');
+    expect(byId.get(ids.webp)!['g:brand']).toBe('Tarvuz market');
   });
 
   it('TC5: qoldiq 0 → «out of stock»; «Buyurtma asosida» → «available for order»; tavsif bo‘lmasa — qisqa tavsif yoki nom', async () => {
@@ -128,6 +130,73 @@ describe('Feed tarkibi (TC1, TC3, TC5)', () => {
     expect(byId.get(ids.jpeg)!['g:description']).toBe('Paxta & poliester qalin alert(1) mato');
     expect(res.text).toContain('Paxta &amp; poliester qalin');
     expect(res.text).not.toMatch(/<script|<b>/);
+  });
+
+  it('QA m3-01: nom va tavsifdagi «<…>» matni o‘chmaydi — saytdagi bilan bir xil (uz va ru)', async () => {
+    const kabel = await media({ storageKey: 'media/2026/12/0b6f3a4e-1c2d-4e5f-8a9b-000000000075/original.png', mimeType: 'image/png', width: 600, height: 600 });
+    const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+    const product = await t.prisma.product.create({
+      data: {
+        sku: 'NF-75',
+        slug: 'kabel-adapter',
+        nameUz: 'QA Test m3 Kabel <2 m> & adapter',
+        nameRu: 'QA Test m3 Кабель <2 m> & адаптер',
+        price: 49_000,
+        stock: 3,
+        status: 'PUBLISHED',
+        publishedAt: new Date(),
+        categoryId: (await t.prisma.category.findUniqueOrThrow({ where: { slug: 'kiyim' } })).id,
+        descriptionUz: { type: 'doc', content: [paragraph('Kabel uzunligi: 2 m dan kam emas, 0 < x va y > 1.'), paragraph('Hajmi: 5 < 10 va 20 > 3 ml.')] },
+        descriptionRu: { type: 'doc', content: [paragraph('Объём: 5 < 10 и 20 > 3 мл.')] },
+        images: { create: [{ mediaId: kabel.id, position: 0 }] },
+      },
+    });
+    try {
+      const site = (await request(t.server).get('/catalog/products/kabel-adapter').expect(200)).body;
+      expect(site.name).toBe('QA Test m3 Kabel <2 m> & adapter');
+      const uz = await feed();
+      expect(uz.byId.get(product.id)).toMatchObject({
+        'g:title': site.name,
+        'g:description': 'Kabel uzunligi: 2 m dan kam emas, 0 < x va y > 1. Hajmi: 5 < 10 va 20 > 3 ml.',
+      });
+      expect(uz.res.text).toContain('<g:title>QA Test m3 Kabel &lt;2 m&gt; &amp; adapter</g:title>');
+      const ru = await feed('ru');
+      expect(ru.byId.get(product.id)).toMatchObject({ 'g:title': 'QA Test m3 Кабель <2 m> & адаптер', 'g:description': 'Объём: 5 < 10 и 20 > 3 мл.' });
+    } finally {
+      await t.prisma.product.delete({ where: { id: product.id } });
+    }
+  });
+
+  it('QA m3-01 (review): «<S>», «<B>» va «&amp;» matni — nom, brend va tavsif saytdagidek', async () => {
+    const image = await media({ storageKey: 'media/2026/12/0b6f3a4e-1c2d-4e5f-8a9b-000000000076/original.png', mimeType: 'image/png', width: 600, height: 600 });
+    const product = await t.prisma.product.create({
+      data: {
+        sku: 'NF-76',
+        slug: 'futbolka-s',
+        nameUz: 'Futbolka <S> qora, AT&amp;T',
+        brand: 'Tom &lt;3 <B>',
+        price: 59_000,
+        stock: 2,
+        status: 'PUBLISHED',
+        publishedAt: new Date(),
+        categoryId: (await t.prisma.category.findUniqueOrThrow({ where: { slug: 'kiyim' } })).id,
+        descriptionUz: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Razmerlar: <S>, <M>, <L>. Vitamin <B> kompleksi, energiya klassi <A>.' }] }] },
+        images: { create: [{ mediaId: image.id, position: 0 }] },
+      },
+    });
+    try {
+      const site = (await request(t.server).get('/catalog/products/futbolka-s').expect(200)).body;
+      expect(site.name).toBe('Futbolka <S> qora, AT&amp;T');
+      const { res, byId } = await feed();
+      expect(byId.get(product.id)).toMatchObject({
+        'g:title': site.name,
+        'g:brand': 'Tom &lt;3 <B>',
+        'g:description': 'Razmerlar: <S>, <M>, <L>. Vitamin <B> kompleksi, energiya klassi <A>.',
+      });
+      expect(res.text).toContain('<g:title>Futbolka &lt;S&gt; qora, AT&amp;amp;T</g:title>');
+    } finally {
+      await t.prisma.product.delete({ where: { id: product.id } });
+    }
   });
 });
 
@@ -201,22 +270,41 @@ describe('Feed xato bersa — monitoring', () => {
     expect(stale.headers['x-feed-stale']).toBe('1');
     expect(XMLValidator.validate(stale.text)).toBe(true);
     const alerts = (await manager.get('/admin/alerts').expect(200)).body as { code: string; message: string }[];
-    expect(alerts.find((alert) => alert.code === 'META_FEED_FAILED')?.message).toContain('connection terminated');
+    const feedAlert = alerts.find((alert) => alert.code === 'META_FEED_FAILED');
+    expect(feedAlert?.message).toContain('connection terminated');
+    // Admin panelda bor joy: menyu «Sozlamalar», karta «Meta» (oldin — yo'q «Reklama › Katalog feed»)
+    expect(feedAlert?.message).toContain('Sozlamalar › Meta');
+    // Nusxa haqiqatan berildi — ogohlantirish shuni aytadi (nusxasiz holat — keyingi testda)
+    expect(feedAlert?.message).toContain("Meta'ga oxirgi tayyor nusxa berilmoqda");
     const message = await t.telegram.waitFor(GROUP, 5_000, (text) => text.includes('Meta katalog'));
     expect(message?.text).toContain('connection terminated');
+    expect(message?.text).toContain("Meta'ga oxirgi tayyor nusxa berilmoqda");
+    expect(message?.text).toContain('Admin panel › Sozlamalar › Meta (Katalogdagi mahsulotlar)');
+    expect(message?.text).not.toContain('Reklama ›');
     expect((await manager.get('/admin/feeds/meta').expect(200)).body.error).toBeNull(); // shu so'rovda qayta yasaldi va tuzaldi
 
     expect((await manager.get('/admin/alerts').expect(200)).body.some((alert: { code: string }) => alert.code === 'META_FEED_FAILED')).toBe(false);
     findMany.mockRestore();
   });
 
-  it('hech qachon yasalmagan bo‘lsa — 503 (Meta keyinroq qayta oladi)', async () => {
+  it('hech qachon yasalmagan bo‘lsa — 503 (Meta keyinroq qayta oladi); ogohlantirish «nusxa berilmoqda» demaydi', async () => {
     const service = t.app.get(MetaFeedService);
-    (service as unknown as { cache: Map<string, unknown> }).cache.clear();
+    (service as unknown as { cache: Map<string, unknown> }).cache.clear(); // API qayta ishga tushgandagidek — nusxa yo'q
     const findMany = vi.spyOn(t.prisma.product, 'findMany').mockRejectedValueOnce(new Error('db down'));
     const res = await request(t.server).get('/feeds/meta.xml').expect(503);
     expect(res.body).toMatchObject({ code: 'FEED_UNAVAILABLE' });
     findMany.mockRestore();
+
+    const alerts = (await manager.get('/admin/alerts').expect(200)).body as { code: string; message: string }[];
+    const feedAlert = alerts.find((alert) => alert.code === 'META_FEED_FAILED');
+    expect(feedAlert?.message).toContain("Meta katalogni ololmayapti (tayyor nusxa yo'q — feed 503 qaytarmoqda)");
+    expect(feedAlert?.message).not.toContain('nusxa berilmoqda');
+    expect(feedAlert?.message).toContain('Xato: db down');
+    const message = await t.telegram.waitFor(GROUP, 5_000, (text) => text.includes('db down'));
+    expect(message?.text).toContain("tayyor nusxa yo'q");
+    expect(message?.text).not.toContain('nusxa berilmoqda');
+
     await request(t.server).get('/feeds/meta.xml').expect(200);
+    expect((await manager.get('/admin/alerts').expect(200)).body.some((alert: { code: string }) => alert.code === 'META_FEED_FAILED')).toBe(false);
   });
 });

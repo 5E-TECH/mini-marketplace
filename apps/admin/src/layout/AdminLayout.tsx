@@ -7,6 +7,7 @@ import { MobileHeader } from './MobileHeader';
 import { NewOrdersProvider } from './new-orders';
 import { SessionLost } from './SessionLost';
 import { Sidebar } from './Sidebar';
+import { SystemAlerts } from './SystemAlerts';
 
 /**
  * Boshqa sahifaga o'tilganda fokus asosiy qismga ko'chadi: ekran o'quvchi yangi sahifadan boshlaydi,
@@ -28,6 +29,7 @@ function useFocusMainOnNavigate(main: RefObject<HTMLElement | null>) {
 /**
  * Admin panel qobig'i: desktopda yon menyu, telefonda (≤ 899 px) tepada qora qator va pastki menyu.
  * Bo'lim sahifalari `<Outlet />` ga tushadi; 404, «Ruxsat yoʻq» va xatolar ham shu yerda — menyu bilan.
+ * Tepada: aloqa uzilgani, sessiya tugagani va tizim ogohlantirishlari (Telegram, Meta) — har bo'limda, ikkala rolga.
  */
 export function AdminLayout() {
   const mobile = useIsMobile();
@@ -53,6 +55,7 @@ export function AdminLayout() {
           <main id="main" ref={mainRef} className="adm-main" tabIndex={-1}>
             <ConnectionBanner />
             <SessionLost />
+            <SystemAlerts />
             <Outlet />
           </main>
           {mobile ? <BottomNav /> : null}

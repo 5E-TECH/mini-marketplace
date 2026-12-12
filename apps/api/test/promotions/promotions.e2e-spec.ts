@@ -166,9 +166,17 @@ describe('TC7, TC8: ogohlantirish va «Saytda» tugmasi', () => {
     const { body } = await create({ productIds: [low.id, ok.id] }).expect(201);
     const warning = body.warnings.find((item: { code: string }) => item.code === 'SALE_BELOW_COST');
     expect(warning.message).toBe("1 ta mahsulotda chegirmali narx tannarxdan past bo'ladi");
-    expect(warning.products).toEqual([{ id: low.id, nameUz: low.nameUz, sku: low.sku, price: 239_000, salePrice: 191_000, costPrice: 200_000 }]);
+    // Menejer qaysi mahsulot ekanini ko'radi, tannarx summasini emas (a2-01: tannarx faqat Administratorga)
+    expect(warning.products).toEqual([{ id: low.id, nameUz: low.nameUz, sku: low.sku, price: 239_000, salePrice: 191_000 }]);
+    expect(JSON.stringify(body)).not.toContain('costPrice');
     const list = (await agent.get('/admin/promotions').expect(200)).body.items.find((row: { id: number }) => row.id === body.id);
-    expect(list).toMatchObject({ belowCostCount: 1 });
+    expect(list).toMatchObject({ belowCostCount: 1, belowCost: [{ id: low.id, salePrice: 191_000 }] });
+    expect(list.belowCost[0]).not.toHaveProperty('costPrice');
+
+    const admin = await createAdmin(t.prisma, { role: 'ADMIN' });
+    const adminAgent = await loginAgent(t.server, admin.login, admin.password);
+    const { body: full } = await adminAgent.get(`/admin/promotions/${body.id}`).expect(200);
+    expect(full.analysis.belowCost).toEqual([{ id: low.id, nameUz: low.nameUz, sku: low.sku, price: 239_000, salePrice: 191_000, costPrice: 200_000 }]);
   });
 
   it('TC8: faol aksiyani o‘chirish → narx darhol qaytadi, holat «O‘chirilgan»; qayta yoqish', async () => {
@@ -267,6 +275,20 @@ describe('Oldindan ko‘rish, ro‘yxat va sayt', () => {
     expect(page.active.find((row: { id: number }) => row.id === promo.id)).toMatchObject({ name: 'Katta chegirma', badge: '−50%', productCount: 1, showTimer: true });
     expect(page.upcoming.map((row: { id: number }) => row.id)).toContain(upcoming.id);
     expect(page.totals.products).toBe(page.active.reduce((sum: number, row: { productCount: number }) => sum + row.productCount, 0));
+
+    // QA s2-catalog-promos-04: «Tez orada» belgisi — «soʻm» (ʻ U+02BB), saytdagi narxlar bilan bir xil; ruschasi «сум»
+    const { body: amount } = await create({
+      nameUz: 'Krossovka haftaligi',
+      type: 'AMOUNT',
+      value: 50_000,
+      productIds: [(await product(459_000)).id],
+      startsAt: '2027-02-01T00:00',
+      endsAt: '2027-02-07T23:59',
+    }).expect(201);
+    const badgeOf = async (lang: string) =>
+      ((await request(t.server).get('/catalog/promotions').query({ lang }).expect(200)).body.upcoming as { id: number; badge: string }[]).find((row) => row.id === amount.id)?.badge;
+    expect(await badgeOf('uz')).toBe('−50 000 soʻm');
+    expect(await badgeOf('ru')).toBe('−50 000 сум');
 
     const filtered = (await request(t.server).get('/catalog/products').query({ promotion: promo.id }).expect(200)).body;
     expect(filtered.items.map((row: { slug: string }) => row.slug)).toEqual([item.slug]);

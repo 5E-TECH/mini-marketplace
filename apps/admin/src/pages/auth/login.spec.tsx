@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApiStateForTests } from '@/api/client';
@@ -41,6 +41,16 @@ describe('kirish sahifasi (ADM-02)', { timeout: 30_000 }, () => {
     expect(screen.getByRole('checkbox', { name: 'Eslab qolish' })).toBeChecked();
     expect(screen.getByRole('link', { name: 'Parolni unutdingizmi?' })).toHaveAttribute('href', '/login/reset');
     expect(screen.getByText(/5 marta notoʻgʻri urinishdan keyin/)).toBeInTheDocument();
+  });
+
+  it('yashil panelda «Tarvuz market» logotipi va «© yil Tarvuz market»; tab nomi «Kirish · Tarvuz market admin»', async () => {
+    installFakeAuthApi({ me: null });
+    renderApp('/login');
+    await screen.findByRole('heading', { name: 'Kirish', level: 1 });
+    const brand = screen.getByRole('banner');
+    expect(within(brand).getByRole('img', { name: 'Tarvuz market' })).toBeInTheDocument();
+    expect(brand).toHaveTextContent(`© ${new Date().getFullYear()} Tarvuz market`);
+    await waitFor(() => expect(document.title).toBe('Kirish · Tarvuz market admin'));
   });
 
   it('TC1: to‘g‘ri login → dashboard', async () => {
@@ -241,6 +251,33 @@ describe('kirish sahifasi (ADM-02)', { timeout: 30_000 }, () => {
     await user.clear(screen.getByLabelText('Login'));
     await user.type(screen.getByLabelText('Login'), 'menejer');
     expect(submit()).toBeDisabled();
+  });
+
+  it('QA a1-02: bloklangan hisob (403 ACCOUNT_BLOCKED) → «Hisobingiz bloklangan», urinishlar soni va blok vaqti yo‘q', async () => {
+    const user = userEvent.setup({ delay: null });
+    const fake = installFakeAuthApi({ me: null });
+    fake.failNext = {
+      path: LOGIN,
+      status: 403,
+      body: {
+        statusCode: 403,
+        code: 'ACCOUNT_BLOCKED',
+        message: 'Hisobingiz bloklangan — Administratorga murojaat qiling',
+      },
+    };
+    const { location } = renderApp('/login');
+    await typeCredentials(user, 'menejer', TEST_PASSWORD);
+    await user.click(submit());
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Hisobingiz bloklangan');
+    expect(alert).toHaveTextContent('Kirish uchun Administratorga murojaat qiling.');
+    expect(alert).not.toHaveTextContent('Login yoki parol xato');
+    expect(alert).not.toHaveTextContent(/urinish qoldi/);
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Login')).toHaveValue('menejer');
+    expect(submit()).toBeEnabled();
+    expect(location()).toBe('/login');
   });
 
   it('server ishlamasa → tushunarli xabar, forma joyida', async () => {

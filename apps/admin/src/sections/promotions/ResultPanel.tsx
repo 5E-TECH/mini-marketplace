@@ -1,5 +1,6 @@
 import { Button, Spin } from 'antd';
 import { ApiError, errorMessage } from '@/api/client';
+import { useAdmin } from '@/auth/session';
 import type { PromotionAnalysis, PromotionStatus } from '@/api/promotions';
 import {
   discountBadge,
@@ -115,6 +116,8 @@ function SiteCard({ values, status }: { values: PromotionFormValues; status?: Pr
 
 function Warnings({ analysis, values }: { analysis: PromotionAnalysis; values: PromotionFormValues }) {
   const hiddenBelowCost = analysis.belowCostCount - analysis.belowCost.length;
+  // Tannarx summasi — faqat Administratorga (API Menejerga yubormaydi); Menejer qaysi mahsulot ekanini ko'radi
+  const withCost = useAdmin().role === 'ADMIN';
   return (
     <>
       {values.type === 'AMOUNT' && analysis.notDiscountedCount > 0 ? (
@@ -137,9 +140,11 @@ function Warnings({ analysis, values }: { analysis: PromotionAnalysis; values: P
               {analysis.belowCost.map((product) => (
                 <li key={product.id}>
                   {product.nameUz}{' '}
-                  <span className="adm-promo-warn__price">
-                    {formatMoney(product.salePrice ?? product.price)} &lt; tannarx {formatMoney(product.costPrice ?? 0)}
-                  </span>
+                  {withCost && typeof product.costPrice === 'number' ? (
+                    <span className="adm-promo-warn__price">
+                      {formatMoney(product.salePrice ?? product.price)} &lt; tannarx {formatMoney(product.costPrice)}
+                    </span>
+                  ) : null}
                 </li>
               ))}
             </ul>

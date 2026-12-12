@@ -12,7 +12,7 @@ import {
   type OrderUpdate,
 } from '@/api/orders';
 import { ErrorCode, type FieldError } from '@/api/types';
-import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { useNestedDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { useNewOrders } from '@/layout/new-orders';
 import { CancelDialog, ConfirmSheet, deductedUnits, useTapGuard } from './dialogs';
@@ -24,7 +24,6 @@ import {
   formatNumber,
   formatPhone,
   fullTime,
-  historySummary,
   NEXT_ACTION_LABEL,
   singleLine,
   SOURCE_LABEL,
@@ -229,7 +228,8 @@ function OrderView(props: OrderViewProps) {
   useEffect(() => {
     drafts?.keep({ id: order.id, noteDraft, noteBase, statusChoice });
   }, [drafts, order.id, noteDraft, noteBase, statusChoice]);
-  useDocumentTitle(mobile ? `Buyurtma #${order.number}` : undefined);
+  // Kompyuterda ham (panel ro'yxat yonida): yopilganda «Buyurtmalar» qaytadi
+  useNestedDocumentTitle(`Buyurtma #${order.number}`);
 
   // Telefonda tafsilot alohida ekran — ekran o'quvchi sarlavhadan boshlaydi. Kompyuterda — faqat panel ichidagi
   // havoladan kelinganda (aks holda fokus ro'yxatdagi qatorda qoladi)
@@ -586,6 +586,8 @@ function OrderView(props: OrderViewProps) {
           {order.utmContent ? <span className="adm-od-utm-extra">eʼlon: {order.utmContent}</span> : null}
           {order.utmTerm ? <span className="adm-od-utm-extra">term: {order.utmTerm}</span> : null}
           {order.landingPath ? <span className="adm-od-utm-extra">sahifa: {order.landingPath}</span> : null}
+          {/* Meta klik ID si (TZ 4.1: buyurtma UTM va fbclid bilan) — Excel'da ham alohida ustun */}
+          {order.fbclid ? <span className="adm-od-utm-extra">fbclid: {order.fbclid}</span> : null}
         </dd>
       </div>
     </dl>
@@ -778,7 +780,7 @@ function OrderView(props: OrderViewProps) {
             </div>
             <div className="adm-od-history__meta">
               {entry.actor}
-              {entry.summary ? ` · ${historySummary(entry.summary)}` : ''}
+              {entry.summary ? ` · ${entry.summary}` : ''}
             </div>
           </li>
         ))}

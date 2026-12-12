@@ -79,7 +79,20 @@ describe('SettingsService', () => {
       phone: '+998712000000',
       telegram: 'nafis_uz',
       instagram: 'nafis.uz',
-      name: 'Nafis',
+      name: 'Tarvuz market',
+    });
+  });
+
+  it('Telegram va Instagram xatosida misol — yangi brend nomlari (admin xabari bilan bir xil), misolning o‘zi qabul qilinadi', async () => {
+    const { service } = setup();
+    const error = (await service.update('shop', { telegram: 'ab', instagram: 'a b' }).catch((e: unknown) => e)) as ValidationException;
+    expect(error.fields).toEqual([
+      { field: 'telegram', message: 'Telegram nomi: 5–32 belgi, masalan tarvuz_market' },
+      { field: 'instagram', message: 'Instagram nomi, masalan tarvuz.market' },
+    ]);
+    expect(await service.update('shop', { telegram: 'tarvuz_market', instagram: 'tarvuz.market' })).toMatchObject({
+      telegram: 'tarvuz_market',
+      instagram: 'tarvuz.market',
     });
   });
 

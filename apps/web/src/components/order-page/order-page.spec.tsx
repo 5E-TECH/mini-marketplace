@@ -81,7 +81,7 @@ function product(overrides: Partial<ProductDetail> = {}): ProductDetail {
     attributes: [],
     breadcrumbs: [],
     promotion: null,
-    seo: { title: `${NAME} — Nafis`, description: null, ogImage: null },
+    seo: { title: `${NAME} — Tarvuz market`, description: null, ogImage: null },
     publishedAt: '2026-11-01T10:00:00.000Z',
     ...overrides,
   } as ProductDetail;
@@ -122,7 +122,7 @@ function orderPage(item: ProductDetail = product(), overrides: Partial<OrderPage
     },
     legalPages: { offer: 'ommaviy-oferta', privacy: 'maxfiylik-siyosati', delivery: null },
     seo: {
-      title: `${NAME} — Nafis`,
+      title: `${NAME} — Tarvuz market`,
       description: 'Yumshoq paxtali futbolka.',
       path: `/uz/order/${item.slug}`,
       canonicalPath: `/uz/product/${item.slug}`,
@@ -274,6 +274,20 @@ async function submit() {
   await act(async () => {
     fireEvent.click(submitButton());
   });
+}
+
+const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+
+/** Telefon maydoniga tugmama-tugma yozish (kursor oxirida, brauzerdagidek `input` hodisasi) */
+async function typeKeys(input: HTMLInputElement, text: string) {
+  for (const key of text) {
+    const raw = `${input.value}${key}`;
+    await act(async () => {
+      valueSetter?.call(input, raw);
+      input.setSelectionRange(raw.length, raw.length);
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: key }));
+    });
+  }
 }
 
 /** Brauzer kabi Enter: tugma — bosiladi; forma maydoni — forma yuboriladi (implicit submission); boshqasi — hech narsa */
@@ -502,14 +516,14 @@ describe('Buyurtma sahifasi: SSR, SEO va manzil', () => {
         discountPercent: 20,
         saleEndsAt: iso(5 * HOUR),
         seo: {
-          title: 'Futbolka — Nafis',
+          title: 'Futbolka — Tarvuz market',
           description: null,
           ogImage: { url: 'http://media.test/og.jpg', width: 1200, height: 630 },
         },
       }),
     );
     const meta = await generateMetadata({ params: Promise.resolve({ locale: 'uz', slug: SLUG }) });
-    expect(meta.title).toBe(`${NAME} — Nafis`);
+    expect(meta.title).toBe(`${NAME} — Tarvuz market`);
     expect(plain(meta.description as string)).toBe('151 000 soʻm (189 000 soʻm oʻrniga) · Yumshoq paxtali futbolka.');
     expect(meta.alternates).toMatchObject({
       canonical: '/uz/product/paxta-futbolka',
@@ -570,7 +584,7 @@ describe('Buyurtma sahifasi: SSR, SEO va manzil', () => {
 
     incoming.headers = new Headers({ 'x-nafis-locale': 'uz' });
     const meta = await notFoundMetadata();
-    // ildiz shabloni « — Nafis» ni qo'shadi; umumiy do'kon sarlavhasi emas
+    // ildiz shabloni « — Tarvuz market» ni qo'shadi; umumiy do'kon sarlavhasi emas
     expect(meta.title).toBe('Bu sahifa topilmadi');
     expect(meta.robots).toEqual({ index: false });
     expect(meta.alternates).toEqual({});
@@ -663,7 +677,7 @@ describe('Buyurtma sahifasi: tugagan va sotuvdan olingan', () => {
       type: 'website',
       title: NAME,
       url: '/uz/order/paxta-futbolka',
-      images: [{ url: '/og-default.png', width: 1200, height: 630 }],
+      images: [{ url: '/og-tarvuz-market.png', width: 1200, height: 630 }],
     });
     expect(ogTags(renderToString(await pageTree()))).toEqual({});
   });
@@ -699,6 +713,28 @@ describe('Buyurtma formasi', () => {
     expect(phoneInput().value).toBe('90 123 45 67');
     await submit();
     expect(orderPosts()[0]?.body.phone).toBe('+998901234567');
+  });
+
+  it('QA s4-01: telefon 998 / +998 bilan tugmama-tugma — «90 123 45 67», buyurtma +998901234567 ga', async () => {
+    await renderOrder();
+    fill('QA Test Repro', '');
+    await typeKeys(phoneInput(), '998901234567');
+    expect(phoneInput().value).toBe('90 123 45 67');
+    fireEvent.change(phoneInput(), { target: { value: '' } });
+    await typeKeys(phoneInput(), '+998 90 123 45 67');
+    expect(phoneInput().value).toBe('90 123 45 67');
+    expect(phoneInput()).not.toHaveAttribute('aria-invalid');
+    await submit();
+    expect(orderPosts()[0]?.body.phone).toBe('+998901234567');
+  });
+
+  it("bunday raqam bo'lmaydi (oldiga 0 qo'shilgan) — «noto'g'ri», so'rov ketmaydi", async () => {
+    await renderOrder();
+    fill('QA Test Repro', '');
+    await typeKeys(phoneInput(), '0901234567');
+    await submit();
+    expect(phoneInput()).toHaveAccessibleDescription('Telefon raqam notoʻgʻri. Masalan: 90 123 45 67');
+    expect(orderPosts()).toHaveLength(0);
   });
 
   it('TC5: miqdor 3 — jami 567 000; qoldiqdan ko‘p tanlab bo‘lmaydi', async () => {

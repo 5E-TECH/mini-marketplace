@@ -12,6 +12,7 @@ import { AttributionCapture } from './AttributionCapture';
 import { CartLink } from './CartLink';
 import { FloatingContact } from './FloatingContact';
 import { MobileMenu } from './MobileMenu';
+import { SimpleHeader } from './SimpleHeader';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 
@@ -65,7 +66,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const shop: ShopInfo = {
-  name: 'Nafis',
+  name: 'Tarvuz market',
   phone: '+998712000000',
   telegram: 'nafis_uz',
   instagram: 'nafis.uz',
@@ -490,7 +491,13 @@ describe('SiteFooter', () => {
     );
     // O'lik havola yo'q
     for (const href of hrefs) expect(href).toMatch(/^(\/(uz|ru)(\/|$)|https:\/\/|tel:\+)/);
-    expect(footer).toHaveTextContent(`© ${new Date().getFullYear()} Nafis`);
+    expect(footer).toHaveTextContent(`© ${new Date().getFullYear()} Tarvuz market`);
+    // Logotip — to'q fon varianti, bosh sahifaga havola
+    const logo = within(footer).getByRole('link', { name: 'Tarvuz market' });
+    expect(logo).toHaveAttribute('href', '/uz');
+    expect(within(logo).getByRole('img', { name: 'Tarvuz market' }).querySelector('path')).toHaveClass(
+      'fill-logo-cream',
+    );
   });
 
   it('C: ijtimoiy tarmoq kiritilmagan — ikonkasi chiqmaydi', () => {
@@ -511,6 +518,26 @@ describe('SiteFooter', () => {
 });
 
 describe('SiteHeader', () => {
+  it('logotip «Tarvuz market»: telefon va desktop qatorida bosh sahifaga havola, och fon varianti', () => {
+    wrap(
+      <SiteHeader locale="ru" t={getT('ru')} categories={categories} promo={null} pages={pages} shop={shop} />,
+      'ru',
+    );
+    const header = screen.getByRole('banner');
+    // Telefon va desktop qatori (CSS bilan bittasi ko'rinadi); yopiq menyudagi logotip hisobga kirmaydi
+    const logos = within(header).getAllByRole('link', { name: 'Tarvuz market' });
+    expect(logos).toHaveLength(2);
+    for (const link of logos) {
+      expect(link).toHaveAttribute('href', '/ru');
+      const img = within(link).getByRole('img', { name: 'Tarvuz market' });
+      expect(img.querySelector('path')).toHaveClass('fill-logo-ink');
+    }
+    // Menyu ochilganda uning sarlavhasida ham logotip
+    fireEvent.click(screen.getByRole('button', { name: 'Меню' }));
+    const dialog = document.querySelector('dialog')!;
+    expect(within(dialog).getByRole('link', { name: 'Tarvuz market', hidden: true })).toHaveAttribute('href', '/ru');
+  });
+
   it('desktop: kategoriyalar, aksiyalar, qidiruv formasi va savat; ko‘p kategoriya → «Barcha kategoriyalar»', () => {
     const many = Array.from({ length: 9 }, (_, i) => ({ ...categories[1]!, slug: `k-${i}`, name: `K${i}` }));
     wrap(
@@ -530,6 +557,8 @@ describe('SiteHeader', () => {
     expect(names).toEqual(['K0', 'K1', 'K2', 'K3', 'K4', 'K5', 'Barcha kategoriyalar', 'Aksiyalar']);
     const search = screen.getByRole('search');
     expect(search).toHaveAttribute('action', '/uz/search');
+    // Sarlavha bitta qatorda: sig'magan kategoriyalar «Yana» ga o'tadi (HeaderNav), qidiruv 200 / 240 px dan qisqarmaydi
+    expect(search).toHaveClass('min-w-[200px]', 'flex-[1_1_200px]', 'lg:min-w-[240px]', 'lg:flex-[1_1_240px]');
     // FE-05: maydon — takliflar bilan combobox
     expect(within(search).getByRole('combobox')).toHaveAttribute('name', 'q');
     expect(screen.getAllByRole('link', { name: 'Savat' })).toHaveLength(2);
@@ -539,6 +568,27 @@ describe('SiteHeader', () => {
     expect(ru.length).toBeGreaterThan(0);
     expect(ru[0]).toHaveAttribute('href', '/ru');
     expect(screen.getAllByRole('link', { name: 'UZ (Oʻzbekcha)' })[0]).toHaveAttribute('aria-current', 'true');
+  });
+});
+
+describe('SimpleHeader (404, xato sahifasi)', () => {
+  it('logotip «Tarvuz market» — bosh sahifaga; til — ixcham «UZ · RU» (telefonda logotip 20 px dan kichraymaydi)', () => {
+    navigation.pathname = '/ru/yoq-sahifa';
+    wrap(<SimpleHeader locale="ru" />, 'ru');
+    const header = screen.getByRole('banner');
+    const logo = within(header).getByRole('link', { name: 'Tarvuz market' });
+    expect(logo).toHaveAttribute('href', '/ru');
+    expect(within(logo).getByRole('img', { name: 'Tarvuz market' })).toHaveClass('h-7', 'md:h-6');
+    const nav = within(header).getByRole('navigation', { name: 'Язык' });
+    // To'liq «Oʻzbekcha | Русский» (~190 px) emas — «UZ · RU» (~85 px)
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['UZ (Oʻzbekcha)', 'RU (Русский)']);
+    expect(within(nav).getByRole('link', { name: 'RU (Русский)' })).toHaveAttribute('aria-current', 'true');
+    expect(within(nav).getByRole('link', { name: 'UZ (Oʻzbekcha)' })).toHaveAttribute('href', '/uz/yoq-sahifa');
+    expect(logo.parentElement).toHaveClass('gap-4');
   });
 });
 

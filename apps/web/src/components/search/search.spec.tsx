@@ -23,6 +23,9 @@ import { SearchPageBar } from './SearchPageBar';
 import { SearchSkeleton } from './SearchSkeleton';
 import { SUGGEST_DEBOUNCE_MS } from './useSuggestions';
 
+// Hujjat so'rovi (birinchi ochilish): sahifa mazmuni muddat ichida tayyor bo'lsa HTML ning o'zida (`inlineWhenReady`)
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
+
 vi.mock('next/image', () => ({
   default: ({ src, alt }: { src: string; alt: string }) => (
     // eslint-disable-next-line @next/next/no-img-element
@@ -203,7 +206,7 @@ const PROMOTIONS = {
 } as unknown as PromotionsList;
 const CONFIG: SiteConfig = {
   shop: {
-    name: 'Nafis',
+    name: 'Tarvuz market',
     phone: '+998901234567',
     telegram: 'nafis_uz',
     instagram: null,

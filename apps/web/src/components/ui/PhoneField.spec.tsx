@@ -23,6 +23,17 @@ async function edit(input: HTMLInputElement, raw: string, caret: number, inputTy
   });
 }
 
+/** Tugmama-tugma yozish (kursor oxirida): har tugmadan keyin maydonda ko'ringan matn */
+async function typeKeys(input: HTMLInputElement, text: string): Promise<string[]> {
+  const shown: string[] = [];
+  for (const key of text) {
+    const raw = `${input.value.slice(0, input.selectionStart ?? input.value.length)}${key}`;
+    await edit(input, raw, raw.length, 'insertText');
+    shown.push(input.value);
+  }
+  return shown;
+}
+
 const setup = (initial: string) => {
   render(<Controlled initial={initial} />);
   const input = screen.getByLabelText('Telefon') as HTMLInputElement;
@@ -65,6 +76,31 @@ describe('PhoneField', () => {
     expect(digits()).toBe('901234567');
     expect(input.value).toBe('90 123 45 67');
     expect(input.selectionStart).toBe(input.value.length);
+  });
+
+  it('QA s3-01 / s4-01: 998 901234567 tugmama-tugma — «90 123 45 67» (99 890 12 34 emas), kursor oxirida', async () => {
+    const { input, digits } = setup('');
+    const shown = await typeKeys(input, '998901234567');
+    expect(shown[8]).toBe('99 890 12 34');
+    // 10-raqam: 998 — mamlakat kodi, yozish davom etadi
+    expect(shown[9]).toBe('90 123 45');
+    expect(input.value).toBe('90 123 45 67');
+    expect(digits()).toBe('901234567');
+    expect(input.selectionStart).toBe(input.value.length);
+  });
+
+  it('+998 90 123 45 67 tugmama-tugma («+» va bo‘shliqlar bilan) — o‘sha raqam', async () => {
+    const { input, digits } = setup('');
+    await typeKeys(input, '+998 90 123 45 67');
+    expect(input.value).toBe('90 123 45 67');
+    expect(digits()).toBe('901234567');
+  });
+
+  it('eski «8» prefiksi: 8 90 123 45 67 — «90 123 45 67»', async () => {
+    const { input, digits } = setup('');
+    await typeKeys(input, '8901234567');
+    expect(input.value).toBe('90 123 45 67');
+    expect(digits()).toBe('901234567');
   });
 
   it("harf yozilsa qiymat o'zgarmaydi, kursor joyida qoladi", async () => {

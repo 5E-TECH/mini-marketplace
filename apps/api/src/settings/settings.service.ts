@@ -15,7 +15,7 @@ type Json = Record<string, unknown>;
 
 /** Bazada yozuv bo'lmasa — shu qiymatlar */
 export const SETTING_DEFAULTS: Record<SettingSection, Json> = {
-  shop: { name: 'Nafis', phone: null, telegram: null, instagram: null, facebook: null, youtube: null, tiktok: null, address: null, workingHours: null },
+  shop: { name: 'Tarvuz market', phone: null, telegram: null, instagram: null, facebook: null, youtube: null, tiktok: null, address: null, workingHours: null },
   delivery: { tashkentCity: null, tashkentRegion: null, otherRegions: null, freeFrom: null, pickupAddress: null },
   deliveryTerms: { uz: null, ru: null },
   announcement: { enabled: false, textUz: null, textRu: null, path: null },

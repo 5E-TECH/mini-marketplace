@@ -209,6 +209,18 @@ export function retryMetaCapi(): Promise<{ retried: number; expired: number }> {
   return api.post<{ retried: number; expired: number }>('/admin/meta/capi/retry');
 }
 
+/** Feedga tushmaslik sababi (apps/api/src/feeds/meta-feed.service.ts → FEED_EXCLUSION) */
+export type FeedExclusionCode = 'NO_IMAGE' | 'IMAGE_NOT_READY' | 'CATEGORY_HIDDEN';
+
+/** Feedga tushmagan mahsulot (META-04 C: «ro'yxati adminda») */
+export interface FeedExcludedProduct {
+  id: number;
+  sku: string;
+  name: string;
+  /** `message` — API matni (kod yangi bo'lsa shu ko'rsatiladi) */
+  reasons: { code: FeedExclusionCode | (string & {}); message: string }[];
+}
+
 export interface MetaFeedStatus {
   /** Commerce Manager'ga qo'yiladigan manzil */
   url: string;
@@ -216,9 +228,15 @@ export interface MetaFeedStatus {
   /** Feeddagi mahsulotlar */
   items: number;
   excludedCount: number;
+  excluded: FeedExcludedProduct[];
   generatedAt: string | null;
+  /** true — yangisini yasab bo'lmadi, Meta'ga oxirgi tayyor nusxa berilmoqda */
   stale: boolean;
-  error: string | null;
+  /**
+   * Oxirgi yasash xatosi (tuzalguncha turadi; ikkala til va API nusxalari uchun bitta). `stale` — o'sha xatoda Meta'ga
+   * oxirgi tayyor nusxa berildi (false — nusxa yo'q, 503)
+   */
+  error: { message: string; since: string; stale?: boolean } | null;
 }
 
 export function fetchMetaFeed(signal?: AbortSignal): Promise<MetaFeedStatus> {

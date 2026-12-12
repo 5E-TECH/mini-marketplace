@@ -51,6 +51,22 @@ function rulesOf(query: string | null): Rules {
 const px = (value: string | undefined) => Number(/^(\d+)px$/.exec(value ?? '')?.[1] ?? Number.NaN);
 
 describe('ad-links.css (S: 390 px va sensorli ekran)', () => {
+  it('a4-02: «Havolada: …» izohi — uzun kampaniya nomi (bitta «_» li so‘z) qatorga bo‘linadi, sahifa yonga surilmaydi', () => {
+    const hint = rulesOf(null).get('.adm-al-hint');
+    // `break-word` emas: u grid/flex ustunining eng kichik kengligini kamaytirmaydi — karta baribir kengayadi
+    expect(hint?.['overflow-wrap']).toBe('anywhere');
+    expect(hint?.['white-space']).toBeUndefined();
+    expect(rulesOf(null).get('.adm-al-label')?.['min-width']).toBe('0');
+  });
+
+  it('a4-02: mahsulot formasidagi «Havolada: …» izohi ham (reklama havolasi bloki) qatorga bo‘linadi', () => {
+    const productCss = readFileSync(join(import.meta.dirname, '../products/form/product-form.css'), 'utf8').replace(
+      /\/\*[\s\S]*?\*\//g,
+      '',
+    );
+    expect(parseRules(productCss).get('.adm-pf-adlink > .adm-pf-hint')?.['overflow-wrap']).toBe('anywhere');
+  });
+
   it('tayyor havola butunlay ko‘rinadi — uzun manzil qatorlarga bo‘linadi, kesilmaydi', () => {
     const url = rulesOf(null).get('.adm-al-url');
     expect(url?.['word-break']).toBe('break-all');

@@ -509,6 +509,38 @@
   font-weight: 600;
 }
 
+/* --- banner olib boradigan kategoriya: bannerlar ro'yxati --- */
+
+.adm-cat-banners {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-cat-banners__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--adm-cat-line);
+  border-radius: 10px;
+}
+
+.adm-cat-banners__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.adm-cat-banners__meta {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--adm-muted);
+  overflow-wrap: anywhere;
+}
+
 /* --- tor oyna: panel oynada (telefonda — pastdan, 900–1175 px da — o'ngdan) --- */
 
 /* Balandlik chegarasi aylantiriladigan qismda: forma ekrandan uzun bo'lsa ichida suriladi («Saqlash» ham yetiladi) */

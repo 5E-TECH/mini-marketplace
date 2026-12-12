@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
-import { Suspense } from 'react';
 import { CatalogSkeleton } from '@/components/catalog/CatalogSkeleton';
 import { CatalogView } from '@/components/catalog/CatalogView';
+import { inlineWhenReady } from '@/components/ui/InlineWhenReady';
 import { getT, isLocale } from '@/i18n';
 import { localePath, type Locale } from '@/i18n/config';
 import { getCategory } from '@/lib/api/categories';
@@ -55,9 +55,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  * Kategoriya sahifasi (FE-04): `/uz/catalog/kiyim` — ota kategoriya bolalari bilan, `/uz/catalog/futbolkalar`
  * — bitta tur. Eski havola (admin slugni o'zgartirgan) — yangisiga doimiy yo'naltiriladi, filtrlar saqlanadi.
  *
- * Kategoriya `Suspense` dan oldin tekshiriladi: javob oqimi boshlanmasdan — yo'q kategoriya haqiqiy 404,
- * eski havola haqiqiy 308 (oqim ichida ikkalasi ham 200 bo'lib ketardi). Mahsulotlar oqimda, o'rnida skeleton.
- * `loading.tsx` shu sababli yo'q.
+ * Kategoriya mahsulotlardan oldin tekshiriladi: javob oqimi boshlanmasdan — yo'q kategoriya haqiqiy 404,
+ * eski havola haqiqiy 308 (oqim ichida ikkalasi ham 200 bo'lib ketardi). Birinchi ochilishda mahsulotlar HTML ning
+ * o'zida (FE-01 TC2); API sekin yoki xato bo'lsa va sayt ichidan o'tilganda — oqimda, o'rnida skeleton
+ * (`inlineWhenReady`). `loading.tsx` shu sababli yo'q.
  */
 export default async function CategoryCatalogPage({
   params,
@@ -72,9 +73,8 @@ export default async function CategoryCatalogPage({
   if (!category) notFound();
   if (category.slug !== slug)
     permanentRedirect(`${localePath(locale, `/catalog/${category.slug}`)}${queryString(query)}`);
-  return (
-    <Suspense fallback={<CatalogSkeleton />}>
-      <CatalogView locale={locale} category={category} searchParams={query} />
-    </Suspense>
-  );
+  return inlineWhenReady({
+    content: CatalogView({ locale, category, searchParams: query }),
+    fallback: <CatalogSkeleton />,
+  });
 }

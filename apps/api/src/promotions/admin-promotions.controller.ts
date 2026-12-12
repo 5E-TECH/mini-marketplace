@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, UseInterceptors } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiCookieAuth,
@@ -14,6 +14,7 @@ import { Roles } from '../auth/decorators.js';
 import { ErrorCode } from '../common/errors.js';
 import { errorExample } from '../common/swagger.js';
 import { AdminRole } from '../generated/prisma/enums.js';
+import { HideCostFromManager } from '../products/cost-visibility.js';
 import { createPromotionSchema, previewPromotionSchema, promotionIdSchema, promotionListSchema, updatePromotionSchema } from './promotion.schemas.js';
 import type { CreatePromotionBody, PreviewPromotionBody, PromotionListQuery, UpdatePromotionBody } from './promotion.schemas.js';
 import { PromotionsService } from './promotions.service.js';
@@ -67,11 +68,15 @@ const validation = errorExample(
   "Ma'lumotlar noto'g'ri to'ldirilgan",
 );
 
-/** Aksiyalar: Administrator va Menejer. Vaqtlar Toshkent vaqtida kiritiladi («2026-12-31T23:59»). */
+/**
+ * Aksiyalar: Administrator va Menejer. Vaqtlar Toshkent vaqtida kiritiladi («2026-12-31T23:59»).
+ * Tannarxdan past mahsulotlar ro'yxati ikkalasiga ham, tannarx summasi (`costPrice`) — faqat Administratorga.
+ */
 @ApiTags('Admin · Aksiyalar')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ example: errorExample(HttpStatus.UNAUTHORIZED, '/admin/promotions', undefined, ErrorCode.Unauthorized, 'Avval tizimga kiring') })
 @Roles(AdminRole.ADMIN, AdminRole.MANAGER)
+@UseInterceptors(HideCostFromManager)
 @Controller('admin/promotions')
 export class AdminPromotionsController {
   constructor(private readonly promotions: PromotionsService) {}

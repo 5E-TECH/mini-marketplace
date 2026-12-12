@@ -147,7 +147,7 @@ export function fromProduct(product: ProductFull): ProductFormValues {
     isNew: product.isNew,
     isHit: product.isHit,
     price: product.price,
-    costPrice: product.costPrice,
+    costPrice: product.costPrice ?? null,
     categoryId: product.categoryId ?? product.category?.id ?? null,
     sku: product.sku,
     stock: product.stock,

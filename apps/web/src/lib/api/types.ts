@@ -106,6 +106,11 @@ export interface CatalogQuery {
   page?: number;
   /** 1–60 (API cheklovi) */
   pageSize?: number;
+  /**
+   * «Yana yuklash»: saytda allaqachon ko'rsatilgan mahsulotlar id'lari vergul bilan (`12,5,7`, ko'pi bilan 500 ta) —
+   * ro'yxatdan va `total` dan chiqariladi, `facets` ga ta'sir qilmaydi
+   */
+  exclude?: string;
 }
 
 /** GET /catalog/products — kartochkalar sahifasi. */

@@ -14,7 +14,7 @@ const text = (max: number, message?: string) =>
 
 const money = z
   .number({ error: "Narx son bo'lishi kerak" })
-  .int("Butun son (so'm) bo'lishi kerak")
+  .int("Butun son (soʻm) bo'lishi kerak")
   .min(0, "Manfiy bo'lmasligi kerak")
   .max(2_000_000_000, 'Juda katta qiymat');
 
@@ -135,6 +135,9 @@ export const productIdSchema = z.coerce.number().int().positive();
 
 const lang = z.enum(['uz', 'ru']).default('uz');
 
+/** «Yana yuklash» da ro'yxatdan chiqariladigan id'lar ko'pi bilan (so'rov manzili uzun bo'lib ketmasin) */
+export const CATALOG_EXCLUDE_MAX = 500;
+
 export const catalogQuerySchema = z
   .strictObject({
     lang,
@@ -152,6 +155,18 @@ export const catalogQuerySchema = z
     sort: z.enum(['popular', 'cheap', 'expensive', 'new', 'discount']).default('popular'),
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce.number().int().min(1).max(60).default(24),
+    /**
+     * Saytda allaqachon ko'rsatilgan mahsulotlar (`12,5,7`): ro'yxatdan (va `total` dan) chiqariladi, `facets` ga
+     * ta'sir qilmaydi. «Yana yuklash» shu bilan keyingi mahsulotlarni oladi — tartib sahifalar orasida o'zgarsa
+     * ham (ommabop: buyurtma soni har buyurtmada oshadi) mahsulot tushib qolmaydi va takrorlanmaydi.
+     */
+    exclude: z
+      .string()
+      .trim()
+      .regex(/^\d{1,10}(,\d{1,10})*$/, "Mahsulot id'lari vergul bilan: 12,5,7")
+      .transform((value) => [...new Set(value.split(',').map(Number))])
+      .pipe(z.array(z.number().int().positive().max(2_147_483_647)).max(CATALOG_EXCLUDE_MAX, `Ko'pi bilan ${CATALOG_EXCLUDE_MAX} ta mahsulot`))
+      .optional(),
   })
   .refine((query) => query.priceFrom === undefined || query.priceTo === undefined || query.priceFrom <= query.priceTo, {
     path: ['priceTo'],

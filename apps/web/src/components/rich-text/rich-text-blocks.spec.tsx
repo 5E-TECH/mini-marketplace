@@ -319,6 +319,213 @@ describe('S, C: rasm — 100% ga moslashadi, alt bo‘lmasa mahsulot nomi, joyi 
   });
 });
 
+describe('FE-14 TC7, FE-12 Q: tavsif rasmlari — AVIF/WebP variantlari, lazy, o‘lchami berilgan (asl fayl — zaxira)', () => {
+  /**
+   * API saytga beradigan fayl ma'lumoti (docs/editor.md): asl o'lcham va siqilgan variantlar — API dagidek faqat
+   * fayl enigacha (400/800/1200/1600, `image-pipeline.ts`; 400 px dan tor faylda — o'z eni)
+   */
+  const variantWidths = (width: number) => {
+    const widths = [400, 800, 1200, 1600].filter((size) => size <= width);
+    return widths.length ? widths : [width];
+  };
+  const srcsetOf = (name: string, ext: 'avif' | 'webp', width: number) =>
+    variantWidths(width)
+      .map((size) => `${MEDIA}/${name}/w${size}.${ext} ${size}w`)
+      .join(', ');
+  const file = (name: string, width = 2560, height = 1920) => ({
+    naturalWidth: width,
+    naturalHeight: height,
+    sources: [
+      { type: 'image/avif', srcset: srcsetOf(name, 'avif', width) },
+      { type: 'image/webp', srcset: srcsetOf(name, 'webp', width) },
+    ],
+  });
+  const sourcesOf = (img: Element) =>
+    [...(img.closest('picture')?.querySelectorAll('source') ?? [])].map((source) => ({
+      type: source.getAttribute('type'),
+      srcset: source.getAttribute('srcset'),
+      sizes: source.getAttribute('sizes'),
+    }));
+  const COLUMN = '(min-width: 900px) 780px, calc(100vw - 32px)';
+
+  it('mahsulot: o‘lchamsiz rasm — <picture> (avval AVIF, keyin WebP), asl fayl zaxira, fayl o‘lchami bilan joy ajratiladi', () => {
+    const { container } = renderProduct(doc(image('a', { alt: 'Sumka', ...file('a') })));
+    const img = screen.getByRole('img', { name: 'Sumka' });
+    expect(img).toHaveAttribute('src', `${MEDIA}/a.jpg`);
+    expect(img).toHaveAttribute('width', '2560');
+    expect(img).toHaveAttribute('height', '1920');
+    expect(img).toHaveAttribute('loading', 'lazy');
+    // 2560 px lik faylda 1600w bor — u ustunni 2x ekranda ham qoplaydi, ~1 MB lik asl fayl nomzod emas
+    expect(sourcesOf(img)).toEqual([
+      {
+        type: 'image/avif',
+        srcset: `${MEDIA}/a/w400.avif 400w, ${MEDIA}/a/w800.avif 800w, ${MEDIA}/a/w1200.avif 1200w, ${MEDIA}/a/w1600.avif 1600w`,
+        sizes: COLUMN,
+      },
+      { type: 'image/webp', srcset: srcsetOf('a', 'webp', 2560), sizes: COLUMN },
+    ]);
+    // <picture> joylashuvga ta'sir qilmaydi; joy gidratsiyagacha ham ajratilgan (asl eni, ustundan oshmaydi)
+    expect(img.closest('picture')).toHaveClass('contents');
+    const box = container.querySelector('figure > span') as HTMLElement;
+    expect(box).toHaveClass('block', 'max-w-full');
+    expect(box.style.width).toBe('2560px');
+    expect(box.style.aspectRatio).toBe('2560 / 1920');
+    expect(img).toHaveClass('block', 'size-full');
+  });
+
+  it('50% eni (telefonda 179 px) — sizes ustunning yarmi; faqat eni berilgan rasm — bo‘yi fayl nisbatidan', () => {
+    const { container } = renderProduct(
+      doc(
+        image('yarim', { width: '50%', caption: 'Izoh', ...file('yarim') }),
+        image('tor', { width: 300, ...file('tor') }),
+      ),
+    );
+    const half = screen.getByRole('img', { name: 'yarim' });
+    const narrow = screen.getByRole('img', { name: 'tor' });
+    expect(sourcesOf(half)[0]?.sizes).toBe('(min-width: 900px) 390px, calc((100vw - 32px) * 0.5)');
+    expect(half.closest('figure')).toHaveStyle({ width: '50%' });
+    expect(half.closest('figure > span')).toHaveStyle({ width: '100%' });
+    expect(container.querySelectorAll('img')).toHaveLength(2);
+    expect(narrow).toHaveAttribute('width', '300');
+    expect(narrow).toHaveAttribute('height', '225');
+    expect(sourcesOf(narrow)[0]?.sizes).toBe('(max-width: 331px) calc(100vw - 32px), 300px');
+  });
+
+  it.each([
+    [2, '(min-width: 900px) 390px, calc((100vw - 32px) / 2)'],
+    [3, '(min-width: 900px) 260px, calc((100vw - 32px) / 3)'],
+    [4, '(min-width: 900px) 195px, calc((100vw - 32px) / 2)'],
+  ])('mahsulot galereyasi (%i rasm): har katak — o‘z eniga yetadigan variant', (count, sizes) => {
+    const { container } = renderProduct(
+      doc({
+        type: 'gallery',
+        content: Array.from({ length: count }, (_, index) => image(`g${index}`, file(`g${index}`))),
+      }),
+    );
+    const images = [...container.querySelectorAll('img')];
+    expect(images).toHaveLength(count);
+    for (const img of images) {
+      expect(sourcesOf(img).map((source) => source.sizes)).toEqual([sizes, sizes]);
+      expect(img).toHaveAttribute('loading', 'lazy');
+      expect(img).toHaveAttribute('width', '2560');
+    }
+  });
+
+  it('kattalashtirish oynasi ham variantlarni oladi (×2.5 — asl fayl)', () => {
+    renderProduct(doc(image('z', { alt: 'Mato', ...file('z') })));
+    fireEvent.click(screen.getByRole('link', { name: 'Kattalashtirish: Mato' }));
+    const dialog = screen.getByRole('dialog', { name: 'Futbolka' });
+    const sources = [...dialog.querySelectorAll('source')].map((source) => source.getAttribute('srcset'));
+    expect(sources[0]).toBe(`${srcsetOf('z', 'avif', 2560)}, ${MEDIA}/z.jpg 2560w`);
+  });
+
+  it('FE-12 S: tor fayl (infografika 691×2560, o‘lchamlar jadvali 1000 px) — asl fayl ham nomzod, 400w cho‘zilmaydi', () => {
+    renderProduct(
+      doc(
+        image('info', { alt: 'Infografika', ...file('info', 691, 2560) }),
+        image('jadval', { alt: 'O‘lchamlar', width: 300, ...file('jadval', 1000, 700) }),
+      ),
+    );
+    const info = screen.getByRole('img', { name: 'Infografika' });
+    expect(info).toHaveAttribute('width', '691');
+    expect(info).toHaveAttribute('height', '2560');
+    // Desktopda 691 px, 3x telefonda ~1074 px kerak: 400w yetmaydi — brauzer asl faylni (691w) oladi
+    const sizes = '(max-width: 722px) calc(100vw - 32px), 691px';
+    expect(sourcesOf(info)).toEqual([
+      { type: 'image/avif', srcset: `${MEDIA}/info/w400.avif 400w, ${MEDIA}/info.jpg 691w`, sizes },
+      { type: 'image/webp', srcset: `${MEDIA}/info/w400.webp 400w, ${MEDIA}/info.jpg 691w`, sizes },
+    ]);
+    // Admin 300 px bergan: 3x ekranda 900 px kerak — 800w dan keyin asl fayl (1000w)
+    const table = screen.getByRole('img', { name: 'O‘lchamlar' });
+    expect(sourcesOf(table).map((source) => source.srcset)).toEqual([
+      `${MEDIA}/jadval/w400.avif 400w, ${MEDIA}/jadval/w800.avif 800w, ${MEDIA}/jadval.jpg 1000w`,
+      `${MEDIA}/jadval/w400.webp 400w, ${MEDIA}/jadval/w800.webp 800w, ${MEDIA}/jadval.jpg 1000w`,
+    ]);
+  });
+
+  it('statik sahifa va galereya katagi ham tor faylda asl faylni nomzod qiladi', () => {
+    render(
+      <RichText
+        locale="uz"
+        doc={doc({ type: 'gallery', content: [image('t1', file('t1', 900, 900)), image('t2', file('t2', 900, 900))] })}
+      />,
+    );
+    const cell = screen.getByRole('img', { name: 't1' });
+    expect(sourcesOf(cell)[0]?.srcset).toBe(
+      `${MEDIA}/t1/w400.avif 400w, ${MEDIA}/t1/w800.avif 800w, ${MEDIA}/t1.jpg 900w`,
+    );
+  });
+
+  it.each([
+    ['1600 px dan keng fayl (1600w bor)', 2560],
+    ['eni variantga teng', 1200],
+    ['400 px dan tor (variant — o‘z eni)', 300],
+  ])('asl fayl qo‘shilmaydi: %s', (_, width) => {
+    renderProduct(doc(image('k', { alt: 'Rasm', ...file('k', width, 600) })));
+    const srcsets = sourcesOf(screen.getByRole('img', { name: 'Rasm' })).map((source) => source.srcset);
+    expect(srcsets).toEqual([srcsetOf('k', 'avif', width), srcsetOf('k', 'webp', width)]);
+    expect(srcsets.join(' ')).not.toContain(`${MEDIA}/k.jpg`);
+  });
+
+  it('siqilmoqda (variant yo‘q) — asl fayl, lekin o‘lchami berilgan (matn sakramaydi); eski yozuv — avvalgidek', () => {
+    const { container } = renderProduct(
+      doc(image('kutilmoqda', { naturalWidth: 1200, naturalHeight: 900, sources: [] }), image('eski')),
+    );
+    const [pending, old] = [...container.querySelectorAll('img')];
+    expect(container.querySelector('picture')).toBeNull();
+    expect(pending).toHaveAttribute('src', `${MEDIA}/kutilmoqda.jpg`);
+    expect(pending).toHaveAttribute('width', '1200');
+    expect(pending).toHaveAttribute('height', '900');
+    expect(old).not.toHaveAttribute('width');
+  });
+
+  it('statik sahifa (ADM-11) — o‘sha renderer: <picture>, o‘lcham, galereya havolasi asl faylni ochadi', () => {
+    const { container } = render(
+      <RichText
+        locale="uz"
+        doc={doc(image('s', { alt: 'Ustaxona', ...file('s', 1600, 900) }), {
+          type: 'gallery',
+          content: [image('g1', file('g1')), image('g2', file('g2'))],
+        })}
+      />,
+    );
+    const img = screen.getByRole('img', { name: 'Ustaxona' });
+    expect(img).toHaveAttribute('width', '1600');
+    expect(img).toHaveAttribute('height', '900');
+    expect(img).toHaveClass('h-auto', 'max-w-full');
+    expect(sourcesOf(img)).toHaveLength(2);
+    const link = screen.getByRole('link', { name: 'Kattalashtirish: g1' });
+    expect(link).toHaveAttribute('href', `${MEDIA}/g1.jpg`);
+    expect(link.querySelector('picture source')).toHaveAttribute('type', 'image/avif');
+    expect(container.querySelectorAll('picture')).toHaveLength(3);
+  });
+
+  it('noto‘g‘ri manba (boshqa tur, javascript:, kengliksiz nomzod) tashlanadi — rasm asl fayl bilan chiqadi', () => {
+    const { container } = render(
+      <RichText
+        locale="uz"
+        doc={doc(
+          image('x', {
+            naturalWidth: 'katta',
+            sources: [
+              { type: 'text/html', srcset: `${MEDIA}/x/w400.html 400w` },
+              { type: 'image/avif', srcset: 'javascript:alert(1) 400w' },
+              { type: 'image/webp', srcset: `${MEDIA}/x/w400.webp` },
+              { type: 'image/webp', srcset: `${MEDIA}/x/w400.webp 400w, data:image/webp;base64,AAAA 800w` },
+              'image/avif',
+              null,
+            ],
+          }),
+        )}
+      />,
+    );
+    expect(container.querySelector('picture')).toBeNull();
+    expect(container.querySelector('img')).toHaveAttribute('src', `${MEDIA}/x.jpg`);
+    expect(container.querySelector('img')).not.toHaveAttribute('width');
+    expect(container.innerHTML).not.toMatch(/javascript:|data:|text\/html/);
+  });
+});
+
 describe('TC5: video — YouTube, Reels, fayl: ijro etiladi, o‘zi boshlanmaydi', () => {
   it('statik sahifa: Instagram Reels — Instagram pleyeri (lazy iframe, manzil faqat koddan)', () => {
     const { container } = render(

@@ -2,10 +2,11 @@ import type { AuditActorType, AuditChange, AuditItem } from '@/api/audit-log';
 import { formatCount, fullTime } from './format';
 
 /**
- * Jurnal tafsiloti: maydon nomlari va qiymatlar o'zbekcha. API'dagi ro'yxat (apps/api/src/audit/audit.labels.ts →
- * AUDIT_FIELDS) + sozlamalar maydonlari; topilmasa — maydon nomining o'zi.
+ * Jurnal tafsiloti: maydon nomlari va qiymatlar o'zbekcha. API'dagi ro'yxat bilan harfma-harf bir xil (apps/api/src/
+ * audit/audit.labels.ts → AUDIT_FIELDS, AUDIT_VALUES — Excel eksport va buyurtma tarixi shundan; ikkalasini
+ * `settings-helpers.spec.ts` solishtiradi); topilmasa — maydon nomining o'zi.
  */
-const FIELD_LABELS: Record<string, string> = {
+export const FIELD_LABELS: Record<string, string> = {
   price: 'Narx',
   salePrice: 'Chegirmali narx',
   costPrice: 'Tannarx',
@@ -99,9 +100,46 @@ const FIELD_LABELS: Record<string, string> = {
   faq: 'Savol-javob',
   uz: 'UZ',
   ru: 'RU',
+  // Sahifalar (ADM-11)
+  titleUz: 'Sarlavha (uz)',
+  titleRu: 'Sarlavha (ru)',
+  contentUz: 'Matn (uz)',
+  contentRu: 'Matn (ru)',
+  showInFooter: 'Footerda',
+  position: 'Tartib raqami',
+  // Bannerlar va bosh sahifa bloklari (ADM-10)
+  buttonTextUz: 'Tugma matni (uz)',
+  buttonTextRu: 'Tugma matni (ru)',
+  targetType: 'Qayerga olib boradi',
+  promotionId: 'Aksiya',
+  productId: 'Mahsulot',
+  url: 'Havola',
+  desktopImageId: 'Rasm (kompyuter)',
+  mobileImageId: 'Rasm (telefon)',
+  backgroundColor: 'Fon rangi',
+  BANNERS: 'Slayder (bannerlar)',
+  PROMOTIONS: 'Aksiyalar',
+  CATEGORIES: 'Kategoriyalar',
+  NEW_PRODUCTS: 'Yangi mahsulotlar',
+  HIT_PRODUCTS: 'Xit mahsulotlar',
+  // Muharrir shablonlari (ADM-06)
+  isShared: 'Umumiy blok',
+  usageCount: 'Ishlatilgan mahsulotlar',
+  updatedProducts: 'Yangilangan mahsulotlar',
+  content: 'Mahsulotlardagi matn',
+  // Tizim: sinov ma'lumotlari
+  categories: 'Kategoriyalar',
+  products: 'Mahsulotlar',
+  promotions: 'Aksiyalar',
+  orders: 'Buyurtmalar',
+  admins: 'Adminlar',
+  pages: 'Sahifalar',
+  settings: 'Sozlamalar',
+  adLinks: 'Reklama havolalari',
+  createdAdminId: 'Yaratilgan admin',
 };
 
-const VALUE_LABELS: Record<string, Record<string, string>> = {
+export const VALUE_LABELS: Record<string, Record<string, string>> = {
   role: { ADMIN: 'Administrator', MANAGER: 'Menejer' },
   status: {
     DRAFT: 'Qoralama',
@@ -117,11 +155,19 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
     ENDED: 'Tugagan',
     DISABLED: 'Oʻchirilgan',
   },
-  deliveryMethod: { PICKUP: 'Olib ketish', COURIER: 'Kuryer' },
+  // Buyurtma panelidagidek (orders/format.ts `deliveryLabel`)
+  deliveryMethod: { PICKUP: 'Oʻzi olib ketadi', COURIER: 'Kuryer orqali' },
   type: { PERCENT: 'Foiz', AMOUNT: 'Qatʼiy summa', FIXED_PRICE: 'Yangi narx' },
   scope: { PRODUCTS: 'Tanlangan mahsulotlar', CATEGORIES: 'Kategoriyalar', ALL: 'Butun doʻkon' },
   source: { CART: 'Savat', ONE_CLICK: 'Bir klikda', ORDER_PAGE: 'Buyurtma sahifasi' },
+  targetType: { PROMOTION: 'Aksiya', CATEGORY: 'Kategoriya', PRODUCT: 'Mahsulot', URL: 'Boshqa havola' },
 };
+
+/**
+ * Bannerning bog'langan yozuvlari (rasm, aksiya…) — eski API ularni ham butunligicha yozardi («desktopImage › id»,
+ * «mobileImage › storageKey»). Ular `…Id` maydonida bor — tafsilotda ko'rsatilmaydi.
+ */
+const RELATION_NOISE = /^(?:desktopImage|mobileImage|promotion|category|product)\./;
 
 /** API maxfiy maydon o'rniga shuni yozadi */
 export const REDACTED = '[yashirilgan]';
@@ -137,10 +183,11 @@ export function fieldLabel(path: string): string {
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 /**
  * Katta matnlar (to'lov matni, sahifa va shablon matni) jurnalga o'zi emas, qisqa belgisi bilan yoziladi:
- * `#` + sha1 ning 8 belgisi (API `marker`); ro'yxatlar — «3 ta #…». Belgi foydalanuvchiga ma'nosiz, eski va yangi
- * qiymatlar esa turli kalit tartibida hisoblanadi (bir xil matn ham boshqa belgi oladi) — shuning uchun ko'rsatilmaydi.
+ * `#` + sha1 ning 8 belgisi (API `marker`; sahifa va shablonda — «matn #…»); ro'yxatlar — «3 ta #…». Belgi
+ * foydalanuvchiga ma'nosiz, eski va yangi qiymatlar esa turli kalit tartibida hisoblanadi (bir xil matn ham boshqa
+ * belgi oladi) — shuning uchun ko'rsatilmaydi.
  */
-const TEXT_MARK = /^#[0-9a-f]{8}$/;
+const TEXT_MARK = /^(?:matn )?#[0-9a-f]{8}$/;
 /** API telefonni `+998XXXXXXXXX` ko'rinishida saqlaydi — sozlamalardagidek bo'lib ko'rsatiladi */
 const UZ_PHONE = /^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/;
 const COUNT_MARK = /^(\d+) ta #[0-9a-f]{8}$/;
@@ -164,6 +211,10 @@ export function formatValue(path: string, value: unknown): string {
     if (count) return `${formatCount(Number(count[1]))} ta`;
     if (ISO_DATE.test(value) && !Number.isNaN(Date.parse(value))) return fullTime(value);
     return value;
+  }
+  // Tartib (id lar), mahsulotlar ro'yxati: «3, 1, 2»
+  if (Array.isArray(value) && value.every((item) => typeof item !== 'object' || item === null)) {
+    return value.map((item) => formatValue(path, item)).join(', ') || '—';
   }
   const text = JSON.stringify(value);
   return text.length > 400 ? `${text.slice(0, 400)}…` : text;
@@ -192,6 +243,7 @@ export function splitChanges(changes: AuditItem['changes']): { changes: ChangeRo
   const result: { changes: ChangeRow[]; info: InfoRow[] } = { changes: [], info: [] };
   if (!changes || typeof changes !== 'object') return result;
   for (const [field, value] of Object.entries(changes)) {
+    if (RELATION_NOISE.test(field)) continue;
     if (isChange(value)) {
       result.changes.push({
         field,
@@ -211,12 +263,12 @@ const short = (text: string) => (text.length > 60 ? `${text.slice(0, 59)}…` : 
 
 /**
  * Qator «Tafsilot» matni — kengaytirilgan qism bilan bir xil o'zbekcha nomlar («Telefon: … → …», «Rol: Menejer →
- * Administrator»). API'ning `summary` si sozlama kalitlarini va enum qiymatlarni tarjima qilmaydi; o'zgarish
- * bo'lmasa (kirish urinishi, tizim harakati) — o'sha `summary`.
+ * Administrator»). O'zgarish bo'lmasa (yaratildi, kirish urinishi, tizim harakati) — qo'shimcha ma'lumot ham shu
+ * nomlar bilan («Holat: Qoralama»); hech narsa bo'lmasa — API'ning `summary` si.
  */
 export function rowSummary(item: AuditItem): string {
   const { changes, info } = splitChanges(item.changes);
-  if (!changes.length) return item.summary || info.map((row) => `${row.label}: ${short(row.value)}`).join('; ') || '—';
+  if (!changes.length) return info.map((row) => `${row.label}: ${short(row.value)}`).join('; ') || item.summary || '—';
   const parts = changes.slice(0, 3).map((row) => {
     const text = row.old === TEXT_OLD || row.new === TEXT_NEW;
     if (text || row.old === SECRET || row.new === SECRET) {

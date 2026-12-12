@@ -11,6 +11,7 @@ import {
   type ProductWarning,
   type QuickEdit,
 } from '@/api/products';
+import { useAdmin } from '@/auth/session';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { formatMoney, formatNumber, SITE_STOCK_NOTE, STATUS_LABEL, stockLevel } from './format';
 import { CloseIcon, MinusIcon, PercentIcon, PlusIcon } from './icons';
@@ -97,6 +98,7 @@ function warningDetails(details: ProductDetails | null, costPrice: number | null
 }
 
 function QuickEditForm({ item, open, titleId, onClose, onSaved }: FormProps) {
+  const admin = useAdmin();
   const [details, setDetails] = useState<ProductDetails | null>(null);
   const [base, setBase] = useState({
     price: item.price,
@@ -163,7 +165,8 @@ function QuickEditForm({ item, open, titleId, onClose, onSaved }: FormProps) {
   const stockMissing = stock === null;
   const priceError = fieldErrors.price ?? (priceMissing ? 'Narxni kiriting' : undefined);
   const stockError = fieldErrors.stock ?? (stockMissing ? 'Qoldiqni kiriting' : undefined);
-  const costPrice = details ? details.costPrice : item.costPrice;
+  // Tannarx — faqat Administratorga (mahsulot formasidagi kabi): Menejerda tannarx bilan solishtirish ham, summasi ham yo'q
+  const costPrice = admin.role === 'ADMIN' ? ((details ? details.costPrice : item.costPrice) ?? null) : null;
   /** Yangi narx tannarxdan past (API `PRICE_BELOW_COST`) — saqlashdan oldin so'raladi */
   const belowCost = price !== null && price !== base.price && costPrice !== null && price < costPrice;
   const confirming = belowCost && confirmPrice === price;

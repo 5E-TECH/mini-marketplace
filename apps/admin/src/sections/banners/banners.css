@@ -406,15 +406,16 @@
   border-radius: 16px;
 }
 
-/* Katta ko'rinishda sarlavha kesilmaydi — saytda ham to'liq chiqadi (uzun sarlavha banner bo'yini oshiradi) */
+/*
+ * Katta ko'rinishda sarlavha saytdagi telefon kartochkasidagidek 4 qatordan keyin «…» bilan kesiladi: saytda banner
+ * bo'yi qat'iy (apps/web BannerSlider), uzun sarlavha uni cho'zmaydi — admin sarlavha qayerda kesilishini shu yerda
+ * ko'radi.
+ */
 .adm-bnr-preview--large .adm-bnr-preview__title {
-  display: block;
-  overflow: visible;
   font-size: 20px;
   line-height: 26px;
-  -webkit-line-clamp: unset;
-  line-clamp: none;
-  overflow-wrap: anywhere;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
 }
 
 .adm-bnr-preview--large .adm-bnr-preview__button {

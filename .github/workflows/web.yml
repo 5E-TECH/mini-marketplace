@@ -2,10 +2,10 @@ name: Web
 
 on:
   pull_request:
-    paths: ["apps/web/**", "docker-compose.yml", ".github/workflows/web.yml"]
+    paths: ["apps/web/**", "docs/brand/**", "docker-compose.yml", ".github/workflows/web.yml"]
   push:
     branches: [dev]
-    paths: ["apps/web/**", "docker-compose.yml", ".github/workflows/web.yml"]
+    paths: ["apps/web/**", "docs/brand/**", "docker-compose.yml", ".github/workflows/web.yml"]
 
 concurrency:
   group: web-${{ github.ref }}

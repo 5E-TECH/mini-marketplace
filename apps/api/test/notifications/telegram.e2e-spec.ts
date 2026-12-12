@@ -141,7 +141,7 @@ describe('Sozlash va «Test xabar yuborish» (TC5)', () => {
     const res = await admin.post(`${SETTINGS}/test`).send({}).expect(200);
     expect(res.body).toEqual({ ok: true, bot: { username: 'nafis_test_bot' }, chat: { id: GROUP, title: 'Test guruh', type: 'supergroup' } });
     const message = await t.telegram.waitFor(GROUP);
-    expect(message).toMatchObject({ token: TOKEN, text: expect.stringContaining('Nafis: test xabar') });
+    expect(message).toMatchObject({ token: TOKEN, text: expect.stringContaining('Tarvuz market: test xabar') });
     expect((await admin.get(SETTINGS).expect(200)).body).toMatchObject({ botUsername: 'nafis_test_bot', chatTitle: 'Test guruh', status: { state: 'OK', error: null } });
   });
 
@@ -187,8 +187,8 @@ describe('Yangi buyurtma xabari (TC1–TC3)', () => {
     expect(lines).toContain('Mijoz: Aziz <b>Karimov</b>_');
     // Xalqaro ko'rinishda alohida qatorda — Telegram uni bosiladigan raqam qiladi
     expect(lines).toContain('Telefon: +998901234567');
-    expect(lines).toContain(`• ${item.nameUz} (NF-TC1) × 2 — 478 000 so'm`);
-    expect(lines).toContain("Jami: 478 000 so'm");
+    expect(lines).toContain(`• ${item.nameUz} (NF-TC1) × 2 — 478 000 soʻm`);
+    expect(lines).toContain('Jami: 478 000 soʻm');
     expect(lines).toContain('Yetkazish: Kuryer — Chilonzor 9');
     await waitUntil(() => telegramSentAt(number), (value) => value !== null);
   });

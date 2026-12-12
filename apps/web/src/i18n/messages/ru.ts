@@ -5,8 +5,8 @@ import type { PartialMessages } from '../translator';
  */
 export const ru: PartialMessages = {
   meta: {
-    siteName: 'Nafis',
-    defaultTitle: 'Nafis — повседневная одежда и аксессуары',
+    siteName: 'Tarvuz market',
+    defaultTitle: 'Tarvuz market — повседневная одежда и аксессуары',
     description: 'Повседневная одежда и аксессуары — напрямую от продавца. Сначала смотрите, потом платите.',
   },
   common: {
@@ -65,6 +65,7 @@ export const ru: PartialMessages = {
   header: {
     categories: 'Категории',
     allCategories: 'Все категории',
+    more: 'Ещё',
     searchPlaceholder: 'Поиск по названию или артикулу',
     cartCount: {
       one: 'Корзина, {count} товар',
@@ -214,7 +215,7 @@ export const ru: PartialMessages = {
   },
   promotions: {
     title: 'Акции',
-    description: 'Акции Nafis: действующие скидки и акции, которые скоро начнутся.',
+    description: 'Акции Tarvuz market: действующие скидки и акции, которые скоро начнутся.',
     breadcrumbs: 'Навигация',
     activeCount: { one: '{count} активная акция', few: '{count} активные акции', many: '{count} активных акций' },
     summary: '{promotions} · {products} со скидкой',
@@ -298,8 +299,8 @@ export const ru: PartialMessages = {
   },
   catalog: {
     title: 'Каталог',
-    description: 'Каталог Nafis: одежда, обувь и аксессуары. Фильтр по цене, наличию и скидкам.',
-    categoryDescription: '{name} — каталог Nafis. Фильтр по цене, наличию и скидкам.',
+    description: 'Каталог Tarvuz market: одежда, обувь и аксессуары. Фильтр по цене, наличию и скидкам.',
+    categoryDescription: '{name} — каталог Tarvuz market. Фильтр по цене, наличию и скидкам.',
     breadcrumbs: 'Навигация',
     count: { one: '{count} товар', few: '{count} товара', many: '{count} товаров' },
     types: 'Тип',
@@ -322,6 +323,7 @@ export const ru: PartialMessages = {
     priceMin: 'Минимальная цена',
     priceMax: 'Максимальная цена',
     priceSwapped: 'Цена «от» была больше цены «до» — поменяли местами',
+    priceReversed: 'Цена «от» больше цены «до» — при показе поменяем местами',
     inStock: 'Только в наличии',
     onSale: 'Только по акции',
     clear: 'Очистить',
@@ -357,7 +359,7 @@ export const ru: PartialMessages = {
   search: {
     title: 'Поиск',
     metaTitle: '«{query}» — поиск',
-    description: 'Поиск по названию или артикулу в магазине Nafis.',
+    description: 'Поиск по названию или артикулу в магазине Tarvuz market.',
     clear: 'Очистить поиск',
     suggestions: 'Подсказки поиска',
     groups: {

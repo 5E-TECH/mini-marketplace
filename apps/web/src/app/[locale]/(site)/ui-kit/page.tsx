@@ -11,6 +11,7 @@ import { FormAlert, Toast, toastActionClass, ToastRetryButton } from '@/componen
 import { Price } from '@/components/ui/Price';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { ProductCardSkeleton, Skeleton } from '@/components/ui/Skeleton';
+import { TarvuzLogo } from '@/components/ui/TarvuzLogo';
 import { getT, isLocale, localePath, type Locale } from '@/i18n';
 import type { ProductCardData } from '@/lib/api/types';
 import { formatDiscount } from '@/lib/format';
@@ -129,7 +130,7 @@ export default async function UiKitPage({ params }: { params: Params }) {
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-11 px-4 py-8 md:px-8 md:py-14">
       <div>
         <h1 className="font-display text-[32px] leading-10 font-extrabold tracking-[-0.02em] md:text-[40px] md:leading-[48px]">
-          nafis<span className="text-sale">.</span> {t('uiKit.title')}
+          <TarvuzLogo className="inline-block h-8 align-[-0.12em] md:h-10" /> {t('uiKit.title')}
         </h1>
         <p className="mt-1.5 text-body text-muted">{t('uiKit.intro')}</p>
       </div>

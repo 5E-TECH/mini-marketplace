@@ -16,6 +16,9 @@ import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
 import type { ProductCardData, PromotionCard, PromotionsList, SiteConfig } from '@/lib/api/types';
 
+// Hujjat so'rovi (birinchi ochilish): sahifa mazmuni muddat ichida tayyor bo'lsa HTML ning o'zida (`inlineWhenReady`)
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
+
 vi.mock('next/image', () => ({
   default: ({ src, alt }: { src: string; alt: string }) => (
     // eslint-disable-next-line @next/next/no-img-element
@@ -140,6 +143,7 @@ const API_KEYS = new Set([
   'sort',
   'page',
   'pageSize',
+  'exclude',
 ]);
 
 const effective = (item: ProductCardData) => item.salePrice ?? item.price;
@@ -151,8 +155,11 @@ function listProducts(params: URLSearchParams) {
   const pageSize = Number(params.get('pageSize') ?? 24);
   if (pageSize > 60) return 400;
   const wanted = params.has('promotion') ? Number(params.get('promotion')) : undefined;
+  // «Yana yuklash»: ko'rsatilganlar chiqariladi
+  const excluded = new Set((params.get('exclude') ?? '').split(',').filter(Boolean).map(Number));
   let items = Array.from({ length: 20 }, (_, index) => product(index + 1)).filter(
     (item) =>
+      !excluded.has(item.id) &&
       (params.get('onSale') !== 'true' || item.salePrice !== null) &&
       (wanted === undefined || PROMOTION_OF[item.id] === wanted) &&
       (params.get('inStock') !== 'true' || item.availability.canOrder),
@@ -177,7 +184,7 @@ function listProducts(params: URLSearchParams) {
 
 const siteConfig = (telegram: string | null): SiteConfig => ({
   shop: {
-    name: 'Nafis',
+    name: 'Tarvuz market',
     phone: null,
     telegram,
     instagram: null,
@@ -653,9 +660,12 @@ describe('aksiyalar sahifasi', () => {
     expect(productRequests().every((params) => params.get('lang') === 'ru')).toBe(true);
   });
 
-  it("aksiyalar olinmasa — xato (sahifa xato chegarasiga tushadi); noto'g'ri til — 404", async () => {
+  it("aksiyalar olinmasa — xato chegara ichida (skeleton bilan oqim, klientda error.tsx); noto'g'ri til — 404", async () => {
     api.promotions = 500;
-    await expect(resolveTree(await page())).rejects.toThrow();
+    // Sahifa (qobiq) yiqilmaydi — FE-01 TC6: oq yoki bo'sh 500 sahifa emas
+    const boundary = (await page()) as ReactElement<{ stream?: boolean; children: ReactNode }>;
+    expect(boundary.props.stream).toBe(true);
+    await expect(boundary.props.children).rejects.toThrow();
     await expect(page({}, 'en' as Locale)).rejects.toThrow('NEXT_NOT_FOUND');
   });
 

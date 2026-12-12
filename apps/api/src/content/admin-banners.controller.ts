@@ -55,7 +55,7 @@ const bannerExample = {
 const validationExample = errorExample(
   HttpStatus.BAD_REQUEST,
   PATH,
-  [{ field: 'url', message: 'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/nafis_uz)' }],
+  [{ field: 'url', message: 'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/tarvuz_market)' }],
   ErrorCode.Validation,
   "Ma'lumotlar noto'g'ri to'ldirilgan",
 );

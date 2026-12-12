@@ -155,6 +155,67 @@ describe('TC4: band kategoriya tasodifan o‘chib ketmaydi', () => {
   });
 });
 
+describe('a3-03: bosh sahifa banneri olib boradigan kategoriya o‘chmaydi (o‘lik banner qolmasin)', () => {
+  let counterImage = 0;
+  async function image() {
+    const n = String(++counterImage).padStart(12, '0');
+    return (await t.prisma.media.create({ data: { storageKey: `media/2026/12/00000000-0000-4000-8000-${n}/kat.jpg`, mimeType: 'image/jpeg', sizeBytes: 1000, width: 1440, height: 560, status: 'READY' } })).id;
+  }
+  const newBanner = async (data: Record<string, unknown>) =>
+    (await admin.post('/admin/banners').send({ titleUz: 'Banner', desktopImageId: await image(), ...data }).expect(201)).body as { id: number };
+
+  it('«Kategoriya» va «Boshqa havola» (/catalog/<havola>, eski havola ham) → 409 va bannerlar ro‘yxati; daraxtda ham; banner o‘zgarsa → o‘chadi', async () => {
+    const id = (await createCategory({ nameUz: 'Ochiriladigan kat' }).expect(201)).body.id;
+    const other = (await createCategory({ nameUz: 'Boshqa kat' }).expect(201)).body.id;
+    // Havola o'zgargan: eski havola (301) bilan yozilgan banner ham shu kategoriyaga olib boradi
+    await admin.patch(`/admin/categories/${id}`).send({ slug: 'ochiriladigan-kat-yangi' }).expect(200);
+    const a = await newBanner({ titleUz: 'Kategoriya banneri', targetType: 'CATEGORY', categoryId: id });
+    const b = await newBanner({ titleUz: 'Havola banneri', targetType: 'URL', url: '/catalog/ochiriladigan-kat?sort=new' });
+    const c = await newBanner({ titleUz: 'O‘chiq banner', targetType: 'URL', url: '/catalog/ochiriladigan-kat-yangi', isActive: false });
+    // Saytning to'liq manzili bilan (SITE_URL domeni; reklama havolasidan nusxa) — ham shu kategoriya sahifasi
+    const d = await newBanner({ titleUz: 'To‘liq manzil', targetType: 'URL', url: 'https://localhost:3000/ru/catalog/ochiriladigan-kat-yangi?utm_source=instagram' });
+    // Boshqa kategoriyaga yoki o'xshash havolaga olib boradiganlar sanalmaydi
+    await newBanner({ titleUz: 'Boshqa', targetType: 'CATEGORY', categoryId: other });
+    await newBanner({ titleUz: 'O‘xshash', targetType: 'URL', url: '/catalog/ochiriladigan-kat-yangi-2' });
+    await newBanner({ titleUz: 'Boshqa sayt', targetType: 'URL', url: 'https://boshqa.uz/catalog/ochiriladigan-kat-yangi' });
+
+    const { body: tree } = await admin.get('/admin/categories').expect(200);
+    const node = tree.items.find((item: { id: number }) => item.id === id);
+    expect(node.banners).toEqual([
+      { id: a.id, title: 'Kategoriya banneri', targetType: 'CATEGORY', url: null, state: 'ACTIVE', stateLabel: 'Faol' },
+      { id: b.id, title: 'Havola banneri', targetType: 'URL', url: '/catalog/ochiriladigan-kat?sort=new', state: 'ACTIVE', stateLabel: 'Faol' },
+      { id: c.id, title: 'O‘chiq banner', targetType: 'URL', url: '/catalog/ochiriladigan-kat-yangi', state: 'DISABLED', stateLabel: 'Oʻchirilgan' },
+      {
+        id: d.id,
+        title: 'To‘liq manzil',
+        targetType: 'URL',
+        url: 'https://localhost:3000/ru/catalog/ochiriladigan-kat-yangi?utm_source=instagram',
+        state: 'ACTIVE',
+        stateLabel: 'Faol',
+      },
+    ]);
+    expect(tree.items.find((item: { id: number }) => item.id === other).banners.map((banner: { title: string }) => banner.title)).toEqual(['Boshqa']);
+
+    const res = await admin.delete(`/admin/categories/${id}`).expect(409);
+    expect(res.body).toMatchObject({ code: 'CATEGORY_HAS_BANNERS', details: { banners: node.banners } });
+    expect(res.body.message).toBe(
+      "Bu kategoriyaga 4 ta banner olib boradi: «Kategoriya banneri», «Havola banneri», «O‘chiq banner», «To‘liq manzil». Avval bannerni boshqa sahifaga yo'naltiring yoki o'chiring",
+    );
+    expect(await t.prisma.category.findUnique({ where: { id } })).not.toBeNull();
+    expect((await t.prisma.banner.findUniqueOrThrow({ where: { id: a.id } })).categoryId).toBe(id);
+    // Mahsulotlari bo'lsa ham avval bannerlar (mahsulotlar ko'chirilib, keyin to'xtab qolmasin)
+    await product(id);
+    await admin.delete(`/admin/categories/${id}`).query({ moveProductsTo: other }).expect(409);
+    expect(await t.prisma.product.count({ where: { categoryId: id } })).toBe(1);
+
+    await admin.patch(`/admin/banners/${a.id}`).send({ targetType: 'CATEGORY', categoryId: other }).expect(200);
+    await admin.patch(`/admin/banners/${b.id}`).send({ targetType: 'URL', url: '/promotions' }).expect(200);
+    await admin.delete(`/admin/banners/${c.id}`).expect(204);
+    await admin.delete(`/admin/banners/${d.id}`).expect(204);
+    await admin.delete(`/admin/categories/${id}`).query({ moveProductsTo: other }).expect(204);
+  });
+});
+
 describe('TC5: havola o‘zgarsa eski havola 301', () => {
   it('eski → 301 (query saqlanadi), ikki marta o‘zgarsa ham bir sakrashda; katalog filtri eski havolani ham tushunadi', async () => {
     const id = (await createCategory({ nameUz: 'Kurtkalar' }).expect(201)).body.id;
