@@ -309,7 +309,8 @@ export function MobileMenu({ categories, promo, pages, shop }: Props) {
                       className={cn(
                         'grid gap-2',
                         contactCols[contactCount],
-                        // Uchta tugma 390 px dan tor ekranda ikonka bilan sig'maydi («Позвонить») — faqat matn
+                        // Uchta tugma 390 px dan tor ekranda ikonka bilan sig'maydi («Позвонить») — faqat matn.
+                        // 390 px da (maket) ikonka bilan: tugma 103 px, ichki chet 4 px — «Позвонить» (≈ 73 px) to'liq
                         contactCount === 3 && 'max-[389px]:[&>a>svg]:hidden',
                       )}
                     >
@@ -356,9 +357,10 @@ export function MobileMenu({ categories, promo, pages, shop }: Props) {
   );
 }
 
+/** Aloqa tugmasi: uchtasi bir qatorda (maket — 390 px), shuning uchun ichki chet 4 px — matnga ko'proq joy */
 function contactButton(variant: 'primary' | 'outline') {
   return cn(
-    'flex h-11 min-w-0 items-center justify-center gap-1 rounded-btn-sm px-1.5 text-[13px] font-semibold no-underline [&>svg]:shrink-0',
+    'flex h-11 min-w-0 items-center justify-center gap-1 rounded-btn-sm px-1 text-[13px] font-semibold no-underline [&>svg]:shrink-0',
     variant === 'primary'
       ? 'bg-brand text-white hover:bg-ink hover:text-white'
       : 'border border-field bg-white text-ink hover:bg-line-soft hover:text-ink',

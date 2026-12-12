@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
 import { HomeContent } from '@/components/home/HomeContent';
 import { HomeSkeleton } from '@/components/home/HomeSkeleton';
 import { SearchForm } from '@/components/layout/SearchForm';
+import { NavSuspense } from '@/components/ui/NavSuspense';
 import { getT, isLocale } from '@/i18n';
 import { siteLanguages } from '@/lib/seo/languages';
 import { pageMetadata } from '@/lib/seo/metadata';
@@ -29,9 +29,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  * Bosh sahifa (FE-03): banner, aksiyalar, kategoriyalar, yangi va xit bloklari admin tartibida, oxirida
  * afzalliklar. Sarlavha, footer va aloqa tugmasi — `(site)/layout.tsx`.
  *
- * Qidiruv qatoridan pastki qism oqim bilan keladi (`Suspense`): API sekin bo'lsa o'rnida skeleton turadi.
- * `loading.tsx` ataylab yo'q — u (site) guruhidagi boshqa sahifalarga ham tushardi. Eslatma: layout'ning o'z
- * so'rovlari (sozlamalar, kategoriyalar, aksiyalar) qobiqni baribir kutdiradi — bu FE-03 doirasidan tashqarida.
+ * Birinchi ochilishda bloklar HTML ning o'zida (JavaScript'siz ham ko'rinadi — FE-01 TC2); sayt ichidan o'tilganda
+ * qidiruv qatoridan pastki qism oqim bilan keladi: API sekin bo'lsa o'rnida skeleton turadi (`NavSuspense`).
+ * `loading.tsx` ataylab yo'q — u (site) guruhidagi boshqa sahifalarga ham tushardi va birinchi ochilishda ham
+ * mazmunni yashirardi.
  */
 export default async function HomePage({ params }: { params: Params }) {
   const { locale } = await params;
@@ -52,9 +53,9 @@ export default async function HomePage({ params }: { params: Params }) {
       <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-7 pt-3 md:gap-16 md:px-8 md:pt-6">
         {/* Banner bo'lmasligi mumkin — sahifa sarlavhasi ko'rinmas, bo'lim sarlavhalari h2 */}
         <h1 className="sr-only">{t('meta.defaultTitle')}</h1>
-        <Suspense fallback={<HomeSkeleton />}>
+        <NavSuspense fallback={<HomeSkeleton />}>
           <HomeContent locale={locale} />
-        </Suspense>
+        </NavSuspense>
       </main>
     </>
   );

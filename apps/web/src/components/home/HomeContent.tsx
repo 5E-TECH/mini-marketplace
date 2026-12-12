@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { NavSuspense } from '@/components/ui/NavSuspense';
 import { getT } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { getSiteHome } from '@/lib/api/site';
@@ -30,7 +30,8 @@ function uniqueBlocks(blocks: readonly HomeBlock[]): HomeBlock[] {
 
 /**
  * Bosh sahifa bloklari admin tartibida (`/site/home`), oxirida afzalliklar.
- * Har bir ma'lumot oladigan blok o'z `Suspense`ida: sekin blok boshqalarini kutdirmaydi, o'rnida skeleton turadi.
+ * Har bir ma'lumot oladigan blok o'z chegarasida (`NavSuspense`): sayt ichidan o'tilganda sekin blok boshqalarini
+ * kutdirmaydi, o'rnida skeleton turadi. Birinchi ochilishda bloklar HTML ning o'zida (JavaScript'siz ham — FE-01 TC2).
  * Blok olinmasa yoki bo'sh bo'lsa — o'zi chiqmaydi; noma'lum blok turi o'tkazib yuboriladi.
  * `/site/home` olinmasa — standart tartib, bannerlarsiz (sahifa baribir ochiladi).
  */
@@ -53,37 +54,37 @@ export async function HomeContent({ locale }: { locale: Locale }) {
             return banners.length ? <BannerSlider key={type} banners={banners} /> : null;
           case 'PROMOTIONS':
             return (
-              <Suspense key={type} fallback={<ProductsSkeleton variant="grid" />}>
+              <NavSuspense key={type} fallback={<ProductsSkeleton variant="grid" />}>
                 <PromotionsBlock locale={locale} title={title || t('home.promotions')} eager={type === eagerType} />
-              </Suspense>
+              </NavSuspense>
             );
           case 'CATEGORIES':
             return (
-              <Suspense key={type} fallback={<CategoriesSkeleton />}>
+              <NavSuspense key={type} fallback={<CategoriesSkeleton />}>
                 <CategoriesBlock locale={locale} title={title || t('home.categories')} />
-              </Suspense>
+              </NavSuspense>
             );
           case 'NEW_PRODUCTS':
             return (
-              <Suspense key={type} fallback={<ProductsSkeleton variant="rail" />}>
+              <NavSuspense key={type} fallback={<ProductsSkeleton variant="rail" />}>
                 <ProductsBlock
                   locale={locale}
                   type={type}
                   title={title || t('home.newProducts')}
                   eager={type === eagerType}
                 />
-              </Suspense>
+              </NavSuspense>
             );
           case 'HIT_PRODUCTS':
             return (
-              <Suspense key={type} fallback={<ProductsSkeleton variant="rail" />}>
+              <NavSuspense key={type} fallback={<ProductsSkeleton variant="rail" />}>
                 <ProductsBlock
                   locale={locale}
                   type={type}
                   title={title || t('home.hitProducts')}
                   eager={type === eagerType}
                 />
-              </Suspense>
+              </NavSuspense>
             );
           default:
             return null;

@@ -11,6 +11,7 @@ import { ogLocale } from '@/lib/seo/metadata';
 import { defaultOgImage, metaAppId } from '@/lib/seo/open-graph';
 import { siteUrl } from '@/lib/site-url';
 import { inter, manrope } from '../fonts';
+import { siteViewport } from '../viewport';
 import '../globals.css';
 
 /*
@@ -46,12 +47,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   };
 }
 
-export const viewport: Viewport = {
-  width: 'device-width',
-  initialScale: 1,
-  viewportFit: 'cover',
-  themeColor: 'white',
-};
+export const viewport: Viewport = siteViewport;
 
 export default async function LocaleLayout({ children, params }: { children: ReactNode; params: Params }) {
   const { locale } = await params;

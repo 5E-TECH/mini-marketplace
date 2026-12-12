@@ -69,6 +69,8 @@ export const uz = {
   header: {
     categories: 'Kategoriyalar',
     allCategories: 'Barcha kategoriyalar',
+    /** Desktop sarlavhaga sig'magan kategoriyalar ro'yxati tugmasi */
+    more: 'Yana',
     searchPlaceholder: 'Mahsulot yoki artikul qidirish',
     /** Savat tugmasining ekran o'quvchi uchun nomi; shakl soniga qarab tanlanadi (ruschada 3 xil) */
     cartCount: {

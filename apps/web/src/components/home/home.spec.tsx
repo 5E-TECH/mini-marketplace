@@ -5,12 +5,12 @@ import {
   createElement,
   Fragment,
   isValidElement,
-  Suspense,
   type ReactElement,
   type ReactNode,
 } from 'react';
 import { renderToString } from 'react-dom/server';
 import HomePage from '@/app/[locale]/(site)/page';
+import { NavSuspense } from '@/components/ui/NavSuspense';
 import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
@@ -306,15 +306,15 @@ describe('Bosh sahifa: bloklar tartibi', () => {
     expect(queries).toHaveLength(3);
   });
 
-  it('C: API sekin — sahifa tanasi Suspense ichida, o‘rnida skeleton', async () => {
+  it('C: API sekin — sayt ichidan o‘tilganda sahifa tanasi o‘rnida skeleton (birinchi ochilishda — HTML da, FE-01 TC2)', async () => {
     const page = (await pageElement('uz')) as ReactElement<{ children: ReactNode }>;
     const main = Children.toArray(page.props.children).find(
       (child): child is ReactElement<{ children: ReactNode }> => isValidElement(child) && child.type === 'main',
     );
-    const suspense = Children.toArray(main?.props.children).find(
-      (child): child is ReactElement<{ fallback: ReactElement }> => isValidElement(child) && child.type === Suspense,
+    const boundary = Children.toArray(main?.props.children).find(
+      (child): child is ReactElement<{ fallback: ReactElement }> => isValidElement(child) && child.type === NavSuspense,
     );
-    expect(suspense?.props.fallback.type).toBe(HomeSkeleton);
+    expect(boundary?.props.fallback.type).toBe(HomeSkeleton);
 
     const { container } = render(<HomeSkeleton />);
     expect(container.querySelectorAll('.animate-shimmer').length).toBeGreaterThan(10);
@@ -476,6 +476,33 @@ describe('Banner slayderi', () => {
     const dark = screen.getByRole('link', { name: /Banner 2/ });
     expect(dark.style.getPropertyValue('--banner-bg')).toBe('var(--color-brand)');
     expect(dark.className).toContain('text-white');
+  });
+
+  it('a3-02: uzun nom (150 belgigacha) slayd bo‘yini oshirmaydi — bo‘yi qat’iy, nom qatorlari kesiladi', async () => {
+    const long =
+      'Qishki kolleksiya: issiq kurtkalar, sviterlar va sharflarga katta chegirmalar, faqat shu haftada! '.repeat(2);
+    api.home = {
+      blocks: [{ type: 'BANNERS', title: null }],
+      banners: [banner(1, { title: long.slice(0, 150) }), banner(2, { title: 'Qisqa' })],
+    };
+    await renderHome();
+    for (const slide of screen.getAllByRole('link', { name: /Qishki|Qisqa/ })) {
+      // Telefon: 224 px (rasm 116×184), desktop: 420 px — admindagi qirqish ramkasi shu o'lchamlar bilan
+      expect(slide).toHaveClass('h-56', 'md:h-[420px]');
+      expect(slide.className).not.toMatch(/min-h-/);
+      const [text, picture] = [...slide.children] as HTMLElement[];
+      expect(text).toHaveClass('overflow-hidden');
+      expect(text!.className).not.toMatch(/min-h-\[420px\]/);
+      expect(picture!.className).not.toMatch(/min-h-/);
+      // Nom: telefon 4 qator, 900–1199 px 5 qator (44 px), kattaroq ekranda 4 qator (54 px)
+      expect(within(slide).getByRole('heading', { level: 2 })).toHaveClass(
+        'line-clamp-4',
+        'md:line-clamp-5',
+        'lg:line-clamp-4',
+      );
+    }
+    // Ekran o'quvchi va qidiruv uchun nom to'liq (kesish faqat ko'rinishda)
+    expect(screen.getByRole('heading', { name: long.slice(0, 150) })).toBeInTheDocument();
   });
 
   it("C: banner yo'q — joyi yopiladi (karusel umuman chiqmaydi)", async () => {
