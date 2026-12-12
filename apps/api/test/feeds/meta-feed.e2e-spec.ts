@@ -201,9 +201,14 @@ describe('Feed xato bersa — monitoring', () => {
     expect(stale.headers['x-feed-stale']).toBe('1');
     expect(XMLValidator.validate(stale.text)).toBe(true);
     const alerts = (await manager.get('/admin/alerts').expect(200)).body as { code: string; message: string }[];
-    expect(alerts.find((alert) => alert.code === 'META_FEED_FAILED')?.message).toContain('connection terminated');
+    const feedAlert = alerts.find((alert) => alert.code === 'META_FEED_FAILED');
+    expect(feedAlert?.message).toContain('connection terminated');
+    // Admin panelda bor joy: menyu «Sozlamalar», karta «Meta» (oldin — yo'q «Reklama › Katalog feed»)
+    expect(feedAlert?.message).toContain('Sozlamalar › Meta');
     const message = await t.telegram.waitFor(GROUP, 5_000, (text) => text.includes('Meta katalog'));
     expect(message?.text).toContain('connection terminated');
+    expect(message?.text).toContain('Admin panel › Sozlamalar › Meta (Katalogdagi mahsulotlar)');
+    expect(message?.text).not.toContain('Reklama ›');
     expect((await manager.get('/admin/feeds/meta').expect(200)).body.error).toBeNull(); // shu so'rovda qayta yasaldi va tuzaldi
 
     expect((await manager.get('/admin/alerts').expect(200)).body.some((alert: { code: string }) => alert.code === 'META_FEED_FAILED')).toBe(false);

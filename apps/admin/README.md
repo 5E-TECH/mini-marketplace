@@ -55,7 +55,8 @@ src/
     broadcast.ts        boshqa oynada kirish/chiqish (BroadcastChannel, bo'lmasa localStorage)
     password-rules.ts   yangi parol talablari (API bilan bir xil: 8+ belgi, harf va raqam, ≤ 128)
   layout/               qobiq: AdminLayout, Sidebar, MobileHeader, BottomNav, SessionLost, ConnectionBanner,
-                        new-orders (menyudagi yangi buyurtmalar soni), UserCard, useLogout
+                        new-orders (menyudagi yangi buyurtmalar soni), SystemAlerts (`GET /admin/alerts` —
+                        Telegram, Conversions API, katalog feed xatolari tepada, har daqiqada), UserCard, useLogout
   sections/<bo'lim>/    har bir bo'lim o'z papkasida: routes.tsx + sahifalar (ADM-02…13 shu yerda ishlaydi)
     banners/            bosh sahifa: slayder bannerlari (sudrab tartiblash, desktop/mobil rasm, muddat, rang va
                         kontrast), yuqori eʼlon satri, bloklar tartibi (ADM-10)

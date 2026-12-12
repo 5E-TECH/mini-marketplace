@@ -15,7 +15,7 @@ Feedni API beradi; sayt domenida nginx `/feeds/` ni API'ga yo'naltiradi (OPS-01)
 
 Feedda: **nashr etilgan**, kategoriyasi (otasi ham) **ko'rinadigan** va **mos rasmi bor** mahsulotlar. Qoralama va yashirilgan — yo'q.
 
-Feedga tushmaganlar admin holatida sababi bilan ko'rinadi:
+Feedga tushmaganlar admin holatida sababi bilan ko'rinadi (admin panel › Sozlamalar › Meta, «N tasi tushmadi»):
 
 | Kod | Sabab |
 | --- | --- |
@@ -62,6 +62,6 @@ Matn XML uchun tozalanadi: `&`, `<`, `>`, qo'shtirnoqlar va XML'da taqiqlangan b
 2. Manzil: `https://<sayt>/feeds/meta.xml`, takrorlash — **har soatda**, valyuta — UZS.
 3. Ruscha: shu katalogga **til bo'yicha qo'shimcha tasma** (language override feed) — `https://<sayt>/feeds/meta.xml?lang=ru`.
 4. Katalogni Pixel bilan bog'lash (Events Manager → katalog). Tekshiruv: Events Manager'da ViewContent hodisasi mahsulotga bog'lanadi (`content_ids` = `g:id`).
-5. Yuklash xatolari — Commerce Manager → Muammolar; feedga tushmagan mahsulotlar — admin panel (`/admin/feeds/meta`).
+5. Yuklash xatolari — Commerce Manager → Muammolar; feedga tushmagan mahsulotlar — admin panel › Sozlamalar › Meta, «N tasi tushmadi» (API: `/admin/feeds/meta`).
 
 Instagram Shopping (postda mahsulot belgilash) mamlakat bo'yicha cheklangan bo'lishi mumkin — kafolatlanmaydi.

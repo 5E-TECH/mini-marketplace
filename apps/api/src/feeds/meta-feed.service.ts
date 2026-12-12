@@ -16,6 +16,8 @@ import { TelegramNotifier } from '../telegram/telegram.queue.js';
 import { buildMetaFeed, type FeedItem, feedDescription, feedText, feedTitle, metaAvailability, metaContentId, saleEffectiveDate } from './meta-feed.js';
 
 export const FEED_ERROR_KEY = 'feed:meta:error';
+/** Feed holati admin panelning shu joyida (menyu › karta): feedga tushmaganlar ro'yxati va xato */
+export const FEED_ADMIN_PLACE = 'Admin panel › Sozlamalar › Meta (Katalogdagi mahsulotlar)';
 const FEED_NOTIFIED_KEY = 'feed:meta:notified';
 const NOTIFY_EVERY_SECONDS = 3600;
 const BATCH = 1_000;
@@ -239,7 +241,7 @@ export class MetaFeedService {
         await this.notifier.send({
           text:
             "⚠️ Meta katalog (feed) yangilanmayapti.\nCommerce Manager eski narx va mavjudlikni ko'rsatishi mumkin.\n" +
-            `Xato: ${error.message.slice(0, 200)}\nAdmin panel › Reklama › Katalog feed`,
+            `Xato: ${error.message.slice(0, 200)}\nHolati: ${FEED_ADMIN_PLACE}`,
           purpose: 'feed xatosi',
         });
       }

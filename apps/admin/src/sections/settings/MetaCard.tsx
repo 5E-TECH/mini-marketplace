@@ -1,23 +1,31 @@
-import { Alert, App, Button, Form, Input } from 'antd';
+import { Alert, App, Button, Form, Input, Modal } from 'antd';
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { errorMessage, isAbortError } from '@/api/client';
 import {
   fetchMetaCapi,
   retryMetaCapi,
   sendMetaTestEvent,
+  type FeedExcludedProduct,
   type MetaCapiOverview,
   type MetaCapiStatus,
   type MetaFeedStatus,
   type MetaSettings,
 } from '@/api/settings';
-import { formatCount, timeAgo } from './format';
-import { CopyIcon, savedHint, SecretField, SettingsCard, StatusBadge, trimValue } from './parts';
+import { formatCount, fullTime, timeAgo } from './format';
+import { CopyIcon, savedHint, SecretField, SETTINGS_ANCHOR, SettingsCard, StatusBadge, trimValue } from './parts';
 import { MESSAGES, PATTERNS } from './settings-form';
 
 /** «Test hodisa» natijasini kutish: navbat ishchisi hodisani odatda 1–3 s da yuboradi */
 export const META_TEST_POLL = { intervalMs: 1_500, timeoutMs: 20_000 };
 
-type TestResult = { type: 'success' | 'info' | 'warning' | 'error'; title: string; text?: string };
+type TestResult = {
+  type: 'success' | 'info' | 'warning' | 'error';
+  title: string;
+  text?: string;
+  /** Natija — Conversions API holatining o'zi (kartadagi holat xabari bilan bir xil matn) */
+  status?: MetaCapiStatus;
+};
 
 const KIND_TEXT: Record<NonNullable<MetaCapiStatus['kind']>, string> = {
   TOKEN: 'Conversions API tokeni notoʻgʻri yoki muddati oʻtgan — yangi token kiriting',
@@ -26,6 +34,26 @@ const KIND_TEXT: Record<NonNullable<MetaCapiStatus['kind']>, string> = {
 };
 
 const failureText = (status: MetaCapiStatus) => (status.kind ? KIND_TEXT[status.kind] : 'Hodisalar yuborilmayapti');
+
+/** Holatdan chiqqan test natijasi: xato kartadagi holat xabari bilan bir xil (u alohida takrorlanmaydi) */
+const statusFailure = (status: MetaCapiStatus): TestResult => ({
+  type: 'error',
+  title: failureText(status),
+  text: status.message ?? undefined,
+  status,
+});
+
+const sameFailure = (a: MetaCapiStatus, b: MetaCapiStatus) =>
+  a.state === b.state && a.kind === b.kind && a.message === b.message;
+
+/** Feedga tushmaslik sababi qisqa (API to'liq matni — `title` da) */
+const EXCLUSION_TEXT: Record<string, string> = {
+  NO_IMAGE: 'Rasm yoʻq',
+  IMAGE_NOT_READY: 'Rasm hali tayyor emas (siqilmoqda yoki JPEG/PNG 500 px dan kichik)',
+  CATEGORY_HIDDEN: 'Kategoriya yashirilgan',
+};
+
+const exclusionText = (reason: FeedExcludedProduct['reasons'][number]) => EXCLUSION_TEXT[reason.code] ?? reason.message;
 
 const wait = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
@@ -53,6 +81,8 @@ interface MetaCardProps {
   overviewError: unknown;
   onOverview(overview: MetaCapiOverview): void;
   feed: MetaFeedStatus | null;
+  /** Feed holati yuklanmadi (masalan 503 — katalog hali bir marta ham yasalmagan) */
+  feedError: unknown;
   replacingToken: boolean;
   onReplacingToken(value: boolean): void;
 }
@@ -65,6 +95,7 @@ export function MetaCard({
   overviewError,
   onOverview,
   feed,
+  feedError,
   replacingToken,
   onReplacingToken,
 }: MetaCardProps) {
@@ -74,6 +105,7 @@ export function MetaCard({
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<TestResult | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const [excludedOpen, setExcludedOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -152,13 +184,13 @@ export function MetaCard({
             latest.status.kind !== before.status.kind ||
             latest.status.message !== before.status.message);
         if (changed) {
-          setResult({ type: 'error', title: failureText(latest.status), text: latest.status.message ?? undefined });
+          setResult(statusFailure(latest.status));
           return;
         }
       }
       setResult(
         latest.status.state === 'FAILING'
-          ? { type: 'error', title: failureText(latest.status), text: latest.status.message ?? undefined }
+          ? statusFailure(latest.status)
           : {
               type: 'info',
               title: 'Hodisa navbatga qoʻyildi, lekin hali yuborilmadi',
@@ -212,8 +244,12 @@ export function MetaCard({
     }
   };
 
+  // Test natijasi holat xabarining o'zi bo'lsa — bir marta, natija joyida (ikki bir xil xato ketma-ket chiqmaydi, m2-06)
+  const statusShownInResult = Boolean(overview && result?.status && sameFailure(result.status, overview.status));
+  const feedProblem = feed && (feed.error || feed.stale) ? feed : null;
+
   return (
-    <SettingsCard title="Meta · Instagram va Facebook" aside={badge}>
+    <SettingsCard id={SETTINGS_ANCHOR.meta} title="Meta · Instagram va Facebook" aside={badge}>
       <Form.Item
         name={['meta', 'pixelId']}
         label="Pixel ID"
@@ -277,9 +313,15 @@ export function MetaCard({
         <div>
           <dt>Katalogdagi mahsulotlar</dt>
           <dd>
-            {feed
-              ? `${formatCount(feed.items)} ta${feed.excludedCount ? ` (${formatCount(feed.excludedCount)} tasi tushmadi)` : ''}`
-              : '—'}
+            {feed ? `${formatCount(feed.items)} ta` : '—'}
+            {feed?.excludedCount ? (
+              <>
+                {' · '}
+                <Button type="link" size="small" aria-haspopup="dialog" onClick={() => setExcludedOpen(true)}>
+                  {formatCount(feed.excludedCount)} tasi tushmadi
+                </Button>
+              </>
+            ) : null}
           </dd>
         </div>
         <div>
@@ -299,6 +341,26 @@ export function MetaCard({
         ) : null}
       </dl>
 
+      {feedProblem ? (
+        <Alert
+          type="warning"
+          showIcon
+          title="Katalog (feed) yangilanmayapti"
+          description={
+            <>
+              Meta oxirgi tayyor nusxani olmoqda
+              {feedProblem.generatedAt ? ` (${fullTime(feedProblem.generatedAt)} holati)` : ''} — Commerce Managerʼda
+              narx va mavjudlik eskirgan boʻlishi mumkin.
+              {feedProblem.error
+                ? ` Xato: ${feedProblem.error.message} (${fullTime(feedProblem.error.since)} dan beri).`
+                : ''}
+            </>
+          }
+        />
+      ) : !feed && feedError ? (
+        <Alert type="warning" showIcon title="Katalog feed holati yuklanmadi" description={errorMessage(feedError)} />
+      ) : null}
+
       {overviewError ? (
         <Alert
           type="warning"
@@ -306,7 +368,7 @@ export function MetaCard({
           title="Conversions API holati yuklanmadi"
           description={errorMessage(overviewError)}
         />
-      ) : failing && overview ? (
+      ) : failing && overview && !statusShownInResult ? (
         <Alert
           type="error"
           showIcon
@@ -331,6 +393,71 @@ export function MetaCard({
           <p className="adm-st-help">Hodisa yuborildi, Meta javobini kutyapmiz…</p>
         ) : null}
       </div>
+
+      {feed ? (
+        <ExcludedDialog open={excludedOpen} products={feed.excluded} onClose={() => setExcludedOpen(false)} />
+      ) : null}
     </SettingsCard>
+  );
+}
+
+/**
+ * Feedga tushmagan mahsulotlar (META-04 C: «Rasmsiz mahsulot → feedga tushmaydi va ro'yxati adminda»):
+ * nomi (mahsulot formasiga havola), artikuli va sababi. Tuzatilgach keyingi yangilanishda feedga tushadi.
+ */
+function ExcludedDialog({
+  open,
+  products,
+  onClose,
+}: {
+  open: boolean;
+  products: FeedExcludedProduct[];
+  onClose(): void;
+}) {
+  const counts = new Map<string, number>();
+  for (const product of products) {
+    for (const reason of product.reasons)
+      counts.set(exclusionText(reason), (counts.get(exclusionText(reason)) ?? 0) + 1);
+  }
+  return (
+    <Modal
+      open={open}
+      title={`Feedga tushmagan mahsulotlar · ${formatCount(products.length)}`}
+      onCancel={onClose}
+      footer={
+        <Button type="primary" onClick={onClose}>
+          Yopish
+        </Button>
+      }
+      closable={{ 'aria-label': 'Yopish' }}
+      rootClassName="adm-st-excluded-dialog"
+    >
+      <p className="adm-st-help">
+        Meta katalogiga rasmli va koʻrinadigan kategoriyadagi mahsulotlar tushadi. Tuzatilgan mahsulot 10 daqiqa ichida
+        feedga qoʻshiladi, Meta katalogi uni keyingi yuklashda (soatiga bir marta) oladi.
+      </p>
+      {counts.size ? (
+        <p className="adm-st-excluded__summary">
+          {[...counts].map(([text, count]) => `${text} — ${formatCount(count)} ta`).join(' · ')}
+        </p>
+      ) : null}
+      <ul className="adm-st-excluded" aria-label="Feedga tushmagan mahsulotlar">
+        {products.map((product) => (
+          <li key={product.id} className="adm-st-excluded__item">
+            <Link to={`/products/${product.id}`} className="adm-st-excluded__name">
+              {product.name}
+            </Link>
+            <span className="adm-st-excluded__sku">{product.sku}</span>
+            <span className="adm-st-excluded__reason">
+              {product.reasons.map((reason) => (
+                <span key={reason.code} title={reason.message}>
+                  {exclusionText(reason)}
+                </span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Modal>
   );
 }

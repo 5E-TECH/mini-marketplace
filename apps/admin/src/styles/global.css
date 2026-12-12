@@ -571,6 +571,36 @@ body {
   border-radius: 12px;
 }
 
+/* tizim ogohlantirishlari (Telegram, Meta) — har bo'lim tepasida; uzun xato matni ekrandan chiqmaydi */
+.adm-system-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.adm-system-alert {
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.adm-system-alert__fix {
+  display: block;
+  width: fit-content;
+  margin-top: 6px;
+  font-weight: 600;
+}
+
+a.adm-system-alert__fix {
+  color: var(--adm-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+a.adm-system-alert__fix:hover {
+  color: var(--adm-ink);
+}
+
 /* jadval → kartalar (telefonda) */
 
 .adm-cards-wrap {
@@ -823,6 +853,13 @@ body {
   .adm-user__logout {
     flex-basis: 44px;
     width: 44px;
+  }
+
+  a.adm-system-alert__fix {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 0;
   }
 }
 

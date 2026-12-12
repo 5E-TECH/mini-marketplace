@@ -151,13 +151,8 @@ export function RevenueKpi({ state, period: requested, mobile, onRetry }: KpiPro
         )
       }
       valueText={formatMoney(amount)}
-      hint={
-        mobile
-          ? `soʻm · ${ordersText}`
-          : cancelled > 0
-            ? `${ordersText} · ${formatNumber(cancelled)} ta bekor`
-            : ordersText
-      }
+      // Bekor qilinganlar telefonda ham: ro'yxatdagi jami summa tushumdan shular hisobiga katta (ADM-03 Q)
+      hint={`${mobile ? 'soʻm · ' : ''}${ordersText}${cancelled > 0 ? ` · ${formatNumber(cancelled)} ta bekor` : ''}`}
       to={ordersUrl({ from: range.from, to: range.to })}
       pending={state.pending}
       ref={focus.readyRef}

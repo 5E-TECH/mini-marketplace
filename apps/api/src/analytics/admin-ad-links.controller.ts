@@ -74,7 +74,8 @@ export class AdminAdLinksController {
     summary: 'Tayyor havola va reklamaga tayyorlik (saqlamaydi)',
     description:
       "Kampaniya nomi xavfsiz ko'rinishga o'tadi (kichik lotin, «_»). Instagram/Facebook → `utm_medium=paid_social`, Telegram → `social` va `utm_content` yo'q. " +
-      '`adName: true` — `utm_content={{ad.name}}` aynan shunday (kodlanmagan): Meta e’lon nomini o‘zi qo‘yadi.',
+      '`adName: true` — `utm_content={{ad.name}}` aynan shunday (kodlanmagan): Meta e’lon nomini o‘zi qo‘yadi. ' +
+      '`readiness.checks` PIXEL — Pixel ID, token (o‘qiladimi) va Conversions API holati: Meta tokenni rad etgan bo‘lsa — `ok: false`.',
   })
   @ApiBody({ schema: { type: 'object' }, examples: { order: { summary: 'Buyurtma sahifasi', value: body }, telegram: { summary: 'Telegram', value: { target: { type: 'PRODUCT_PAGE', productId: 12 }, source: 'telegram', campaign: 'kanal_post' } } } })
   @ApiOkResponse({ example: { url, target: link.target, locale: 'uz', utm: link.utm, readiness } })

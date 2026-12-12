@@ -39,6 +39,8 @@
   font-size: 12px;
   font-weight: 400;
   line-height: 17px;
+  /* «Havolada: kuzgi_aksiya_2026_…» — bitta uzun so'z: kartadan chiqib sahifani yonga surmasin, qatorga bo'linadi */
+  overflow-wrap: anywhere;
 }
 
 .adm-al-hint--error {

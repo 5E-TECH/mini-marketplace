@@ -8,3 +8,17 @@ export function useDocumentTitle(title?: string) {
     document.title = title ? `${title} · ${APP_TITLE}` : APP_TITLE;
   }, [title]);
 }
+
+/**
+ * Sahifa ichidagi qism (masalan, ro'yxat yonidagi buyurtma paneli) o'z nomini qo'yadi, yopilganda esa sahifa nomi
+ * qaytadi («Buyurtma #1048 · Nafis admin» → «Buyurtmalar · Nafis admin»). Sahifaning o'zi `useDocumentTitle` bilan.
+ */
+export function useNestedDocumentTitle(title: string) {
+  useEffect(() => {
+    const previous = document.title;
+    document.title = `${title} · ${APP_TITLE}`;
+    return () => {
+      document.title = previous;
+    };
+  }, [title]);
+}
