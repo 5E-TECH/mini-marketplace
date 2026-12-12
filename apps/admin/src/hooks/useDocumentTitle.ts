@@ -12,7 +12,7 @@ export function useDocumentTitle(title?: string) {
 
 /**
  * Sahifa ichidagi qism (masalan, ro'yxat yonidagi buyurtma paneli) o'z nomini qo'yadi, yopilganda esa sahifa nomi
- * qaytadi («Buyurtma #1048 · Nafis admin» → «Buyurtmalar · Nafis admin»). Sahifaning o'zi `useDocumentTitle` bilan.
+ * qaytadi («Buyurtma #1048 · Tarvuz market admin» → «Buyurtmalar · Tarvuz market admin»). Sahifaning o'zi `useDocumentTitle` bilan.
  */
 export function useNestedDocumentTitle(title: string) {
   useEffect(() => {
