@@ -31,6 +31,9 @@ import { ProductGrid, SCROLL_HISTORY_KEY } from './ProductGrid';
 import { SortSelect } from './SortSelect';
 import type { CatalogTypes } from './types';
 
+// Hujjat so'rovi (birinchi ochilish): sahifa mazmuni muddat ichida tayyor bo'lsa HTML ning o'zida (`inlineWhenReady`)
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
+
 vi.mock('next/image', () => ({
   default: ({ src, alt }: { src: string; alt: string }) => (
     // eslint-disable-next-line @next/next/no-img-element

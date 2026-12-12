@@ -27,6 +27,9 @@ import { HomeSkeleton } from './HomeSkeleton';
 import { PromoTimer } from './PromoTimer';
 import { RefreshOnExpiry, resetRefreshOnExpiry } from './RefreshOnExpiry';
 
+// Hujjat so'rovi (birinchi ochilish): sahifa mazmuni muddat ichida tayyor bo'lsa HTML ning o'zida (`inlineWhenReady`)
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
+
 vi.mock('next/image', () => ({
   // Next kabi: `priority` bo'lmasa rasm lazy; `fetchPriority` o'zgarmasdan o'tadi
   default: ({
@@ -306,7 +309,7 @@ describe('Bosh sahifa: bloklar tartibi', () => {
     expect(queries).toHaveLength(3);
   });
 
-  it('C: API sekin — sayt ichidan o‘tilganda sahifa tanasi o‘rnida skeleton (birinchi ochilishda — HTML da, FE-01 TC2)', async () => {
+  it('C: API sekin — sahifa tanasi o‘z chegarasida, o‘rnida skeleton (birinchi ochilishda muddatdan keyin, sayt ichida darhol)', async () => {
     const page = (await pageElement('uz')) as ReactElement<{ children: ReactNode }>;
     const main = Children.toArray(page.props.children).find(
       (child): child is ReactElement<{ children: ReactNode }> => isValidElement(child) && child.type === 'main',

@@ -185,6 +185,18 @@ describe('global 404 (mos yo‘li yo‘q manzil)', () => {
     expect(serverEvents()).toEqual(['PageView']);
   });
 
+  it('bot tekshiruvlari (/wp-login.php, /.env): qobiq, Pixel va «Hozir aksiyada» — 60 s keshdan, `no-store` yo‘q', async () => {
+    await renderPage();
+    const api = fetchMock.mock.calls.filter(([input]) => !String(input).endsWith('/track/meta'));
+    expect(new Set(api.map(([input]) => new URL(String(input)).pathname))).toEqual(
+      new Set(['/site/config', '/catalog/categories', '/catalog/promotions', '/catalog/products']),
+    );
+    for (const [, init] of api) {
+      expect(init).toMatchObject({ next: { revalidate: 60 } });
+      expect(init?.cache).toBeUndefined();
+    }
+  });
+
   it('viewport sayt sahifalaridagi bilan bir xil (safe area — viewportFit cover); sarlavha va noindex', async () => {
     expect(viewport).toEqual(layoutViewport);
     request.header = 'ru';

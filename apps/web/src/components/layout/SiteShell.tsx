@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { getT } from '@/i18n';
 import type { Locale } from '@/i18n/config';
-import { getMenuCategories, getPromotions } from '@/lib/api/catalog';
-import { getSiteConfig } from '@/lib/api/site';
+import { getCachedMenuCategories, getCachedPromotions, getMenuCategories, getPromotions } from '@/lib/api/catalog';
+import { getCachedSiteConfig, getSiteConfig } from '@/lib/api/site';
 import type { MenuCategory, PromotionsList } from '@/lib/api/types';
 import { AnnouncementBar } from './AnnouncementBar';
 import { FloatingContact } from './FloatingContact';
@@ -16,17 +16,28 @@ import { SiteHeader } from './SiteHeader';
  *
  * Sozlamalar olinmasa — xato tashlanadi (layout'da — `[locale]/error.tsx`). Kategoriyalar yoki aksiyalar olinmasa,
  * sahifa baribir ochiladi: menyu shu qismlarsiz chiqadi.
+ *
+ * `cached` — mos yo'li yo'q manzil 404 i: ma'lumot har so'rovda emas, 60 s keshdan (`NOT_FOUND_REVALIDATE`).
  */
-export async function SiteShell({ locale, children }: { locale: Locale; children: ReactNode }) {
+export async function SiteShell({
+  locale,
+  children,
+  cached = false,
+}: {
+  locale: Locale;
+  children: ReactNode;
+  cached?: boolean;
+}) {
   const t = getT(locale);
+  const api = cached ? CACHED_SOURCE : LIVE_SOURCE;
 
   const [config, categories, promotions] = await Promise.all([
-    getSiteConfig(locale),
-    getMenuCategories(locale).catch((error: unknown): MenuCategory[] => {
+    api.config(locale),
+    api.categories(locale).catch((error: unknown): MenuCategory[] => {
       console.error('[layout] Kategoriyalar olinmadi:', error);
       return [];
     }),
-    getPromotions(locale).catch((error: unknown): PromotionsList | null => {
+    api.promotions(locale).catch((error: unknown): PromotionsList | null => {
       console.error('[layout] Aksiyalar olinmadi:', error);
       return null;
     }),
@@ -57,6 +68,15 @@ export async function SiteShell({ locale, children }: { locale: Locale; children
     </>
   );
 }
+
+/** Sayt sahifalari — har so'rovda yangi (`no-store`, sabab — `getSiteConfig` izohida) */
+const LIVE_SOURCE = { config: getSiteConfig, categories: getMenuCategories, promotions: getPromotions };
+/** Mos yo'li yo'q manzil 404 i — 60 s keshdan */
+const CACHED_SOURCE = {
+  config: getCachedSiteConfig,
+  categories: getCachedMenuCategories,
+  promotions: getCachedPromotions,
+};
 
 /** Menyudagi «Aksiyalar» kartasi: faol aksiyalar nomlari va eng katta foizli chegirma belgisi */
 function menuPromo(promotions: PromotionsList | null): MenuPromo | null {

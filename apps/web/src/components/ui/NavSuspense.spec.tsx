@@ -1,38 +1,14 @@
 import { act, render, screen } from '@testing-library/react';
-import { isValidElement, Suspense, use, useEffect, type ReactElement, type ReactNode } from 'react';
+import { Suspense, use, useEffect, type ReactNode } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToReadableStream } from 'react-dom/server';
-import CategoryCatalogPage from '@/app/[locale]/(site)/catalog/[slug]/page';
-import CatalogPage from '@/app/[locale]/(site)/catalog/page';
-import HomePage from '@/app/[locale]/(site)/page';
-import PromotionsPage from '@/app/[locale]/(site)/promotions/page';
-import SearchPage from '@/app/[locale]/(site)/search/page';
-import { CatalogSkeleton } from '@/components/catalog/CatalogSkeleton';
-import { CatalogView } from '@/components/catalog/CatalogView';
-import { HomeContent } from '@/components/home/HomeContent';
-import { CategoriesSkeleton, HomeSkeleton, ProductsSkeleton } from '@/components/home/HomeSkeleton';
-import { NotFoundPromotions } from '@/components/pages/NotFoundPromotions';
-import { NotFoundContent } from '@/components/pages/NotFoundView';
-import { PromotionsSkeleton } from '@/components/promotions/PromotionsSkeleton';
-import { PromotionsView } from '@/components/promotions/PromotionsView';
-import { SearchResultsView } from '@/components/search/SearchResultsView';
-import { SearchSkeleton } from '@/components/search/SearchSkeleton';
-import { getT } from '@/i18n';
 import { NavSuspense } from './NavSuspense';
 
 /*
  * FE-01 TC2: JavaScript o'chiq bo'lsa ham bosh sahifa, katalog, aksiyalar va qidiruv natijalari ko'rinadi.
- * FE-13 TC2, FE-03 C: sayt ichidan o'tilganda sekin yuklanishda — skeleton.
+ * FE-13 TC2, FE-03 C: sekin yuklanishda (birinchi ochilishda ham, sayt ichidan o'tilganda ham) — skeleton.
+ * Qaysi yo'l tanlanishi (sahifalar) — InlineWhenReady.spec.tsx.
  */
-
-vi.mock('next/navigation', () => ({
-  notFound: () => {
-    throw new Error('NEXT_NOT_FOUND');
-  },
-  permanentRedirect: (url: string) => {
-    throw new Error(`NEXT_REDIRECT 308 ${url}`);
-  },
-}));
 
 /** Katta mazmun (React ≈ 12.8 KB dan kattasini `Suspense` dan tashqariga — yashirin `<div hidden>` ga chiqaradi) */
 const BIG = 'mahsulot '.repeat(4000);
@@ -131,101 +107,55 @@ describe('NavSuspense', () => {
     expect(screen.getByTestId('content')).toHaveTextContent('mahsulotlar');
     expect(screen.queryByText('skeleton')).toBeNull();
   });
-});
 
-/* ---------- Sahifalar: asosiy mazmun oddiy Suspense ortida emas ---------- */
+  it('stream (server kutmadi — API sekin): birinchi ochilishda ham skeleton, mazmun keyin; gidratsiya xatosiz', async () => {
+    const data = deferred<string>();
+    const ui = (
+      <main>
+        <NavSuspense stream fallback={<p>skeleton</p>}>
+          <Content data={data.promise} />
+        </NavSuspense>
+      </main>
+    );
+    // Qobiq (skeleton bilan) mazmunni kutmasdan keladi
+    const stream = await renderToReadableStream(ui);
+    const reader = stream.getReader();
+    const decoder = new TextDecoder();
+    const shell = decoder.decode((await reader.read()).value);
+    expect(shell).toContain('<p>skeleton</p>');
+    expect(shell).not.toContain('data-testid="content"');
 
-type El = ReactElement<{ children?: ReactNode; fallback?: ReactNode }>;
-
-/** Daraxtdagi (async komponentlar ochilmasdan) shartga mos elementlar */
-function find(node: ReactNode, match: (element: El) => boolean): El[] {
-  if (Array.isArray(node)) return node.flatMap((child: ReactNode) => find(child, match));
-  if (!isValidElement(node)) return [];
-  const element = node as El;
-  return [...(match(element) ? [element] : []), ...find(element.props.children, match)];
-}
-
-const suspenses = (node: ReactNode) => find(node, (element) => element.type === Suspense);
-/** `NavSuspense` ichidagi komponent va uning skeletoni */
-const boundaries = (node: ReactNode) =>
-  find(node, (element) => element.type === NavSuspense).map((element) => ({
-    content: (element.props.children as El).type,
-    fallback: (element.props.fallback as El).type,
-    key: element.key,
-  }));
-
-const fetchMock = vi.fn<typeof fetch>();
-const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
-
-beforeEach(() => {
-  fetchMock.mockReset();
-  fetchMock.mockImplementation(async (input) => {
-    const { pathname } = new URL(String(input));
-    if (pathname === '/catalog/categories/kiyim') {
-      return json({ slug: 'kiyim', name: 'Kiyim', parent: null, breadcrumbs: [], count: 3, children: [] });
-    }
-    if (pathname === '/site/home') {
-      return json({
-        blocks: ['PROMOTIONS', 'CATEGORIES', 'NEW_PRODUCTS', 'HIT_PRODUCTS'].map((type) => ({ type, title: null })),
-        banners: [],
-      });
-    }
-    return new Response(null, { status: 404 });
-  });
-  vi.stubGlobal('fetch', fetchMock);
-});
-afterEach(() => vi.unstubAllGlobals());
-
-describe('FE-01 TC2: sahifa mazmuni birinchi ochilishda HTML da (Suspense ortida emas)', () => {
-  const params = Promise.resolve({ locale: 'uz' });
-
-  it('bosh sahifa va uning bloklari', async () => {
-    const page = await HomePage({ params });
-    expect(suspenses(page)).toEqual([]);
-    expect(boundaries(page)).toEqual([{ content: HomeContent, fallback: HomeSkeleton, key: null }]);
-
-    const blocks = await HomeContent({ locale: 'uz' });
-    expect(suspenses(blocks)).toEqual([]);
-    expect(boundaries(blocks).map(({ fallback, key }) => [key, fallback])).toEqual([
-      ['PROMOTIONS', ProductsSkeleton],
-      ['CATEGORIES', CategoriesSkeleton],
-      ['NEW_PRODUCTS', ProductsSkeleton],
-      ['HIT_PRODUCTS', ProductsSkeleton],
-    ]);
+    data.resolve('mahsulotlar');
+    let rest = '';
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) rest += decoder.decode(chunk.value);
+    expect(rest).toMatch(/<div hidden id="S:0"><p data-testid="content">mahsulotlar<\/p>/);
   });
 
-  it('katalog va kategoriya', async () => {
-    const catalog = await CatalogPage({ params, searchParams: Promise.resolve({}) });
-    expect(suspenses(catalog)).toEqual([]);
-    expect(boundaries(catalog)).toEqual([{ content: CatalogView, fallback: CatalogSkeleton, key: null }]);
+  it('stream: gidratsiyada ham shu chegara — server HTML bilan kelishmovchilik yo‘q, mazmun qayta yaratilmaydi', async () => {
+    const data = Promise.resolve('mahsulotlar');
+    const ui = (
+      <main>
+        <NavSuspense stream fallback={<p>skeleton</p>}>
+          <Content data={data} />
+        </NavSuspense>
+      </main>
+    );
+    // Ma'lumot tayyor: Suspense chegarasi belgilari bilan (`<!--$-->`) — klient ham Suspense chizishi kerak
+    const html = await ssr(ui);
+    expect(html).toContain('<main><!--$--><p data-testid="content">mahsulotlar</p><!--/$--></main>');
 
-    const category = await CategoryCatalogPage({
-      params: Promise.resolve({ locale: 'uz', slug: 'kiyim' }),
-      searchParams: Promise.resolve({}),
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    document.body.append(container);
+    const node = container.querySelector('[data-testid="content"]');
+    const errors = vi.fn();
+    let root!: ReturnType<typeof hydrateRoot>;
+    await act(async () => {
+      root = hydrateRoot(container, ui, { onRecoverableError: errors });
     });
-    expect(suspenses(category)).toEqual([]);
-    expect(boundaries(category)).toEqual([{ content: CatalogView, fallback: CatalogSkeleton, key: null }]);
-  });
-
-  it('aksiyalar', async () => {
-    const page = await PromotionsPage({ params, searchParams: Promise.resolve({}) });
-    expect(suspenses(page)).toEqual([]);
-    expect(boundaries(page)).toEqual([{ content: PromotionsView, fallback: PromotionsSkeleton, key: null }]);
-  });
-
-  it('qidiruv natijalari (JS’siz forma yuborilganda ham): yangi so‘z — yangi chegara (sayt ichida skeleton)', async () => {
-    const page = await SearchPage({ params, searchParams: Promise.resolve({ q: 'futbolka' }) });
-    expect(suspenses(page)).toEqual([]);
-    expect(boundaries(page)).toEqual([{ content: SearchResultsView, fallback: SearchSkeleton, key: 'futbolka' }]);
-  });
-
-  it('404 (mos yo‘li yo‘q manzil ham): «Hozir aksiyada» — HTML ning o‘zida, sayt ichida alohida oqimda', () => {
-    const content = NotFoundContent({ locale: 'uz', t: getT('uz') });
-    expect(suspenses(content)).toEqual([]);
-    const found = find(content, (element) => element.type === NavSuspense);
-    expect(found).toHaveLength(1);
-    const boundary = found[0]!;
-    expect((boundary.props.children as El).type).toBe(NotFoundPromotions);
-    expect(boundary.props.fallback).toBeNull();
+    expect(errors).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-testid="content"]')).toBe(node);
+    act(() => root.unmount());
+    container.remove();
   });
 });

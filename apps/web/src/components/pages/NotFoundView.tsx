@@ -2,7 +2,7 @@ import { SimpleHeader } from '@/components/layout/SimpleHeader';
 import { SearchBox } from '@/components/search/SearchBox';
 import { ButtonLink } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { NavSuspense } from '@/components/ui/NavSuspense';
+import { InlineWhenReady } from '@/components/ui/InlineWhenReady';
 import { localePath, type Locale } from '@/i18n/config';
 import type { Translate } from '@/i18n/translator';
 import { NotFoundPromotions } from './NotFoundPromotions';
@@ -27,8 +27,8 @@ function NotFoundSearch({ t }: { t: Translate }) {
 /**
  * 404 mazmuni (Mobile404, Desktop404): sabab, qidiruv, katalog va bosh sahifa tugmalari, «Hozir aksiyada»
  * mahsulotlari. Birinchi ochilishda aksiyalar HTML ning o'zida (JavaScript'siz ham — FE-01 TC2; ro'yxat 60 s
- * keshda); sayt ichidan o'tilganda alohida oqimda keladi (`NavSuspense`) — 404 xabari ularni kutmaydi. API ishlamasa
- * blok chiqmaydi, sahifa baribir ochiladi.
+ * keshda); API sekin bo'lsa va sayt ichidan o'tilganda alohida oqimda keladi (`InlineWhenReady`) — 404 xabari ularni
+ * kutmaydi. API ishlamasa blok chiqmaydi, sahifa baribir ochiladi.
  */
 export function NotFoundContent({ locale, t }: { locale: Locale; t: Translate }) {
   return (
@@ -62,9 +62,7 @@ export function NotFoundContent({ locale, t }: { locale: Locale; t: Translate })
       >
         <NotFoundSearch t={t} />
       </EmptyState>
-      <NavSuspense fallback={null}>
-        <NotFoundPromotions locale={locale} />
-      </NavSuspense>
+      <InlineWhenReady content={NotFoundPromotions({ locale })} fallback={null} />
     </main>
   );
 }
