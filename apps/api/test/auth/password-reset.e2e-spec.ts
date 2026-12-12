@@ -49,7 +49,7 @@ describe('TC5: kod Telegram\'ga keladi, yangi parol o‘rnatiladi', () => {
     expect(res.body).toMatchObject({ codeTtlSeconds: 600, resendAfterSeconds: 45 });
 
     const message = await t.telegram.waitFor(admin.chatId);
-    expect(message.text).toMatch(/kodi — \d{6}\n/);
+    expect(message.text).toMatch(/^Tarvuz market admin: parolni tiklash kodi — \d{6}\n/);
     const code = codeFrom(message.text);
     expect(code).toMatch(/^\d{6}$/);
 

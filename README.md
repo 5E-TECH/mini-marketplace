@@ -1,6 +1,8 @@
-# Nafis — kichik marketplace
+# Tarvuz market — kichik marketplace
 
 Bitta sotuvchining onlayn do'koni va admin paneli. Asosiy trafik Instagram/Facebook reklamasidan keladi, shuning uchun har bir mahsulot sahifasi va buyurtma sahifasi reklamaga to'g'ridan-to'g'ri havola bo'la oladi.
+
+Do'kon nomi — «Tarvuz market» (avval «Nafis»). Logo, favicon va ranglar: [docs/brand/tarvuz/](docs/brand/tarvuz/README.md). Ichki nomlar (`@nafis/*` paketlar, `nafis:` / `nafis-admin:` brauzer kalitlari, `nafis_admin` cookie, baza, `nafis-media` bucket, docker nomlari) ataylab o'zgarmagan: ular almashsa savat, qoralama va kirish sessiyalari yo'qoladi.
 
 ## Tuzilma
 

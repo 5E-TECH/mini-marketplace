@@ -14,4 +14,4 @@ export function isSafeLink(value: string): boolean {
   }
 }
 
-export const SAFE_LINK_MESSAGE = "Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/nafis_uz)";
+export const SAFE_LINK_MESSAGE = "Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/tarvuz_market)";

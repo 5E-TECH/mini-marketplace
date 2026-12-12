@@ -59,9 +59,9 @@ describe('Ulashish havolalari (TC5)', () => {
   it('sayt nomi va QR fayl nomi', () => {
     expect(urlHost(URL_UZ)).toBe('nafis.uz');
     expect(urlHost('not a url')).toBe('');
-    expect(qrFileName('paxta-futbolka')).toBe('nafis-paxta-futbolka-qr.png');
-    expect(qrFileName('Ko‘ylak/Yozgi??', 'svg')).toBe('nafis-ko-ylak-yozgi-qr.svg');
-    expect(qrFileName('***')).toBe('nafis-mahsulot-qr.png');
+    expect(qrFileName('paxta-futbolka')).toBe('tarvuz-market-paxta-futbolka-qr.png');
+    expect(qrFileName('Ko‘ylak/Yozgi??', 'svg')).toBe('tarvuz-market-ko-ylak-yozgi-qr.svg');
+    expect(qrFileName('***')).toBe('tarvuz-market-mahsulot-qr.png');
   });
 
   it('ko‘rinish rasmi: og:image, bo‘lmasa ≥ 800 px WebP varianti, bo‘lmasa asl fayl', () => {

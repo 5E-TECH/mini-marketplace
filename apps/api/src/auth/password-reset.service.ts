@@ -31,7 +31,7 @@ export const resetCodeKey = (login: string) => `auth:reset:code:${keyPart(login)
 const resetTokenKey = (token: string) => `auth:reset:token:${sha256(token)}`;
 
 export const RESET_REQUEST_MESSAGE =
-  "Agar bu login mavjud va Telegram ulangan bo'lsa, «nafis admin» botidan 6 xonali kod keladi. Kod 10 daqiqa amal qiladi. " +
+  "Agar bu login mavjud va Telegram ulangan bo'lsa, «Tarvuz market admin» botidan 6 xonali kod keladi. Kod 10 daqiqa amal qiladi. " +
   "Telegram bog'lanmagan bo'lsa, Administratorga murojaat qiling — u parolni Sozlamalar › Adminlar bo'limidan yangilaydi.";
 
 /** Urinishni atomar sanaydi: kod yo'q bo'lsa nil, bor bo'lsa [urinishlar, adminId, hash] */
@@ -94,7 +94,7 @@ export class PasswordResetService {
           chatId: admin.telegramChatId,
           purpose: 'parol tiklash kodi',
           text:
-            `Nafis admin: parolni tiklash kodi — ${code}\n` +
+            `Tarvuz market admin: parolni tiklash kodi — ${code}\n` +
             `Kod 10 daqiqa amal qiladi. Agar siz so'ramagan bo'lsangiz, bu xabarni e'tiborsiz qoldiring.`,
         },
         // Kod navbat yozuvida saqlanib qolmasin

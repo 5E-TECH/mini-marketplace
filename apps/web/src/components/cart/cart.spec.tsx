@@ -195,7 +195,7 @@ function placeOrder(body: CreateOrderBody, key: string): Response {
 
 const config: SiteConfig = {
   shop: {
-    name: 'Nafis',
+    name: 'Tarvuz market',
     phone: '+998901234567',
     telegram: 'nafis_uz',
     instagram: null,

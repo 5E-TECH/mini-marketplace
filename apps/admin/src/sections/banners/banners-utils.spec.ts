@@ -154,6 +154,13 @@ describe('havola (C: noto‘g‘ri havola) — API qoidasi', () => {
     expect(linkProblem('/russia-sale')).toBeNull();
   });
 
+  it('xato xabaridagi misol havola — yangi brend nomi bilan (API xabari bilan bir xil matn), o‘zi ham to‘g‘ri', () => {
+    expect(LINK_MESSAGE).toBe(
+      'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/tarvuz_market)',
+    );
+    expect(linkProblem('https://t.me/tarvuz_market')).toBeNull();
+  });
+
   it('http:// — alohida tushuntirish; bo‘sh — xato emas', () => {
     expect(linkProblem('http://nafis.uz')).toBe('Havola https:// bilan boshlanishi kerak (http:// xavfsiz emas)');
     expect(linkProblem('  ')).toBeNull();

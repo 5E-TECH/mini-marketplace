@@ -81,7 +81,7 @@ function product(overrides: Partial<ProductDetail> = {}): ProductDetail {
     attributes: [],
     breadcrumbs: [],
     promotion: null,
-    seo: { title: `${NAME} — Nafis`, description: null, ogImage: null },
+    seo: { title: `${NAME} — Tarvuz market`, description: null, ogImage: null },
     publishedAt: '2026-11-01T10:00:00.000Z',
     ...overrides,
   } as ProductDetail;
@@ -122,7 +122,7 @@ function orderPage(item: ProductDetail = product(), overrides: Partial<OrderPage
     },
     legalPages: { offer: 'ommaviy-oferta', privacy: 'maxfiylik-siyosati', delivery: null },
     seo: {
-      title: `${NAME} — Nafis`,
+      title: `${NAME} — Tarvuz market`,
       description: 'Yumshoq paxtali futbolka.',
       path: `/uz/order/${item.slug}`,
       canonicalPath: `/uz/product/${item.slug}`,
@@ -516,14 +516,14 @@ describe('Buyurtma sahifasi: SSR, SEO va manzil', () => {
         discountPercent: 20,
         saleEndsAt: iso(5 * HOUR),
         seo: {
-          title: 'Futbolka — Nafis',
+          title: 'Futbolka — Tarvuz market',
           description: null,
           ogImage: { url: 'http://media.test/og.jpg', width: 1200, height: 630 },
         },
       }),
     );
     const meta = await generateMetadata({ params: Promise.resolve({ locale: 'uz', slug: SLUG }) });
-    expect(meta.title).toBe(`${NAME} — Nafis`);
+    expect(meta.title).toBe(`${NAME} — Tarvuz market`);
     expect(plain(meta.description as string)).toBe('151 000 soʻm (189 000 soʻm oʻrniga) · Yumshoq paxtali futbolka.');
     expect(meta.alternates).toMatchObject({
       canonical: '/uz/product/paxta-futbolka',
@@ -584,7 +584,7 @@ describe('Buyurtma sahifasi: SSR, SEO va manzil', () => {
 
     incoming.headers = new Headers({ 'x-nafis-locale': 'uz' });
     const meta = await notFoundMetadata();
-    // ildiz shabloni « — Nafis» ni qo'shadi; umumiy do'kon sarlavhasi emas
+    // ildiz shabloni « — Tarvuz market» ni qo'shadi; umumiy do'kon sarlavhasi emas
     expect(meta.title).toBe('Bu sahifa topilmadi');
     expect(meta.robots).toEqual({ index: false });
     expect(meta.alternates).toEqual({});
@@ -677,7 +677,7 @@ describe('Buyurtma sahifasi: tugagan va sotuvdan olingan', () => {
       type: 'website',
       title: NAME,
       url: '/uz/order/paxta-futbolka',
-      images: [{ url: '/og-default.png', width: 1200, height: 630 }],
+      images: [{ url: '/og-tarvuz-market.png', width: 1200, height: 630 }],
     });
     expect(ogTags(renderToString(await pageTree()))).toEqual({});
   });

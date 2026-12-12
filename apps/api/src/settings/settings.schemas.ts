@@ -45,14 +45,14 @@ export const shopSchema = z
     telegram: z
       .string()
       .trim()
-      .regex(/^@?[A-Za-z][A-Za-z0-9_]{4,31}$/, 'Telegram nomi: 5–32 belgi, masalan nafis_uz')
+      .regex(/^@?[A-Za-z][A-Za-z0-9_]{4,31}$/, 'Telegram nomi: 5–32 belgi, masalan tarvuz_market')
       .transform((value) => value.replace(/^@/, ''))
       .nullable()
       .optional(),
     instagram: z
       .string()
       .trim()
-      .regex(/^@?[A-Za-z0-9._]{1,30}$/, 'Instagram nomi, masalan nafis.uz')
+      .regex(/^@?[A-Za-z0-9._]{1,30}$/, 'Instagram nomi, masalan tarvuz.market')
       .transform((value) => value.replace(/^@/, ''))
       .nullable()
       .optional(),

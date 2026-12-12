@@ -17,7 +17,7 @@ export interface PageSeo {
   locale: Locale;
   /** Til prefiksisiz yo'l: `/`, `/catalog`, `/product/paxta-futbolka` */
   path: string;
-  /** Sahifa nomi — layout shabloni « — Nafis» qo'shadi */
+  /** Sahifa nomi — layout shabloni « — Tarvuz market» qo'shadi */
   title: string;
   /** Shablonsiz sarlavha (bosh sahifa nomida sayt nomi bor) */
   absoluteTitle?: boolean;

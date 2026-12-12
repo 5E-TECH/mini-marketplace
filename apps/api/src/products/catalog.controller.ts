@@ -18,7 +18,7 @@ const card = {
   availability: { code: 'IN_STOCK', label: 'Bor', canOrder: true, maxQuantity: 12 },
   isNew: true,
   isHit: false,
-  image: { url: 'https://cdn.nafis.uz/products/1/main.jpg', alt: 'Paxta futbolka', width: 1200, height: 1500 },
+  image: { url: 'https://cdn.tarvuz.uz/products/1/main.jpg', alt: 'Paxta futbolka', width: 1200, height: 1500 },
   category: { slug: 'futbolkalar', name: 'Futbolkalar' },
 };
 
@@ -65,15 +65,15 @@ export class CatalogController {
     example: {
       ...card,
       sku: 'NF-1001',
-      brand: 'Nafis',
-      shortDescription: 'Nafis · Paxta 100%',
+      brand: 'Tarvuz market',
+      shortDescription: 'Tarvuz market · Paxta 100%',
       description: { type: 'doc', content: [] },
       deliveryTerms: { source: 'default', content: { type: 'doc', content: [] } },
       images: [card.image],
       attributes: [{ name: 'Material', value: 'Paxta 100%' }],
       breadcrumbs: [{ slug: 'kiyim', name: 'Kiyim' }, { slug: 'futbolkalar', name: 'Futbolkalar' }],
       promotion: { id: 1, name: 'Kuzgi aksiya', endsAt: '2026-12-18T18:59:00.000Z', showTimer: true },
-      seo: { title: 'Paxta futbolka, oversize, oq', description: 'Nafis · Paxta 100%' },
+      seo: { title: 'Paxta futbolka, oversize, oq', description: 'Tarvuz market · Paxta 100%' },
     },
   })
   @ApiMovedPermanentlyResponse({

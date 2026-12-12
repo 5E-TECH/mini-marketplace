@@ -416,7 +416,7 @@ describe('narx va aksiya (TC6, TC7, TC10)', () => {
     expect(share).toHaveTextContent('Paxta futbolka — 191 200 soʻm');
     expect(share).toHaveTextContent('Har kuni kiyish uchun');
     expect(share.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/media/9.jpg');
-    expect(screen.getByText(/Qidiruvdagi sarlavha/)).toHaveTextContent('Paxta futbolka — Nafis');
+    expect(screen.getByText(/Qidiruvdagi sarlavha/)).toHaveTextContent('Paxta futbolka — Tarvuz market');
   });
 });
 

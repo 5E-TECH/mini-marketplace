@@ -104,7 +104,7 @@ const card = (id: number, overrides: Partial<ProductCardData> = {}): ProductCard
 
 const config: SiteConfig = {
   shop: {
-    name: 'Nafis',
+    name: 'Tarvuz market',
     phone: '+998901234567',
     telegram: 'nafis_uz',
     instagram: null,
@@ -310,13 +310,13 @@ describe('Mahsulot sahifasi: SSR va SEO', () => {
     api.ruNames['paxta-futbolka'] = 'Хлопковая футболка';
     api.products['paxta-futbolka'] = detail({
       seo: {
-        title: 'Futbolka — Nafis',
+        title: 'Futbolka — Tarvuz market',
         description: 'SEO tavsif',
         ogImage: { url: 'http://media.test/og.jpg', width: 1200, height: 630 },
       },
     });
     const meta = await generateMetadata({ params: Promise.resolve({ locale: 'uz', slug: 'paxta-futbolka' }) });
-    expect(meta.title).toBe('Futbolka — Nafis');
+    expect(meta.title).toBe('Futbolka — Tarvuz market');
     expect(meta.description).toBe('SEO tavsif');
     expect(meta.alternates).toMatchObject({
       // To'liq manzil — layout'dagi `metadataBase` bilan
