@@ -241,7 +241,7 @@ describe('Ulashish — desktop (qator va markazdagi oyna)', () => {
     expect(scanSvg(qr)).toBe(URL_UZ);
 
     const download = sheet().getByRole('link', { name: 'QR-kodni yuklab olish' });
-    expect(download).toHaveAttribute('download', 'nafis-paxta-futbolka-qr.svg');
+    expect(download).toHaveAttribute('download', 'tarvuz-market-paxta-futbolka-qr.svg');
     // Pastki o'ngdagi bildirishnoma uni yopmaydi (ustiga ko'tariladi)
     expect(download).toHaveAttribute('data-toast-avoid');
     expect(download.getAttribute('href')).toMatch(/^data:image\/svg\+xml;charset=utf-8,/);

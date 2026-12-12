@@ -26,8 +26,8 @@ export class AdminFeedsController {
   })
   @ApiOkResponse({
     example: {
-      url: 'https://nafis.uz/feeds/meta.xml',
-      urls: { uz: 'https://nafis.uz/feeds/meta.xml', ru: 'https://nafis.uz/feeds/meta.xml?lang=ru' },
+      url: 'https://tarvuz.uz/feeds/meta.xml',
+      urls: { uz: 'https://tarvuz.uz/feeds/meta.xml', ru: 'https://tarvuz.uz/feeds/meta.xml?lang=ru' },
       contentIdRule: 'g:id = mahsulot ID si (Pixel va Conversions API content_ids bilan bir xil)',
       lang: 'uz',
       published: 46,

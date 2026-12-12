@@ -166,8 +166,27 @@ describe('menyu va rollar', () => {
         .filter((item) => item.getAttribute('aria-current'));
       expect(current.map(linkTitle)).toEqual([title]);
       // Sarlavha effektda qo'yiladi — sahifa chizilgandan keyin
-      await waitFor(() => expect(document.title).toBe(`${title} · Nafis admin`));
+      await waitFor(() => expect(document.title).toBe(`${title} · Tarvuz market admin`));
     }
+  });
+
+  it('logotip: yon menyuda «Tarvuz market» (havola — Dashboard), telefonda tepadagi qatorda ham', async () => {
+    installFakeApi({ me: ADMIN });
+    const desktop = renderApp('/');
+    await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
+    const home = screen.getByRole('link', { name: 'Tarvuz market admin — Dashboard' });
+    expect(home).toHaveAttribute('href', '/');
+    expect(home.closest('aside')).toHaveClass('adm-sidebar');
+    expect(within(home).getByRole('img', { name: 'Tarvuz market' })).toBeInTheDocument();
+    expect(home).toHaveTextContent(/^admin$/);
+    desktop.unmount();
+
+    setViewportWidth(390);
+    renderApp('/');
+    await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
+    const mobile = screen.getByRole('link', { name: 'Tarvuz market admin — Dashboard' });
+    expect(mobile.closest('header')).toHaveClass('adm-mheader');
+    expect(within(mobile).getByRole('img', { name: 'Tarvuz market' })).toBeInTheDocument();
   });
 
   it('TC5: yangilanganda (shu manzil bilan ochilganda) faol band saqlanadi', async () => {

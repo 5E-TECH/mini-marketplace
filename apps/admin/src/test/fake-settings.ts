@@ -54,7 +54,7 @@ const hint = (token: string) => `…${token.slice(-4)}`;
 export function defaultSettings(): AllSettings {
   return {
     shop: {
-      name: 'Nafis',
+      name: 'Tarvuz market',
       phone: '+998712000000',
       telegram: 'nafis_uz',
       instagram: 'nafis.uz',
@@ -93,7 +93,7 @@ export function defaultTelegram(): TelegramSettings {
     botToken: { set: true, hint: SAVED_BOT_TOKEN_HINT, unreadable: false, source: 'settings' },
     botUsername: 'nafis_bot',
     chatId: '-1001234567890',
-    chatTitle: 'Nafis buyurtmalar',
+    chatTitle: 'Tarvuz market buyurtmalar',
     notifyNewOrder: true,
     notifyLowStock: false,
     lowStockThreshold: 3,

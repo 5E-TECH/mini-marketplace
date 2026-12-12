@@ -724,7 +724,7 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
     await user.click(within(card).getByRole('button', { name: 'Saqlash' }));
     await expectMessage(
       card,
-      'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/nafis_uz)',
+      'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/tarvuz_market)',
     );
     expect(lastCall(fake, 'PATCH')).toBeUndefined();
 
@@ -813,14 +813,14 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
     await user.type(link, '//evil.uz');
     await expectMessage(
       form,
-      'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/nafis_uz)',
+      'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/tarvuz_market)',
     );
     // Manzil satridan nusxa: sayt tilni o'zi qo'shadi (/uz/uz/… — 404)
     await user.clear(link);
     await user.type(link, 'https:/t.me/nafis_uz');
     await expectMessage(
       form,
-      'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/nafis_uz)',
+      'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/tarvuz_market)',
     );
     await user.clear(link);
     await user.type(link, '/uz/catalog/kiyim');

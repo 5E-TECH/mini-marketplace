@@ -6,7 +6,7 @@
  */
 
 export interface ShareTarget {
-  /** To'liq havola: `https://nafis.uz/uz/product/paxta-futbolka` */
+  /** To'liq havola: `https://tarvuz.uz/uz/product/paxta-futbolka` */
   url: string;
   /** Xabar matni — mahsulot nomi */
   text: string;
@@ -27,7 +27,7 @@ export function facebookShareHref(url: string): string {
   return `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
 }
 
-/** Havola ko'rinishidagi sayt nomi: «nafis.uz» (noto'g'ri manzil — bo'sh) */
+/** Havola ko'rinishidagi sayt nomi: «tarvuz.uz» (noto'g'ri manzil — bo'sh) */
 export function urlHost(url: string): string {
   try {
     return new URL(url).host;
@@ -36,14 +36,14 @@ export function urlHost(url: string): string {
   }
 }
 
-/** QR rasm fayli nomi: «nafis-paxta-futbolka-qr.png» (slug'da faqat xavfsiz belgilar qoladi) */
+/** QR rasm fayli nomi: «tarvuz-market-paxta-futbolka-qr.png» (slug'da faqat xavfsiz belgilar qoladi) */
 export function qrFileName(slug: string, extension: 'png' | 'svg' = 'png'): string {
   const safe = slug
     .toLowerCase()
     .replace(/[^a-z0-9-]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 80);
-  return `nafis-${safe || 'mahsulot'}-qr.${extension}`;
+  return `tarvuz-market-${safe || 'mahsulot'}-qr.${extension}`;
 }
 
 interface PreviewSource {

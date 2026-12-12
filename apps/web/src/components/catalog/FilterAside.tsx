@@ -82,21 +82,25 @@ export function FilterAside({
 const priceKey = (value: PriceValue) => `${value.priceFrom ?? ''}-${value.priceTo ?? ''}`;
 
 /**
- * Narx: yozilgan qiymat shu yerda turadi. Maydondan chiqilganda (Enter) yoki slayder qo'yib yuborilganda darhol
- * qo'llanadi, strelkalar bilan surilsa — to'xtagandan keyin (oxirgi tanlov bilan, oraliqdagi boshqa filtr yo'qolmaydi).
- * URL'dagi narx boshqa joydan o'zgarsa (chip ×, «Orqaga», «Tozalash») — maydonlar yangilanadi, lekin foydalanuvchi
- * narx maydonida yozib turganda emas (yozilgan raqam va fokus yo'qolmaydi).
+ * Narx: yozilgan qiymat shu yerda turadi. O'zgartirilgan maydondan chiqilganda (Enter) yoki slayder qo'yib
+ * yuborilganda darhol qo'llanadi, strelkalar bilan surilsa — to'xtagandan keyin (oxirgi tanlov bilan, oraliqdagi
+ * boshqa filtr yo'qolmaydi). URL'dagi narx boshqa joydan o'zgarsa (chip ×, «Orqaga», «Oldinga», «Tozalash») —
+ * maydonlar va slayder URL'ga tenglashadi, fokus maydonda qolgan bo'lsa ham (keyin maydondan chiqish eski qiymatni
+ * qayta qo'llamaydi). Faqat mijoz narx maydoniga yozib turganda (qo'llanmagan o'zgarish bor) — yo'q: yozilgan raqam
+ * va fokus yo'qolmaydi.
  */
 function AsidePrice({ bounds }: { bounds: PriceBounds | null }) {
   const { filters, apply } = useCatalog();
   const fromUrl: PriceValue = { priceFrom: filters.priceFrom, priceTo: filters.priceTo };
   const [price, setPrice] = useState<PriceValue>(fromUrl);
   const [synced, setSynced] = useState(priceKey(fromUrl));
-  const [focused, setFocused] = useState(false);
+  // Oxirgi qo'llangan yoki URL'dan olingan narx: maydonlar undan farq qilsa — mijoz yozib turibdi
+  const [settled, setSettled] = useState(priceKey(fromUrl));
   // Tashqaridan o'zgarganda maydonlar (va «joyini almashtirdik» xabari) yangidan boshlanadi
   const [version, setVersion] = useState(0);
-  if (!focused && priceKey(fromUrl) !== synced) {
+  if (priceKey(fromUrl) !== synced && priceKey(price) === settled) {
     setSynced(priceKey(fromUrl));
+    setSettled(priceKey(fromUrl));
     if (priceKey(price) !== priceKey(fromUrl)) {
       setPrice(fromUrl);
       setVersion((current) => current + 1);
@@ -117,27 +121,21 @@ function AsidePrice({ bounds }: { bounds: PriceBounds | null }) {
 
   const commit = (value: PriceValue, { source }: PriceCommit) => {
     window.clearTimeout(timer.current);
+    setSettled(priceKey(value));
     if (source === 'key')
       timer.current = window.setTimeout(() => applyPrice(value, latest.current), KEY_COMMIT_DELAY_MS);
     else applyPrice(value, filters);
   };
 
   return (
-    <div
-      onFocus={() => setFocused(true)}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
-      }}
-    >
-      <PriceRange
-        key={version}
-        size="aside"
-        priceFrom={price.priceFrom}
-        priceTo={price.priceTo}
-        bounds={bounds}
-        onChange={setPrice}
-        onCommit={commit}
-      />
-    </div>
+    <PriceRange
+      resetKey={version}
+      size="aside"
+      priceFrom={price.priceFrom}
+      priceTo={price.priceTo}
+      bounds={bounds}
+      onChange={setPrice}
+      onCommit={commit}
+    />
   );
 }

@@ -166,7 +166,7 @@ beforeEach(() => {
     const path = url.pathname;
     if (path === '/site/config') {
       return json({
-        shop: { name: 'Nafis', phone: null, telegram: null },
+        shop: { name: 'Tarvuz market', phone: null, telegram: null },
         announcement: null,
         footerPages: api.footerPages.map((slug) => ({ slug, title: slug })),
         languages: { default: 'uz', available: api.available },
@@ -304,7 +304,7 @@ describe('har sahifada title, description, canonical, hreflang, og:url (Q, TC3)'
       });
       expect(meta.openGraph).toMatchObject({
         url: own,
-        siteName: 'Nafis',
+        siteName: 'Tarvuz market',
         locale: locale === 'ru' ? 'ru_RU' : 'uz_UZ',
       });
       // Production: indekslanadigan sahifada robots tegi yo'q
@@ -312,12 +312,15 @@ describe('har sahifada title, description, canonical, hreflang, og:url (Q, TC3)'
     }
   });
 
-  it('bosh sahifa sarlavhasi shablonsiz, boshqalari « — Nafis» shabloni bilan (layout)', async () => {
+  it('bosh sahifa sarlavhasi shablonsiz, boshqalari « — Tarvuz market» shabloni bilan (layout)', async () => {
     expect((await homeMetadata(params({ locale: 'uz' }))).title).toEqual({
-      absolute: 'Nafis — kundalik kiyim va aksessuarlar',
+      absolute: 'Tarvuz market — kundalik kiyim va aksessuarlar',
     });
     const layout = await layoutMetadata(params({ locale: 'ru' }));
-    expect(layout.title).toEqual({ default: 'Nafis — повседневная одежда и аксессуары', template: '%s — Nafis' });
+    expect(layout.title).toEqual({
+      default: 'Tarvuz market — повседневная одежда и аксессуары',
+      template: '%s — Tarvuz market',
+    });
     // Layout kanonik/hreflang bermaydi — bermagan sahifa bosh sahifaniki bilan qolmaydi
     expect(layout).not.toHaveProperty('alternates');
     expect(String(layout.metadataBase)).toBe('https://nafis.uz/');
@@ -900,7 +903,7 @@ const orderTree = (locale: Locale, slug: string) =>
 const og = (meta: Metadata) => meta.openGraph as Record<string, unknown>;
 const ogText = (meta: Metadata, key: 'title' | 'description') => String(og(meta)[key]).replace(/\s/g, ' ');
 const outOfStock = { code: 'OUT_OF_STOCK', label: 'Tugagan', canOrder: false, maxQuantity: 0 } as const;
-const DEFAULT_IMAGE = { url: '/og-default.png', width: 1200, height: 630, alt: 'Nafis' };
+const DEFAULT_IMAGE = { url: '/og-tarvuz-market.png', width: 1200, height: 630, alt: 'Tarvuz market' };
 
 describe('META-01: havola ko‘rinishi (Open Graph, TZ 7.1)', () => {
   it('Q, TC4, TC7: mahsulot sahifasi — og:type=product, chegirmali narx, UZS, mavjudlik, katalog id = Pixel content_ids', async () => {

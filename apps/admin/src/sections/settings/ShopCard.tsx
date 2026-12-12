@@ -43,7 +43,7 @@ export function ShopCard({ hasAddress, hasPhone }: { hasAddress: boolean; hasPho
           label="Instagram"
           rules={[{ pattern: PATTERNS.instagram, message: MESSAGES.instagram }]}
         >
-          <Input placeholder="@nafis.uz" autoCapitalize="off" spellCheck={false} />
+          <Input placeholder="@tarvuz.market" autoCapitalize="off" spellCheck={false} />
         </Form.Item>
         <Form.Item
           name={['shop', 'telegram']}
@@ -51,7 +51,7 @@ export function ShopCard({ hasAddress, hasPhone }: { hasAddress: boolean; hasPho
           label="Telegram"
           rules={[{ pattern: PATTERNS.telegram, message: MESSAGES.telegram }]}
         >
-          <Input placeholder="@nafis_uz" autoCapitalize="off" spellCheck={false} />
+          <Input placeholder="@tarvuz_market" autoCapitalize="off" spellCheck={false} />
         </Form.Item>
         <Form.Item name={['shop', 'facebook']} label="Facebook" rules={[{ validator: optionalHttps }]}>
           <Input type="url" inputMode="url" placeholder="https://facebook.com/…" spellCheck={false} />

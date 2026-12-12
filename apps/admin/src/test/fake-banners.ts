@@ -75,7 +75,8 @@ const BLOCK_LABELS: Record<HomeBlockType, string> = {
   HIT_PRODUCTS: 'Xit mahsulotlar',
 };
 const STATUS_LABELS = { ACTIVE: 'Faol', SCHEDULED: 'Rejalashtirilgan', ENDED: 'Tugagan', DISABLED: 'Oʻchirilgan' };
-const LINK_MESSAGE = 'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/nafis_uz)';
+const LINK_MESSAGE =
+  'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/tarvuz_market)';
 
 const json = (status: number, body?: unknown) =>
   new Response(body === undefined ? null : JSON.stringify(body), {

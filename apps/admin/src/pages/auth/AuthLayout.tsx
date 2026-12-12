@@ -1,7 +1,7 @@
 import './auth.css';
 import { ConfigProvider, type ThemeConfig } from 'antd';
 import { useMemo, type ReactNode } from 'react';
-import { Logo } from '@/components/Logo';
+import { BRAND_NAME, Logo } from '@/components/Logo';
 import { TOUCH_QUERY, useIsMobile, useMediaQuery } from '@/hooks/useMediaQuery';
 
 /**
@@ -18,7 +18,7 @@ const authTheme = (touch: boolean): ThemeConfig => ({
   },
 });
 
-/** Pastki «© 2026 Nafis» (sahifa ochilgan yil) */
+/** Pastki «© 2026 Tarvuz market» (sahifa ochilgan yil) */
 const YEAR = new Date().getFullYear();
 
 interface AuthLayoutProps {
@@ -42,12 +42,14 @@ export function AuthLayout({ tagline, lead, children }: AuthLayoutProps) {
     <ConfigProvider theme={theme}>
       <div className="adm-auth">
         <header className="adm-auth__brand">
-          <Logo tone="light" size="lg" />
+          <Logo onDark size="lg" />
           <div className="adm-auth__pitch">
             <p className="adm-auth__tagline">{tagline}</p>
             <p className="adm-auth__lead">{lead}</p>
           </div>
-          <span className="adm-auth__copy">© {YEAR} Nafis</span>
+          <span className="adm-auth__copy">
+            © {YEAR} {BRAND_NAME}
+          </span>
         </header>
         <main className="adm-auth__main">{children}</main>
       </div>

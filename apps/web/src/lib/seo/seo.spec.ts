@@ -124,13 +124,13 @@ describe('pageMetadata', () => {
       },
       openGraph: {
         type: 'website',
-        siteName: 'Nafis',
+        siteName: 'Tarvuz market',
         locale: 'ru_RU',
         url: '/ru/promotions',
-        title: 'Акции — Nafis',
+        title: 'Акции — Tarvuz market',
         description: 'Скидки',
         // Rasm berilmagan — do'kon logotipli standart rasm (META-01)
-        images: [{ url: '/og-default.png', width: 1200, height: 630, alt: 'Nafis' }],
+        images: [{ url: '/og-tarvuz-market.png', width: 1200, height: 630, alt: 'Tarvuz market' }],
       },
     });
   });
@@ -154,7 +154,7 @@ describe('pageMetadata', () => {
 
   it('staging: pageMetadata va privateMetadata — noindex, nofollow', () => {
     vi.stubEnv('SITE_INDEXING', '');
-    expect(pageMetadata({ locale: 'uz', path: '/', title: 'Nafis', description: 'x' }).robots).toEqual({
+    expect(pageMetadata({ locale: 'uz', path: '/', title: 'Tarvuz market', description: 'x' }).robots).toEqual({
       index: false,
       follow: false,
     });

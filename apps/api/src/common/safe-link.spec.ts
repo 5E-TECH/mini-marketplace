@@ -1,4 +1,4 @@
-import { isSafeLink } from './safe-link.js';
+import { isSafeLink, SAFE_LINK_MESSAGE } from './safe-link.js';
 
 describe('Xavfsiz havola', () => {
   it.each(['/promotions', '/catalog/kiyim?sort=new', 'https://t.me/nafis_uz', 'https://nafis.uz/uz/product/kurtka#rasm'])('%s — ruxsat', (link) => {
@@ -20,5 +20,10 @@ describe('Xavfsiz havola', () => {
     '',
   ])('%j — rad', (link) => {
     expect(isSafeLink(link)).toBe(false);
+  });
+
+  it('xato xabaridagi misol havola — yangi brend nomi bilan (admin xabari bilan bir xil matn), o‘zi ham ruxsat', () => {
+    expect(SAFE_LINK_MESSAGE).toBe('Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/tarvuz_market)');
+    expect(isSafeLink('https://t.me/tarvuz_market')).toBe(true);
   });
 });

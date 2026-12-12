@@ -17,7 +17,7 @@ export const TelegramSettingsErrorCode = {
 const TEMPORARY_ALERT_AFTER_MS = 5 * 60_000;
 
 export const TEST_MESSAGE =
-  '✅ Nafis: test xabar\nBot ulandi. Yangi buyurtmalar va «qoldiq kam» xabarlari shu guruhga keladi.';
+  '✅ Tarvuz market: test xabar\nBot ulandi. Yangi buyurtmalar va «qoldiq kam» xabarlari shu guruhga keladi.';
 
 const FIELD_OF: Partial<Record<TelegramErrorKind, 'botToken' | 'chatId'>> = {
   [TelegramErrorKind.Unauthorized]: 'botToken',

@@ -6,10 +6,12 @@ import {
   useId,
   useRef,
   useState,
+  type Dispatch,
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
+  type SetStateAction,
 } from 'react';
 import { CheckIcon, CloseIcon, InfoIcon, MinusIcon, PlusIcon, TelegramIcon } from '@/components/icons';
 import { ContactLink } from '@/components/layout/ContactLink';
@@ -52,6 +54,12 @@ interface QuickOrderFormProps {
   onServerPrice: (price: number) => void;
   /** Ko'pi bilan nechta (qoldiq, API — 99) */
   limit: number;
+  /**
+   * Tanlangan miqdor — oyna ochilganda sahifadagi «Miqdor» dan keladi (`QuickOrder`), keyin oynadagi «−/+» bilan
+   * o'zgaradi. Ko'rsatilishi qoldiq bilan cheklanadi.
+   */
+  chosen: number;
+  onChosen: Dispatch<SetStateAction<number>>;
   telegram: string | null;
   values: QuickOrderValues;
   onValues: (values: QuickOrderValues) => void;
@@ -101,6 +109,8 @@ export function QuickOrderForm({
   onAgreePrice,
   onServerPrice,
   limit: productLimit,
+  chosen,
+  onChosen: setChosen,
   telegram,
   values,
   onValues,
@@ -119,7 +129,6 @@ export function QuickOrderForm({
    * (aks holda yangi narxni tasdiqlash yoki «Qayta urinish» savolni qaytadan chiqaradi va limitdagi so'rovni yeydi)
    */
   const confirmedDuplicate = useRef(false);
-  const [chosen, setChosen] = useState(1);
   /** API aytgan qoldiq (409 INSUFFICIENT_STOCK) — sahifadagidan kam bo'lishi mumkin */
   const [stockLimit, setStockLimit] = useState<number | null>(null);
   const [errors, setErrors] = useState<OrderFieldErrors>({});
