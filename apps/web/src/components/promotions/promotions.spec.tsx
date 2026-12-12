@@ -16,6 +16,9 @@ import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
 import type { ProductCardData, PromotionCard, PromotionsList, SiteConfig } from '@/lib/api/types';
 
+// Hujjat so'rovi (birinchi ochilish): sahifa mazmuni muddat ichida tayyor bo'lsa HTML ning o'zida (`inlineWhenReady`)
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
+
 vi.mock('next/image', () => ({
   default: ({ src, alt }: { src: string; alt: string }) => (
     // eslint-disable-next-line @next/next/no-img-element
@@ -657,9 +660,12 @@ describe('aksiyalar sahifasi', () => {
     expect(productRequests().every((params) => params.get('lang') === 'ru')).toBe(true);
   });
 
-  it("aksiyalar olinmasa — xato (sahifa xato chegarasiga tushadi); noto'g'ri til — 404", async () => {
+  it("aksiyalar olinmasa — xato chegara ichida (skeleton bilan oqim, klientda error.tsx); noto'g'ri til — 404", async () => {
     api.promotions = 500;
-    await expect(resolveTree(await page())).rejects.toThrow();
+    // Sahifa (qobiq) yiqilmaydi — FE-01 TC6: oq yoki bo'sh 500 sahifa emas
+    const boundary = (await page()) as ReactElement<{ stream?: boolean; children: ReactNode }>;
+    expect(boundary.props.stream).toBe(true);
+    await expect(boundary.props.children).rejects.toThrow();
     await expect(page({}, 'en' as Locale)).rejects.toThrow('NEXT_NOT_FOUND');
   });
 

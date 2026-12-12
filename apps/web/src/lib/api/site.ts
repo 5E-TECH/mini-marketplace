@@ -15,6 +15,17 @@ export const getSiteConfig = cache((locale: Locale) =>
 );
 
 /**
+ * Mos yo'li yo'q manzil 404 i (`global-not-found.tsx`) qobig'i uchun kesh muddati, s. Har qanday noma'lum manzil
+ * (bot tekshiruvlari: /wp-login.php, /.env) API ga bormasin — 404 da bir daqiqa eski telefon yoki menyu zararsiz.
+ */
+export const NOT_FOUND_REVALIDATE = 60;
+
+/** `getSiteConfig` — 60 s keshdan (Next fetch keshi); faqat mos yo'li yo'q manzil 404 i uchun */
+export const getCachedSiteConfig = cache((locale: Locale) =>
+  apiFetch<SiteConfig>('/site/config', { locale, next: { revalidate: NOT_FOUND_REVALIDATE } }),
+);
+
+/**
  * Bosh sahifa: ko'rinadigan bloklar admin tartibida va faol bannerlar (muddati o'tganlari API'da chiqmaydi).
  * `no-store` — sabab yuqorida: banner yoki aksiya muddati o'tgach eski javob qaytmasin.
  */

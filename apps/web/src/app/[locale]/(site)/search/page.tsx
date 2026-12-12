@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
 import { Breadcrumbs } from '@/components/catalog/CatalogHeader';
 import { SearchPageBar } from '@/components/search/SearchPageBar';
 import { SearchResultsView, SearchStart } from '@/components/search/SearchResultsView';
 import { SearchSkeleton } from '@/components/search/SearchSkeleton';
+import { inlineWhenReady } from '@/components/ui/InlineWhenReady';
 import { getT, isLocale } from '@/i18n';
 import { localePath } from '@/i18n/config';
 import { parseSearchParams } from '@/lib/search/params';
@@ -40,13 +40,24 @@ export async function generateMetadata({
 /**
  * Qidiruv (FE-05): `/uz/search?q=futbolka` — natijalar, tablar, saralash; `?q` siz — «Nima qidiryapsiz?».
  * Mobilda sahifa tepasida «Orqaga» va qidiruv maydoni (MobileSearch), desktopda — sarlavhadagi maydon.
- * Natijalar oqimda keladi: yangi so'rovda skeleton, saralash/tab almashganda eski ro'yxat xiralashadi.
+ * Birinchi ochilishda natijalar HTML ning o'zida (JavaScript'siz forma yuborilganda ham — FE-01 TC2); API sekin yoki
+ * xato bo'lsa — skeleton bilan oqimda, xato — `error.tsx` (`inlineWhenReady`). Sayt ichida yangi so'rovda skeleton
+ * (`key`), saralash/tab almashganda eski ro'yxat xiralashadi.
  */
 export default async function SearchPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const t = getT(locale);
   const { state, page } = parseSearchParams(await searchParams);
+  const results = state.q ? (
+    await inlineWhenReady({
+      key: state.q,
+      content: SearchResultsView({ locale, state, page }),
+      fallback: <SearchSkeleton />,
+    })
+  ) : (
+    <SearchStart locale={locale} />
+  );
 
   return (
     <>
@@ -58,13 +69,7 @@ export default async function SearchPage({ params, searchParams }: { params: Par
             label={t('catalog.breadcrumbs')}
           />
         </div>
-        {state.q ? (
-          <Suspense key={state.q} fallback={<SearchSkeleton />}>
-            <SearchResultsView locale={locale} state={state} page={page} />
-          </Suspense>
-        ) : (
-          <SearchStart locale={locale} />
-        )}
+        {results}
       </main>
     </>
   );

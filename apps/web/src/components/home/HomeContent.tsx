@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { inlineWhenReady } from '@/components/ui/InlineWhenReady';
 import { getT } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { getSiteHome } from '@/lib/api/site';
@@ -30,7 +30,9 @@ function uniqueBlocks(blocks: readonly HomeBlock[]): HomeBlock[] {
 
 /**
  * Bosh sahifa bloklari admin tartibida (`/site/home`), oxirida afzalliklar.
- * Har bir ma'lumot oladigan blok o'z `Suspense`ida: sekin blok boshqalarini kutdirmaydi, o'rnida skeleton turadi.
+ * Har bir ma'lumot oladigan blok o'z chegarasida (`inlineWhenReady`, muddat so'rov uchun bitta): birinchi ochilishda
+ * tayyor bloklar HTML ning o'zida (JavaScript'siz ham — FE-01 TC2), sekin blok o'rnida skeleton — boshqalarini
+ * kutdirmaydi (FE-03 C); sayt ichidan o'tilganda ham shunday.
  * Blok olinmasa yoki bo'sh bo'lsa — o'zi chiqmaydi; noma'lum blok turi o'tkazib yuboriladi.
  * `/site/home` olinmasa — standart tartib, bannerlarsiz (sahifa baribir ochiladi).
  */
@@ -45,50 +47,45 @@ export async function HomeContent({ locale }: { locale: Locale }) {
   // Birinchi mahsulotlar bloki (admin tartibida): uning birinchi qator rasmlari mobilda banner rasmidan katta — LCP
   const eagerType = blocks.find((block) => PRODUCT_BLOCKS.has(block.type))?.type;
 
+  // Bloklar bir vaqtda boshlanadi (komponentni chaqirish — so'rovlari shu zahoti ketadi)
+  const sections = await Promise.all(
+    blocks.map(async ({ type, title }) => {
+      switch (type) {
+        case 'BANNERS':
+          return banners.length ? <BannerSlider key={type} banners={banners} /> : null;
+        case 'PROMOTIONS':
+          return inlineWhenReady({
+            key: type,
+            content: PromotionsBlock({ locale, title: title || t('home.promotions'), eager: type === eagerType }),
+            fallback: <ProductsSkeleton variant="grid" />,
+          });
+        case 'CATEGORIES':
+          return inlineWhenReady({
+            key: type,
+            content: CategoriesBlock({ locale, title: title || t('home.categories') }),
+            fallback: <CategoriesSkeleton />,
+          });
+        case 'NEW_PRODUCTS':
+        case 'HIT_PRODUCTS':
+          return inlineWhenReady({
+            key: type,
+            content: ProductsBlock({
+              locale,
+              type,
+              title: title || t(type === 'NEW_PRODUCTS' ? 'home.newProducts' : 'home.hitProducts'),
+              eager: type === eagerType,
+            }),
+            fallback: <ProductsSkeleton variant="rail" />,
+          });
+        default:
+          return null;
+      }
+    }),
+  );
+
   return (
     <>
-      {blocks.map(({ type, title }) => {
-        switch (type) {
-          case 'BANNERS':
-            return banners.length ? <BannerSlider key={type} banners={banners} /> : null;
-          case 'PROMOTIONS':
-            return (
-              <Suspense key={type} fallback={<ProductsSkeleton variant="grid" />}>
-                <PromotionsBlock locale={locale} title={title || t('home.promotions')} eager={type === eagerType} />
-              </Suspense>
-            );
-          case 'CATEGORIES':
-            return (
-              <Suspense key={type} fallback={<CategoriesSkeleton />}>
-                <CategoriesBlock locale={locale} title={title || t('home.categories')} />
-              </Suspense>
-            );
-          case 'NEW_PRODUCTS':
-            return (
-              <Suspense key={type} fallback={<ProductsSkeleton variant="rail" />}>
-                <ProductsBlock
-                  locale={locale}
-                  type={type}
-                  title={title || t('home.newProducts')}
-                  eager={type === eagerType}
-                />
-              </Suspense>
-            );
-          case 'HIT_PRODUCTS':
-            return (
-              <Suspense key={type} fallback={<ProductsSkeleton variant="rail" />}>
-                <ProductsBlock
-                  locale={locale}
-                  type={type}
-                  title={title || t('home.hitProducts')}
-                  eager={type === eagerType}
-                />
-              </Suspense>
-            );
-          default:
-            return null;
-        }
-      })}
+      {sections}
       <Advantages t={t} />
     </>
   );

@@ -14,7 +14,10 @@ import { resolveSiteLink } from '@/lib/site-link';
 const DESKTOP_MEDIA = '(min-width: 900px)';
 /** Tugma bosilgach silliq surilish paytida nuqtalar oraliq bannerga sakramaydi */
 const SCROLL_LOCK_MS = 600;
-/** Rasm kartochkasi: mobil — 116 px eni, kamida 184 px bo'yi (`min-h-56` − `p-5`×2); desktop — ≤ 596 px eni, kamida 420 px bo'yi */
+/**
+ * Rasm kartochkasi: mobil — 116 px eni, 184 px bo'yi (`h-56` − `p-5`×2); desktop — ≤ 596 px eni, 420 px bo'yi.
+ * Bo'yi qat'iy: admindagi qirqish ramkasi (apps/admin `SITE_IMAGE_BOX`) shu o'lchamlar bilan hisoblanadi.
+ */
 const MOBILE_BOX = { width: 116, height: 184 };
 const DESKTOP_BOX = { width: 596, height: 420 };
 
@@ -112,17 +115,23 @@ function BannerSlide({ banner, first }: { banner: HomeBanner; first: boolean }) 
   const link = resolveSiteLink(banner.path);
   const style: BannerStyle = { '--banner-bg': color ?? 'var(--color-brand)' };
   const className = cn(
-    'flex min-h-56 gap-3 rounded-panel bg-(--banner-bg) p-5 no-underline',
-    'md:grid md:min-h-0 md:grid-cols-2 md:gap-6 md:rounded-3xl md:bg-transparent md:p-0',
+    // Bo'yi qat'iy (mobil 224, desktop 420 px): uzun nom slayderni cho'zmaydi — boshqa bannerlar ostida bo'sh joy
+    // qolmaydi va rasm admin ko'rsatgan ramkadan ko'p qirqilmaydi
+    'flex h-56 gap-3 rounded-panel bg-(--banner-bg) p-5 no-underline',
+    'md:grid md:h-[420px] md:grid-cols-2 md:gap-6 md:rounded-3xl md:bg-transparent md:p-0',
     light ? 'text-ink hover:text-ink' : 'text-white hover:text-white',
   );
 
   const content: ReactNode = (
     <>
-      <div className="flex min-w-0 flex-1 flex-col gap-2.5 md:min-h-[420px] md:gap-[18px] md:rounded-3xl md:bg-(--banner-bg) md:p-12">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 overflow-hidden md:gap-[18px] md:rounded-3xl md:bg-(--banner-bg) md:p-12">
+        {/*
+          Nom (admin — 150 belgigacha) kartochkaga sig'adigan qatorlar bilan kesiladi (…): mobil 4 × 28–30 px,
+          900–1199 px 5 × 44 px, kattaroq ekranda 4 × 54 px — tugma bilan birga 184 / 324 px ichida
+        */}
         <h2
           className={cn(
-            'font-display text-[22px] leading-7 font-extrabold break-words',
+            'line-clamp-4 font-display text-[22px] leading-7 font-extrabold break-words md:line-clamp-5 lg:line-clamp-4',
             // Uzbekcha nom 380 px dan kichik ekranda sig'ishi uchun kichikroq (ruscha har doim 22/28)
             locale === 'uz' && 'min-[380px]:text-2xl min-[380px]:leading-[30px]',
             'md:text-4xl md:leading-[44px] md:tracking-[-0.02em] lg:text-[46px] lg:leading-[54px]',
@@ -147,7 +156,7 @@ function BannerSlide({ banner, first }: { banner: HomeBanner; first: boolean }) 
       <div
         className={cn(
           'relative w-[100px] shrink-0 overflow-hidden rounded-card min-[380px]:w-[116px]',
-          'md:min-h-[420px] md:w-auto md:rounded-3xl md:bg-placeholder',
+          'md:w-auto md:rounded-3xl md:bg-placeholder',
           light ? 'bg-ink/5' : 'bg-white/10',
         )}
       >

@@ -1,8 +1,8 @@
-import { Suspense } from 'react';
 import { SimpleHeader } from '@/components/layout/SimpleHeader';
 import { SearchBox } from '@/components/search/SearchBox';
 import { ButtonLink } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { InlineWhenReady } from '@/components/ui/InlineWhenReady';
 import { localePath, type Locale } from '@/i18n/config';
 import type { Translate } from '@/i18n/translator';
 import { NotFoundPromotions } from './NotFoundPromotions';
@@ -26,8 +26,9 @@ function NotFoundSearch({ t }: { t: Translate }) {
 
 /**
  * 404 mazmuni (Mobile404, Desktop404): sabab, qidiruv, katalog va bosh sahifa tugmalari, «Hozir aksiyada»
- * mahsulotlari. Aksiyalar alohida oqimda keladi (`Suspense`) — 404 xabari ularni kutmaydi; API ishlamasa
- * blok chiqmaydi, sahifa baribir ochiladi.
+ * mahsulotlari. Birinchi ochilishda aksiyalar HTML ning o'zida (JavaScript'siz ham — FE-01 TC2; ro'yxat 60 s
+ * keshda); API sekin bo'lsa va sayt ichidan o'tilganda alohida oqimda keladi (`InlineWhenReady`) — 404 xabari ularni
+ * kutmaydi. API ishlamasa blok chiqmaydi, sahifa baribir ochiladi.
  */
 export function NotFoundContent({ locale, t }: { locale: Locale; t: Translate }) {
   return (
@@ -61,17 +62,15 @@ export function NotFoundContent({ locale, t }: { locale: Locale; t: Translate })
       >
         <NotFoundSearch t={t} />
       </EmptyState>
-      <Suspense fallback={null}>
-        <NotFoundPromotions locale={locale} />
-      </Suspense>
+      <InlineWhenReady content={NotFoundPromotions({ locale })} fallback={null} />
     </main>
   );
 }
 
 /**
- * Sayt qobig'isiz 404: `global-not-found.tsx` (hech bir yo'lga mos kelmagan manzil) va `[locale]/not-found.tsx`
- * (sayt guruhidan tashqaridagi sahifa). `(site)` ichidagi `notFound()` — `(site)/not-found.tsx`: to'liq sarlavha
- * va footer bilan. I18nProvider ichida chiziladi (til tanlagich uchun).
+ * Sayt qobig'isiz 404: `[locale]/not-found.tsx` (sayt guruhidan tashqaridagi sahifa — reklama buyurtma sahifasi) va
+ * `global-not-found.tsx` sozlamalarni ololmaganda (API ishlamayapti). `(site)` ichidagi `notFound()` va mos yo'li yo'q
+ * manzil — to'liq sarlavha va footer bilan (`SiteShell`). I18nProvider ichida chiziladi (til tanlagich uchun).
  */
 export function NotFoundView({ locale, t }: { locale: Locale; t: Translate }) {
   return (

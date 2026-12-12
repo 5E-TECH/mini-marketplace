@@ -1,5 +1,5 @@
 import type { Locale } from '@/i18n/config';
-import { getSiteConfig } from '@/lib/api/site';
+import { getCachedSiteConfig, getSiteConfig } from '@/lib/api/site';
 import { pixelScript, resolvePixelId } from '@/lib/meta/pixel';
 import { MetaPageView } from './MetaPageView';
 
@@ -10,9 +10,12 @@ import { MetaPageView } from './MetaPageView';
  *
  * ID yo'q bo'lsa — hech narsa chiqmaydi: `fbevents.js` yuklanmaydi, `fbq` va `nafisMeta` yo'q, hodisalar
  * (`trackMetaEvent`) jim qaytadi. Admin panel (apps/admin) Pixel'ni umuman yuklamaydi.
+ *
+ * `cached` — mos yo'li yo'q manzil 404 i: sozlamalar 60 s keshdan, qobiq bilan bir so'rov (`getCachedSiteConfig`).
  */
-export async function MetaPixel({ locale }: { locale: Locale }) {
-  const pixelId = await resolvePixelId(async () => (await getSiteConfig(locale)).meta.pixelId);
+export async function MetaPixel({ locale, cached = false }: { locale: Locale; cached?: boolean }) {
+  const config = cached ? getCachedSiteConfig : getSiteConfig;
+  const pixelId = await resolvePixelId(async () => (await config(locale)).meta.pixelId);
   if (!pixelId) return null;
   const loader = pixelScript(pixelId);
   return (
