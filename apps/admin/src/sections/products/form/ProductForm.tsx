@@ -363,6 +363,13 @@ export function ProductForm({ product, onCreated }: ProductFormProps) {
     };
   }, []);
 
+  // Shablonlar ro'yxati sahifa (SPA) davomida saqlanadi, umumiy blokning «N ta mahsulotda» soni esa serverda boshqa
+  // joydan ham o'zgaradi: ro'yxatdagi «Nusxa olish», o'chirish, boshqa admin saqlashi. Mahsulot ochilganda — qayta
+  // o'qiladi (ro'yxat hali yuklanmagan bo'lsa hech narsa qilmaydi: muharrir uni baribir birinchi marta o'qiydi)
+  useEffect(() => {
+    refreshTemplates();
+  }, []);
+
   // Taymer va so'rov javoblari oxirgi holatni o'qisin
   const latest = useRef({ saved, base, dirty, saving, editor });
   useLayoutEffect(() => {

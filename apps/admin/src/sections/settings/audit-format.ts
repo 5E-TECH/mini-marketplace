@@ -2,10 +2,11 @@ import type { AuditActorType, AuditChange, AuditItem } from '@/api/audit-log';
 import { formatCount, fullTime } from './format';
 
 /**
- * Jurnal tafsiloti: maydon nomlari va qiymatlar o'zbekcha. API'dagi ro'yxat bilan bir xil (apps/api/src/audit/
- * audit.labels.ts → AUDIT_FIELDS, AUDIT_VALUES — Excel eksport shundan); topilmasa — maydon nomining o'zi.
+ * Jurnal tafsiloti: maydon nomlari va qiymatlar o'zbekcha. API'dagi ro'yxat bilan harfma-harf bir xil (apps/api/src/
+ * audit/audit.labels.ts → AUDIT_FIELDS, AUDIT_VALUES — Excel eksport va buyurtma tarixi shundan; ikkalasini
+ * `settings-helpers.spec.ts` solishtiradi); topilmasa — maydon nomining o'zi.
  */
-const FIELD_LABELS: Record<string, string> = {
+export const FIELD_LABELS: Record<string, string> = {
   price: 'Narx',
   salePrice: 'Chegirmali narx',
   costPrice: 'Tannarx',
@@ -138,7 +139,7 @@ const FIELD_LABELS: Record<string, string> = {
   createdAdminId: 'Yaratilgan admin',
 };
 
-const VALUE_LABELS: Record<string, Record<string, string>> = {
+export const VALUE_LABELS: Record<string, Record<string, string>> = {
   role: { ADMIN: 'Administrator', MANAGER: 'Menejer' },
   status: {
     DRAFT: 'Qoralama',

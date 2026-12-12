@@ -335,11 +335,11 @@ describe('Jurnal API', () => {
     const expected = {
       'Doʻkon maʼlumotlari': 'Telefon: +998 90 123 45 67 → +998 71 200 00 01',
       // Kalitlar tartibi — PostgreSQL jsonb tartibida (qisqasi oldin)
-      'Yuqori eʼlon satri': "Havola: — → /aksiya; Yoqilgan: ha → yo'q",
+      'Yuqori eʼlon satri': 'Havola: — → /aksiya; Yoqilgan: ha → yoʻq',
       'Yetkazib berish narxlari': 'Toshkent shahri: 35 000 → 30 000',
-      '«Toʻlov va yetkazish» umumiy matni': "UZ: o'zgartirildi",
+      '«Toʻlov va yetkazish» umumiy matni': 'UZ: oʻzgartirildi',
       Kafolat: 'Havola: kafolat; Holat: Qoralama',
-      'Yetkazib berish': "Sarlavha (uz): Eski → Yangi; Matn (uz): o'zgartirildi; Footerda: ha → yo'q",
+      'Yetkazib berish': 'Sarlavha (uz): Eski → Yangi; Matn (uz): oʻzgartirildi; Footerda: ha → yoʻq',
       'Qishki chegirma': 'Qayerga olib boradi: Kategoriya → Aksiya; Rasm (kompyuter): 54 → 55',
       'Oʻlcham jadvali': 'Umumiy blok: ha; Ishlatilgan mahsulotlar: 2; Yangilangan mahsulotlar: 2',
     };

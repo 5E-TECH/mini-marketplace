@@ -59,7 +59,7 @@ describe('AuditService: kim yozgani', () => {
 describe('summarizeChanges («Tafsilot» ustuni)', () => {
   it('eski → yangi, sonlar bo‘shliq bilan, maydonlar o‘zbekcha', () => {
     expect(summarizeChanges({ price: { old: 239_000, new: 189_000 }, isActive: { old: true, new: false } })).toBe(
-      "Narx: 239 000 → 189 000; Faol: ha → yo'q",
+      'Narx: 239 000 → 189 000; Faol: ha → yoʻq',
     );
   });
 
@@ -75,18 +75,25 @@ describe('summarizeChanges («Tafsilot» ustuni)', () => {
       'Holat: Yangi → Tasdiqlandi; Qabul qilish usuli: — → Kuryer orqali',
     );
     expect(summarizeChanges({ role: { old: 'MANAGER', new: 'ADMIN' } })).toBe('Rol: Menejer → Administrator');
+    // Panel bu matnni o'zgartirmasdan ko'rsatadi — «ʻ» panelning o'zidagidek (`deliveryLabel`: «Oʻzi olib ketadi»)
+    expect(summarizeChanges({ deliveryMethod: { old: 'COURIER', new: 'PICKUP' }, address: { old: 'Chilonzor 5', new: null } })).toBe(
+      'Qabul qilish usuli: Kuryer orqali → Oʻzi olib ketadi; Manzil: Chilonzor 5 → —',
+    );
+    expect(summarizeChanges({ status: { old: 'ACTIVE', new: 'DISABLED' }, scope: { old: 'PRODUCTS', new: 'ALL' } })).toBe(
+      'Holat: Faol → Oʻchirilgan; Qamrov: Tanlangan mahsulotlar → Butun doʻkon',
+    );
   });
 
   // a1-03: Excel'da ham ekrandagidek — texnik kalit, enum va matn belgisi chiqmaydi
   it('sozlamalar, sahifa, banner, shablon, reklama havolasi, tizim — nomlar va qiymatlar o‘zbekcha', () => {
     expect(summarizeChanges({ phone: { old: '+998901234567', new: '+998712000001' }, enabled: { old: true, new: false } })).toBe(
-      "Telefon: +998 90 123 45 67 → +998 71 200 00 01; Yoqilgan: ha → yo'q",
+      'Telefon: +998 90 123 45 67 → +998 71 200 00 01; Yoqilgan: ha → yoʻq',
     );
     expect(summarizeChanges({ path: '/aksiya', textUz: 'Chegirma', textRu: null, tashkentCity: { old: 35_000, new: 30_000 } })).toBe(
       'Havola: /aksiya; Matn (uz): Chegirma; Matn (ru): —; Toshkent shahri: 35 000 → 30 000',
     );
     // To'lov matni, sahifa va shablon matni — belgi o'rniga nima bo'lgani
-    expect(summarizeChanges({ uz: { old: '#830fecfe', new: '#9b267593' }, ru: { old: null, new: '#9b267593' } })).toBe("UZ: o'zgartirildi; RU: kiritildi");
+    expect(summarizeChanges({ uz: { old: '#830fecfe', new: '#9b267593' }, ru: { old: null, new: '#9b267593' } })).toBe('UZ: oʻzgartirildi; RU: kiritildi');
     expect(
       summarizeChanges({
         titleUz: { old: 'Eski', new: 'Yangi' },
@@ -95,7 +102,7 @@ describe('summarizeChanges («Tafsilot» ustuni)', () => {
         contentRu: { old: 'matn #5af1d89e', new: null },
         status: { old: 'DRAFT', new: 'PUBLISHED' },
       }),
-    ).toBe("Sarlavha (uz): Eski → Yangi; Footerda: ha → yo'q; Matn (uz): o'zgartirildi; Matn (ru): o'chirildi; Holat: Qoralama → Nashr etilgan");
+    ).toBe('Sarlavha (uz): Eski → Yangi; Footerda: ha → yoʻq; Matn (uz): oʻzgartirildi; Matn (ru): oʻchirildi; Holat: Qoralama → Nashr etilgan');
     expect(summarizeChanges({ slug: 'yangi-sahifa', status: 'DRAFT' })).toBe('Havola: yangi-sahifa; Holat: Qoralama');
     expect(summarizeChanges({ status: { old: 'ACTIVE', new: 'ENDED' } })).toBe('Holat: Faol → Tugagan');
     expect(summarizeChanges({ faq: { old: '3 ta #3f9ba6c6', new: '4 ta #c78e5eef' } })).toBe('Savol-javob: 3 ta → 4 ta');

@@ -72,7 +72,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
 
 /**
  * Tafsilotda maydon nomlari o'zbekcha (topilmasa — maydon nomining o'zi). Admin paneldagi jurnal ham xuddi shu
- * ro'yxat bilan (apps/admin/src/sections/settings/audit-format.ts) — Excel va ekran bir xil yozadi.
+ * ro'yxat bilan (apps/admin/src/sections/settings/audit-format.ts) — Excel va ekran harfma-harf bir xil yozadi
+ * («ʻ» bilan; adminning `settings-helpers.spec.ts` ikkala ro'yxatni solishtiradi).
  */
 export const AUDIT_FIELDS: Record<string, string> = {
   price: 'Narx',
@@ -105,8 +106,8 @@ export const AUDIT_FIELDS: Record<string, string> = {
   shortDescriptionRu: 'Qisqa tavsif (ru)',
   descriptionUz: 'Tavsif (uz)',
   descriptionRu: 'Tavsif (ru)',
-  deliveryTermsUz: "To'lov va yetkazish (uz)",
-  deliveryTermsRu: "To'lov va yetkazish (ru)",
+  deliveryTermsUz: 'Toʻlov va yetkazish (uz)',
+  deliveryTermsRu: 'Toʻlov va yetkazish (ru)',
   seoTitleUz: 'SEO sarlavha (uz)',
   seoTitleRu: 'SEO sarlavha (ru)',
   seoDescriptionUz: 'SEO tavsif (uz)',
@@ -119,7 +120,7 @@ export const AUDIT_FIELDS: Record<string, string> = {
   isVisible: 'Saytda',
   showOnHome: 'Bosh sahifada',
   order: 'Tartib',
-  movedProducts: "Ko'chirilgan mahsulotlar",
+  movedProducts: 'Koʻchirilgan mahsulotlar',
   type: 'Chegirma turi',
   value: 'Qiymat',
   rounding: 'Yaxlitlash',
@@ -207,7 +208,10 @@ export const AUDIT_FIELDS: Record<string, string> = {
   createdAdminId: 'Yaratilgan admin',
 };
 
-/** Qiymat nomlari (maydonning yuqori darajasi bo'yicha): «Holat: Qoralama → Nashr etilgan» */
+/**
+ * Qiymat nomlari (maydonning yuqori darajasi bo'yicha): «Holat: Qoralama → Nashr etilgan». Buyurtma tarixi
+ * (`orders.service` → `history[].summary`) ham shu matn bilan — admin paneli uni o'zgartirmasdan ko'rsatadi.
+ */
 export const AUDIT_VALUES: Record<string, Record<string, string>> = {
   role: { ADMIN: 'Administrator', MANAGER: 'Menejer' },
   status: {
@@ -222,12 +226,12 @@ export const AUDIT_VALUES: Record<string, Record<string, string>> = {
     SCHEDULED: 'Rejalashtirilgan',
     ACTIVE: 'Faol',
     ENDED: 'Tugagan',
-    DISABLED: "O'chirilgan",
+    DISABLED: 'Oʻchirilgan',
   },
-  // Buyurtma panelidagidek (buyurtma tarixi ham shu matn bilan)
-  deliveryMethod: { PICKUP: "O'zi olib ketadi", COURIER: 'Kuryer orqali' },
-  type: { PERCENT: 'Foiz', AMOUNT: "Qat'iy summa", FIXED_PRICE: 'Yangi narx' },
-  scope: { PRODUCTS: 'Tanlangan mahsulotlar', CATEGORIES: 'Kategoriyalar', ALL: "Butun do'kon" },
+  // Buyurtma panelidagidek (admin orders/format.ts `deliveryLabel`): buyurtma tarixi ham shu matn bilan
+  deliveryMethod: { PICKUP: 'Oʻzi olib ketadi', COURIER: 'Kuryer orqali' },
+  type: { PERCENT: 'Foiz', AMOUNT: 'Qatʼiy summa', FIXED_PRICE: 'Yangi narx' },
+  scope: { PRODUCTS: 'Tanlangan mahsulotlar', CATEGORIES: 'Kategoriyalar', ALL: 'Butun doʻkon' },
   source: { CART: 'Savat', ONE_CLICK: 'Bir klikda', ORDER_PAGE: 'Buyurtma sahifasi' },
   targetType: { PROMOTION: 'Aksiya', CATEGORY: 'Kategoriya', PRODUCT: 'Mahsulot', URL: 'Boshqa havola' },
 };
@@ -255,7 +259,7 @@ const formatNumber = (value: number) => value.toLocaleString('ru-RU').replace(/\
 function formatValue(path: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return '—';
   if (value === REDACTED) return 'yashirilgan';
-  if (typeof value === 'boolean') return value ? 'ha' : "yo'q";
+  if (typeof value === 'boolean') return value ? 'ha' : 'yoʻq';
   if (typeof value === 'number') return formatNumber(value);
   if (typeof value === 'string') {
     const label = AUDIT_VALUES[path.split('.')[0] ?? path]?.[value];
@@ -279,9 +283,9 @@ const isHidden = (value: unknown) => value === REDACTED || (typeof value === 'st
 
 /** Matn yoki maxfiy qiymat o'zgarishi — qiymatsiz: «kiritildi», «o'chirildi», «o'zgartirildi» / «almashtirildi» */
 function hiddenChange(change: { old: unknown; new: unknown }): string {
-  if (change.new === null || change.new === undefined || change.new === '') return "o'chirildi";
+  if (change.new === null || change.new === undefined || change.new === '') return 'oʻchirildi';
   if (change.old === null || change.old === undefined || change.old === '') return 'kiritildi';
-  return change.old === REDACTED || change.new === REDACTED ? 'almashtirildi' : "o'zgartirildi";
+  return change.old === REDACTED || change.new === REDACTED ? 'almashtirildi' : 'oʻzgartirildi';
 }
 
 /**
