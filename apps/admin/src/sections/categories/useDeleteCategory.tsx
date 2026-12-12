@@ -1,7 +1,9 @@
 import { Alert, App, Modal, Select } from 'antd';
 import { useId, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { ApiError, errorMessage } from '@/api/client';
-import { CategoryErrorCode, deleteCategory, type AdminCategory } from '@/api/categories';
+import { CategoryErrorCode, deleteCategory, type AdminCategory, type CategoryBanner } from '@/api/categories';
+import { bannerEditPath } from '@/sections/banners/paths';
 import { flatten } from './tree';
 
 /**
@@ -16,6 +18,24 @@ interface Moving {
   resolve(outcome: DeleteOutcome): void;
 }
 
+/** Banner olib boradigan kategoriya: o'chirilmaydi, qaysi bannerlar ekani (havolasi bilan) ko'rsatiladi */
+interface Blocked {
+  node: AdminCategory;
+  banners: CategoryBanner[];
+  /** Oyna yopilgach shu natija qaytadi (API'dan bilinsa — `stale`: ro'yxatda bannerlar hali ko'rinmagan) */
+  outcome: DeleteOutcome;
+  resolve(outcome: DeleteOutcome): void;
+}
+
+/** 409 `CATEGORY_HAS_BANNERS` javobidagi bannerlar (bo'lmasa — `null`) */
+const bannersOf = (error: unknown): CategoryBanner[] | null =>
+  error instanceof ApiError &&
+  error.code === CategoryErrorCode.HasBanners &&
+  Array.isArray(error.details.banners) &&
+  error.details.banners.length > 0
+    ? (error.details.banners as CategoryBanner[])
+    : null;
+
 const childrenText = (count: number) =>
   `Ichida ${count} ta kategoriya bor. Avval ularni oʻchiring yoki boshqa otaga koʻchiring.`;
 
@@ -25,6 +45,8 @@ const isGone = (error: unknown) => error instanceof ApiError && error.status ===
 /**
  * Kategoriyani o'chirish (karta TC4, «Band kategoriya himoyalangan»):
  * - ichida kategoriya bor — o'chirilmaydi, nima qilish kerakligi aytiladi;
+ * - bosh sahifa banneri unga olib boradi — o'chirilmaydi, bannerlar ro'yxati (tahrirlashga havola) ko'rsatiladi
+ *   (aks holda banner jimgina bosilmaydigan yoki 404 ga olib boradigan bo'lib qolardi);
  * - mahsulotlari bor — ularni qaysi kategoriyaga ko'chirish so'raladi, keyin o'chiriladi;
  * - bo'sh — tasdiqlab o'chiriladi.
  * `remove(node)` — natija: {@link DeleteOutcome}.
@@ -32,6 +54,7 @@ const isGone = (error: unknown) => error instanceof ApiError && error.status ===
 export function useDeleteCategory(tree: AdminCategory[]) {
   const { modal, message } = App.useApp();
   const [moving, setMoving] = useState<Moving | null>(null);
+  const [blocked, setBlocked] = useState<Blocked | null>(null);
 
   const refuseChildren = (node: AdminCategory, count: number) => {
     modal.warning({
@@ -46,6 +69,10 @@ export function useDeleteCategory(tree: AdminCategory[]) {
       if (node.children.length > 0) {
         refuseChildren(node, node.children.length);
         resolve('cancelled');
+        return;
+      }
+      if (node.banners.length > 0) {
+        setBlocked({ node, banners: node.banners, outcome: 'cancelled', resolve });
         return;
       }
       if (node.productCount > 0) {
@@ -82,6 +109,12 @@ export function useDeleteCategory(tree: AdminCategory[]) {
               resolve('stale');
               return;
             }
+            // Orada (boshqa oynada) banner shu kategoriyaga yo'naltirilgan
+            const banners = bannersOf(error);
+            if (banners) {
+              setBlocked({ node, banners, outcome: 'stale', resolve });
+              return;
+            }
             message.error(errorMessage(error));
             resolve('cancelled');
           }
@@ -94,9 +127,19 @@ export function useDeleteCategory(tree: AdminCategory[]) {
       key={moving.node.id}
       tree={tree}
       moving={moving}
-      onDone={(outcome) => {
-        moving.resolve(outcome);
+      onDone={(outcome, banners) => {
         setMoving(null);
+        if (banners) setBlocked({ node: moving.node, banners, outcome, resolve: moving.resolve });
+        else moving.resolve(outcome);
+      }}
+    />
+  ) : blocked ? (
+    <BlockedByBannersDialog
+      key={blocked.node.id}
+      blocked={blocked}
+      onDone={() => {
+        blocked.resolve(blocked.outcome);
+        setBlocked(null);
       }}
     />
   ) : null;
@@ -104,10 +147,69 @@ export function useDeleteCategory(tree: AdminCategory[]) {
   return { remove, dialog };
 }
 
+const targetText = (banner: CategoryBanner) =>
+  banner.targetType === 'CATEGORY' ? 'Kategoriya' : `Boshqa havola: ${banner.url ?? ''}`;
+
+interface BlockedByBannersDialogProps {
+  blocked: Blocked;
+  onDone(): void;
+}
+
+/**
+ * «Banner olib boradigan kategoriya»: nega o'chmasligi va qaysi bannerlar ekani. Banner nomi — uni tahrirlashga
+ * havola (u yerda boshqa sahifaga yo'naltiriladi yoki o'chiriladi). `modal.warning` emas — havola router ichida ishlaydi.
+ */
+function BlockedByBannersDialog({ blocked, onDone }: BlockedByBannersDialogProps) {
+  const { node, banners } = blocked;
+  const [open, setOpen] = useState(true);
+  const done = useRef(false);
+  const finish = () => {
+    if (done.current) return;
+    done.current = true;
+    onDone();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={`«${node.nameUz}» ni oʻchirib boʻlmaydi`}
+      okText="Tushunarli"
+      onOk={() => setOpen(false)}
+      onCancel={() => setOpen(false)}
+      afterClose={finish}
+      footer={(_, { OkBtn }) => <OkBtn />}
+      destroyOnHidden
+      rootClassName="adm-cat-dialog"
+    >
+      <div className="adm-cat-move">
+        <Alert
+          type="warning"
+          showIcon
+          title={`Bosh sahifadagi ${banners.length} ta banner shu kategoriyaga olib boradi`}
+          description="Kategoriya oʻchirilsa, banner hech qayerga olib bormaydi. Avval bannerni boshqa sahifaga yoʻnaltiring yoki oʻchiring."
+        />
+        <ul className="adm-cat-banners" aria-label="Kategoriyaga olib boradigan bannerlar">
+          {banners.map((banner) => (
+            <li key={banner.id} className="adm-cat-banners__item">
+              <Link to={bannerEditPath(banner.id)} onClick={finish} className="adm-cat-banners__title">
+                {banner.title}
+              </Link>
+              <span className="adm-cat-banners__meta">
+                {targetText(banner)} · {banner.stateLabel}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Modal>
+  );
+}
+
 interface MoveProductsDialogProps {
   tree: AdminCategory[];
   moving: Moving;
-  onDone(outcome: DeleteOutcome): void;
+  /** `banners` — o'chirish paytida banner olib borishi bilindi (oyna yopiladi, bannerlar ko'rsatiladi) */
+  onDone(outcome: DeleteOutcome, banners?: CategoryBanner[]): void;
 }
 
 /** «Mahsulotlari bor kategoriya»: mahsulotlarni boshqa kategoriyaga ko'chirib o'chirish */
@@ -120,6 +222,7 @@ function MoveProductsDialog({ tree, moving, onDone }: MoveProductsDialogProps) {
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(true);
   const outcome = useRef<DeleteOutcome>('cancelled');
+  const blockedBy = useRef<CategoryBanner[] | undefined>(undefined);
 
   const options = tree
     .filter((root) => root.id !== node.id)
@@ -146,6 +249,7 @@ function MoveProductsDialog({ tree, moving, onDone }: MoveProductsDialogProps) {
       message.success(`«${node.nameUz}» oʻchirildi, ${count} ta mahsulot «${targetName(target)}» ga koʻchirildi`);
       setOpen(false);
     } catch (failure) {
+      const banners = bannersOf(failure);
       if (isGone(failure)) {
         outcome.current = 'deleted';
         message.info(goneText(node));
@@ -153,6 +257,11 @@ function MoveProductsDialog({ tree, moving, onDone }: MoveProductsDialogProps) {
       } else if (failure instanceof ApiError && failure.code === CategoryErrorCode.HasChildren) {
         outcome.current = 'stale';
         setError(childrenText(Number(failure.details.childCount) || 1));
+      } else if (banners) {
+        // Orada (boshqa oynada) banner shu kategoriyaga yo'naltirilgan
+        outcome.current = 'stale';
+        blockedBy.current = banners;
+        setOpen(false);
       } else {
         setError(failure instanceof ApiError ? (failure.fields[0]?.message ?? failure.message) : errorMessage(failure));
       }
@@ -171,7 +280,7 @@ function MoveProductsDialog({ tree, moving, onDone }: MoveProductsDialogProps) {
       cancelButtonProps={{ disabled: saving }}
       onOk={submit}
       onCancel={() => !saving && setOpen(false)}
-      afterClose={() => onDone(outcome.current)}
+      afterClose={() => onDone(outcome.current, blockedBy.current)}
       mask={{ closable: !saving }}
       destroyOnHidden
       rootClassName="adm-cat-dialog"

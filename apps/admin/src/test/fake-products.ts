@@ -156,7 +156,7 @@ const listView = ({ activePromotion: _promo, ...item }: FakeProduct): ProductLis
 /** API'dagi `priceWarnings` (product.views.ts) bilan bir xil */
 function priceWarnings(product: FakeProduct) {
   const warnings: { code: string; message: string }[] = [];
-  if (product.costPrice === null) return warnings;
+  if (typeof product.costPrice !== 'number') return warnings;
   if (product.price < product.costPrice) warnings.push({ code: 'PRICE_BELOW_COST', message: 'Narx tannarxdan past' });
   if (product.salePrice !== null && product.salePrice < product.costPrice) {
     warnings.push({ code: 'SALE_BELOW_COST', message: 'Chegirmali narx tannarxdan past' });

@@ -19,6 +19,7 @@ import { ErrorCode } from '@/api/types';
 import { SECTIONS } from '@/app/sections';
 import { canAccess } from '@/auth/roles';
 import { useAdmin } from '@/auth/session';
+import { DATE_TIME_FORMAT_ERROR } from '@/components/date-time-text';
 import { PageHeader } from '@/components/PageHeader';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { apiFieldName, useScrollToField } from '@/hooks/useScrollToField';
@@ -459,7 +460,7 @@ function PromotionForm({ mode, initial, promotion, copiedFrom }: PromotionFormPr
                       { required: true, message: 'Boshlanish vaqtini tanlang' },
                       {
                         validator: async (_, value: string) => {
-                          if (value && !isTashkentTime(value)) throw new Error('Sana va vaqtni toʻliq kiriting');
+                          if (value && !isTashkentTime(value)) throw new Error(DATE_TIME_FORMAT_ERROR);
                         },
                       },
                     ]}
@@ -491,7 +492,7 @@ function PromotionForm({ mode, initial, promotion, copiedFrom }: PromotionFormPr
                     ({ getFieldValue }) => ({
                       validator: async (_, value: string) => {
                         if (!value) return;
-                        if (!isTashkentTime(value)) throw new Error('Sana va vaqtni toʻliq kiriting');
+                        if (!isTashkentTime(value)) throw new Error(DATE_TIME_FORMAT_ERROR);
                         const order = endsAtError(getFieldValue('startsAt') as string, value);
                         if (order) throw new Error(order);
                         if (mode === 'create' && tashkentToMs(value) <= Date.now()) {

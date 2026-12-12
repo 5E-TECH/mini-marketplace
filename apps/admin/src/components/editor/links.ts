@@ -65,7 +65,7 @@ export function contentLink(value: unknown): string | null {
 }
 
 /**
- * Admin yozgan manzil → havola: «nafis.uz/catalog» → https://…, «+998 90 123 45 67» → tel:…, «a@b.uz» → mailto:….
+ * Admin yozgan manzil → havola: «tarvuz.uz/catalog» → https://…, «+998 90 123 45 67» → tel:…, «a@b.uz» → mailto:….
  * Yaroqsiz bo'lsa — null.
  */
 export function normalizeLinkInput(raw: string): string | null {

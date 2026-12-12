@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { FeedbackLayer } from '@/components/feedback/FeedbackLayer';
 import { AttributionCapture } from '@/components/layout/AttributionCapture';
+import { SiteHistory } from '@/components/layout/SiteHistory';
 import { MetaPixel } from '@/components/meta/MetaPixel';
 import { getMessages, getT, isLocale } from '@/i18n';
 import { I18nProvider } from '@/i18n/provider';
@@ -62,6 +63,8 @@ export default async function LocaleLayout({ children, params }: { children: Rea
           <FeedbackLayer />
         </I18nProvider>
         <AttributionCapture />
+        {/* Savatdagi «←» kelgan sahifaga qaytsin: tarix yozuvlariga ichki o'tish belgisi */}
+        <SiteHistory />
       </body>
     </html>
   );

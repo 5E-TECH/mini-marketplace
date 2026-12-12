@@ -1,10 +1,13 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AuditService } from '../audit/audit.service.js';
 import { AppException, ErrorCode } from '../common/errors.js';
 import { type Locale, localized } from '../common/locale.js';
 import { slugify } from '../common/slug.js';
+import type { Env } from '../config/env.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { ProductStatus } from '../generated/prisma/enums.js';
+import { BANNER_STATE_LABELS, type BannerState, bannerState } from '../content/banner-status.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PromotionEngine } from '../promotions/promotion-engine.js';
 import { StorageService } from '../storage/storage.service.js';
@@ -17,6 +20,7 @@ export const CategoryErrorCode = {
   SlugTaken: 'SLUG_TAKEN',
   HasChildren: 'CATEGORY_HAS_CHILDREN',
   NotEmpty: 'CATEGORY_NOT_EMPTY',
+  HasBanners: 'CATEGORY_HAS_BANNERS',
   InvalidParent: 'INVALID_PARENT',
 } as const;
 
@@ -25,6 +29,70 @@ const validation = (field: string, message: string) =>
 const notFound = () => new AppException(HttpStatus.NOT_FOUND, ErrorCode.NotFound, 'Kategoriya topilmadi');
 
 const AUDITED = ['nameUz', 'nameRu', 'slug', 'parentId', 'iconId', 'isVisible', 'showOnHome'] as const;
+
+/** Bosh sahifa banneri shu kategoriyaga olib boradi (o'chirishdan oldin admin ko'radi, API o'chirishni to'xtatadi) */
+export interface CategoryBanner {
+  id: number;
+  title: string;
+  /** CATEGORY — «Qayerga olib boradi: Kategoriya»; URL — «Boshqa havola» shu kategoriya sahifasiga (/catalog/…) */
+  targetType: 'CATEGORY' | 'URL';
+  url: string | null;
+  state: BannerState;
+  stateLabel: string;
+}
+
+const CATALOG_LINK = /^(?:\/(?:uz|ru))?\/catalog\/([^/?#]+)\/?(?:[?#]|$)/i;
+
+const bareHost = (host: string) => host.toLowerCase().replace(/^www\./, '');
+
+/** Saytning o'z to'liq manzili («https://nafis.uz/uz/catalog/…», www bilan ham) → yo'l; boshqa sayt — null */
+function sitePath(url: string, siteUrl: string | undefined): string | null {
+  if (url.startsWith('/')) return url;
+  if (!siteUrl) return null;
+  try {
+    const link = new URL(url);
+    return bareHost(link.host) === bareHost(new URL(siteUrl).host) ? `${link.pathname}${link.search}${link.hash}` : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * «Boshqa havola» kategoriya sahifasiga olib boradimi: `/catalog/<havola>` (tilli, filtrli `?…` yoki `#…` bilan ham,
+ * saytning to'liq manzili bilan ham — `siteUrl`)
+ */
+export function linksToCategory(url: string | null, slugs: readonly string[], siteUrl?: string): boolean {
+  const path = url ? sitePath(url, siteUrl) : null;
+  const slug = path ? CATALOG_LINK.exec(path)?.[1]?.toLowerCase() : undefined;
+  return slug !== undefined && slugs.includes(slug);
+}
+
+const bannerSelect = { id: true, titleUz: true, targetType: true, categoryId: true, url: true, isActive: true, startsAt: true, endsAt: true } as const;
+type BannerLink = Prisma.BannerGetPayload<{ select: typeof bannerSelect }>;
+
+/**
+ * Kategoriyaga olib boradigan bannerlar: «Kategoriya» turidagi (o'chirilsa havolasi yo'qoladi — banner bosilmaydi)
+ * va «Boshqa havola» bilan kategoriya sahifasiga (o'chirilsa 404). Yangi va eski havolalari (301) bo'yicha.
+ */
+function bannersOf(banners: BannerLink[], category: { id: number; slug: string; oldSlugs: string[] }, siteUrl: string, now = new Date()): CategoryBanner[] {
+  const slugs = [category.slug, ...category.oldSlugs];
+  return banners
+    .filter((banner) =>
+      banner.targetType === 'CATEGORY' ? banner.categoryId === category.id : banner.targetType === 'URL' && linksToCategory(banner.url, slugs, siteUrl),
+    )
+    .map((banner) => {
+      const state = bannerState(banner, now);
+      return { id: banner.id, title: banner.titleUz, targetType: banner.targetType as 'CATEGORY' | 'URL', url: banner.url, state, stateLabel: BANNER_STATE_LABELS[state] };
+    });
+}
+
+/** Kategoriyaga olib borishi mumkin bo'lgan bannerlar (bosh sahifa slayderi — bir necha o'nta) */
+const linkingBanners = (client: Tx | PrismaService) =>
+  client.banner.findMany({
+    where: { OR: [{ targetType: 'CATEGORY', categoryId: { not: null } }, { targetType: 'URL', url: { contains: '/catalog/' } }] },
+    select: bannerSelect,
+    orderBy: [{ position: 'asc' }, { id: 'asc' }],
+  });
 
 export interface AdminCategoryNode {
   id: number;
@@ -39,6 +107,8 @@ export interface AdminCategoryNode {
   oldSlugs: string[];
   productCount: number;
   publishedCount: number;
+  /** Shu kategoriyaga olib boradigan bannerlar — bor bo'lsa o'chirib bo'lmaydi (409 `CATEGORY_HAS_BANNERS`) */
+  banners: CategoryBanner[];
   children: AdminCategoryNode[];
 }
 
@@ -58,19 +128,27 @@ export class CategoriesService {
     private readonly audit: AuditService,
     private readonly storage: StorageService,
     private readonly engine: PromotionEngine,
+    private readonly config: ConfigService<Env, true>,
   ) {}
+
+  /** Saytning to'liq manzili — «Boshqa havola» bannerida shu domen bilan yozilgan kategoriya havolasi ham tanilsin */
+  private get siteUrl() {
+    return this.config.get('SITE_URL', { infer: true });
+  }
 
   // ───────────── Admin ─────────────
 
   /** Daraxt: har bir kategoriyada mahsulotlar soni (ota — bolalari bilan), hammasi va nashr etilgani. */
   async adminTree() {
-    const [categories, counts] = await Promise.all([
+    const [categories, counts, banners] = await Promise.all([
       this.prisma.category.findMany({
         orderBy: [{ position: 'asc' }, { id: 'asc' }],
         include: { icon: { select: { id: true, storageKey: true } }, slugRedirects: { select: { slug: true } } },
       }),
       this.productCounts(),
+      linkingBanners(this.prisma),
     ]);
+    const now = new Date();
     type Row = (typeof categories)[number];
     const node = (category: Row, children: Row[] = []): AdminCategoryNode => {
       const childNodes = children.map((child) => node(child));
@@ -86,6 +164,7 @@ export class CategoriesService {
         showOnHome: category.showOnHome,
         icon: category.icon && { id: category.icon.id, url: this.storage.publicUrl(category.icon.storageKey) },
         oldSlugs: category.slugRedirects.map((redirect) => redirect.slug),
+        banners: bannersOf(banners, { id: category.id, slug: category.slug, oldSlugs: category.slugRedirects.map((redirect) => redirect.slug) }, this.siteUrl, now),
         /** O'zi va bolalaridagi mahsulotlar (hamma holatda) */
         productCount: own.all + childNodes.reduce((sum, child) => sum + child.productCount, 0),
         /** Saytda ko'rinadiganlar */
@@ -217,7 +296,10 @@ export class CategoriesService {
    */
   async remove(id: number, moveProductsTo?: number) {
     await this.prisma.$transaction(async (tx) => {
-      const category = await tx.category.findUnique({ where: { id }, include: { _count: { select: { children: true, products: true } } } });
+      const category = await tx.category.findUnique({
+        where: { id },
+        include: { _count: { select: { children: true, products: true } }, slugRedirects: { select: { slug: true } } },
+      });
       if (!category) throw notFound();
       if (category._count.children > 0) {
         throw new AppException(
@@ -226,6 +308,20 @@ export class CategoriesService {
           "Ichida kategoriyalar bor. Avval ularni o'chiring yoki boshqa otaga ko'chiring",
           undefined,
           { childCount: category._count.children },
+        );
+      }
+
+      // «Band kategoriya himoyalangan» (ADM-07): bosh sahifa banneri olib boradigan kategoriya o'chirilsa, banner jimgina
+      // bosilmaydigan bo'lib qolardi («Kategoriya») yoki 404 ga olib borardi («Boshqa havola») — avval bannerni o'zgartirish kerak
+      const banners = bannersOf(await linkingBanners(tx), { id, slug: category.slug, oldSlugs: category.slugRedirects.map((redirect) => redirect.slug) }, this.siteUrl);
+      if (banners.length > 0) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          CategoryErrorCode.HasBanners,
+          `Bu kategoriyaga ${banners.length} ta banner olib boradi: ${banners.map((banner) => `«${banner.title}»`).join(', ')}. ` +
+            "Avval bannerni boshqa sahifaga yo'naltiring yoki o'chiring",
+          undefined,
+          { banners },
         );
       }
 

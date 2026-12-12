@@ -10,6 +10,8 @@ let redis: Redis;
 let admin: Awaited<ReturnType<typeof createAdmin>>;
 let manager: Awaited<ReturnType<typeof createAdmin>>;
 let agent: ReturnType<typeof request.agent>;
+/** Administrator: tannarxni faqat u ko'radi va o'zgartiradi */
+let adminAgent: ReturnType<typeof request.agent>;
 let categoryId: number;
 let parentId: number;
 
@@ -24,6 +26,7 @@ beforeAll(async () => {
   parentId = parent.id;
   categoryId = child.id;
   agent = await loginAgent(t.server, manager.login, manager.password);
+  adminAgent = await loginAgent(t.server, admin.login, admin.password);
 });
 
 beforeEach(async () => {
@@ -40,6 +43,23 @@ const create = (body: Record<string, unknown> = {}) =>
   agent.post('/admin/products').send({ nameUz: `Mahsulot ${++counter}`, price: 100_000, categoryId, stock: 10, ...body });
 
 const publicGet = (slug: string, query = '') => request(t.server).get(`/catalog/products/${slug}${query}`);
+
+/** Excel javobi → varaq qatorlari (1-qator — sarlavhalar) */
+async function exportRows(as: ReturnType<typeof request.agent>, query: Record<string, string | number>) {
+  const res = await as
+    .get('/admin/products/export')
+    .query(query)
+    .buffer(true)
+    .parse((response, done) => {
+      const chunks: Buffer[] = [];
+      response.on('data', (chunk: Buffer) => chunks.push(chunk));
+      response.on('end', () => done(null, Buffer.concat(chunks)));
+    })
+    .expect(200);
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(res.body as ExcelJS.Buffer);
+  return { res, rows: workbook.worksheets[0].getSheetValues().slice(1).map((row) => (row as ExcelJS.CellValue[]).slice(1)) };
+}
 
 describe('TC1: qoralama → nashr → yashirish (Menejer bilan)', () => {
   it('yaratish → qoralama, saytda yo‘q; nashr → saytda; yashirish → saytda 404, adminda bor', async () => {
@@ -69,7 +89,6 @@ describe('TC1: qoralama → nashr → yashirish (Menejer bilan)', () => {
 
   it('kirmagan → 401; Administrator ham ishlaydi', async () => {
     await request(t.server).get('/admin/products').expect(401);
-    const adminAgent = await loginAgent(t.server, admin.login, admin.password);
     await adminAgent.get('/admin/products').expect(200);
   });
 });
@@ -186,7 +205,8 @@ describe('TC7: ommaviy amallar', () => {
 
 describe('Tahrirlash va jurnal', () => {
   it('BE-04 TC1: narx 239 000 → 189 000 → jurnalda eski va yangi qiymat; tannarxdan past → ogohlantirish', async () => {
-    const { body: product } = await create({ nameUz: 'Jun sviter', price: 239_000, costPrice: 200_000 }).expect(201);
+    // Tannarxni Administrator kiritadi; Menejer narxni tushirsa ham ogohlantiriladi (summasini ko'rmaydi)
+    const { body: product } = await adminAgent.post('/admin/products').send({ nameUz: 'Jun sviter', price: 239_000, costPrice: 200_000, categoryId }).expect(201);
     const { body } = await agent.patch(`/admin/products/${product.id}`).send({ version: 1, price: 189_000 }).expect(200);
     expect(body.warnings).toEqual([{ code: 'PRICE_BELOW_COST', message: 'Narx tannarxdan past' }]);
 
@@ -352,25 +372,18 @@ describe('Ro‘yxat, qidiruv va Excel', () => {
   });
 
   it('TC9: Excel → nom, artikul, narx, qoldiq to‘g‘ri, harflar buzilmagan, qatorlar soni filtrga teng', async () => {
-    const res = await agent
-      .get('/admin/products/export')
-      .query({ categoryId: parentId, sort: 'name' })
-      .buffer(true)
-      .parse((response, done) => {
-        const chunks: Buffer[] = [];
-        response.on('data', (chunk: Buffer) => chunks.push(chunk));
-        response.on('end', () => done(null, Buffer.concat(chunks)));
-      })
-      .expect(200);
+    const { res, rows } = await exportRows(adminAgent, { categoryId: parentId, sort: 'name' });
     expect(res.headers['content-disposition']).toMatch(/filename="mahsulotlar-\d{4}-\d{2}-\d{2}\.xlsx"/);
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(res.body as ExcelJS.Buffer);
-    const rows = workbook.worksheets[0].getSheetValues().slice(1).map((row) => (row as ExcelJS.CellValue[]).slice(1));
     expect(rows).toHaveLength(1 + 3);
     const bySku = Object.fromEntries(rows.slice(1).map((row) => [row[1], row]));
     expect(bySku['NF-1042'].slice(0, 11)).toEqual([ids[0], 'NF-1042', 'Qoʻl kremi, limonli', 'Крем для рук, лимон', 'Kiyim › Kurtkalar', 79_000, undefined, undefined, 0, 'Nashr etilgan', 'qol-kremi-limonli']);
     expect(bySku['NF-1043'][2]).toBe('Zigʻir koʻylak');
     expect(bySku['NF-1043'][9]).toBe('Qoralama');
+
+    // Menejer fayli ham filtrga mos, faqat «Tannarx» ustunisiz
+    const manager = await exportRows(agent, { categoryId: parentId, sort: 'name' });
+    expect(manager.rows).toHaveLength(1 + 3);
+    expect(manager.rows[0]).toEqual(['ID', 'Artikul', 'Nomi (uz)', 'Nomi (ru)', 'Kategoriya', "Narx, so'm", "Chegirmali narx, so'm", 'Qoldiq', 'Holat', 'Havola (slug)']);
   });
 
   it('o‘chirish → 204, saytda 404, jurnalda yozuv', async () => {
@@ -379,5 +392,73 @@ describe('Ro‘yxat, qidiruv va Excel', () => {
     await publicGet(product.slug).expect(404);
     await agent.get(`/admin/products/${product.id}`).expect(404);
     expect(await t.prisma.auditLog.count({ where: { action: 'product.delete', entityId: String(product.id) } })).toBe(1);
+  });
+});
+
+describe('a2-01: tannarx faqat Administratorga (Menejer ko‘rmaydi va o‘zgartirmaydi)', () => {
+  it('ro‘yxat, to‘liq mahsulot, qoralama, saqlash javobi va Excel — Menejerda tannarxsiz; Administratorda bor', async () => {
+    const { body: product } = await adminAgent
+      .post('/admin/products')
+      .send({ nameUz: 'Tannarx tekshiruvi', sku: 'QA-COST-1', price: 250_000, costPrice: 200_000, categoryId, stock: 5, status: 'PUBLISHED' })
+      .expect(201);
+    expect(product.costPrice).toBe(200_000);
+    // Administratorning avtosaqlangan qoralamasida ham tannarx bor (forma holati)
+    await adminAgent
+      .put(`/admin/products/${product.id}/draft`)
+      .send({ data: { nameUz: 'Tannarx tekshiruvi', costPrice: 190_000, _draft: { v: 1, base: { costPrice: 200_000 }, meta: { adminId: admin.id } } } })
+      .expect(200);
+
+    const { body: adminView } = await adminAgent.get(`/admin/products/${product.id}`).expect(200);
+    expect(adminView).toMatchObject({ costPrice: 200_000, draft: { costPrice: 190_000 } });
+    expect((await adminAgent.get('/admin/products').query({ q: 'QA-COST-1' }).expect(200)).body.items[0].costPrice).toBe(200_000);
+
+    const { body: list } = await agent.get('/admin/products').query({ q: 'QA-COST-1' }).expect(200);
+    expect(list.items).toHaveLength(1);
+    expect(list.items[0]).not.toHaveProperty('costPrice');
+    const { body: details } = await agent.get(`/admin/products/${product.id}`).expect(200);
+    expect(details).toMatchObject({ id: product.id, price: 250_000, draft: { nameUz: 'Tannarx tekshiruvi' } });
+    expect(JSON.stringify(details)).not.toContain('costPrice');
+    expect(JSON.stringify(details)).not.toContain('200000');
+
+    const manager = await exportRows(agent, { q: 'QA-COST-1' });
+    expect(manager.rows[0]).not.toContain("Tannarx, so'm");
+    expect(manager.rows[1]).toEqual([product.id, 'QA-COST-1', 'Tannarx tekshiruvi', undefined, 'Kiyim › Kurtkalar', 250_000, undefined, 5, 'Nashr etilgan', 'tannarx-tekshiruvi']);
+    const full = await exportRows(adminAgent, { q: 'QA-COST-1' });
+    expect(full.rows[0][7]).toBe("Tannarx, so'm");
+    expect(full.rows[1][7]).toBe(200_000);
+  });
+
+  it('Menejer yuborgan costPrice e‘tiborga olinmaydi; narx tannarxdan past bo‘lsa — ogohlantirish (summasiz)', async () => {
+    const { body: product } = await adminAgent.post('/admin/products').send({ nameUz: 'Tannarx o‘zgarmaydi', price: 250_000, costPrice: 200_000, categoryId }).expect(201);
+
+    const { body: saved } = await agent.patch(`/admin/products/${product.id}`).send({ version: 1, price: 150_000, costPrice: 1 }).expect(200);
+    expect(saved).not.toHaveProperty('costPrice');
+    expect(saved.warnings).toEqual([{ code: 'PRICE_BELOW_COST', message: 'Narx tannarxdan past' }]);
+    expect((await t.prisma.product.findUniqueOrThrow({ where: { id: product.id } })).costPrice).toBe(200_000);
+    const [log] = await t.prisma.auditLog.findMany({ where: { action: 'product.update', entityId: String(product.id) } });
+    expect(log.changes).toEqual({ price: { old: 250_000, new: 150_000 } });
+
+    // Faqat tannarx yuborilsa — hech narsa o'zgarmaydi
+    await agent.patch(`/admin/products/${product.id}`).send({ version: 2, costPrice: null }).expect(200);
+    expect((await t.prisma.product.findUniqueOrThrow({ where: { id: product.id } })).costPrice).toBe(200_000);
+
+    // Menejer qoralamasida ham tannarx saqlanmaydi (Administrator uni tiklasa, formaga tushmasin)
+    await agent
+      .put(`/admin/products/${product.id}/draft`)
+      .send({ data: { nameUz: 'Menejer qoralamasi', costPrice: 1, _draft: { v: 1, base: { costPrice: 2 }, meta: { adminId: manager.id } } } })
+      .expect(200);
+    expect((await t.prisma.product.findUniqueOrThrow({ where: { id: product.id } })).draft).toEqual({
+      nameUz: 'Menejer qoralamasi',
+      _draft: { v: 1, base: {}, meta: { adminId: manager.id } },
+    });
+
+    const { body: created } = await create({ nameUz: 'Menejer qo‘shdi', costPrice: 50_000 }).expect(201);
+    expect(created).not.toHaveProperty('costPrice');
+    expect((await t.prisma.product.findUniqueOrThrow({ where: { id: created.id } })).costPrice).toBeNull();
+
+    // Nusxada tannarx saqlanadi (Administrator ko'radi), Menejer javobida yo'q
+    const { body: copy } = await agent.post(`/admin/products/${product.id}/duplicate`).expect(201);
+    expect(copy).not.toHaveProperty('costPrice');
+    expect((await adminAgent.get(`/admin/products/${copy.id}`).expect(200)).body.costPrice).toBe(200_000);
   });
 });

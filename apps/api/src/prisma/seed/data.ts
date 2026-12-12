@@ -93,21 +93,21 @@ const UZBEKISTAN: Attribute = ['Ishlab chiqarilgan', 'Производство',
 const TURKEY: Attribute = ['Ishlab chiqarilgan', 'Производство', 'Turkiya', 'Турция'];
 
 export const PRODUCT_BASES: ProductBase[] = [
-  { category: 'futbolkalar', uz: 'Paxta futbolka, oversize', ru: 'Хлопковая футболка оверсайз', price: 189_000, brand: 'Nafis', attributes: [COTTON, SIZES_CLOTHES, UZBEKISTAN], variants: [WHITE, BLACK] },
-  { category: 'futbolkalar', uz: 'Polo futbolka', ru: 'Футболка поло', price: 229_000, brand: 'Nafis', attributes: [COTTON, SIZES_CLOTHES, UZBEKISTAN], variants: [BLUE, WHITE] },
-  { category: 'koylaklar', uz: 'Klassik koʻylak', ru: 'Классическая рубашка', price: 289_000, brand: 'Nafis', attributes: [COTTON, SIZES_CLOTHES, TURKEY], variants: [WHITE, BLUE] },
-  { category: 'koylaklar', uz: 'Zigʻir koʻylak', ru: 'Льняная рубашка', price: 349_000, brand: 'Nafis', attributes: [['Material', 'Материал', 'Zigʻir', 'Лён'], SIZES_CLOTHES, TURKEY], variants: [BEIGE, GREEN] },
+  { category: 'futbolkalar', uz: 'Paxta futbolka, oversize', ru: 'Хлопковая футболка оверсайз', price: 189_000, brand: 'Tarvuz market', attributes: [COTTON, SIZES_CLOTHES, UZBEKISTAN], variants: [WHITE, BLACK] },
+  { category: 'futbolkalar', uz: 'Polo futbolka', ru: 'Футболка поло', price: 229_000, brand: 'Tarvuz market', attributes: [COTTON, SIZES_CLOTHES, UZBEKISTAN], variants: [BLUE, WHITE] },
+  { category: 'koylaklar', uz: 'Klassik koʻylak', ru: 'Классическая рубашка', price: 289_000, brand: 'Tarvuz market', attributes: [COTTON, SIZES_CLOTHES, TURKEY], variants: [WHITE, BLUE] },
+  { category: 'koylaklar', uz: 'Zigʻir koʻylak', ru: 'Льняная рубашка', price: 349_000, brand: 'Tarvuz market', attributes: [['Material', 'Материал', 'Zigʻir', 'Лён'], SIZES_CLOTHES, TURKEY], variants: [BEIGE, GREEN] },
   { category: 'shimlar', uz: 'Jinsi shim, toʻgʻri bichim', ru: 'Джинсы прямого кроя', price: 359_000, brand: 'Denim Co', attributes: [['Material', 'Материал', 'Jinsi', 'Деним'], ['Oʻlcham', 'Размер', '28–36', '28–36'], TURKEY], variants: [BLUE, BLACK] },
-  { category: 'shimlar', uz: 'Sport shim', ru: 'Спортивные брюки', price: 249_000, brand: 'Nafis', attributes: [COTTON, SIZES_CLOTHES, UZBEKISTAN], variants: [GREY, BLACK] },
-  { category: 'ustki-kiyim', uz: 'Kuzgi kurtka', ru: 'Осенняя куртка', price: 689_000, brand: 'Nafis', attributes: [['Material', 'Материал', 'Neylon, ichi flis', 'Нейлон, подкладка флис'], SIZES_CLOTHES, TURKEY], variants: [BLACK, GREEN] },
-  { category: 'ustki-kiyim', uz: 'Jun sviter', ru: 'Шерстяной свитер', price: 419_000, brand: 'Nafis', attributes: [['Material', 'Материал', 'Jun 70%, akril 30%', 'Шерсть 70%, акрил 30%'], SIZES_CLOTHES, TURKEY], variants: [BEIGE, GREY] },
+  { category: 'shimlar', uz: 'Sport shim', ru: 'Спортивные брюки', price: 249_000, brand: 'Tarvuz market', attributes: [COTTON, SIZES_CLOTHES, UZBEKISTAN], variants: [GREY, BLACK] },
+  { category: 'ustki-kiyim', uz: 'Kuzgi kurtka', ru: 'Осенняя куртка', price: 689_000, brand: 'Tarvuz market', attributes: [['Material', 'Материал', 'Neylon, ichi flis', 'Нейлон, подкладка флис'], SIZES_CLOTHES, TURKEY], variants: [BLACK, GREEN] },
+  { category: 'ustki-kiyim', uz: 'Jun sviter', ru: 'Шерстяной свитер', price: 419_000, brand: 'Tarvuz market', attributes: [['Material', 'Материал', 'Jun 70%, akril 30%', 'Шерсть 70%, акрил 30%'], SIZES_CLOTHES, TURKEY], variants: [BEIGE, GREY] },
   { category: 'krossovkalar', uz: 'Klassik krossovka', ru: 'Классические кроссовки', price: 459_000, brand: 'Stride', attributes: [LEATHER, SIZES_SHOES], variants: [WHITE, BLACK] },
   { category: 'krossovkalar', uz: 'Yugurish krossovkasi', ru: 'Беговые кроссовки', price: 529_000, brand: 'Stride', attributes: [['Material', 'Материал', 'Toʻr mato', 'Сетка'], SIZES_SHOES], variants: [GREY, BLUE] },
   { category: 'krossovkalar', uz: 'Yengil krossovka', ru: 'Лёгкие кроссовки', price: 399_000, brand: 'Stride', attributes: [['Material', 'Материал', 'Tekstil', 'Текстиль'], SIZES_SHOES], variants: [WHITE, GREEN] },
   { category: 'tuflilar', uz: 'Charm tufli', ru: 'Кожаные туфли', price: 649_000, brand: 'Stride', attributes: [LEATHER, SIZES_SHOES, TURKEY], variants: [BROWN, BLACK] },
   { category: 'tuflilar', uz: 'Lofer', ru: 'Лоферы', price: 579_000, brand: 'Stride', attributes: [LEATHER, SIZES_SHOES, TURKEY], variants: [BLACK, BROWN] },
-  { category: 'sumkalar', uz: 'Charm sumka', ru: 'Кожаная сумка', price: 559_000, brand: 'Nafis', attributes: [LEATHER, ['Oʻlchami', 'Размеры', '30 × 22 × 10 sm', '30 × 22 × 10 см']], variants: [BLACK, BROWN] },
-  { category: 'sumkalar', uz: 'Shahar ryukzagi', ru: 'Городской рюкзак', price: 399_000, brand: 'Nafis', attributes: [['Hajmi', 'Объём', '20 litr', '20 литров'], ['Noutbuk uchun joy', 'Отделение для ноутбука', '15,6 dyuymgacha', 'до 15,6 дюйма']], variants: [GREY, BLACK] },
+  { category: 'sumkalar', uz: 'Charm sumka', ru: 'Кожаная сумка', price: 559_000, brand: 'Tarvuz market', attributes: [LEATHER, ['Oʻlchami', 'Размеры', '30 × 22 × 10 sm', '30 × 22 × 10 см']], variants: [BLACK, BROWN] },
+  { category: 'sumkalar', uz: 'Shahar ryukzagi', ru: 'Городской рюкзак', price: 399_000, brand: 'Tarvuz market', attributes: [['Hajmi', 'Объём', '20 litr', '20 литров'], ['Noutbuk uchun joy', 'Отделение для ноутбука', '15,6 dyuymgacha', 'до 15,6 дюйма']], variants: [GREY, BLACK] },
   { category: 'soatlar', uz: 'Klassik soat', ru: 'Классические часы', price: 899_000, brand: 'Tempo', attributes: [['Korpus', 'Корпус', 'Zanglamas poʻlat', 'Нержавеющая сталь'], ['Suvdan himoya', 'Водозащита', '5 ATM', '5 ATM']], variants: [['kumush', 'серебристые'], ['tilla rang', 'золотистые']], variantName: ['Rang', 'Цвет'] },
   { category: 'soatlar', uz: 'Sport soat', ru: 'Спортивные часы', price: 459_000, brand: 'Tempo', attributes: [['Batareya', 'Батарея', '14 kungacha', 'до 14 дней'], ['Suvdan himoya', 'Водозащита', '5 ATM', '5 ATM']], variants: [BLACK, BLUE] },
   { category: 'kozoynaklar', uz: 'Quyosh koʻzoynagi', ru: 'Солнцезащитные очки', price: 259_000, brand: 'Tempo', attributes: [['Himoya', 'Защита', 'UV400', 'UV400']], variants: [BLACK, BROWN] },
@@ -167,10 +167,11 @@ export function doc(...paragraphs: string[]) {
 
 export const SETTINGS: Record<string, unknown> = {
   shop: {
-    name: 'Nafis',
+    name: 'Tarvuz market',
     phone: '+998901234567',
-    telegram: 'nafis_uz',
-    instagram: 'nafis.uz',
+    // Namuna nomlar (haqiqiy akkauntlarni egasi Sozlamalar › Doʻkon da kiritadi)
+    telegram: 'tarvuz_market',
+    instagram: 'tarvuz.market',
     address: {
       uz: 'Toshkent, Chilonzor tumani, Bunyodkor koʻchasi 1',
       ru: 'Ташкент, Чиланзарский район, ул. Бунёдкор, 1',
@@ -247,8 +248,8 @@ export const PAGES = [
     slug: 'biz-haqimizda',
     uz: 'Biz haqimizda',
     ru: 'О нас',
-    contentUz: doc('Nafis — sifatli kiyim, poyabzal va uy buyumlari doʻkoni.'),
-    contentRu: doc('Nafis — магазин качественной одежды, обуви и товаров для дома.'),
+    contentUz: doc('Tarvuz market — sifatli kiyim, poyabzal va uy buyumlari doʻkoni.'),
+    contentRu: doc('Tarvuz market — магазин качественной одежды, обуви и товаров для дома.'),
   },
   {
     slug: 'yetkazib-berish-va-tolov',

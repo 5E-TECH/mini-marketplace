@@ -1,7 +1,7 @@
 import type { Locale } from '@/i18n/config';
 import type { Attribution } from '@/lib/analytics/attribution';
 import type { CreateOrderBody } from '@/lib/api/orders';
-import { toE164, UZ_PHONE_DIGITS } from '@/lib/phone';
+import { isUzPhone, toE164, UZ_PHONE_DIGITS } from '@/lib/phone';
 
 /** Buyurtma sahifasi formasi (FE-08): sof funksiyalar — tekshiruv, API body, takroriy yuborish kaliti. */
 
@@ -37,13 +37,15 @@ export const ADDRESS_MAX = 500;
 
 /**
  * Yuborishdan oldingi tekshiruv: faqat ism va telefon majburiy (manzil ixtiyoriy).
- * Telefon: bo'sh — «kiriting», 9 raqamdan kam («90 123 45 6») — «to'liq kiriting».
+ * Telefon: bo'sh — «kiriting», 9 raqamdan kam («90 123 45 6») — «to'liq kiriting», bunday raqam bo'lmaydi
+ * («09 012 34 56» — oldiga 0 qo'shib yozilgan) — «noto'g'ri, masalan: 90 123 45 67».
  */
 export function validateOrderForm(values: Pick<OrderFormValues, 'name' | 'phone'>): OrderFieldErrors {
   const errors: OrderFieldErrors = {};
   if (values.name.trim().length < 2) errors.name = 'nameRequired';
   if (!values.phone) errors.phone = 'phoneRequired';
   else if (values.phone.length < UZ_PHONE_DIGITS) errors.phone = 'phoneIncomplete';
+  else if (!isUzPhone(values.phone)) errors.phone = 'phoneInvalid';
   return errors;
 }
 

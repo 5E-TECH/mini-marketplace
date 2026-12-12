@@ -1,4 +1,4 @@
-# Nafis — foydalanuvchi sayti
+# Tarvuz market — foydalanuvchi sayti
 
 Next.js 16 (App Router, SSR) + Tailwind CSS 4. Mobil birinchi navbatda, ikki til: `/uz` va `/ru`.
 
@@ -88,12 +88,14 @@ Blok sarlavhasi admin bergan nom, bo'sh bo'lsa — lug'atdagi nom.
 | `BANNERS`      | `/site/home` → `banners` (muddati o'tganini API chiqarmaydi); bo'sh bo'lsa blok va joyi yo'q       | —                           |
 | `PROMOTIONS`   | `/catalog/promotions` (`showOnHome`, `endsAt > hozir`), eng tez tugaydigan 3 tasining mahsulotlari | `/promotions`               |
 | `CATEGORIES`   | `/catalog/categories` → yuqori daraja, `showOnHome`                                                | `/catalog`                  |
-| `NEW_PRODUCTS` | `/catalog/products?isNew=true&sort=new&pageSize=8`                                                 | `/catalog?isNew=1&sort=new` |
-| `HIT_PRODUCTS` | `/catalog/products?isHit=true&sort=popular&pageSize=8`                                             | `/catalog?isHit=1`          |
+| `NEW_PRODUCTS` | `/catalog/products?isNew=true&sort=new&inStock=true&pageSize=8` (tugaganlar — faqat joy qolsa)     | `/catalog?isNew=1&sort=new` |
+| `HIT_PRODUCTS` | `/catalog/products?isHit=true&sort=popular&inStock=true&pageSize=8` (tugaganlar — faqat joy qolsa) | `/catalog?isHit=1`          |
 
 - **Katalog bilan kelishuv (FE-04):** `/catalog?sort=` qiymatlari API dagi bilan bir xil (`popular | cheap | expensive |
 new | discount`) — katalog sahifasi ularni API ga o'zgartirmasdan uzatadi. API sxemasi qat'iy: sahifa
   `searchParams` (utm va h.k.) API ga to'g'ridan-to'g'ri yuborilmaydi, faqat `CatalogQuery` kalitlari (`getProducts`).
+- **Yangi va xit bloklari = «Barchasi» boshi:** katalogdagidek tugaganlar oxirida (`loadShowcase`): avval mavjudlar
+  (`inStock=true`); ular 8 tadan kam bo'lsagina qolgan joyga tugaganlar, o'sha tartibda.
 - **Taymer:** blokda bitta — eng tez tugaydigan, taymeri yoqilgan aksiyaniki. «Tugashiga 2 kun 14:32 qoldi», soniyasiz,
   daqiqa yuqoriga yaxlitlanadi. Hisob `Date.parse(endsAt) - Date.now()` (UTC) — telefonning vaqt mintaqasiga bog'liq emas;
   gidratsiyada server vaqti ishlatiladi (matn farqi yo'q).
@@ -131,15 +133,29 @@ natijani ko'radi, «Orqaga» oldingi filtrlarga qaytaradi.
 - **Tugaganlar oxirida:** API saralashi mavjudlikni hisobga olmaydi, shuning uchun ro'yxat ikki qismdan yig'iladi
   (`lib/catalog/load.ts`): avval `inStock=true` (o'sha saralashda), mavjudlar tugagan joydan — tugaganlar (umumiy
   ro'yxatdan, o'sha tartibda). Sahifalar orasida takror va bo'shliq yo'q; «Faqat mavjudlar» tanlansa — bitta so'rov.
-- **«Yana yuklash»:** keyingi 12 tasi brauzerdan olinadi (API CORS: dev'da faqat `localhost:3000` va `:5173`), son
-  «28 tadan 24 tasi», URL `?page=2` (`history.replaceState`). Xato bo'lsa — xabar va «Qayta urinish», yuklanganlar qoladi.
+- **«Yana yuklash»:** hali ko'rsatilmagan keyingi 12 tasi brauzerdan olinadi (API CORS: dev'da faqat `localhost:3000` va
+  `:5173`), son «28 tadan 24 tasi», URL `?page=2` (`history.replaceState`). Ko'rsatilganlar API ga `exclude=12,5,7` bilan
+  boradi (`loadCatalogMore`): «Ommabop» tartibi har buyurtmada o'zgaradi, oddiy sahifalashda yuqoriga chiqqan mahsulot
+  tushib qolardi. Davomi bormi — ko'rsatilmaganlar soni bo'yicha (`exclude` bilan `pageSize=1`): ko'rsatilgan mahsulot
+  filtrdan chiqsa (oxirgisi sotildi) ham qolganlari yuklanadi, son «25 tadan 25 tasi» gacha yetadi. 500 tadan ko'p
+  ko'rsatilgan bo'lsa — oddiy sahifalash (yuklangan sahifalar × 12 dan, tugma oxirida yo'qoladi; bu yerda tartib
+  o'zgarsa yuqoriga chiqqani ko'rinmay qolishi mumkin). Xato bo'lsa — xabar va «Qayta urinish», yuklanganlar qoladi.
 - **«Orqaga» (mahsulotdan):** bosish paytidagi scroll `history.state` ga yoziladi; server `page` × 12 ni chizadi, keshdagi
   ro'yxat qisqa bo'lsa — yetishmagan sahifalar olinadi, keyin scroll tiklanadi.
 - **Mobil filtr oynasi** (`FilterSheet`, `<dialog>`): tanlov darhol qo'llanmaydi — tugmada son yangilanadi
   (`pageSize=1`), «Koʻrsatish» URL'ni almashtiradi. Ochilganda tarixga yozuv qo'shiladi: telefonning «Orqaga» tugmasi
   oynani yopadi, sahifadan chiqmaydi. Desktop paneli (`FilterAside`) har o'zgarishni darhol qo'llaydi.
+- **Narx maydonlari** (`PriceRange`): yozilgan maydondan chiqqanda yoki Enter — qo'llanadi; yozilmagan maydondan chiqish
+  hech narsa qilmaydi. «Dan» > «gacha» — joyi almashtiriladi, lekin faqat oraliq yozib bo'lingach: oraliqni surish
+  (100–200 → 300–400) yarim yo'lda buzilmaydi. Desktopda — Enter yoki narx maydonlaridan chiqqanda (xabar bilan;
+  «dan»dan «gacha»ga o'tilganda emas). Filtr oynasida maydonlarda hech qachon (telefonda ✓/«Tayyor» klaviaturani
+  yopadi, keyin «gacha» ham yoziladi): teskari bo'lsa xabar chiqadi, joyini «Koʻrsatish» almashtiradi. URL'dagi narx
+  o'zgarsa («Orqaga», chip ×) — maydonlar va slayder URL'ga tenglashadi (fokus maydonda bo'lsa ham), faqat mijoz yozib
+  turgan qo'llanmagan raqam saqlanadi.
 - **«Turi»:** butun katalogda — asosiy kategoriyalar, ota kategoriyada — bolalari (son joriy filtrlar bo'yicha, API
   `facets`), bola kategoriyada — qardoshlari. API bitta `category` oladi — tanlov bitta (har tur o'z sahifasi).
+  Nashr etilgan mahsuloti yo'q bola kategoriya menyudagidek chiqmaydi (bo'sh sahifaga olib bormaydi); to'g'ridan-to'g'ri
+  ochilgani — tanlangan holda ko'rinadi.
 - `loading.tsx` yo'q: kategoriya `Suspense` dan oldin tekshiriladi, aks holda oqim boshlanib 404/308 o'rniga 200 ketardi.
 
 ## Statik sahifalar va 404 (FE-11)
@@ -354,7 +370,7 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   bilan IP bo'yicha cheklaydi — IP uzatilmasa reklama tushganda hamma mijoz bitta IP bo'lib 429 oladi. Sayt oldidagi
   proksi `X-Forwarded-For` ni qo'yishi kerak (oxirgi qiymat olinadi).
 - **Manzil:** eski slug → 308 yangisiga, utm va fbclid saqlanadi. Hech qachon bo'lmagan slug — 404 («Bu sahifa
-  topilmadi — Nafis», `noindex`, kanoniksiz; `generateMetadata` ham `notFound()` — gidratsiyadan keyin ham); tugagan yoki sotuvdan olingan mahsulot 404 emas: «Tugagan», «Telegramda so'rash»,
+  topilmadi — Tarvuz market», `noindex`, kanoniksiz; `generateMetadata` ham `notFound()` — gidratsiyadan keyin ham); tugagan yoki sotuvdan olingan mahsulot 404 emas: «Tugagan», «Telegramda so'rash»,
   qo'ng'iroq va boshqa mahsulotlar (`OrderSoldOut`).
   Kanonik — mahsulot sahifasi, `og:url` — buyurtma sahifasi; og:title — «nom — narx», og:description boshida narx
   (chegirmada — eski narx bilan). Sotuvdan olingani va rahmat sahifasi — `noindex`, kanoniksiz (bosh sahifaniki meros
@@ -499,7 +515,7 @@ ulashish. Ikkala oyna bitta asosda: `components/quick-order/SheetDialog.tsx` (br
   `execCommand('copy')`, u ham ishlamasa havola maydonda belgilanadi va izoh chiqadi (`lib/share/clipboard.ts`).
 - **QR-kod** (faqat desktop, `QrPanel` dinamik yuklanadi — kodlovchi mahsulot sahifasining JS'iga qo'shilmaydi):
   `qr` paketi (bog'liqliksiz), xatoni tuzatish `medium`, 4 katak oq hoshiya. Ekranda SVG, yuklab olinadigani PNG
-  (≥ 1024 px, `nafis-<slug>-qr.png`), canvas bo'lmasa SVG. QR qismi ishlamay qolsa (`QrBoundary`) faqat shu bo'lim
+  (≥ 1024 px, `tarvuz-market-<slug>-qr.png`), canvas bo'lmasa SVG. QR qismi ishlamay qolsa (`QrBoundary`) faqat shu bo'lim
   yo'qoladi.
 - **Bildirishnomalar oyna ichida** (FE-13): oyna ochiq bo'lsa bildirishnomalar uning ichiga ko'chadi va faqat oynadagi
   `data-toast-avoid` to'siqlar ustiga ko'tariladi. Belgilanganlar: «Buyurtma berish» va oferta qatori, savol
@@ -607,7 +623,7 @@ languages, robots, canonicalPath, og })` orqali: sarlavha, tavsif, kanonik, href
   solishtiradi: brend/model nomli, tavsifi ruscha mahsulotning `/ru/…` sahifasi sitemap'da yo'q, lekin o'z kanonigi va
   `/uz/…` dagi hreflang orqali topiladi. Javob 15 daqiqa keshlanadi, API xatosida 503 (`Retry-After`).
 - **Havola ko'rinishi (Open Graph, META-01, TZ 7.1):** hamma sahifada `og:title`, `og:description`, `og:url`, `og:image`
-  (1200×630; rasm yo'q bo'lsa — logotipli `public/og-default.png`). Mahsulot va buyurtma sahifasida qo'shimcha
+  (1200×630; rasm yo'q bo'lsa — logotipli `public/og-tarvuz-market.png`). Mahsulot va buyurtma sahifasida qo'shimcha
   `og:type=product`, `product:price:amount` (mijoz hozir to'laydigan narx — chegirmali), `product:price:currency=UZS`,
   `product:availability` (`in stock` / `out of stock` / `available for order` — feed bilan bir xil),
   `product:retailer_item_id` (mahsulot ID si = feed `g:id` = Pixel `content_ids`), `product:condition`, `product:brand`.

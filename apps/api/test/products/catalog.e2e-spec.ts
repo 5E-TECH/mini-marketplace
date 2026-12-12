@@ -129,6 +129,45 @@ describe('TC5: sahifalash', () => {
       expect(new Set(pages).size).toBe(pages.length);
     }
   });
+
+  it('«Yana yuklash»: ommabop tartib sahifalar orasida o‘zgarsa (yangi buyurtma) — `exclude` bilan tushib qolgan va takror yo‘q', async () => {
+    const ids = (body: { items: { id: number }[] }) => body.items.map((item) => item.id);
+    const all = (await list({ sort: 'popular', pageSize: 60 }).expect(200)).body;
+    const shown = ids((await list({ sort: 'popular', pageSize: 3 }).expect(200)).body);
+    // Mijoz 1-sahifani ko'rib turganda ro'yxat oxiridagi mahsulot ko'p buyurtma qilindi — u birinchiga chiqdi
+    const lastId: number = all.items.at(-1).id;
+    const { orderCount } = await t.prisma.product.findUniqueOrThrow({ where: { id: lastId } });
+    await t.prisma.product.update({ where: { id: lastId }, data: { orderCount: 100 } });
+    try {
+      // Oddiy sahifalash (page=2, 3, …) — bu mahsulot hech bir sahifada chiqmaydi, 1-sahifadagisi takrorlanadi
+      const offset: number[] = [];
+      for (const page of [2, 3, 4]) offset.push(...ids((await list({ sort: 'popular', pageSize: 3, page }).expect(200)).body));
+      expect(offset).not.toContain(lastId);
+
+      for (;;) {
+        const { body } = await list({ sort: 'popular', pageSize: 3, exclude: shown.join(',') }).expect(200);
+        // `total` — hali ko'rsatilmaganlar; narx chegaralari va turlar soni o'zgarmaydi
+        expect(body.total).toBe(all.total - shown.length);
+        expect(body.facets).toEqual(all.facets);
+        if (!body.items.length) break;
+        shown.push(...ids(body));
+      }
+      expect(shown[3]).toBe(lastId);
+      expect(new Set(shown).size).toBe(shown.length);
+      expect([...shown].sort((a, b) => a - b)).toEqual(ids(all).sort((a: number, b: number) => a - b));
+    } finally {
+      await t.prisma.product.update({ where: { id: lastId }, data: { orderCount } });
+    }
+  });
+
+  it('`exclude`: faqat vergul bilan musbat id’lar, ko‘pi bilan 500 ta → aks holda 400', async () => {
+    await list({ exclude: '1,a' }).expect(400);
+    await list({ exclude: '1,,2' }).expect(400);
+    await list({ exclude: '0' }).expect(400);
+    await list({ exclude: '9999999999' }).expect(400);
+    await list({ exclude: Array.from({ length: 501 }, (_, index) => index + 1).join(',') }).expect(400);
+    await list({ exclude: Array.from({ length: 500 }, (_, index) => index + 1).join(',') }).expect(200);
+  });
 });
 
 describe('Mahsulot sahifasi', () => {

@@ -30,7 +30,8 @@ export interface ProductBrief {
   sku: string;
   price: number;
   salePrice: number | null;
-  costPrice: number | null;
+  /** Tannarx summasi — faqat Administratorga (Menejer javobida maydon yo'q) */
+  costPrice?: number | null;
 }
 
 export interface PromotionOverlap {

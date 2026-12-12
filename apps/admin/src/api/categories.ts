@@ -1,3 +1,4 @@
+import type { BannerState } from './banners';
 import { api } from './client';
 
 /**
@@ -27,7 +28,20 @@ export interface AdminCategory {
   productCount: number;
   /** Saytda ko'rinadiganlari (nashr etilgan) */
   publishedCount: number;
+  /** Shu kategoriyaga olib boradigan bosh sahifa bannerlari — bor bo'lsa o'chirib bo'lmaydi (409 `CATEGORY_HAS_BANNERS`) */
+  banners: CategoryBanner[];
   children: AdminCategory[];
+}
+
+/** Kategoriyaga olib boradigan banner (categories.service.ts `CategoryBanner`) */
+export interface CategoryBanner {
+  id: number;
+  title: string;
+  /** CATEGORY — «Qayerga olib boradi: Kategoriya»; URL — «Boshqa havola» shu kategoriya sahifasiga (/catalog/…) */
+  targetType: 'CATEGORY' | 'URL';
+  url: string | null;
+  state: BannerState;
+  stateLabel: string;
 }
 
 export interface CategoryTree {
@@ -50,6 +64,7 @@ export const CategoryErrorCode = {
   SlugTaken: 'SLUG_TAKEN',
   HasChildren: 'CATEGORY_HAS_CHILDREN',
   NotEmpty: 'CATEGORY_NOT_EMPTY',
+  HasBanners: 'CATEGORY_HAS_BANNERS',
   InvalidParent: 'INVALID_PARENT',
 } as const;
 

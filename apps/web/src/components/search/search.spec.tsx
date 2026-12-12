@@ -206,7 +206,7 @@ const PROMOTIONS = {
 } as unknown as PromotionsList;
 const CONFIG: SiteConfig = {
   shop: {
-    name: 'Nafis',
+    name: 'Tarvuz market',
     phone: '+998901234567',
     telegram: 'nafis_uz',
     instagram: null,

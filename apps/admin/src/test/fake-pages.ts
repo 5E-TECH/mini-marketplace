@@ -143,8 +143,8 @@ export function seedPages(): FakePageRow[] {
       slug: 'biz-haqimizda',
       titleUz: 'Biz haqimizda',
       titleRu: 'О нас',
-      contentUz: pageDoc('Nafis — sifatli kiyim, poyabzal va uy buyumlari doʻkoni.'),
-      contentRu: pageDoc('Nafis — магазин качественной одежды, обуви и товаров для дома.'),
+      contentUz: pageDoc('Tarvuz market — sifatli kiyim, poyabzal va uy buyumlari doʻkoni.'),
+      contentRu: pageDoc('Tarvuz market — магазин качественной одежды, обуви и товаров для дома.'),
       position: 0,
     }),
     makePage(2, {

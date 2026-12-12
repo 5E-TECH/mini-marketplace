@@ -97,48 +97,36 @@ body {
   line-height: 19px;
 }
 
-/* --- logo --- */
+/* --- logo («Tarvuz market», docs/brand/tarvuz): bir qatorli logotip 605.1 × 75.8, o'lchami — faqat balandlik --- */
 
 .adm-logo {
   display: inline-flex;
-  align-items: baseline;
+  align-items: flex-end;
   gap: 8px;
 }
 
-.adm-logo__word {
-  font-family: var(--adm-font-display);
-  font-weight: 800;
-  font-size: 24px;
-  letter-spacing: -0.02em;
-  line-height: 1;
-}
-
-.adm-logo__dot {
-  color: var(--adm-accent);
+.adm-logo__mark {
+  display: block;
+  flex: none;
+  width: auto;
+  height: 24px;
 }
 
 .adm-logo__tag {
   font-size: 12px;
   font-weight: 600;
+  line-height: 1;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--adm-subtle);
-}
-
-.adm-logo--light .adm-logo__word {
-  color: #ffffff;
-}
-
-.adm-logo--dark .adm-logo__word {
-  color: var(--adm-ink);
-}
-
-.adm-logo--dark .adm-logo__tag {
   color: var(--adm-muted);
 }
 
-.adm-logo--lg .adm-logo__word {
-  font-size: 32px;
+.adm-logo--on-dark .adm-logo__tag {
+  color: var(--adm-subtle);
+}
+
+.adm-logo--lg .adm-logo__mark {
+  height: 36px;
 }
 
 /* --- qobiq --- */
@@ -195,6 +183,18 @@ body {
   padding: 4px 10px;
   border-radius: 10px;
   text-decoration: none;
+}
+
+/* Yon menyuda logotip menyu kengligida (232 − 2 × 14 − 2 × 10 = 184 px, balandligi ~23 px), «admin» uning tagida */
+.adm-sidebar__logo .adm-logo {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.adm-sidebar__logo .adm-logo__mark {
+  width: 184px;
+  height: auto;
 }
 
 .adm-nav ul {
@@ -364,8 +364,8 @@ body {
   text-decoration: none;
 }
 
-.adm-mheader .adm-logo__word {
-  font-size: 22px;
+.adm-mheader .adm-logo__mark {
+  height: 22px;
 }
 
 .adm-mheader .adm-logo__tag {

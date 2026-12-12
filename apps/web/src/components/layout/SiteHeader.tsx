@@ -27,7 +27,8 @@ interface Props {
 
 /**
  * Sayt sarlavhasi. Mobil (< 900 px): menyu, logotip, qidiruv va savat ikonkalari.
- * Desktop: logotip, kategoriyalar (sig'maganlari «Yana» da), qidiruv maydoni, til va «Savat» tugmasi — bitta qatorda.
+ * Desktop: logotip (24 px), kategoriyalar (sig'maganlari «Yana» da), qidiruv maydoni, til va «Savat» tugmasi —
+ * bitta qatorda (sarlavha 72 px, sakramaydi). Logotip telefonda 28 px.
  * Sahifa surilganda tepada qotib turadi.
  */
 export function SiteHeader({ locale, t, categories, promo, pages, shop }: Props) {
@@ -59,7 +60,7 @@ export function SiteHeader({ locale, t, categories, promo, pages, shop }: Props)
         900–1199 px da 200 px gacha, kattaroq ekranda 240 px gacha qisqaradi.
       */}
       <div className="mx-auto hidden max-w-[1280px] items-center gap-x-6 px-8 py-3.5 md:flex lg:gap-x-8">
-        <Logo locale={locale} className="shrink-0 text-[28px]" />
+        <Logo locale={locale} className="shrink-0" logoClassName="h-6" />
         {(links.length > 0 || promo) && (
           <HeaderNav
             label={t('header.categories')}

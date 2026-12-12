@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import CartPage, { generateMetadata } from '@/app/[locale]/(site)/cart/page';
 import ThankYouPage, { generateMetadata as thankYouMetadata } from '@/app/[locale]/(site)/cart/thank-you/[token]/page';
+import { FLOATING_HIDDEN } from '@/components/product/FloatingContactGuard';
 import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
@@ -10,6 +11,7 @@ import { captureAttribution, resetAttributionMemory } from '@/lib/analytics/attr
 import { clearCheckout } from '@/lib/cart/checkout';
 import { addToCart, CART_STORAGE_KEY, clearCart, getCart } from '@/lib/cart/store';
 import { resetMetaSentMemory } from '@/lib/meta/checkout';
+import { markHistoryEntry, resetSiteHistory } from '@/lib/navigation/site-history';
 import { pendingRetries, retryAll } from '@/lib/network/retry';
 import { CartView, normalizeComment, validateCheckout, type CartViewProps } from './CartView';
 
@@ -193,7 +195,7 @@ function placeOrder(body: CreateOrderBody, key: string): Response {
 
 const config: SiteConfig = {
   shop: {
-    name: 'Nafis',
+    name: 'Tarvuz market',
     phone: '+998901234567',
     telegram: 'nafis_uz',
     instagram: null,
@@ -304,7 +306,7 @@ function summary(): Record<string, string> {
 
 const submitButton = () => screen.getByRole('button', { name: /^(Buyurtma berish|Оформить заказ)/ });
 const nameInput = () => screen.getByLabelText('Ismingiz');
-const phoneInput = () => screen.getByLabelText('Telefon raqam');
+const phoneInput = () => screen.getByLabelText('Telefon raqam') as HTMLInputElement;
 const addressInput = () => screen.queryByLabelText('Manzil');
 const commentInput = () => screen.getByLabelText(/^Izoh/);
 
@@ -313,6 +315,20 @@ function fill({ name = 'FE10 Test', phone = '900001001', address = 'Chilonzor tu
   fireEvent.change(phoneInput(), { target: { value: phone } });
   const field = addressInput();
   if (field) fireEvent.change(field, { target: { value: address } });
+}
+
+const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+
+/** Telefon maydoniga tugmama-tugma yozish (kursor oxirida, brauzerdagidek `input` hodisasi) */
+async function typeKeys(input: HTMLInputElement, text: string) {
+  for (const key of text) {
+    const raw = `${input.value}${key}`;
+    await act(async () => {
+      valueSetter?.call(input, raw);
+      input.setSelectionRange(raw.length, raw.length);
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: key }));
+    });
+  }
 }
 
 function deferred<T>() {
@@ -529,7 +545,8 @@ describe('Savat: mahsulotlar va summa', () => {
     await quoted();
     expect(screen.queryByText(/Narxlarni yangilab boʻlmadi/)).not.toBeInTheDocument();
     expect(name).toHaveValue('Test Mijoz');
-    expect(pendingRetries()).toBe(0);
+    // Ro'yxatdan o'chirish — effekt tozalanishida (DOM yangilangandan keyin): yuklangan mashinada bir lahza kechikadi
+    await waitFor(() => expect(pendingRetries()).toBe(0));
   });
 });
 
@@ -587,6 +604,49 @@ describe('Savat: buyurtma formasi', () => {
     expect(phoneInput().parentElement).toHaveTextContent('+998');
     fireEvent.change(phoneInput(), { target: { value: '+998 90 000 10 03' } });
     expect(phoneInput()).toHaveValue('90 000 10 03');
+  });
+
+  it('QA s3-01: raqam 998 bilan tugmama-tugma yozilsa — o‘sha raqam yuboriladi (+998998901234 emas)', async () => {
+    seed();
+    renderCart();
+    await quoted();
+    fill({ phone: '' });
+    await typeKeys(phoneInput(), '+998901234567');
+    expect(phoneInput()).toHaveValue('90 123 45 67');
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
+    expect(bodies<CreateOrderBody>('/orders')[0]?.phone).toBe('+998901234567');
+  });
+
+  it("bunday raqam bo'lmaydi (oldiga 0 qo'shilgan «09 012 34 56») — maydon ostida xato, yuborilmaydi", async () => {
+    seed();
+    renderCart();
+    await quoted();
+    fill({ phone: '' });
+    await typeKeys(phoneInput(), '0901234567');
+    fireEvent.click(submitButton());
+    expect(phoneInput()).toHaveAccessibleDescription('Telefon raqam notoʻgʻri. Masalan: 90 123 45 67');
+    expect(phoneInput()).toHaveFocus();
+    expect(calls('/orders')).toHaveLength(0);
+  });
+
+  it('eski «8» bilan yozilib bitta raqam tushib qolgan («89 012 34 56») — maydon ostida xato, yuborilmaydi', async () => {
+    seed();
+    renderCart();
+    await quoted();
+    fill({ phone: '' });
+    await typeKeys(phoneInput(), '890123456');
+    expect(phoneInput()).toHaveValue('89 012 34 56');
+    fireEvent.click(submitButton());
+    expect(phoneInput()).toHaveAccessibleDescription('Telefon raqam notoʻgʻri. Masalan: 90 123 45 67');
+    expect(phoneInput()).toHaveFocus();
+    expect(calls('/orders')).toHaveLength(0);
+    // Tushib qolgan raqam yozilsa — «8» olib tashlanadi, to'g'ri raqam yuboriladi
+    await typeKeys(phoneInput(), '7');
+    expect(phoneInput()).toHaveValue('90 123 45 67');
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
+    expect(bodies<CreateOrderBody>('/orders')[0]?.phone).toBe('+998901234567');
   });
 
   it("TC6: to'g'ri yuborilsa — rahmat sahifasiga, savat bo'shaydi, buyurtma tanasi to'liq", async () => {
@@ -938,6 +998,105 @@ describe('Savat: buyurtma formasi', () => {
   });
 });
 
+describe('Savat: «←» va suzuvchi tugma (mobil)', () => {
+  const backLink = () => screen.getByRole('link', { name: 'Orqaga' });
+
+  afterEach(() => {
+    resetSiteHistory();
+    window.history.replaceState(null, '', '/');
+  });
+
+  /** Next klient o'tishi (yangi yozuv Next holati bilan), keyin `SiteHistory` effekti */
+  const clientNavigate = (path: string) => {
+    window.history.pushState({ __NA: true }, '', path);
+    markHistoryEntry();
+  };
+
+  it('QA s3-02: mahsulotdan (ichki o‘tish, referrer bo‘sh) kelgan — «←» o‘sha sahifaga qaytaradi', async () => {
+    // Reklamadan mahsulotga tushdi (hujjatning birinchi yozuvi), keyin sarlavhadagi savatga o'tdi (Next klient o'tishi)
+    resetSiteHistory();
+    window.history.replaceState({ __NA: true }, '', '/uz/product/paxta-futbolka?utm_source=instagram');
+    markHistoryEntry();
+    clientNavigate('/uz/cart');
+    expect(document.referrer).toBe('');
+    seed();
+    renderCart();
+    await quoted();
+    const allowed = fireEvent.click(backLink());
+    expect(allowed).toBe(false);
+    expect(navigation.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('savat to‘g‘ridan-to‘g‘ri ochilgan (tarixda saytning oldingi sahifasi yo‘q) — «←» bosh sahifaga (havola)', async () => {
+    resetSiteHistory();
+    window.history.replaceState({ __NA: true }, '', '/uz/cart');
+    markHistoryEntry();
+    seed();
+    renderCart();
+    await quoted();
+    expect(backLink()).toHaveAttribute('href', '/uz');
+    backLink().addEventListener('click', (event) => event.preventDefault(), { once: true });
+    fireEvent.click(backLink());
+    expect(navigation.back).not.toHaveBeenCalled();
+  });
+
+  it('savatda til almashtirilgan (FE-02 TC4) — «←» eski tildagi savatga emas, kelingan mahsulotga joriy tilda', async () => {
+    navigation.push.mockClear();
+    resetSiteHistory();
+    window.history.replaceState({ __NA: true }, '', '/uz/product/paxta-futbolka');
+    markHistoryEntry();
+    clientNavigate('/uz/cart');
+    // Til almashtirgich: /uz/cart → /ru/cart — Next klient o'tishi, tarixda yangi yozuv
+    clientNavigate('/ru/cart');
+    seed();
+    renderCart('ru');
+    await quoted();
+    const back = screen.getByRole('link', { name: 'Назад' });
+    expect(back).toHaveAttribute('href', '/ru');
+    const allowed = fireEvent.click(back);
+    expect(allowed).toBe(false);
+    // `router.back()` /uz/cart ni (o'zbekcha savatni) ochardi
+    expect(navigation.back).not.toHaveBeenCalled();
+    expect(navigation.push).toHaveBeenCalledExactlyOnceWith('/ru/product/paxta-futbolka');
+  });
+
+  it('QA s1-07: suzuvchi Telegram tugmasi savat formasi ekranda turganda yashiriladi — maydonlarni yopmaydi', async () => {
+    type Notify = (entries: Partial<IntersectionObserverEntry>[]) => void;
+    const observers: { notify: Notify; element: Element }[] = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        callback: Notify;
+        constructor(callback: Notify) {
+          this.callback = callback;
+        }
+        observe(element: Element) {
+          observers.push({ notify: this.callback, element });
+        }
+        disconnect() {}
+      },
+    );
+    seed();
+    const view = renderCart();
+    await quoted();
+    // Suzuvchi tugma qo'riqchisi kuzatadigan blok — butun forma: mahsulotlar («+»), ism, telefon, manzil, izoh va
+    // «Buyurtma berish» (oldin faqat tugmalar bloki — tugma maydonlarning o'ng chetini yopardi)
+    const guard = observers.find(({ element }) => element.contains(submitButton()));
+    for (const control of [nameInput(), phoneInput(), addressInput()!, commentInput()])
+      expect(guard?.element.contains(control)).toBe(true);
+    expect(guard?.element.contains(screen.getAllByRole('button', { name: 'Koʻpaytirish' })[0]!)).toBe(true);
+    const offset = () => document.documentElement.style.getPropertyValue('--floating-offset');
+    const notify: Notify = (entries) => guard?.notify(entries);
+    act(() => notify([{ isIntersecting: true }]));
+    expect(offset()).toBe(FLOATING_HIDDEN);
+    // Savat ostidagi footer — tugma qaytadi
+    act(() => notify([{ isIntersecting: false }]));
+    expect(offset()).toBe('0px');
+    view.unmount();
+    expect(offset()).toBe('');
+  });
+});
+
 describe('Savat sahifasi (server)', () => {
   it('sozlamalar serverdan, sahifa indekslanmaydi', async () => {
     const metadata = await generateMetadata({ params: Promise.resolve({ locale: 'uz' }) });
@@ -1113,6 +1272,15 @@ describe('validateCheckout va normalizeComment', () => {
       'name',
       'phone',
     ]);
+    // 9 raqam, lekin bunday kod yo'q (0 bilan) — «noto'g'ri»
+    expect(validateCheckout({ ...draft, phone: '090123456', address: 'x' }, t as never)).toEqual({
+      phone: 'cart.errors.phoneInvalid',
+    });
+    // 8 bilan faqat 88 kodi bor: «89 012 34 56» (eski «8» bilan yozilib bitta raqam tushgan) — «noto'g'ri»
+    expect(validateCheckout({ ...draft, phone: '890123456', address: 'x' }, t as never)).toEqual({
+      phone: 'cart.errors.phoneInvalid',
+    });
+    expect(validateCheckout({ ...draft, phone: '881234567', address: 'x' }, t as never)).toEqual({});
   });
 
   it('qator ko‘chishi bo‘shliqqa almashadi, emoji qoladi', () => {

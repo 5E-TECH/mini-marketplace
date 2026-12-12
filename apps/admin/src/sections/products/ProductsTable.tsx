@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { BulkResult, ProductListItem, ProductSort } from '@/api/products';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { RowActions, type ProductActions } from './actions';
 import { formatNumber } from './format';
 import { EditIcon } from './icons';
@@ -17,6 +18,14 @@ import { PriceCell, StatusPill, StockCell, Thumb } from './parts';
 const TABLE_THEME: ThemeConfig = {
   components: { Table: { rowSelectedBg: '#F3F7F4', rowSelectedHoverBg: '#EAF1EC' } },
 };
+
+/**
+ * Kategoriya va ko'rishlar ustunlari — keng oynada (≥ 1280 px). Torroq noutbukda (1200–1279 px ham) hamma ustun
+ * sig'maydi: avval shu ikkisi yashiriladi — narx, qoldiq, holat va amallar doim ko'rinsin (kategoriya filtrda va
+ * mahsulot formasida bor)
+ */
+const WIDE_TABLE_QUERY = '(min-width: 1280px)';
+const WIDE_ONLY = new Set(['category', 'views']);
 
 /** Ustun sarlavhasini bosib saralash → API `sort` (API'da har ustun uchun bitta yoki ikki yo'nalish bor) */
 const COLUMN_SORTS: Record<string, { ascend?: ProductSort; descend?: ProductSort }> = {
@@ -52,6 +61,7 @@ interface ProductsTableProps {
 /** Kompyuter: jadval (maket: AdminProducts) — tanlash, saralash, server sahifalashi */
 export function ProductsTable(props: ProductsTableProps) {
   const { state, items, total, loading, selectedIds, onSelect, onChange, actions, onRowAction, empty } = props;
+  const wide = useMediaQuery(WIDE_TABLE_QUERY);
   const sortable = (column: string) => ({
     sorter: true,
     sortOrder: sortOrderOf(column, state.sort),
@@ -59,16 +69,19 @@ export function ProductsTable(props: ProductsTableProps) {
     showSorterTooltip: false,
   });
 
-  const columns: TableColumnsType<ProductListItem> = [
+  const allColumns: TableColumnsType<ProductListItem> = [
     {
       key: 'product',
       title: 'Mahsulot',
       ...sortable('product'),
+      // Uzun nom (200 belgigacha) ikki qatorda «…» bilan kesiladi, to'liq nomi — sichqoncha ustida (title)
       render: (_, item) => (
         <Link to={productPath(item.id)} className="adm-pl-product">
           <Thumb image={item.image} />
           <span className="adm-pl-product__text">
-            <span className="adm-pl-product__name">{item.nameUz}</span>
+            <span className="adm-pl-product__name" title={item.nameUz}>
+              {item.nameUz}
+            </span>
             <span className="adm-pl-product__sku">{item.sku}</span>
           </span>
         </Link>
@@ -123,6 +136,7 @@ export function ProductsTable(props: ProductsTableProps) {
       ),
     },
   ];
+  const columns = wide ? allColumns : allColumns.filter((column) => !WIDE_ONLY.has(String(column.key)));
 
   const handleChange: TableProps<ProductListItem>['onChange'] = (pagination, _filters, sorter, extra) => {
     if (extra.action === 'sort') {
@@ -143,6 +157,9 @@ export function ProductsTable(props: ProductsTableProps) {
       <ResponsiveTable<ProductListItem>
         className="adm-pl-table"
         rowKey="id"
+        // Jadval konteyner kengligida: uzun nom o'raladi, narx, qoldiq, holat va amallar ekrandan chiqib ketmaydi
+        // (`max-content` da nom bir qatorda qolib, jadval 1 800 px gacha cho'zilardi); juda tor bo'lsagina suriladi
+        scroll={{ x: true }}
         columns={columns}
         dataSource={items}
         loading={loading}

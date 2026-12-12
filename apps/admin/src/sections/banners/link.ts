@@ -6,7 +6,7 @@
  */
 
 export const LINK_MESSAGE =
-  'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/nafis_uz)';
+  'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/tarvuz_market)';
 export const LINK_MAX = 500;
 
 export function isSafeLink(value: string): boolean {

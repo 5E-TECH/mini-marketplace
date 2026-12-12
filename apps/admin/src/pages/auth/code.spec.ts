@@ -7,7 +7,9 @@ describe('Telegram kodi', () => {
     expect(extractCode('482120')).toBe('482120');
     expect(extractCode(' 482 120 ')).toBe('482120');
     expect(extractCode('482-120')).toBe('482120');
-    expect(extractCode('Nafis admin: parolni tiklash kodi — 482120\nKod 10 daqiqa amal qiladi.')).toBe('482120');
+    expect(extractCode('Tarvuz market admin: parolni tiklash kodi — 482120\nKod 10 daqiqa amal qiladi.')).toBe(
+      '482120',
+    );
     expect(extractCode('48')).toBe('48');
     expect(extractCode('kod yo‘q')).toBe('');
   });

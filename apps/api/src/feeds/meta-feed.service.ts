@@ -141,7 +141,7 @@ export class MetaFeedService {
   async build(lang: Locale): Promise<BuiltFeed> {
     const started = performance.now();
     const shop = await this.settings.raw('shop');
-    const shopName = typeof shop.name === 'string' && shop.name.trim() ? shop.name.trim() : 'Nafis';
+    const shopName = typeof shop.name === 'string' && shop.name.trim() ? shop.name.trim() : 'Tarvuz market';
     const items: FeedItem[] = [];
     const excluded: ExcludedProduct[] = [];
     let published = 0;
