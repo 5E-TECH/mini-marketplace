@@ -571,6 +571,50 @@ body {
   border-radius: 12px;
 }
 
+/* tizim ogohlantirishlari (Telegram, Meta) — har bo'lim tepasida; uzun xato matni ekrandan chiqmaydi */
+.adm-system-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.adm-system-alert {
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.adm-system-alert__fix {
+  display: block;
+  width: fit-content;
+  margin-top: 6px;
+  font-weight: 600;
+}
+
+a.adm-system-alert__fix {
+  color: var(--adm-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+a.adm-system-alert__fix:hover {
+  color: var(--adm-ink);
+}
+
+/* telefonda: bitta ixcham qator — sarlavha va «Batafsil» (to'liq matn bosilganda) */
+.adm-system-alert--compact .ant-alert-title {
+  font-weight: 600;
+}
+
+.adm-system-alert__toggle.ant-btn {
+  padding-inline: 4px;
+  font-weight: 600;
+}
+
+.adm-system-alerts__collapse.ant-btn {
+  align-self: flex-start;
+}
+
 /* jadval → kartalar (telefonda) */
 
 .adm-cards-wrap {
@@ -823,6 +867,22 @@ body {
   .adm-user__logout {
     flex-basis: 44px;
     width: 44px;
+  }
+
+  a.adm-system-alert__fix {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 0;
+  }
+
+  .adm-system-alert__toggle.ant-btn {
+    min-height: 44px;
+  }
+
+  /* bosiladigan joy 44 px, ixcham qator esa balandlashmaydi */
+  .adm-system-alert--compact .adm-system-alert__toggle.ant-btn {
+    margin-block: -10px;
   }
 }
 

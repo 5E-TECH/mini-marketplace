@@ -346,6 +346,23 @@ describe('TC9: filtr va Excel', () => {
     expect(rows[0][11]).toBe('tc9-instagram');
   });
 
+  it('fbclid — Excel’da alohida ustun, utm_content dan keyin (TZ 4.1: buyurtma UTM va fbclid bilan)', async () => {
+    const item = await product(50_000);
+    await order({ source: 'ORDER_PAGE', deliveryMethod: undefined, items: [{ productId: item.id, quantity: 1 }], utm: { source: 'tc9-fbclid' }, fbclid: 'IwAR-tc9-klik' }).expect(201);
+    await order({ source: 'ORDER_PAGE', deliveryMethod: undefined, items: [{ productId: item.id, quantity: 1 }], utm: { source: 'tc9-fbclid' } }).expect(201);
+
+    const res = await binary(manager.get('/admin/orders/export').query({ utmSource: 'tc9-fbclid' })).expect(200);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(res.body as ExcelJS.Buffer);
+    const header = (workbook.worksheets[0].getRow(1).values as ExcelJS.CellValue[]).slice(1);
+    const column = header.indexOf('fbclid');
+    expect(column).toBe(header.indexOf('utm_content') + 1);
+    expect(header.at(-1)).toBe('Izoh');
+    const rows = await xlsxRows(res);
+    // Yangisi birinchi: fbclid'siz buyurtmada katak bo'sh
+    expect(rows.map((row) => row[column] ?? null)).toEqual([null, 'IwAR-tc9-klik']);
+  });
+
   it('telefonning oxirgi 4 raqami bo‘yicha qidiruv; Menejerga ochiq, kirmaganga 401', async () => {
     const item = await product(50_000);
     const res = await order({ phone: '93 777 81 42', items: [{ productId: item.id, quantity: 1 }] }).expect(201);

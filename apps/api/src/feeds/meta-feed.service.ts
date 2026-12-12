@@ -16,6 +16,22 @@ import { TelegramNotifier } from '../telegram/telegram.queue.js';
 import { buildMetaFeed, type FeedItem, feedDescription, feedText, feedTitle, metaAvailability, metaContentId, saleEffectiveDate } from './meta-feed.js';
 
 export const FEED_ERROR_KEY = 'feed:meta:error';
+/** Feed holati admin panelning shu joyida (menyu › karta): feedga tushmaganlar ro'yxati va xato */
+export const FEED_ADMIN_PLACE = 'Admin panel › Sozlamalar › Meta (Katalogdagi mahsulotlar)';
+
+/** Feed yasalmagani (tuzalguncha Redis'da turadi) */
+export interface FeedError {
+  message: string;
+  since: string;
+  /** Oxirgi xatoda Meta'ga oxirgi tayyor nusxa berildi; false — nusxa yo'q (masalan, API qayta ishga tushgan), Meta 503 oldi */
+  stale?: boolean;
+}
+
+/** Feed yasalmagani nimaga olib kelyapti — admin ogohlantirishi va Telegram xabari bir xil gapiradi */
+export function feedFailureEffect(stale: boolean | undefined): string {
+  if (stale === false) return "Meta katalogni ololmayapti (tayyor nusxa yo'q — feed 503 qaytarmoqda), Commerce Manager'dagi narx va mavjudlik yangilanmaydi";
+  return `Commerce Manager eski narx va mavjudlikni ko'rsatishi mumkin${stale ? " (Meta'ga oxirgi tayyor nusxa berilmoqda)" : ''}`;
+}
 const FEED_NOTIFIED_KEY = 'feed:meta:notified';
 const NOTIFY_EVERY_SECONDS = 3600;
 const BATCH = 1_000;
@@ -92,7 +108,7 @@ export class MetaFeedService {
       await this.clearError();
       return { feed, stale: false };
     } catch (error) {
-      await this.reportError(error as Error);
+      await this.reportError(error as Error, Boolean(cached));
       if (cached) return { feed: cached, stale: true };
       throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, 'FEED_UNAVAILABLE', "Katalog vaqtincha tayyorlanmadi — keyinroq qayta urinib ko'ring");
     }
@@ -120,10 +136,10 @@ export class MetaFeedService {
     };
   }
 
-  async lastError(): Promise<{ message: string; since: string } | null> {
+  async lastError(): Promise<FeedError | null> {
     try {
       const raw = await this.redis.get(FEED_ERROR_KEY);
-      return raw ? (JSON.parse(raw) as { message: string; since: string }) : null;
+      return raw ? (JSON.parse(raw) as FeedError) : null;
     } catch {
       return null;
     }
@@ -230,16 +246,16 @@ export class MetaFeedService {
     return ogImageOf(parseVariants(media.variants), this.storage)?.url ?? null;
   }
 
-  private async reportError(error: Error) {
+  /** `stale` — Meta'ga oxirgi tayyor nusxa berildi (false — nusxa yo'q, 503): ogohlantirish shunga qarab gapiradi */
+  private async reportError(error: Error, stale: boolean) {
     this.logger.error(`Meta feed yasalmadi: ${error.message}`);
     try {
       const previous = await this.lastError();
-      await this.redis.set(FEED_ERROR_KEY, JSON.stringify({ message: error.message.slice(0, 300), since: previous?.since ?? new Date().toISOString() }));
+      const record: FeedError = { message: error.message.slice(0, 300), since: previous?.since ?? new Date().toISOString(), stale };
+      await this.redis.set(FEED_ERROR_KEY, JSON.stringify(record));
       if ((await this.redis.set(FEED_NOTIFIED_KEY, '1', 'EX', NOTIFY_EVERY_SECONDS, 'NX')) === 'OK') {
         await this.notifier.send({
-          text:
-            "⚠️ Meta katalog (feed) yangilanmayapti.\nCommerce Manager eski narx va mavjudlikni ko'rsatishi mumkin.\n" +
-            `Xato: ${error.message.slice(0, 200)}\nAdmin panel › Reklama › Katalog feed`,
+          text: `⚠️ Meta katalog (feed) yangilanmayapti.\n${feedFailureEffect(stale)}.\nXato: ${error.message.slice(0, 200)}\nHolati: ${FEED_ADMIN_PLACE}`,
           purpose: 'feed xatosi',
         });
       }

@@ -242,8 +242,16 @@ export default function OrdersPage() {
   const stale = data !== null && !fresh && !list.loading;
   const counts = data && !stale ? data.statusCounts : undefined;
   // Son va summa sahifaga bog'liq emas: sahifa almashayotganda (filtr o'sha) eski qiymat qoladi, qator yo'qolib-chiqmaydi
-  const summary =
-    data && data.filterKey === filterKey(state) ? { total: data.total, totalSum: data.totalSum } : undefined;
+  const summary: ListSummary | undefined =
+    data && data.filterKey === filterKey(state)
+      ? {
+          total: data.total,
+          totalSum: data.totalSum,
+          revenue: data.revenue,
+          // Holat tanlanmagan bo'lsa tab sonidagi «Bekor qilindi» — aynan shu filtrdagilar; tanlangan bo'lsa ular yo'q
+          cancelled: state.status ? 0 : data.statusCounts.CANCELLED,
+        }
+      : undefined;
   const listVersion = orderId ? items.find((item) => item.id === orderId)?.version : undefined;
 
   const announcement =
@@ -283,7 +291,7 @@ export default function OrdersPage() {
 
   const summaryLine = summary ? (
     <p className="adm-od-summary" aria-live="off">
-      {ordersCount(summary.total)} · <span className="adm-od-summary__sum">{formatMoney(summary.totalSum)}</span>
+      <SummaryText summary={summary} />
     </p>
   ) : null;
 
@@ -438,10 +446,40 @@ export default function OrdersPage() {
   );
 }
 
+/** Ro'yxat tepasidagi son va summalar */
+interface ListSummary {
+  total: number;
+  /** Filtrdagi hamma buyurtmalar summasi (bekor qilinganlar ham) — Excel'dagi «Jami» bilan bir xil */
+  totalSum: number;
+  /** Tushum: bekor qilinganlarsiz — dashboard'dagi «tushum» bilan bir xil */
+  revenue: number;
+  /** Shu filtrdagi bekor qilinganlar */
+  cancelled: number;
+}
+
+/**
+ * «25 ta buyurtma · 16 711 000 soʻm» — Excel bilan bir xil. Bekor qilinganlar bo'lsa yonida tushum ham: dashboard
+ * kartasidan («7 kunlik tushum») kelinganda o'sha raqam ko'rinadi va farq nimadan ekani aytiladi (ADM-03 Q).
+ */
+function SummaryText({ summary }: { summary: ListSummary }) {
+  return (
+    <>
+      {ordersCount(summary.total)} · <span className="adm-od-summary__sum">{formatMoney(summary.totalSum)}</span>
+      {summary.cancelled > 0 ? (
+        <>
+          {' '}
+          · {formatNumber(summary.cancelled)} ta bekor · tushum{' '}
+          <span className="adm-od-summary__sum">{formatMoney(summary.revenue)}</span>
+        </>
+      ) : null}
+    </>
+  );
+}
+
 interface MobileListHeaderProps {
   state: ListState;
   today: string;
-  filtersSummary: { total: number; totalSum: number } | undefined;
+  filtersSummary: ListSummary | undefined;
   searchOpen: boolean;
   onSearchOpen(open: boolean): void;
   onUpdate(patch: Partial<ListState>, options?: UpdateOptions): void;
@@ -499,8 +537,7 @@ function MobileListHeader(props: MobileListHeaderProps) {
       ) : null}
       {filtersSummary && (extra || state.q) ? (
         <p className="adm-od-summary">
-          {ordersCount(filtersSummary.total)} ·{' '}
-          <span className="adm-od-summary__sum">{formatMoney(filtersSummary.totalSum)}</span>
+          <SummaryText summary={filtersSummary} />
         </p>
       ) : null}
       <Drawer

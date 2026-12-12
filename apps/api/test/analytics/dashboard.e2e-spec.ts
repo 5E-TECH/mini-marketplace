@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import type { Redis } from 'ioredis';
 import request from 'supertest';
 import { DashboardService } from '../../src/analytics/dashboard.service.js';
 import { dayStart, periodRange, tashkentDay } from '../../src/analytics/period.js';
 import { TrackingService } from '../../src/analytics/tracking.service.js';
 import type { Prisma } from '../../src/generated/prisma/client.js';
+import { META_CAPI_STATUS_KEY } from '../../src/meta/meta.constants.js';
 import { truncateAllTables } from '../../src/prisma/seed/seed.js';
 import { REDIS } from '../../src/redis/redis.module.js';
 import { clearRateLimits, createAdmin, createTestApp, loginAgent, type TestApp } from '../support/app.js';
@@ -238,6 +240,48 @@ describe('Reklama havolalari (TC5, chekka holatlar)', () => {
     expect(checks.TARGET).toEqual({ code: 'TARGET', ok: false, message: 'Mahsulot yashirilgan — saytda ochilmaydi' });
     expect(checks.PIXEL).toMatchObject({ ok: false, message: 'Meta Pixel ID kiritilmagan (Sozlamalar › Meta)' });
     expect(checks.OPEN_GRAPH.ok).toBe(false);
+  });
+
+  it('reklamaga tayyorlik: Conversions API ishlamasa (token rad etilgan, Meta javob bermaydi, token o‘qilmaydi) — Pixel qatori xato, sababi bilan', async () => {
+    const redis = t.app.get<Redis>(REDIS);
+    const pixel = async () => {
+      const res = await admin.post('/admin/ad-links/preview').send({ target: { type: 'HOME' }, source: 'instagram', campaign: 'capi_holati' }).expect(200);
+      return (res.body.readiness.checks as { code: string; ok: boolean; message: string }[]).find((check) => check.code === 'PIXEL');
+    };
+    const capiStatus = (state: 'OK' | 'FAILING', kind: string | null) =>
+      redis.set(META_CAPI_STATUS_KEY, JSON.stringify({ state, kind, message: kind ? 'Meta 400 (kod 190): Invalid OAuth access token' : null, since: new Date().toISOString(), lastSuccessAt: null }));
+
+    await admin.patch('/admin/settings/meta').send({ pixelId: '123456789012345', capiToken: 'EAAGe2eSoxtaToken0123456789abcdef' }).expect(200);
+    try {
+      expect(await pixel()).toEqual({ code: 'PIXEL', ok: true, message: 'Meta Pixel va Conversions API ulangan' });
+
+      // Meta tokenni rad etdi (kod 190) — Sozlamalar › Meta'da «Xato», tayyorlik ham xato (oldin yashil edi)
+      await capiStatus('FAILING', 'TOKEN');
+      expect(await pixel()).toEqual({
+        code: 'PIXEL',
+        ok: false,
+        message: "Conversions API tokeni notoʻgʻri yoki muddati oʻtgan — buyurtmalar (Purchase) Meta'ga yetmayapti. Sozlamalar › Meta'da yangi token kiriting",
+      });
+      await capiStatus('FAILING', 'TEMPORARY');
+      expect(await pixel()).toMatchObject({ ok: false, message: expect.stringContaining('Meta Conversions API javob bermayapti') });
+      await capiStatus('FAILING', 'REQUEST');
+      expect(await pixel()).toMatchObject({ ok: false, message: expect.stringContaining('Pixel ID va Test Events kodini tekshiring') });
+      // Tiklandi — yana yashil
+      await capiStatus('OK', null);
+      expect(await pixel()).toMatchObject({ ok: true });
+
+      // Token bazada bor, lekin o'qilmaydi (server kaliti almashgan) — «kiritilmagan» emas, aniq sabab
+      const stored = await t.prisma.setting.findUniqueOrThrow({ where: { key: 'meta' } });
+      await t.prisma.setting.update({ where: { key: 'meta' }, data: { value: { ...(stored.value as Record<string, unknown>), capiTokenEnc: 'v1.boshqa.kalit.bilan' } } });
+      expect(await pixel()).toEqual({
+        code: 'PIXEL',
+        ok: false,
+        message: "Conversions API tokenini oʻqib boʻlmadi (server kaliti almashgan) — Sozlamalar › Meta'da qayta kiriting",
+      });
+    } finally {
+      await redis.del(META_CAPI_STATUS_KEY);
+      await admin.patch('/admin/settings/meta').send({ pixelId: null, capiToken: null }).expect(200);
+    }
   });
 
   it('havolani o‘chirish → 204, buyurtmalar va dashboard o‘zgarmaydi; yo‘q havola — 404', async () => {

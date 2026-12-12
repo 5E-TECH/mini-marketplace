@@ -6,6 +6,8 @@ import type { Env } from '../config/env.js';
 import { SYSTEM_PAGES } from '../content/pages.service.js';
 import { type AdLink, type AdLinkTarget, Prisma } from '../generated/prisma/client.js';
 import { ogImageOf, parseVariants } from '../media/media.views.js';
+import { MetaEventsService } from '../meta/meta-events.service.js';
+import type { MetaCapiStatus } from '../meta/meta.constants.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { StorageService } from '../storage/storage.service.js';
@@ -65,6 +67,7 @@ export class AdLinksService {
     private readonly settings: SettingsService,
     private readonly storage: StorageService,
     private readonly landing: LandingResolver,
+    private readonly meta: MetaEventsService,
     config: ConfigService<Env, true>,
   ) {
     this.siteUrl = config.get('SITE_URL', { infer: true }).replace(/\/+$/, '');
@@ -249,8 +252,9 @@ export class AdLinksService {
 
   /** Reklamaga tayyorlik (dizayndagi ro'yxat): hammasi ok — `ready: true` */
   private async readiness(target: ResolvedTarget) {
-    const [meta, shop, legalPages] = await Promise.all([
-      this.settings.get('meta') as Promise<{ pixelId: string | null; domainVerification: string | null; capiToken: { set: boolean } }>,
+    const [meta, capi, shop, legalPages] = await Promise.all([
+      this.settings.get('meta') as Promise<MetaReadinessSettings>,
+      this.meta.status(),
       this.settings.raw('shop'),
       this.prisma.page.count({ where: { slug: { in: [SYSTEM_PAGES.offer, SYSTEM_PAGES.privacy] }, status: 'PUBLISHED' } }),
     ]);
@@ -262,15 +266,7 @@ export class AdLinksService {
         message: target.ogReady ? 'Rasm, nom va narx havolada chiqadi (Open Graph)' : 'Mahsulot rasmi yoʻq yoki hali siqilmoqda — havolada rasm chiqmaydi',
       });
     }
-    checks.push({
-      code: 'PIXEL',
-      ok: Boolean(meta.pixelId && meta.capiToken.set),
-      message: !meta.pixelId
-        ? 'Meta Pixel ID kiritilmagan (Sozlamalar › Meta)'
-        : meta.capiToken.set
-          ? 'Meta Pixel va Conversions API ulangan'
-          : 'Conversions API tokeni kiritilmagan (Sozlamalar › Meta)',
-    });
+    checks.push({ code: 'PIXEL', ...pixelCheck(meta, capi) });
     checks.push({
       code: 'DOMAIN',
       ok: Boolean(meta.domainVerification),
@@ -324,4 +320,31 @@ export class AdLinksService {
       createdAt: link.createdAt,
     };
   }
+}
+
+type MetaReadinessSettings = {
+  pixelId: string | null;
+  domainVerification: string | null;
+  capiToken: { set: boolean; unreadable: boolean };
+};
+
+/** Conversions API ishlamayapti (navbat ishchisi yozgan holat) — server Purchase Meta'ga yetmaydi */
+const CAPI_FAILING: Record<NonNullable<MetaCapiStatus['kind']>, string> = {
+  TOKEN: "Conversions API tokeni notoʻgʻri yoki muddati oʻtgan — buyurtmalar (Purchase) Meta'ga yetmayapti. Sozlamalar › Meta'da yangi token kiriting",
+  REQUEST: "Meta server hodisalarini qabul qilmayapti — Sozlamalar › Meta'da Pixel ID va Test Events kodini tekshiring",
+  TEMPORARY: "Meta Conversions API javob bermayapti — server hodisalari yetmayapti, yuborilmaganlari xato roʻyxatida (Sozlamalar › Meta)",
+};
+
+/**
+ * Pixel va Conversions API (ADM-12 Q: haqiqiy holat): kiritilganining o'zi yetmaydi — token o'qiladimi
+ * (server kaliti almashsa o'qilmaydi) va Meta hodisalarni qabul qilyaptimi (`GET /admin/meta/capi` holati).
+ */
+function pixelCheck(meta: MetaReadinessSettings, capi: MetaCapiStatus): { ok: boolean; message: string } {
+  if (!meta.pixelId) return { ok: false, message: 'Meta Pixel ID kiritilmagan (Sozlamalar › Meta)' };
+  if (meta.capiToken.unreadable) {
+    return { ok: false, message: "Conversions API tokenini oʻqib boʻlmadi (server kaliti almashgan) — Sozlamalar › Meta'da qayta kiriting" };
+  }
+  if (!meta.capiToken.set) return { ok: false, message: 'Conversions API tokeni kiritilmagan (Sozlamalar › Meta)' };
+  if (capi.state === 'FAILING') return { ok: false, message: CAPI_FAILING[capi.kind ?? 'TEMPORARY'] };
+  return { ok: true, message: 'Meta Pixel va Conversions API ulangan' };
 }

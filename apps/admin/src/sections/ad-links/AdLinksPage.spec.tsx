@@ -311,7 +311,11 @@ describe('reklamaga tayyorlik (Q3, TC8, TC9)', () => {
       .closest('li')!;
     expect(pixel).toHaveClass('is-bad');
     expect(pixel).toHaveTextContent(/^Muammo: Meta Pixel ID kiritilmagan/);
-    expect(within(pixel).getByRole('link', { name: 'Sozlamalarni ochish' })).toHaveAttribute('href', '/settings');
+    // To'g'ri Meta kartasiga (Pixel, Conversions API tokeni va holati shu yerda)
+    expect(within(pixel).getByRole('link', { name: 'Sozlamalarni ochish' })).toHaveAttribute(
+      'href',
+      '/settings#settings-meta',
+    );
     // Qolganlari — yashil
     expect(
       within(card)
