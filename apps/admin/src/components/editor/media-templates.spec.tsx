@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EditorDoc, EditorNode } from './doc';
 import { uploadEditorMedia, type EditorMedia, type Template } from './editor-api';
-import { templatesStore } from './templates/store';
+import { refreshTemplates, templatesStore } from './templates/store';
 import { mediaUrl, mockFetch, renderEditor } from './test-utils';
 
 vi.mock('./editor-api', async (importOriginal) => ({
@@ -362,6 +362,38 @@ describe('TC8: shablonlar va umumiy blok', () => {
     await settle();
     expect(walk(lastValue()).some((node) => node.type === 'sharedBlock')).toBe(false);
     expect(JSON.stringify(lastValue())).toContain('Kafolat 12 oy');
+  });
+
+  it('a2-04: «Shablonlar» oynasi har ochilganda va mahsulot saqlangach yangi son — blokdagi «N ta mahsulotda» ham', async () => {
+    let usage = 1;
+    const { calls } = mockFetch({
+      'GET /admin/editor/templates': () => ({
+        body: { items: [{ ...summary(shared), usageCount: usage }, summary(plain)] },
+      }),
+    });
+    const lists = () => calls.filter((call) => call.method === 'GET' && call.path === '/admin/editor/templates').length;
+    const user = userEvent.setup();
+    renderEditor({
+      sharedBlocks: true,
+      value: doc(p('Tavsif'), { type: 'sharedBlock', attrs: { templateId: 3 }, content: [p('Kafolat 12 oy')] }),
+    });
+    expect(await screen.findByText('1 ta mahsulotda')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Shablonlar' }));
+    expect(await screen.findByText('Umumiy blok · 1 ta mahsulotda')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    // Boshqa mahsulotga ham qo'yilib saqlandi — serverda 2 ta; mahsulot formasi saqlangach `refreshTemplates()`
+    usage = 2;
+    const before = lists();
+    act(() => refreshTemplates());
+    expect(await screen.findByText('2 ta mahsulotda')).toBeInTheDocument();
+    expect(lists()).toBe(before + 1);
+
+    // Oyna qayta ochilganda ham serverdan (sahifani yangilamasdan)
+    usage = 3;
+    await user.click(screen.getByRole('button', { name: 'Shablonlar' }));
+    expect(await screen.findByText('Umumiy blok · 3 ta mahsulotda')).toBeInTheDocument();
+    expect(screen.getByText('3 ta mahsulotda')).toBeInTheDocument();
   });
 
   it('belgilangan matn shablon sifatida saqlanadi', async () => {

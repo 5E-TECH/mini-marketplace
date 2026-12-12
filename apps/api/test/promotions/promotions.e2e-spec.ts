@@ -166,9 +166,17 @@ describe('TC7, TC8: ogohlantirish va «Saytda» tugmasi', () => {
     const { body } = await create({ productIds: [low.id, ok.id] }).expect(201);
     const warning = body.warnings.find((item: { code: string }) => item.code === 'SALE_BELOW_COST');
     expect(warning.message).toBe("1 ta mahsulotda chegirmali narx tannarxdan past bo'ladi");
-    expect(warning.products).toEqual([{ id: low.id, nameUz: low.nameUz, sku: low.sku, price: 239_000, salePrice: 191_000, costPrice: 200_000 }]);
+    // Menejer qaysi mahsulot ekanini ko'radi, tannarx summasini emas (a2-01: tannarx faqat Administratorga)
+    expect(warning.products).toEqual([{ id: low.id, nameUz: low.nameUz, sku: low.sku, price: 239_000, salePrice: 191_000 }]);
+    expect(JSON.stringify(body)).not.toContain('costPrice');
     const list = (await agent.get('/admin/promotions').expect(200)).body.items.find((row: { id: number }) => row.id === body.id);
-    expect(list).toMatchObject({ belowCostCount: 1 });
+    expect(list).toMatchObject({ belowCostCount: 1, belowCost: [{ id: low.id, salePrice: 191_000 }] });
+    expect(list.belowCost[0]).not.toHaveProperty('costPrice');
+
+    const admin = await createAdmin(t.prisma, { role: 'ADMIN' });
+    const adminAgent = await loginAgent(t.server, admin.login, admin.password);
+    const { body: full } = await adminAgent.get(`/admin/promotions/${body.id}`).expect(200);
+    expect(full.analysis.belowCost).toEqual([{ id: low.id, nameUz: low.nameUz, sku: low.sku, price: 239_000, salePrice: 191_000, costPrice: 200_000 }]);
   });
 
   it('TC8: faol aksiyani o‘chirish → narx darhol qaytadi, holat «O‘chirilgan»; qayta yoqish', async () => {

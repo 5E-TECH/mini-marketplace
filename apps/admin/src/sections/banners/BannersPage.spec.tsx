@@ -62,14 +62,14 @@ async function pickOption(user: UserEvent, label: string | RegExp, option: strin
   await user.click(await screen.findByTitle(option));
 }
 
-/** DatePicker: `01.01.2020 00:00` + Enter */
-async function typeDate(user: UserEvent, label: string, display: string) {
+/** DatePicker: `01.01.2020, 00:00` (vergulsiz ham bo'ladi) + Enter; maydonda — aksiya formasidagidek vergul bilan */
+async function typeDate(user: UserEvent, label: string, typed: string) {
   const input = screen.getByLabelText(new RegExp(`^${label}`), { selector: 'input' });
   await user.click(input);
   await user.clear(input);
-  await user.type(input, display);
+  await user.type(input, typed);
   await user.keyboard('{Enter}');
-  await waitFor(() => expect(input).toHaveValue(display));
+  await waitFor(() => expect(input).toHaveValue(typed.includes(',') ? typed : typed.replace(' ', ', ')));
   await user.keyboard('{Escape}');
 }
 
@@ -173,7 +173,7 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
     expect(within(form).getByRole('button', { name: 'Desktop rasmni almashtirish' })).toBeInTheDocument();
     fake.nextUpload = { width: 750, height: 560 };
     await upload(user, 'mobile', 'qish-mobil.jpg');
-    await typeDate(user, 'Boshlanishi', '01.01.2020 00:00');
+    await typeDate(user, 'Boshlanishi', '01.01.2020, 00:00');
     await typeDate(user, 'Tugashi', '31.12.2099 23:59');
     await user.click(within(form).getByRole('radio', { name: 'Terrakota' }));
 
@@ -248,6 +248,50 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
     await user.click(within(form).getByRole('button', { name: 'Saqlash' }));
     await expectMessage(form, 'Tugash vaqti boshlanishdan keyin boʻlishi kerak');
     expect(lastCall(fake, 'PATCH')).toBeUndefined();
+  });
+
+  it('a3-05: aksiya formasidagi ko‘rinishda («31.12.2099, 23:59») yozilgan tugash vaqti saqlanadi', async () => {
+    const { fake, user } = setup('/banners?id=1');
+    const form = await panel();
+    const input = within(form).getByLabelText(/^Tugashi/, { selector: 'input' });
+    await user.click(input);
+    await user.clear(input);
+    await user.type(input, '31.12.2099, 23:59');
+    // Enter emas — boshqa joy bosiladi (QA holati: maydondan chiqildi)
+    await user.click(within(form).getByLabelText(/^Sarlavha \(UZ\)/));
+    await waitFor(() => expect(input).toHaveValue('31.12.2099, 23:59'));
+    // Tanlagich qiymatni maydondan chiqilgach (keyingi tikda) beradi — ostidagi izoh shundan keyin yangilanadi
+    expect(await within(form).findByText('Saytda 31-dekabr 2099, 23:59 gacha')).toBeInTheDocument();
+    await user.click(within(form).getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() =>
+      expect(lastCall(fake, 'PATCH /admin/banners/1')).toBe('PATCH /admin/banners/1 {"endsAt":"2099-12-31T23:59"}'),
+    );
+  });
+
+  it('a3-05: tushunilmagan sana — maydonda qoladi, xato chiqadi, «Muddatsiz» saqlanmaydi', async () => {
+    const { fake, user } = setup('/banners?id=1');
+    const form = await panel();
+    const input = within(form).getByLabelText(/^Tugashi/, { selector: 'input' });
+    await user.click(input);
+    await user.clear(input);
+    await user.type(input, '31/12/2099 23:59');
+    await user.click(within(form).getByRole('button', { name: 'Saqlash' }));
+    await expectMessage(form, 'Sana va vaqtni «31.12.2026, 23:59» koʻrinishida kiriting');
+    expect(input).toHaveValue('31/12/2099 23:59');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(within(form).getByText('Tugash vaqti tushunilmadi — maydondagi xatoni toʻgʻrilang')).toBeInTheDocument();
+    expect(lastCall(fake, 'PATCH')).toBeUndefined();
+    // To'g'rilansa — xato yo'qoladi va saqlanadi
+    await user.clear(input);
+    await user.type(input, '31.12.2099, 23:59');
+    await user.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(within(form).queryByText('Sana va vaqtni «31.12.2026, 23:59» koʻrinishida kiriting')).toBeNull(),
+    );
+    await user.click(within(form).getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() =>
+      expect(lastCall(fake, 'PATCH /admin/banners/1')).toBe('PATCH /admin/banners/1 {"endsAt":"2099-12-31T23:59"}'),
+    );
   });
 
   it('TC3: tartibni sudrash → darhol saqlanadi, saytda shu tartib', async () => {

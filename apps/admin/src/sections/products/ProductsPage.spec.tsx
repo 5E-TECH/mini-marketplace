@@ -16,6 +16,11 @@ const cards = () => screen.queryAllByRole('button', { name: /^Tez tahrirlash: / 
 const listCalls = (fake: { calls: string[] }) => fake.calls.filter((call) => call.startsWith('GET /admin/products?'));
 const searchBox = () => screen.getByRole('searchbox', { name: 'Nom yoki artikul boʻyicha qidirish' });
 const bulkBar = () => screen.getByRole('region', { name: 'Tanlangan mahsulotlar bilan amallar' });
+/** Jadval ustunlari sarlavhalari (tanlash katagisiz) */
+const columnTitles = () =>
+  [...document.querySelectorAll<HTMLElement>('.adm-pl-table thead th')]
+    .map((th) => th.textContent?.trim() ?? '')
+    .filter(Boolean);
 
 /** Sarlavhasi shu matn bo'lgan ochiq oyna */
 async function openDialog(title: string) {
@@ -82,6 +87,44 @@ describe('ro‘yxat, qidiruv, tablar', () => {
     expect(screen.getByText('Yashirilgan', { selector: '.adm-pl-status' })).toBeInTheDocument();
     expect(screen.getByText('2 ta mahsulot')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Hammasi 2' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('a2-03: uzun nom jadvalni cho‘zmaydi — 2 qatorda «…», to‘liq nomi title’da; 1440 da hamma ustun', async () => {
+    const long = `QA Test a2 Toʻliq mahsulot «Premium» & Co ${'juda uzun nomli mahsulot '.repeat(4)}(nusxa)`;
+    setup([makeProduct(1, { nameUz: long }), makeProduct(2, { nameUz: 'Kuzgi kurtka' })]);
+    renderApp('/products');
+    await waitRows(2);
+    const table = document.querySelector<HTMLTableElement>('.adm-pl-table table')!;
+    // `max-content` jadvalni eng uzun nom kengligida (1 800 px gacha) cho'zib, narx va amallarni ekrandan chiqarardi
+    expect(table.style.width).not.toBe('max-content');
+    expect(table.style.minWidth).toBe('100%');
+    const name = screen.getByTitle(long);
+    expect(name).toHaveClass('adm-pl-product__name');
+    expect(name).toHaveTextContent(long);
+    expect(columnTitles()).toEqual(['Mahsulot', 'Kategoriya', 'Narx', 'Qoldiq', 'Holat', 'Koʻrishlar', 'Amallar']);
+  });
+
+  // 1 200–1 279 px da ham hamma ustun sig'maydi (konteyner ~900–980 px, jadval kamida ~960 px) — amallar kesilardi
+  it.each([1024, 1200, 1279])(
+    'a2-03: kichik noutbukda (%i px) kategoriya va ko‘rishlar yashiriladi — narx, qoldiq, holat, amallar qoladi',
+    async (width) => {
+      setViewportWidth(width);
+      setup([makeProduct(1, { nameUz: 'Paxta futbolka', price: 239_000 })]);
+      renderApp('/products');
+      await waitRows(1);
+      expect(columnTitles()).toEqual(['Mahsulot', 'Narx', 'Qoldiq', 'Holat', 'Amallar']);
+      const row = tableRows()[0]!;
+      expect(row).toHaveTextContent(money('239 000'));
+      expect(within(row).getByRole('link', { name: 'Tahrirlash: Paxta futbolka' })).toBeInTheDocument();
+    },
+  );
+
+  it('a2-03: 1 280 px dan — hamma ustun', async () => {
+    setViewportWidth(1280);
+    setup([makeProduct(1, { nameUz: 'Paxta futbolka', price: 239_000 })]);
+    renderApp('/products');
+    await waitRows(1);
+    expect(columnTitles()).toEqual(['Mahsulot', 'Kategoriya', 'Narx', 'Qoldiq', 'Holat', 'Koʻrishlar', 'Amallar']);
   });
 
   it('TC1: «NF-1042» qidirilsa — bitta mahsulot, qidiruv URL’da', async () => {
@@ -985,6 +1028,30 @@ describe('telefon (390 px)', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Baribir saqlash' }));
     expect(await screen.findByText('«Paxta futbolka» saqlandi. Diqqat: Narx tannarxdan past')).toBeInTheDocument();
     expect(patches()).toEqual(['PATCH /admin/products/1 {"version":1,"price":30000}']);
+  });
+
+  it('a2-01: Menejer — tannarx summasi ham, oldindan tannarx bilan solishtirish ham yoʻq (faqat Administratorga)', async () => {
+    const user = userEvent.setup();
+    // Server tannarxni yuborsa ham (masalan, eski API) — varaqda ko'rinmaydi
+    const { fake } = setup([makeProduct(1, { nameUz: 'Paxta futbolka', price: 239_000, costPrice: 104_000 })], MANAGER);
+    renderApp('/products');
+    await user.click(await screen.findByRole('button', { name: /^Tez tahrirlash: Paxta futbolka/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Tez tahrirlash' });
+    await waitFor(() => expect(fake.calls).toContain('GET /admin/products/1'));
+    const price = within(sheet).getByRole('spinbutton', { name: 'Narx, soʻm' });
+
+    await user.clear(price);
+    await user.type(price, '25000');
+    await user.click(within(sheet).getByRole('button', { name: 'Saqlash' }));
+    // «Baribir saqlaysizmi?» (tannarx summasi bilan) so'ralmaydi — darhol saqlanadi; serverning summasiz ogohlantirishi
+    await waitFor(() =>
+      expect(fake.calls.filter((call) => call.startsWith('PATCH'))).toEqual([
+        'PATCH /admin/products/1 {"version":1,"price":25000}',
+      ]),
+    );
+    const alert = await within(sheet).findByRole('alert');
+    expect(alert).toHaveTextContent('Saqlandi. Diqqat: Narx tannarxdan past');
+    expect(sheet).not.toHaveTextContent(/tannarx \d|Tannarx \d|104 000/);
   });
 
   it('aksiyadagi narx tannarxdan pastga tushsa — saqlanadi, varaq ochiq qolib ogohlantiradi', async () => {
