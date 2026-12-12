@@ -84,8 +84,9 @@ describe('Natijalar (TC1–TC4, TC6)', () => {
     expect(new Set(skus(await search({ q: 'футболка' })))).toEqual(latin);
     expect(new Set(skus(await search({ q: 'futbolk' })))).toEqual(latin);
     expect(new Set(skus(await search({ q: 'ФУТБОЛ' })))).toEqual(latin);
-    // Ruscha nom bo'yicha: «кроссовки» (uz nomida yo'q so'z)
-    expect(new Set(skus(await search({ q: 'кроссовки', lang: 'ru' })))).toEqual(new Set(['NF-2001']));
+    // Ruscha nom bo'yicha: «кроссовки» (uz nomida yo'q so'z) — nomida bor NF-2001 birinchi,
+    // NF-2002 (ruscha nomi yo'q) — «Кроссовки» kategoriyasi orqali
+    expect(skus(await search({ q: 'кроссовки', lang: 'ru' }))).toEqual(['NF-2001', 'NF-2002']);
   });
 
   it('TC3: «oq krossovka» va «krossovka oq» → bir xil (tartibi ham)', async () => {
@@ -198,6 +199,48 @@ describe('Mashhur so‘rovlar', () => {
     expect(popular).not.toContain('velosiped');
     // Ruscha sayt — o'z ro'yxati (qidiruv yo'q — kategoriyalar bilan to'ldiriladi)
     expect((await request(t.server).get('/catalog/search/popular').query({ lang: 'ru', limit: 2 }).expect(200)).body.items).toEqual(['одежда', 'обувь']);
+  });
+});
+
+describe('QA s1-home-nav-02: kategoriya nomi bilan qidiruv, mashhur so‘rovlar natija beradi', () => {
+  const KIYIM = ['NF-1042', 'NF-1011', 'NF-1027', 'NF-10421', 'NF-3001'];
+
+  it('kategoriya nomi (uz/ru, lotin/kirill) → kategoriya va bolalaridagi mahsulotlar; takliflardagi son bilan bir xil', async () => {
+    for (const [q, lang] of [['kiyim', 'uz'], ['KIYIM', 'uz'], ['одежда', 'ru'], ['odejda', 'ru'], ['kiy', 'uz']]) {
+      const body = await search({ q, lang });
+      expect(new Set(skus(body))).toEqual(new Set(KIYIM));
+      expect(body).toMatchObject({ total: 5, fuzzy: false, popularQueries: null });
+    }
+    const suggested = await suggest('kiyim');
+    expect(suggested.categories).toEqual([{ slug: 'kiyim', name: 'Kiyim', parent: null, productCount: 5 }]);
+    expect(suggested.total).toBe(5);
+    expect(new Set(skus(await search({ q: 'обувь', lang: 'ru' })))).toEqual(new Set(['NF-2001', 'NF-2002']));
+    expect(new Set(skus(await search({ q: 'poyabzal' })))).toEqual(new Set(['NF-2001', 'NF-2002']));
+    // Kategoriya + mahsulot so'zi: har bir so'z nomda yoki kategoriyada
+    expect(skus(await search({ q: 'kiyim qora' }))).toEqual(['NF-1011']);
+    expect(new Set(skus(await search({ q: 'oq poyabzal' })))).toEqual(new Set(['NF-2001', 'NF-2002']));
+    expect((await search({ q: 'kiyim krossovka' })).total).toBe(0);
+    // Yashirin kategoriya nomi bilan — yashirin mahsulot chiqmaydi
+    expect((await search({ q: 'yashirin kategoriya' })).total).toBe(0);
+    // Sanash ham shu qoida bilan: «kiyim» natijali so'rov sifatida yoziladi
+    expect((await trackSearch('kiyim', randomUUID())).body).toEqual({ counted: true, results: 5 });
+  });
+
+  it('saytdagi har bir mashhur so‘rov (uz va ru, «topilmadi» sahifasidagilari ham) natija beradi; mahsulotsiz kategoriya taklif qilinmaydi', async () => {
+    const empty = await t.prisma.category.create({ data: { slug: 'gozallik', nameUz: 'Goʻzallik', nameRu: 'Красота', position: 2 } });
+    try {
+      for (const lang of ['uz', 'ru']) {
+        const popular = (await request(t.server).get('/catalog/search/popular').query({ lang }).expect(200)).body.items as string[];
+        const nothing = (await search({ q: 'velosiped', lang })).popularQueries as string[];
+        expect(popular.length).toBeGreaterThan(0);
+        expect(nothing).toEqual(popular);
+        expect(popular).toEqual(expect.arrayContaining([lang === 'uz' ? 'kiyim' : 'одежда', lang === 'uz' ? 'poyabzal' : 'обувь']));
+        expect(popular).not.toContain(lang === 'uz' ? 'goʻzallik' : 'красота');
+        for (const q of popular) expect({ q, found: (await search({ q, lang })).total > 0 }).toEqual({ q, found: true });
+      }
+    } finally {
+      await t.prisma.category.delete({ where: { id: empty.id } });
+    }
   });
 });
 

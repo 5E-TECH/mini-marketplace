@@ -38,6 +38,8 @@ export const RESET_TOKEN_TTL_SECONDS = 10 * 60;
 export const AuthErrorCode = {
   InvalidCredentials: 'INVALID_CREDENTIALS',
   LoginLocked: 'LOGIN_LOCKED',
+  /** Bloklangan admin to'g'ri parol yozdi (403) */
+  AccountBlocked: 'ACCOUNT_BLOCKED',
   SessionExpired: 'SESSION_EXPIRED',
   CsrfOrigin: 'CSRF_ORIGIN',
   WrongPassword: 'WRONG_PASSWORD',

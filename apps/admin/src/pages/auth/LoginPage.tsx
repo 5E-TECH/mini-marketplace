@@ -27,6 +27,8 @@ type LoginFailure =
   | { kind: 'credentials'; remaining?: number }
   /** Blok (TC3): `login` bo'yicha (5 xato) yoki `null` — shu IP'dan so'rovlar juda ko'p */
   | { kind: 'locked'; login: string | null; title: string }
+  /** Hisob bloklangan (ADM-13 TC4): parol to'g'ri, lekin Administrator bloklagan — urinish sanalmaydi */
+  | { kind: 'account-blocked' }
   | { kind: 'other'; message: string };
 
 const LOSS_TEXT = {
@@ -36,6 +38,7 @@ const LOSS_TEXT = {
 
 /** Ekrandagi matn (TC2). API xabari «Login yoki parol noto'g'ri» — kartada shu so'z bilan. */
 const INVALID_CREDENTIALS = 'Login yoki parol xato';
+const ACCOUNT_BLOCKED = 'Hisobingiz bloklangan';
 
 /**
  * Kirish (maket: AdminLogin). Kirgandan keyin `next` dagi sahifaga qaytadi, kirgan odam bu sahifani ochsa —
@@ -101,6 +104,10 @@ export function LoginPage() {
       passwordRef.current?.focus();
       return;
     }
+    if (caught instanceof ApiError && caught.code === ErrorCode.AccountBlocked) {
+      setFailure({ kind: 'account-blocked' });
+      return;
+    }
     if (caught instanceof ApiError && caught.code === ErrorCode.Validation && caught.fields.length) {
       form.setFields(
         caught.fields.map(({ field, message }) => ({ name: field as keyof LoginValues, errors: [message] })),
@@ -142,6 +149,16 @@ export function LoginPage() {
               ? `Yana ${failure.remaining} ta urinish qoldi, keyin kirish 15 daqiqaga bloklanadi.`
               : undefined
           }
+        />
+      );
+    }
+    if (failure?.kind === 'account-blocked') {
+      return (
+        <Alert
+          type="error"
+          showIcon
+          title={ACCOUNT_BLOCKED}
+          description="Kirish uchun Administratorga murojaat qiling."
         />
       );
     }

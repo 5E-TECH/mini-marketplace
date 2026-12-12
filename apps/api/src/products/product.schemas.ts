@@ -14,7 +14,7 @@ const text = (max: number, message?: string) =>
 
 const money = z
   .number({ error: "Narx son bo'lishi kerak" })
-  .int("Butun son (so'm) bo'lishi kerak")
+  .int("Butun son (soʻm) bo'lishi kerak")
   .min(0, "Manfiy bo'lmasligi kerak")
   .max(2_000_000_000, 'Juda katta qiymat');
 

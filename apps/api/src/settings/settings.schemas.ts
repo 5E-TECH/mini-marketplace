@@ -17,7 +17,7 @@ const text = (max: number) =>
 const localized = (max: number, label: string) =>
   z.strictObject({ uz: z.string({ error: `${label}ni kiriting` }).trim().min(1, `${label}ni kiriting`).max(max, `Ko'pi bilan ${max} belgi`), ru: text(max) });
 
-const price = z.number({ error: 'Narx so‘mda, butun son' }).int('Butun son').min(0, "Manfiy bo'lmaydi").max(100_000_000).nullable();
+const price = z.number({ error: 'Narx soʻmda, butun son' }).int('Butun son').min(0, "Manfiy bo'lmaydi").max(100_000_000).nullable();
 const httpsUrl = z
   .url({ protocol: /^https$/, error: 'Havola https:// bilan boshlanishi kerak' })
   .max(300)

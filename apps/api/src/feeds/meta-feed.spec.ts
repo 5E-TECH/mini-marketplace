@@ -1,5 +1,17 @@
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
-import { buildMetaFeed, type FeedItem, feedDescription, feedText, metaAvailability, metaContentId, metaPrice, saleEffectiveDate, xmlEscape } from './meta-feed.js';
+import {
+  buildMetaFeed,
+  type FeedItem,
+  feedDescription,
+  feedPlainText,
+  feedText,
+  feedTitle,
+  metaAvailability,
+  metaContentId,
+  metaPrice,
+  saleEffectiveDate,
+  xmlEscape,
+} from './meta-feed.js';
 
 const item = (overrides: Partial<FeedItem> = {}): FeedItem => ({
   id: '12',
@@ -26,6 +38,52 @@ describe('Meta feed — matn va qiymatlar', () => {
     expect(feedText('Paxta &  poliester <b>qalin</b>\n<script>alert(1)</script> mato', 100)).toBe('Paxta & poliester qalin alert(1) mato');
     expect(feedText('a'.repeat(50), 10)).toBe(`${'a'.repeat(9)}…`);
     expect(feedDescription('', null, '  ', 'Nom')).toBe('Nom');
+  });
+
+  it('QA m3-01: matndagi «<» va «>» teg emas — saytdagidek qoladi; HTML manbasining belgilari bir marta ochiladi', () => {
+    expect(feedText('QA Test m3 Kabel <2 m> & adapter', 200)).toBe('QA Test m3 Kabel <2 m> & adapter');
+    expect(feedText('Hajmi: 5 < 10 va 20 > 3 ml.', 200)).toBe('Hajmi: 5 < 10 va 20 > 3 ml.');
+    expect(feedText('Kabel uzunligi: 2 m dan kam emas, 0 < x va y > 1.', 200)).toBe('Kabel uzunligi: 2 m dan kam emas, 0 < x va y > 1.');
+    expect(feedText('Charm <sumka> va <USB-C> kabel', 200)).toBe('Charm <sumka> va <USB-C> kabel');
+    // Haqiqiy teglar (atributlari bilan) va izoh — olib tashlanadi
+    expect(feedText('<p class="lead">Paxta</p><br/><a href="https://nafis.uz?a=1&b=2" title=\'x > y\'>mato</a><!-- izoh <b> -->', 200)).toBe('Paxta mato');
+    // HTML manbasi: belgilar bir marta — «&amp;lt;b&amp;gt;» → «&lt;b&gt;» matni; «&lt;b&gt;» → «<b>» matni (teg sifatida o'chmaydi)
+    expect(feedText('<p>0 &lt; x &amp;&amp; y &gt; 1, &lt;b&gt; &amp;lt;b&amp;gt; &quot;Nafis&quot; &#39;uz&#39; &#x41;&nbsp;B</p>', 200)).toBe(
+      '0 < x && y > 1, <b> &lt;b&gt; "Nafis" \'uz\' A B',
+    );
+    // Noto'g'ri raqamli belgi saqlanadi, XML'da taqiqlangan belgi olib tashlanadi
+    expect(feedText('<p>a &#0; b &#1; c &#xD800; d</p>', 200)).toBe('a &#0; b c &#xD800; d');
+  });
+
+  it('QA m3-01 (review): «<S>», «<B>», «<A>», «<i love>» — matn; teg faqat bo\'sh element, atributli yoki jufti bor element', () => {
+    for (const text of ['Futbolka <S> va <B> sinf', 'Razmerlar: <S>, <M>, <L>', 'Ulagich turi <A> va <B>', 'Sumka <i love> it', 'Razmer <s>, <m>, <l>', 'Vitamin <b> kompleksi']) {
+      expect(feedText(text, 200)).toBe(text);
+    }
+    // Teg yo'q — oddiy matn: belgilar ochilmaydi, saytdagidek
+    expect(feedText('AT&amp;T kabel, Tom &lt;3', 200)).toBe('AT&amp;T kabel, Tom &lt;3');
+    // Haqiqiy HTML (katta harfli ham) — jufti bor yoki atributli, bo'sh element doim
+    expect(feedText('<B>Qalin</B> matn<BR>keyin <i>qiya</i> va <a href="/x">havola</a>', 200)).toBe('Qalin matn keyin qiya va havola');
+  });
+
+  it('QA m3-01 (review): nom va brend oddiy matn — teglar olinmaydi, belgilar ochilmaydi (saytdagidek)', () => {
+    expect(feedTitle('Futbolka <S> qora')).toBe('Futbolka <S> qora');
+    expect(feedTitle('Paxta <b>qalin</b> AT&amp;T  kabel\u0001')).toBe('Paxta <b>qalin</b> AT&amp;T kabel');
+    expect(feedTitle('a'.repeat(250))).toBe(`${'a'.repeat(199)}…`);
+    expect(feedPlainText('Tom &lt;3 <Brand>', 100)).toBe('Tom &lt;3 <Brand>');
+    expect(feedPlainText('  ', 100)).toBe('');
+  });
+
+  it('QA m3-01: feed XML yaroqli, nom va tavsif saytdagi matn bilan bir xil', () => {
+    const title = feedTitle('QA Test m3 Kabel <2 m> & adapter');
+    const description = feedText('Kabel uzunligi: 2 m dan kam emas, 0 < x va y > 1. Hajmi: 5 < 10 va 20 > 3 ml.', 5000);
+    const xml = buildMetaFeed({ title: 'Nafis', link: 'https://nafis.uz', description: 'Katalog' }, [item({ title, description })]);
+    expect(XMLValidator.validate(xml)).toBe(true);
+    expect(xml).toContain('<g:title>QA Test m3 Kabel &lt;2 m&gt; &amp; adapter</g:title>');
+    const parsed = new XMLParser({ parseTagValue: false }).parse(xml);
+    expect(parsed.rss.channel.item).toMatchObject({
+      'g:title': 'QA Test m3 Kabel <2 m> & adapter',
+      'g:description': 'Kabel uzunligi: 2 m dan kam emas, 0 < x va y > 1. Hajmi: 5 < 10 va 20 > 3 ml.',
+    });
   });
 
   it('mavjudlik saytdagi bilan bir xil (TC5); narx — so‘mda', () => {

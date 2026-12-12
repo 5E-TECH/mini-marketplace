@@ -4,6 +4,7 @@ import { localized } from '../common/locale.js';
 import { searchKey } from '../common/search.js';
 import { visibleCategoryWhere } from '../categories/category-visibility.js';
 import { addDays, tashkentDay } from '../analytics/period.js';
+import { ProductStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 /** So'nggi 30 kun */
@@ -20,7 +21,8 @@ interface PopularRow {
 /**
  * Mashhur so'rovlar (BE-15): so'nggi 30 kundagi saytdagi qidiruvlar soni bo'yicha, til bo'yicha alohida.
  * Natija bermagan so'rov (oxirgi qidiruvda 0 ta mahsulot) ro'yxatga chiqmaydi — tasodifiy yoki yomon so'z saytda ko'rinmaydi.
- * Statistika hali yo'q bo'lsa — ko'rinadigan asosiy kategoriyalar nomi bilan to'ldiriladi (bo'sh qolmaydi).
+ * Statistika hali yo'q bo'lsa — saytda mahsuloti bor ko'rinadigan asosiy kategoriyalar nomi bilan to'ldiriladi (bo'sh qolmaydi;
+ * qidiruv kategoriya nomini ham topadi, shuning uchun bu so'rovlar ham natija beradi).
  */
 @Injectable()
 export class PopularQueriesService {
@@ -30,9 +32,15 @@ export class PopularQueriesService {
   async top(locale: Locale, limit = 8, now = new Date()): Promise<string[]> {
     const labels = (await this.pool(locale, now)).slice(0, limit).map((row) => row.label);
     if (labels.length >= limit) return labels;
-    // Yangi sayt: qidiruvlar hali kam — asosiy kategoriyalar
+    // Yangi sayt: qidiruvlar hali kam — asosiy kategoriyalar (qidiruv kategoriya nomini ham topadi).
+    // Saytda mahsuloti yo'q kategoriya taklif qilinmaydi — u ham natijasiz so'rov bo'lardi
+    const published = { status: ProductStatus.PUBLISHED };
     const categories = await this.prisma.category.findMany({
-      where: { ...visibleCategoryWhere, parentId: null },
+      where: {
+        ...visibleCategoryWhere,
+        parentId: null,
+        AND: [{ OR: [{ products: { some: published } }, { children: { some: { isVisible: true, products: { some: published } } } }] }],
+      },
       orderBy: [{ position: 'asc' }, { id: 'asc' }],
       select: { nameUz: true, nameRu: true },
     });

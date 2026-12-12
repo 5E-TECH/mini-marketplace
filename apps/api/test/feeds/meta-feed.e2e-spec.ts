@@ -131,6 +131,73 @@ describe('Feed tarkibi (TC1, TC3, TC5)', () => {
     expect(res.text).toContain('Paxta &amp; poliester qalin');
     expect(res.text).not.toMatch(/<script|<b>/);
   });
+
+  it('QA m3-01: nom va tavsifdagi «<…>» matni o‘chmaydi — saytdagi bilan bir xil (uz va ru)', async () => {
+    const kabel = await media({ storageKey: 'media/2026/12/0b6f3a4e-1c2d-4e5f-8a9b-000000000075/original.png', mimeType: 'image/png', width: 600, height: 600 });
+    const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+    const product = await t.prisma.product.create({
+      data: {
+        sku: 'NF-75',
+        slug: 'kabel-adapter',
+        nameUz: 'QA Test m3 Kabel <2 m> & adapter',
+        nameRu: 'QA Test m3 Кабель <2 m> & адаптер',
+        price: 49_000,
+        stock: 3,
+        status: 'PUBLISHED',
+        publishedAt: new Date(),
+        categoryId: (await t.prisma.category.findUniqueOrThrow({ where: { slug: 'kiyim' } })).id,
+        descriptionUz: { type: 'doc', content: [paragraph('Kabel uzunligi: 2 m dan kam emas, 0 < x va y > 1.'), paragraph('Hajmi: 5 < 10 va 20 > 3 ml.')] },
+        descriptionRu: { type: 'doc', content: [paragraph('Объём: 5 < 10 и 20 > 3 мл.')] },
+        images: { create: [{ mediaId: kabel.id, position: 0 }] },
+      },
+    });
+    try {
+      const site = (await request(t.server).get('/catalog/products/kabel-adapter').expect(200)).body;
+      expect(site.name).toBe('QA Test m3 Kabel <2 m> & adapter');
+      const uz = await feed();
+      expect(uz.byId.get(product.id)).toMatchObject({
+        'g:title': site.name,
+        'g:description': 'Kabel uzunligi: 2 m dan kam emas, 0 < x va y > 1. Hajmi: 5 < 10 va 20 > 3 ml.',
+      });
+      expect(uz.res.text).toContain('<g:title>QA Test m3 Kabel &lt;2 m&gt; &amp; adapter</g:title>');
+      const ru = await feed('ru');
+      expect(ru.byId.get(product.id)).toMatchObject({ 'g:title': 'QA Test m3 Кабель <2 m> & адаптер', 'g:description': 'Объём: 5 < 10 и 20 > 3 мл.' });
+    } finally {
+      await t.prisma.product.delete({ where: { id: product.id } });
+    }
+  });
+
+  it('QA m3-01 (review): «<S>», «<B>» va «&amp;» matni — nom, brend va tavsif saytdagidek', async () => {
+    const image = await media({ storageKey: 'media/2026/12/0b6f3a4e-1c2d-4e5f-8a9b-000000000076/original.png', mimeType: 'image/png', width: 600, height: 600 });
+    const product = await t.prisma.product.create({
+      data: {
+        sku: 'NF-76',
+        slug: 'futbolka-s',
+        nameUz: 'Futbolka <S> qora, AT&amp;T',
+        brand: 'Tom &lt;3 <B>',
+        price: 59_000,
+        stock: 2,
+        status: 'PUBLISHED',
+        publishedAt: new Date(),
+        categoryId: (await t.prisma.category.findUniqueOrThrow({ where: { slug: 'kiyim' } })).id,
+        descriptionUz: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Razmerlar: <S>, <M>, <L>. Vitamin <B> kompleksi, energiya klassi <A>.' }] }] },
+        images: { create: [{ mediaId: image.id, position: 0 }] },
+      },
+    });
+    try {
+      const site = (await request(t.server).get('/catalog/products/futbolka-s').expect(200)).body;
+      expect(site.name).toBe('Futbolka <S> qora, AT&amp;T');
+      const { res, byId } = await feed();
+      expect(byId.get(product.id)).toMatchObject({
+        'g:title': site.name,
+        'g:brand': 'Tom &lt;3 <B>',
+        'g:description': 'Razmerlar: <S>, <M>, <L>. Vitamin <B> kompleksi, energiya klassi <A>.',
+      });
+      expect(res.text).toContain('<g:title>Futbolka &lt;S&gt; qora, AT&amp;amp;T</g:title>');
+    } finally {
+      await t.prisma.product.delete({ where: { id: product.id } });
+    }
+  });
 });
 
 describe('Narx va chegirma saytdagi bilan bir xil (TC4)', () => {

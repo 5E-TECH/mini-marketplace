@@ -253,6 +253,33 @@ describe('kirish sahifasi (ADM-02)', { timeout: 30_000 }, () => {
     expect(submit()).toBeDisabled();
   });
 
+  it('QA a1-02: bloklangan hisob (403 ACCOUNT_BLOCKED) → «Hisobingiz bloklangan», urinishlar soni va blok vaqti yo‘q', async () => {
+    const user = userEvent.setup({ delay: null });
+    const fake = installFakeAuthApi({ me: null });
+    fake.failNext = {
+      path: LOGIN,
+      status: 403,
+      body: {
+        statusCode: 403,
+        code: 'ACCOUNT_BLOCKED',
+        message: 'Hisobingiz bloklangan — Administratorga murojaat qiling',
+      },
+    };
+    const { location } = renderApp('/login');
+    await typeCredentials(user, 'menejer', TEST_PASSWORD);
+    await user.click(submit());
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Hisobingiz bloklangan');
+    expect(alert).toHaveTextContent('Kirish uchun Administratorga murojaat qiling.');
+    expect(alert).not.toHaveTextContent('Login yoki parol xato');
+    expect(alert).not.toHaveTextContent(/urinish qoldi/);
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Login')).toHaveValue('menejer');
+    expect(submit()).toBeEnabled();
+    expect(location()).toBe('/login');
+  });
+
   it('server ishlamasa → tushunarli xabar, forma joyida', async () => {
     const user = userEvent.setup({ delay: null });
     const fake = installFakeAuthApi({ me: null });
