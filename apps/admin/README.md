@@ -1,4 +1,4 @@
-# Nafis — admin panel
+# Tarvuz market — admin panel
 
 React 19 + Vite + TypeScript + Ant Design 6. Alohida manzil, faqat kirgan adminlar uchun, o'zbek tilida.
 Menyu va sahifalar rolga qarab: Administrator — 9 bo'lim, Menejer — dashboard, mahsulotlar, aksiyalar, buyurtmalar.

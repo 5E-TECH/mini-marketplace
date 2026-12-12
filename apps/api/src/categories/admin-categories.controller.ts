@@ -33,6 +33,7 @@ const child = {
   oldSlugs: [],
   productCount: 8,
   publishedCount: 7,
+  banners: [],
   children: [],
 };
 const category = { ...child, id: 1, parentId: null, slug: 'kiyim', nameUz: 'Kiyim', nameRu: 'Одежда', productCount: 28, publishedCount: 25, children: [child] };
@@ -96,10 +97,13 @@ export class AdminCategoriesController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: "O'chirish",
-    description: "Ichida kategoriya bo'lsa — 409. Mahsulotlari bo'lsa — `?moveProductsTo=<id>` bilan: mahsulotlar o'sha kategoriyaga ko'chiriladi.",
+    description:
+      "Ichida kategoriya bo'lsa — 409. Bosh sahifa banneri unga olib borsa («Kategoriya» yoki «Boshqa havola» /catalog/<havola>) — 409 `CATEGORY_HAS_BANNERS` va bannerlar ro'yxati. " +
+      "Mahsulotlari bo'lsa — `?moveProductsTo=<id>` bilan: mahsulotlar o'sha kategoriyaga ko'chiriladi.",
   })
   @ApiNoContentResponse()
   @ApiConflictResponse({
+    description: "Mahsulotlari bor (`CATEGORY_NOT_EMPTY`, `productCount`), ichida kategoriya bor (`CATEGORY_HAS_CHILDREN`) yoki banner olib boradi (`CATEGORY_HAS_BANNERS`, `banners`)",
     example: errorExample(HttpStatus.CONFLICT, '/admin/categories/6', undefined, CategoryErrorCode.NotEmpty, "Kategoriyada 8 ta mahsulot bor. O'chirishdan oldin ularni boshqa kategoriyaga ko'chiring", {
       productCount: 8,
     }),

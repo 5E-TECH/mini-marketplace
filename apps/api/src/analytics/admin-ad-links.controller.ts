@@ -17,7 +17,7 @@ import { type AdLinkBody, adLinkIdSchema, type AdLinkListQuery, adLinkListSchema
 import { AdLinksService } from './ad-links.service.js';
 
 const PATH = '/admin/ad-links';
-const url = 'https://nafis.uz/uz/order/paxta-futbolka-oversize?utm_source=instagram&utm_medium=paid_social&utm_campaign=kuzgi_aksiya&utm_content={{ad.name}}';
+const url = 'https://tarvuz.uz/uz/order/paxta-futbolka-oversize?utm_source=instagram&utm_medium=paid_social&utm_campaign=kuzgi_aksiya&utm_content={{ad.name}}';
 const body = { target: { type: 'ORDER_PAGE', productId: 12 }, source: 'instagram', campaign: 'Kuzgi aksiya', adName: true };
 const readiness = {
   ready: false,

@@ -32,7 +32,7 @@ export const envSchema = z
       .default('development'),
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     LOG_LEVEL: z.enum(['debug', 'log', 'warn', 'error']).default('log'),
-    /** Vergul bilan ajratilgan, masalan: https://nafis.uz,https://admin.nafis.uz */
+    /** Vergul bilan ajratilgan, masalan: https://tarvuz.uz,https://admin.tarvuz.uz */
     CORS_ORIGINS: csv,
     /** Swagger (/docs). Bo'sh qolsa: productionda o'chiq, qolganida yoqiq. */
     SWAGGER_ENABLED: z.stringbool().optional(),
@@ -47,12 +47,12 @@ export const envSchema = z
     S3_BUCKET: required('nafis-media'),
     /** Rasmlarning ochiq manzili (CDN yoki nginx). Bo'sh bo'lsa: S3_ENDPOINT/S3_BUCKET */
     MEDIA_PUBLIC_URL: z
-      .url({ error: 'URL formatida bo‘lishi kerak, masalan: https://cdn.nafis.uz' })
+      .url({ error: 'URL formatida bo‘lishi kerak, masalan: https://cdn.tarvuz.uz' })
       .optional(),
 
     /** Saytning ochiq manzili — reklama havolalari shu bilan yasaladi (BE-14). Productionda majburiy */
     SITE_URL: z
-      .url({ error: 'URL formatida bo‘lishi kerak, masalan: https://nafis.uz' })
+      .url({ error: 'URL formatida bo‘lishi kerak, masalan: https://tarvuz.uz' })
       .default('http://localhost:3000'),
 
     /** Admin panel manzillari (vergul bilan). Bo'sh bo'lsa ishlab chiqishda http://localhost:5173 */
@@ -91,7 +91,7 @@ export const envSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['SITE_URL'],
-        message: 'productionda saytning haqiqiy manzili kerak (masalan, https://nafis.uz) — reklama havolalari shu bilan yasaladi',
+        message: 'productionda saytning haqiqiy manzili kerak (masalan, https://tarvuz.uz) — reklama havolalari shu bilan yasaladi',
       });
     }
     if (

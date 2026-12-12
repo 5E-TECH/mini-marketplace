@@ -2,10 +2,10 @@ name: Admin
 
 on:
   pull_request:
-    paths: ["apps/admin/**", "docker-compose.yml", ".github/workflows/admin.yml"]
+    paths: ["apps/admin/**", "docs/brand/**", "docker-compose.yml", ".github/workflows/admin.yml"]
   push:
     branches: [dev]
-    paths: ["apps/admin/**", "docker-compose.yml", ".github/workflows/admin.yml"]
+    paths: ["apps/admin/**", "docs/brand/**", "docker-compose.yml", ".github/workflows/admin.yml"]
 
 concurrency:
   group: admin-${{ github.ref }}

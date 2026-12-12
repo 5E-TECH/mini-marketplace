@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ContactLink } from '@/components/layout/ContactLink';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { Logo } from '@/components/ui/Logo';
 import { getT } from '@/i18n';
 import { localePath, type Locale } from '@/i18n/config';
 import type { OrderPageData } from '@/lib/api/types';
@@ -33,13 +34,7 @@ export function OrderFooter({ locale, contacts, legalPages }: OrderFooterProps) 
   return (
     <footer className="bg-ink text-white [&_:focus-visible]:outline-white">
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-x-7 gap-y-3 px-4 py-6 text-[13px] leading-5 md:px-6 md:py-7">
-        <Link
-          href={localePath(locale)}
-          aria-label="Nafis"
-          className="inline-flex min-h-11 items-center font-display text-xl font-extrabold text-white no-underline hover:text-white"
-        >
-          nafis<span className="text-on-dark-accent">.</span>
-        </Link>
+        <Logo locale={locale} onDark logoClassName="h-6" />
         {(phone || contacts.address) && (
           <p className="flex flex-col text-on-dark-muted md:flex-row md:flex-wrap md:items-center md:gap-x-1.5">
             {phone && (
@@ -70,7 +65,9 @@ export function OrderFooter({ locale, contacts, legalPages }: OrderFooterProps) 
           </nav>
         )}
         <div className="flex w-full flex-wrap items-center justify-between gap-3 border-t border-on-dark-line pt-3 md:w-auto md:border-0 md:pt-0">
-          <span className="text-on-dark-muted">© {currentYear()} Nafis</span>
+          <span className="text-on-dark-muted">
+            © {currentYear()} {t('meta.siteName')}
+          </span>
           <LanguageSwitcher variant="inline" />
         </div>
       </div>

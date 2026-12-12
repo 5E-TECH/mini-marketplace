@@ -24,7 +24,6 @@ import {
   formatNumber,
   formatPhone,
   fullTime,
-  historySummary,
   NEXT_ACTION_LABEL,
   singleLine,
   SOURCE_LABEL,
@@ -781,7 +780,7 @@ function OrderView(props: OrderViewProps) {
             </div>
             <div className="adm-od-history__meta">
               {entry.actor}
-              {entry.summary ? ` · ${historySummary(entry.summary)}` : ''}
+              {entry.summary ? ` · ${entry.summary}` : ''}
             </div>
           </li>
         ))}

@@ -30,7 +30,7 @@ const HANDLE = {
   instagram: /^[A-Za-z0-9._]{1,30}$/,
 };
 
-/** Nom yoki to'liq havola: «@nafis_uz», «nafis_uz», «https://t.me/nafis_uz» */
+/** Nom yoki to'liq havola: «@tarvuz_market», «tarvuz_market», «https://t.me/tarvuz_market» */
 function handle(value: string | null | undefined, kind: keyof typeof HANDLE, host: RegExp): string | null {
   if (!value) return null;
   let name = value.trim().replace(/^@/, '');

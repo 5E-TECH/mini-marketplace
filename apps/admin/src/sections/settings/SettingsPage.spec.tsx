@@ -103,6 +103,22 @@ describe('Sozlamalar (ADM-13)', () => {
     expect(patches(fake)).toEqual([]);
   });
 
+  it('Instagram va Telegram: misol nomlar yangi brenddan (@tarvuz.market, @tarvuz_market), xato xabarida ham', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup();
+    await openSettings();
+
+    expect(field('Instagram')).toHaveAttribute('placeholder', '@tarvuz.market');
+    expect(field('Telegram')).toHaveAttribute('placeholder', '@tarvuz_market');
+    // Maydon har bosishda chetdagi bo'shliqni olib tashlaydi — noto'g'ri belgi bilan tekshiriladi
+    await replaceText(user, field('Instagram'), 'tarvuz!');
+    await replaceText(user, field('Telegram'), 'ab');
+    await user.click(screen.getByRole('button', { name: SAVE }));
+    expect(await screen.findByText('Instagram nomi, masalan tarvuz.market')).toBeInTheDocument();
+    expect(screen.getByText('Telegram nomi: 5–32 belgi, masalan tarvuz_market')).toBeInTheDocument();
+    expect(patches(fake)).toEqual([]);
+  });
+
   it('TC2: umumiy toʻlov matni (RU) saqlanadi — muharrir hujjati koʻrinishida', async () => {
     const user = userEvent.setup();
     const { fake } = setup();
@@ -157,13 +173,13 @@ describe('Sozlamalar (ADM-13)', () => {
     fake.failSections.add('delivery');
     await openSettings();
 
-    await replaceText(user, field('Doʻkon nomi'), 'Nafis Home');
+    await replaceText(user, field('Doʻkon nomi'), 'Tarvuz Home');
     await replaceText(user, money('Toshkent shahri, soʻm'), '30000');
     await user.click(screen.getByRole('button', { name: SAVE }));
 
     expect(await screen.findByText('Baʼzi oʻzgarishlar saqlanmadi, qolganlari saqlandi')).toBeInTheDocument();
     expect(screen.getByText(/Yetkazib berish narxlari: /)).toBeInTheDocument();
-    expect(fake.settings.shop.name).toBe('Nafis Home');
+    expect(fake.settings.shop.name).toBe('Tarvuz Home');
     expect(fake.settings.delivery.tashkentCity).toBe(25_000);
 
     // Qayta saqlash — faqat saqlanmagani yuboriladi
@@ -178,7 +194,7 @@ describe('Sozlamalar (ADM-13)', () => {
     setup();
     const { location } = await openSettings();
 
-    await replaceText(user, field('Doʻkon nomi'), 'Nafis Home');
+    await replaceText(user, field('Doʻkon nomi'), 'Tarvuz Home');
     await user.click(
       within(screen.getByRole('navigation', { name: 'Admin menyusi' })).getByRole('link', { name: 'Dashboard' }),
     );
@@ -187,7 +203,7 @@ describe('Sozlamalar (ADM-13)', () => {
     expect(dialog).toHaveTextContent('Saqlanmagan oʻzgarishlar bor');
     await user.click(within(dialog).getByRole('button', { name: 'Qolish' }));
     expect(location()).toBe('/settings');
-    expect(field('Doʻkon nomi')).toHaveValue('Nafis Home');
+    expect(field('Doʻkon nomi')).toHaveValue('Tarvuz Home');
   });
 
   it('C: tokenlar koʻrinmaydi va nusxalanmaydi — faqat almashtiriladi', async () => {
@@ -557,7 +573,7 @@ describe('Sozlamalar (ADM-13)', () => {
 
       await user.click(within(telegram).getByRole('button', { name: 'Test xabar yuborish' }));
       expect(
-        await within(telegram).findByText('Test xabar «Nafis buyurtmalar» guruhiga yuborildi (@nafis_bot)'),
+        await within(telegram).findByText('Test xabar «Tarvuz market buyurtmalar» guruhiga yuborildi (@nafis_bot)'),
       ).toBeInTheDocument();
       expect(fake.calls).toContain('POST /admin/settings/telegram/test {}');
     });

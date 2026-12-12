@@ -10,6 +10,7 @@ import type { ProductFull, ProductPatch } from '@/api/products';
 import type { EditorDoc, EditorNode } from '@/components/editor';
 import { EMIT_DELAY_MS } from '@/components/editor/controller';
 import { fromEditorDoc } from '@/components/editor/convert';
+import { templatesStore } from '@/components/editor/templates/store';
 import { leaveConfirmed } from '@/hooks/leave-guard';
 import { ADMIN, installFakeApi } from '@/test/fake-api';
 import { installFakeProductForm, makeFullProduct } from '@/test/fake-product-form';
@@ -56,6 +57,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  // Shablonlar ro'yxati modul darajasida: keyingi test formasi ochilganda uni qayta so'ramasin (a2-04)
+  templatesStore.reset();
 });
 
 const text = (value: string, marks?: EditorNode['marks']): EditorNode => ({
@@ -329,6 +332,101 @@ describe('ADM-05 formasi — ADM-06 muharriri (toʻliq tavsif, toʻlov va yetkaz
     await user.click(saveButton());
     await waitFor(() => expect(patches(fake).at(-1)).toEqual({ version: 2, descriptionUz: written }));
     expect(fake.products[0]).toMatchObject({ price: 199_000, descriptionUz: written, version: 3 });
+  });
+
+  it('a2-04: saqlangach umumiy blokdagi «N ta mahsulotda» serverdan qayta oʻqiladi (sahifani yangilamasdan)', async () => {
+    const user = userEvent.setup();
+    const shared: EditorNode = {
+      type: 'sharedBlock',
+      attrs: { templateId: 3 },
+      content: [{ type: 'paragraph', content: [text('Kafolat 12 oy')] }],
+    };
+    const { fake } = setup([
+      makeFullProduct(5, {
+        nameUz: 'Paxta futbolka',
+        descriptionUz: { type: 'doc', content: [{ type: 'paragraph', content: [text('Tavsif')] }, shared] },
+      }),
+    ]);
+    templatesStore.reset();
+    // Shablonlar ro'yxati (API): boshqa mahsulot ham saqlangach — soni ortadi
+    let usage = 1;
+    let lists = 0;
+    const inner = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (new URL(String(input)).pathname !== '/admin/editor/templates') return inner(input, init);
+      lists += 1;
+      const items = [
+        {
+          id: 3,
+          name: 'Kafolat',
+          isShared: true,
+          usageCount: usage,
+          preview: '',
+          updatedAt: '2026-12-01T10:00:00.000Z',
+        },
+      ];
+      return new Response(JSON.stringify({ items }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    renderApp('/products/5');
+    await waitForm();
+    await editorBox(DESC_UZ);
+    expect(await screen.findByText('1 ta mahsulotda')).toBeInTheDocument();
+
+    usage = 2;
+    const before = lists;
+    await user.type(screen.getByRole('textbox', { name: 'Mahsulot nomi' }), ' oq');
+    await user.click(saveButton());
+    await waitFor(() => expect(patches(fake).at(-1)).toMatchObject({ version: 1, nameUz: 'Paxta futbolka oq' }));
+    expect(await screen.findByText('2 ta mahsulotda')).toBeInTheDocument();
+    expect(lists).toBeGreaterThan(before);
+  });
+
+  it('a2-04: roʻyxatdagi amal (nusxa olish, oʻchirish) sonni oʻzgartirgach boshqa mahsulot ochilsa — yangi son', async () => {
+    const shared: EditorNode = {
+      type: 'sharedBlock',
+      attrs: { templateId: 3 },
+      content: [{ type: 'paragraph', content: [text('Kafolat 12 oy')] }],
+    };
+    const description: EditorDoc = { type: 'doc', content: [{ type: 'paragraph', content: [text('Tavsif')] }, shared] };
+    setup([
+      makeFullProduct(5, { nameUz: 'Paxta futbolka', descriptionUz: description }),
+      makeFullProduct(6, { nameUz: 'Paxta futbolka (nusxa)', descriptionUz: description }),
+    ]);
+    templatesStore.reset();
+    let usage = 1;
+    let lists = 0;
+    const inner = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (new URL(String(input)).pathname !== '/admin/editor/templates') return inner(input, init);
+      lists += 1;
+      const items = [
+        {
+          id: 3,
+          name: 'Kafolat',
+          isShared: true,
+          usageCount: usage,
+          preview: '',
+          updatedAt: '2026-12-01T10:00:00.000Z',
+        },
+      ];
+      return new Response(JSON.stringify({ items }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    const { router } = renderApp('/products/5');
+    await waitForm();
+    await editorBox(DESC_UZ);
+    expect(await screen.findByText('1 ta mahsulotda')).toBeInTheDocument();
+
+    // Ro'yxatga qaytib «Nusxa olish» bosildi — serverda endi 2 ta (forma saqlanmadi, «Shablonlar» oynasi ochilmadi)
+    await act(() => router.navigate('/products'));
+    usage = 2;
+    const before = lists;
+    await act(() => router.navigate('/products/6'));
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Mahsulot nomi' })).toHaveValue('Paxta futbolka (nusxa)'),
+    );
+    expect(await screen.findByText('2 ta mahsulotda')).toBeInTheDocument();
+    expect(screen.queryByText('1 ta mahsulotda')).not.toBeInTheDocument();
+    expect(lists).toBe(before + 1);
   });
 
   it('server xatosi ruscha tavsifda — «Русский» tab ochiladi, muharrir qizil, xato oʻqiladi, fokus muharrirda', async () => {

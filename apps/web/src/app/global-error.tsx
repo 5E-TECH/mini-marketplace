@@ -1,5 +1,6 @@
 'use client';
 
+import { TarvuzLogo } from '@/components/ui/TarvuzLogo';
 import './globals.css';
 
 /**
@@ -11,9 +12,7 @@ export default function GlobalError({ retry }: { error: Error & { digest?: strin
     <html lang="uz">
       <body className="flex min-h-dvh items-center justify-center p-6">
         <main className="flex max-w-md flex-col items-center gap-3 text-center">
-          <p className="font-display text-2xl font-extrabold">
-            nafis<span className="text-sale">.</span>
-          </p>
+          <TarvuzLogo className="mb-1" />
           <h1 className="font-display text-h2 font-extrabold">Sahifani ochib boʻlmadi</h1>
           <p lang="ru" className="text-muted">
             Не удалось открыть страницу

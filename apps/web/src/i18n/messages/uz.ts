@@ -4,8 +4,8 @@
  */
 export const uz = {
   meta: {
-    siteName: 'Nafis',
-    defaultTitle: 'Nafis — kundalik kiyim va aksessuarlar',
+    siteName: 'Tarvuz market',
+    defaultTitle: 'Tarvuz market — kundalik kiyim va aksessuarlar',
     description: 'Kundalik kiyim va aksessuarlar — toʻgʻridan-toʻgʻri sotuvchidan. Koʻrib, keyin toʻlaysiz.',
   },
   common: {
@@ -233,7 +233,7 @@ export const uz = {
   /** Aksiyalar sahifasi (FE-06) */
   promotions: {
     title: 'Aksiyalar',
-    description: 'Nafis aksiyalari: hozir amaldagi chegirmalar va tez orada boshlanadiganlari.',
+    description: 'Tarvuz market aksiyalari: hozir amaldagi chegirmalar va tez orada boshlanadiganlari.',
     breadcrumbs: 'Joylashuv',
     /** Sarlavha yonida: «2 ta faol aksiya · 27 ta mahsulot chegirmada» */
     activeCount: { one: '{count} ta faol aksiya', few: '{count} ta faol aksiya', many: '{count} ta faol aksiya' },
@@ -327,8 +327,8 @@ export const uz = {
   /** Katalog (FE-04): filtr, saralash, «Yana yuklash». Qidiruv (FE-05) va aksiyalar (FE-06) ham ishlatadi */
   catalog: {
     title: 'Katalog',
-    description: 'Nafis katalogi: kiyim, poyabzal va aksessuarlar. Narx, mavjudlik va chegirma boʻyicha filtr.',
-    categoryDescription: '{name} — Nafis katalogi. Narx, mavjudlik va chegirma boʻyicha filtr.',
+    description: 'Tarvuz market katalogi: kiyim, poyabzal va aksessuarlar. Narx, mavjudlik va chegirma boʻyicha filtr.',
+    categoryDescription: '{name} — Tarvuz market katalogi. Narx, mavjudlik va chegirma boʻyicha filtr.',
     breadcrumbs: 'Joylashuv',
     /** Sarlavha yonidagi son; shakl soniga qarab (ruschada 3 xil) */
     count: { one: '{count} ta mahsulot', few: '{count} ta mahsulot', many: '{count} ta mahsulot' },
@@ -357,6 +357,8 @@ export const uz = {
     priceMin: 'Eng kam narx',
     priceMax: 'Eng koʻp narx',
     priceSwapped: '«Dan» narxi «gacha»dan katta edi — joyini almashtirdik',
+    /** Filtr oynasi: oraliq teskari, joyi «Koʻrsatish» bosilganda almashtiriladi */
+    priceReversed: '«Dan» narxi «gacha»dan katta — koʻrsatishda joyini almashtiramiz',
     inStock: 'Faqat mavjudlar',
     onSale: 'Faqat aksiyadagilar',
     clear: 'Tozalash',
@@ -398,7 +400,7 @@ export const uz = {
   search: {
     title: 'Qidiruv',
     metaTitle: '«{query}» — qidiruv',
-    description: 'Nafis doʻkonida mahsulot nomi yoki artikuli boʻyicha qidiruv.',
+    description: 'Tarvuz market doʻkonida mahsulot nomi yoki artikuli boʻyicha qidiruv.',
     clear: 'Qidiruvni tozalash',
     /** Takliflar ro'yxati (ekran o'quvchi uchun nomi) */
     suggestions: 'Qidiruv takliflari',

@@ -10,6 +10,7 @@ import { cn } from '@/lib/cn';
 import { telegramUrl, telHref } from '@/lib/contacts';
 import { productUrl, telegramMessageHref } from '@/lib/product';
 import { AddToCart } from './AddToCart';
+import { ChosenQuantityProvider } from './ChosenQuantity';
 
 interface ProductActionsProps {
   /** `price` va `image` — savat sahifasidagi ko'rinish uchun (FE-10), bo'lmasa savat ularni serverdan oladi */
@@ -76,36 +77,39 @@ export function ProductActions({ product, unitPrice, shop, locale, quickOrder, s
   const write = message('product.telegramMessage');
   const madeToOrder = availability.code === 'MADE_TO_ORDER';
   return (
-    <div className="flex flex-col gap-2.5 md:gap-3">
-      <AddToCart
-        productId={product.id}
-        name={product.name}
-        unitPrice={unitPrice}
-        availability={availability}
-        label={madeToOrder ? t('product.orderMadeToOrder') : t('product.addToCart')}
-        snapshot={{ slug: product.slug, image: cartThumbnail(product.image), basePrice: product.price }}
-      />
-      {madeToOrder && (
-        <p className="text-xs leading-[17px] text-muted md:text-caption">{t('availability.madeToOrderHint')}</p>
-      )}
-      {quickOrder}
-      {(write || phone) && (
-        <div className={cn('grid gap-2.5', write && phone && 'grid-cols-2')}>
-          {write && (
-            <ContactLink href={write} className={contactClass}>
-              <TelegramIcon size={18} className="shrink-0" />
-              <span>{t('contact.writeTelegram')}</span>
-            </ContactLink>
-          )}
-          {phone && (
-            <ContactLink href={phone} className={contactClass}>
-              <PhoneIcon size={18} className="shrink-0" />
-              <span>{t('product.call')}</span>
-            </ContactLink>
-          )}
-        </div>
-      )}
-      {share}
-    </div>
+    // «Miqdor» blokda bitta: «Bir klikda buyurtma» oynasi ham shu miqdor bilan ochiladi
+    <ChosenQuantityProvider>
+      <div className="flex flex-col gap-2.5 md:gap-3">
+        <AddToCart
+          productId={product.id}
+          name={product.name}
+          unitPrice={unitPrice}
+          availability={availability}
+          label={madeToOrder ? t('product.orderMadeToOrder') : t('product.addToCart')}
+          snapshot={{ slug: product.slug, image: cartThumbnail(product.image), basePrice: product.price }}
+        />
+        {madeToOrder && (
+          <p className="text-xs leading-[17px] text-muted md:text-caption">{t('availability.madeToOrderHint')}</p>
+        )}
+        {quickOrder}
+        {(write || phone) && (
+          <div className={cn('grid gap-2.5', write && phone && 'grid-cols-2')}>
+            {write && (
+              <ContactLink href={write} className={contactClass}>
+                <TelegramIcon size={18} className="shrink-0" />
+                <span>{t('contact.writeTelegram')}</span>
+              </ContactLink>
+            )}
+            {phone && (
+              <ContactLink href={phone} className={contactClass}>
+                <PhoneIcon size={18} className="shrink-0" />
+                <span>{t('product.call')}</span>
+              </ContactLink>
+            )}
+          </div>
+        )}
+        {share}
+      </div>
+    </ChosenQuantityProvider>
   );
 }

@@ -23,8 +23,12 @@ export function TemplatesDrawer({ open, sharedBlocks, onClose, onInsert, onCreat
   const [removing, setRemoving] = useState<TemplateSummary | null>(null);
   const narrow = useMediaQuery('(max-width: 480px)');
 
+  // Har ochilganda yangilanadi: umumiy blok soni («N ta mahsulotda») boshqa mahsulot saqlanganda o'zgaradi.
+  // Eski ro'yxat yangisi kelguncha ko'rinib turadi
   useEffect(() => {
-    if (open) templatesStore.load();
+    if (!open) return;
+    if (templatesStore.get().items) templatesStore.refresh();
+    else templatesStore.load();
   }, [open]);
 
   return (

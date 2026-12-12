@@ -5,13 +5,14 @@ import { asNumber, type Lang, type ProductFormValues } from './values';
  * - og:title — «Nom — 189 000 soʻm» (apps/web/src/lib/seo/product.ts `productShareTitle`, aksiyada chegirmali narx);
  * - og:description — SEO tavsif, bo'lmasa qisqa tavsif, bo'lmasa «Nom. <sayt tavsifi>» (`productDescription`);
  * - og:image — asosiy rasm (API 1200×630 kesib beradi);
- * - qidiruvdagi sarlavha — SEO sarlavha, bo'lmasa nom, « — Nafis» bilan (layout shabloni).
+ * - qidiruvdagi sarlavha — SEO sarlavha, bo'lmasa nom, « — Tarvuz market» bilan (layout shabloni).
  * Ruscha matn kiritilmagan bo'lsa ruscha sahifada o'zbekchasi chiqadi (API `localized`).
  */
 
 const NBSP = '\u00A0';
 const CURRENCY: Record<Lang, string> = { uz: 'soʻm', ru: 'сум' };
-export const SITE_NAME = 'Nafis';
+/** Sayt lug'atidagi `meta.siteName` (apps/web/src/i18n/messages) */
+export const SITE_NAME = 'Tarvuz market';
 /** Sayt lug'atidagi `meta.description` (apps/web/src/i18n/messages) */
 const SITE_DESCRIPTION: Record<Lang, string> = {
   uz: 'Kundalik kiyim va aksessuarlar — toʻgʻridan-toʻgʻri sotuvchidan. Koʻrib, keyin toʻlaysiz.',
@@ -67,7 +68,7 @@ export function sharePreview(values: ProductFormValues, lang: Lang, source: Pric
   };
 }
 
-/** `http://localhost:3000` → `localhost:3000`, `https://nafis.uz` → `nafis.uz` */
+/** `http://localhost:3000` → `localhost:3000`, `https://tarvuz.uz` → `tarvuz.uz` */
 export function siteHost(siteUrl: string): string {
   try {
     return new URL(siteUrl).host;

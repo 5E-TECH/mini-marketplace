@@ -19,10 +19,10 @@ const PATH = '/admin/settings';
 
 const allExample = {
   shop: {
-    name: 'Nafis',
+    name: 'Tarvuz market',
     phone: '+998712000000',
-    telegram: 'nafis_uz',
-    instagram: 'nafis.uz',
+    telegram: 'tarvuz_market',
+    instagram: 'tarvuz.market',
     facebook: null,
     youtube: null,
     tiktok: null,
@@ -83,7 +83,7 @@ export class AdminSettingsController {
   })
   @ApiOkResponse({ example: allExample.delivery })
   @ApiBadRequestResponse({
-    example: errorExample(HttpStatus.BAD_REQUEST, `${PATH}/announcement`, [{ field: 'path', message: 'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/nafis_uz)' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
+    example: errorExample(HttpStatus.BAD_REQUEST, `${PATH}/announcement`, [{ field: 'path', message: 'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/tarvuz_market)' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
   })
   update(@Param('section', { schema: sectionParamSchema }) section: SettingSection, @Body() body: unknown) {
     return this.settings.update(section, body ?? {});

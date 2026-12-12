@@ -13,6 +13,7 @@ import {
 } from '@/api/banners';
 import { ApiError, errorMessage } from '@/api/client';
 import { ErrorCode } from '@/api/types';
+import { DATE_TIME_FORMAT_ERROR } from '@/components/date-time-text';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { useScrollToField } from '@/hooks/useScrollToField';
@@ -35,7 +36,7 @@ import { DateTimeField } from './DateTimeField';
 import { linkProblem } from './link';
 import { BANNERS_PATH, bannerEditPath, leavesEditor, type EditorTarget } from './paths';
 import { TARGET_NOTE_HINT, TargetSelect } from './TargetSelect';
-import { bannerStateOf, formatDateTime, tashkentToMs } from './time';
+import { bannerStateOf, formatDateTime, isLocalDateTime, tashkentToMs } from './time';
 
 export interface BannerEditorProps {
   target: EditorTarget;
@@ -50,6 +51,10 @@ export interface BannerEditorProps {
 }
 
 const TARGET_FIELD = { PROMOTION: 'promotionId', CATEGORY: 'categoryId', PRODUCT: 'productId' } as const;
+
+/** Yozilgan sana tushunilmagan (DateTimeField matnni qiymat qilib beradi) — saqlanmaydi, xato maydon ostida */
+const typedDateRule = (_: unknown, value: string | null) =>
+  value && !isLocalDateTime(value) ? Promise.reject(new Error(DATE_TIME_FORMAT_ERROR)) : Promise.resolve();
 
 /** Saqlangan banner saytda qachon ko'rinadi — xabar uchun */
 function siteNote(saved: Banner, sliderHidden: boolean): string {
@@ -350,15 +355,17 @@ export function BannerEditor({ target, banner, mobile, onSaved, onDeleted, slide
           <label htmlFor="banner-active">Saytda yoqilgan</label>
         </div>
         <p id="banner-state-hint" className="adm-bnr-hint">
-          {state === 'SCHEDULED' && current.startsAt
+          {state === 'SCHEDULED' && isLocalDateTime(current.startsAt)
             ? `Rejalashtirilgan: saytda ${formatDateTime(current.startsAt)} dan chiqadi (Toshkent)`
             : state === 'ENDED'
               ? 'Muddati tugagan — saytda koʻrinmaydi. Tugash vaqtini oʻzgartiring yoki boʻshating'
               : state === 'DISABLED'
                 ? 'Oʻchirilgan — saytda koʻrinmaydi'
-                : current.endsAt
+                : isLocalDateTime(current.endsAt)
                   ? `Saytda ${formatDateTime(current.endsAt)} gacha`
-                  : 'Saytda muddatsiz koʻrinadi'}
+                  : current.endsAt
+                    ? 'Tugash vaqti tushunilmadi — maydondagi xatoni toʻgʻrilang'
+                    : 'Saytda muddatsiz koʻrinadi'}
         </p>
         {sliderHidden && (state === 'ACTIVE' || state === 'SCHEDULED') ? (
           <p className="adm-bnr-hint adm-bnr-warn-text">
@@ -467,7 +474,7 @@ export function BannerEditor({ target, banner, mobile, onSaved, onDeleted, slide
         </fieldset>
 
         <div className="adm-bnr-grid2 adm-bnr-grid2--dates">
-          <Form.Item name="startsAt" label="Boshlanishi">
+          <Form.Item name="startsAt" label="Boshlanishi" rules={[{ validator: typedDateRule }]}>
             <DateTimeField native={mobile} placeholder="Darhol" defaultTime="00:00" aria-describedby={datesHintId} />
           </Form.Item>
           <Form.Item
@@ -475,6 +482,7 @@ export function BannerEditor({ target, banner, mobile, onSaved, onDeleted, slide
             label="Tugashi"
             dependencies={['startsAt']}
             rules={[
+              { validator: typedDateRule },
               ({ getFieldValue }) => ({
                 validator: (_, value: string | null) => {
                   const start = getFieldValue('startsAt') as string | null;

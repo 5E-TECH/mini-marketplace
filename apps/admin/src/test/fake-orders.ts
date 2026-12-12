@@ -299,8 +299,8 @@ export function installFakeOrders(
         changes.push(`Bekor qilish sababi: — → ${order.cancelReason}`);
       }
       order.status = status;
-      // Haqiqiy API (audit `summarizeChanges`) holatni xom kod bilan yozadi: «Holat: NEW → CONFIRMED»
-      changes.unshift(`Holat: ${before} → ${status}`);
+      // Haqiqiy API (audit `summarizeChanges` → `AUDIT_VALUES`) holatni o'zbekcha yozadi: «Holat: Yangi → Tasdiqlandi»
+      changes.unshift(`Holat: ${STATUS_LABELS[before]} → ${STATUS_LABELS[status]}`);
     }
     if (body.adminNote !== undefined) {
       // API `clean()`: boshqaruv belgilari (yangi qator ham) olib tashlanadi, bo'sh → null

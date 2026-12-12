@@ -87,7 +87,9 @@ afterAll(async () => {
 
 describe('Feed tarkibi (TC1, TC3, TC5)', () => {
   it('TC1: yaroqli XML, har mahsulotda majburiy maydonlar; TC3: faqat faol mahsulotlar', async () => {
-    const { items, byId } = await feed();
+    const { res, items, byId } = await feed();
+    // Kanal nomi — do'kon nomi; sozlamada yo'q bo'lsa «Tarvuz market»
+    expect(parser.parse(res.text).rss.channel).toMatchObject({ title: 'Tarvuz market', description: 'Tarvuz market — mahsulotlar katalogi' });
     const byNumber = (a: number, b: number) => a - b;
     expect([...byId.keys()].sort(byNumber)).toEqual([ids.jpeg, ids.webp, ids.order].sort(byNumber));
     for (const item of items) {
@@ -109,9 +111,9 @@ describe('Feed tarkibi (TC1, TC3, TC5)', () => {
     });
     expect(item['g:image_link']).toMatch(/\/media\/2026\/12\/.+000000000001\/original\.jpg$/);
     expect(item['g:additional_image_link']).toEqual([expect.stringMatching(/000000000002\/original\.png$/)]);
-    // WebP asl — OG JPEG; brend yo'q — do'kon nomi
+    // WebP asl — OG JPEG; brend yo'q — do'kon nomi (sozlamada yo'q — «Tarvuz market»)
     expect(byId.get(ids.webp)!['g:image_link']).toMatch(/og\.jpg$/);
-    expect(byId.get(ids.webp)!['g:brand']).toBe('Nafis');
+    expect(byId.get(ids.webp)!['g:brand']).toBe('Tarvuz market');
   });
 
   it('TC5: qoldiq 0 → «out of stock»; «Buyurtma asosida» → «available for order»; tavsif bo‘lmasa — qisqa tavsif yoki nom', async () => {

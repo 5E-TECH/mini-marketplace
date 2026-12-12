@@ -2,7 +2,7 @@
 
 import { useId, useLayoutEffect, useRef, type ChangeEvent, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
-import { formatPhoneDigits, phoneDigits } from '@/lib/phone';
+import { formatPhoneDigits, parsePhoneInput } from '@/lib/phone';
 
 interface PhoneFieldProps {
   label: ReactNode;
@@ -31,6 +31,8 @@ function positionAfterDigits(text: string, digits: number): number {
 /**
  * Telefon maydoni: «+998» qo'shimchasi va «90 123 45 67» niqobi (raqam klaviaturasi ochiladi).
  * O'rtadagi raqamni tuzatsa kursor o'sha joyda qoladi; bo'shliqdan keyin Backspace undan oldingi raqamni o'chiradi.
+ * Mijoz raqamni odatdagidek 998 yoki +998 bilan tugmama-tugma yozsa ham (nusxalab qo'yganidek) to'g'ri raqam chiqadi:
+ * 10-raqamda mamlakat kodi olib tashlanadi (`parsePhoneInput`).
  */
 export function PhoneField({ label, value, onChange, error, name, id, required, onBlur, className }: PhoneFieldProps) {
   const autoId = useId();
@@ -56,8 +58,10 @@ export function PhoneField({ label, value, onChange, error, name, id, required, 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const raw = event.target.value;
     const caret = event.target.selectionStart ?? raw.length;
-    let before = raw.slice(0, caret).replace(/\D/g, '').length;
-    let next = phoneDigits(raw);
+    // Oldidagi 998 yoki 8 olib tashlansa (nusxalangan yoki 998 bilan terilgan raqam) — kursor shuncha raqam chapga
+    const parsed = parsePhoneInput(raw);
+    let before = Math.max(0, raw.slice(0, caret).replace(/\D/g, '').length - parsed.prefix);
+    let next = parsed.digits;
     const inputType = (event.nativeEvent as InputEvent).inputType;
 
     if (next === value) {
@@ -69,7 +73,6 @@ export function PhoneField({ label, value, onChange, error, name, id, required, 
         next = value.slice(0, before) + value.slice(before + 1);
       }
     }
-    // +998 bilan nusxalangan raqamda mamlakat kodi olib tashlangan — kursor oxirga
     caretDigits.current = Math.min(before, next.length);
     onChange(next);
     // Qiymat o'zgarmasa (harf yozildi) React eski matnni qaytaradi — kursor shundan keyin qo'yiladi

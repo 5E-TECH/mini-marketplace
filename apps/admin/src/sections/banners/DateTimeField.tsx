@@ -1,7 +1,8 @@
 import { DatePicker, Input } from 'antd';
 import dayjs from 'dayjs';
-import { useId, type KeyboardEvent } from 'react';
-import { formatDateTime, isLocalDateTime } from './time';
+import { useId, useState, type FocusEvent, type KeyboardEvent } from 'react';
+import { DATE_TIME_FORMATS, settledDateTime, typedDateTime } from '@/components/date-time-text';
+import { formatDateTime } from './time';
 
 const VALUE_FORMAT = 'YYYY-MM-DDTHH:mm';
 
@@ -28,10 +29,16 @@ export interface DateTimeFieldProps {
 /**
  * Sana va vaqt (Toshkent). Qiymat — devor soati satri: brauzer mintaqasi qatnashmaydi (dayjs ham, `datetime-local`
  * ham shu soatni o'zgartirmay beradi). Telefonda ostida o'qiladigan ko'rinish — brauzer o'z tilida yozadi.
+ * Kompyuterda yozib kiritish aksiya formasidagidek («31.12.2026, 23:59», vergulsiz ham); tushunilmagan matn
+ * maydonda qoladi va forma qiymati bo'ladi — Form.Item tekshiruvi xato ko'rsatadi (jimgina «Muddatsiz» bo'lmaydi).
  */
 export function DateTimeField({ value, onChange, id, native, placeholder, defaultTime, ...aria }: DateTimeFieldProps) {
   const echoId = useId();
-  const current = isLocalDateTime(value) ? value : null;
+  // Qiymat tushunilmagan matn bo'lsa, tanlagich oldingi sanada qoladi — yozilgan matn maydonda ko'rinib turadi
+  const settled = settledDateTime(value);
+  const [held, setHeld] = useState(settled ?? null);
+  if (settled !== undefined && settled !== held) setHeld(settled);
+  const current = settled === undefined ? held : settled;
   if (native) {
     return (
       <div className="adm-bnr-datetime">
@@ -61,8 +68,13 @@ export function DateTimeField({ value, onChange, id, native, placeholder, defaul
       value={current ? dayjs(current) : null}
       onChange={(next) => onChange?.(next ? next.format(VALUE_FORMAT) : null)}
       showTime={{ format: 'HH:mm', defaultOpenValue: dayjs(`2000-01-01T${defaultTime}`) }}
-      format="DD.MM.YYYY HH:mm"
+      format={DATE_TIME_FORMATS}
       needConfirm={false}
+      preserveInvalidOnBlur
+      onBlur={(event: FocusEvent<HTMLElement>) => {
+        const typed = typedDateTime((event.target as HTMLInputElement).value ?? '', value);
+        if (typed) onChange?.(typed.value);
+      }}
       onKeyDown={keepFormOnEnter}
       placeholder={placeholder}
       aria-label={aria['aria-label']}

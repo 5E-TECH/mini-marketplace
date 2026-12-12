@@ -23,7 +23,7 @@ export function ApiUnavailablePage({ error, onRetry }: { error: unknown; onRetry
   return (
     <div className="adm-fullpage">
       <div className="adm-fullpage__inner">
-        <Logo tone="dark" />
+        <Logo />
         <Result
           status="warning"
           title={<h1 className="adm-result-title">{title}</h1>}

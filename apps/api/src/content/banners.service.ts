@@ -24,6 +24,28 @@ const include = {
 } satisfies Prisma.BannerInclude;
 type BannerRow = Prisma.BannerGetPayload<{ include: typeof include }>;
 
+/**
+ * Jurnal uchun: faqat formadagi maydonlar. Yangi holat bog'langan yozuvlar bilan o'qiladi (`include`) — ular
+ * butunligicha yozilsa jurnalda «desktopImage › storageKey», «promotion › id» kabi texnik qatorlar chiqardi.
+ */
+const auditView = (banner: Prisma.BannerGetPayload<object>) => ({
+  titleUz: banner.titleUz,
+  titleRu: banner.titleRu,
+  buttonTextUz: banner.buttonTextUz,
+  buttonTextRu: banner.buttonTextRu,
+  targetType: banner.targetType,
+  promotionId: banner.promotionId,
+  categoryId: banner.categoryId,
+  productId: banner.productId,
+  url: banner.url,
+  desktopImageId: banner.desktopImageId,
+  mobileImageId: banner.mobileImageId,
+  backgroundColor: banner.backgroundColor,
+  isActive: banner.isActive,
+  startsAt: banner.startsAt,
+  endsAt: banner.endsAt,
+});
+
 /** Tavsiya etilgan o'lchamlar (dizayn) */
 const SIZES = { desktop: { width: 1440, height: 560 }, mobile: { width: 750, height: 560 } };
 const TARGET_FIELD = { PROMOTION: 'promotionId', CATEGORY: 'categoryId', PRODUCT: 'productId', URL: 'url' } as const;
@@ -108,8 +130,7 @@ export class BannersService {
       if (body.endsAt === undefined) data.endsAt = before.endsAt;
       const after = await tx.banner.update({ where: { id }, data, include });
       replacedImages = [before.desktopImageId, before.mobileImageId].filter((media): media is number => media !== null && media !== after.desktopImageId && media !== after.mobileImageId);
-      const snapshot = (value: typeof before) => ({ ...value, createdAt: undefined, updatedAt: undefined });
-      await this.audit.recordChange({ action: 'banner.update', section: 'banner', entityId: id, entityLabel: after.titleUz, before: snapshot(before), after: snapshot(after) }, tx);
+      await this.audit.recordChange({ action: 'banner.update', section: 'banner', entityId: id, entityLabel: after.titleUz, before: auditView(before), after: auditView(after) }, tx);
       return after;
     });
     await this.cleanupImages(replacedImages);

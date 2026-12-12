@@ -378,7 +378,8 @@ export class ProductsService {
     return { action: body.action, succeeded, failed };
   }
 
-  async export(filter: AdminProductFilter, res: Response) {
+  /** `withCost` — «Tannarx» ustuni (faqat Administratorga; Menejer faylida ustun yo'q) */
+  async export(filter: AdminProductFilter, res: Response, { withCost }: { withCost: boolean }) {
     const where = await this.whereOf(filter);
     const finalWhere: Prisma.ProductWhereInput = { ...where, ...(filter.status ? { status: filter.status } : {}) };
     const total = await this.prisma.product.count({ where: finalWhere });
@@ -406,7 +407,7 @@ export class ProductsService {
             status: true,
             price: true,
             salePrice: true,
-            costPrice: true,
+            costPrice: withCost,
             stock: true,
             category: { select: { nameUz: true, parent: { select: { nameUz: true } } } },
           },
@@ -421,7 +422,7 @@ export class ProductsService {
           category: product.category ? [product.category.parent?.nameUz, product.category.nameUz].filter(Boolean).join(' › ') : '',
           price: product.price,
           salePrice: product.salePrice,
-          costPrice: product.costPrice,
+          ...(withCost ? { costPrice: product.costPrice } : {}),
           stock: product.stock,
           status: STATUS_LABELS[product.status],
           slug: product.slug,
@@ -441,7 +442,7 @@ export class ProductsService {
         { header: 'Kategoriya', key: 'category', width: 28 },
         { header: "Narx, so'm", key: 'price', width: 14, numFmt: '#,##0' },
         { header: "Chegirmali narx, so'm", key: 'salePrice', width: 18, numFmt: '#,##0' },
-        { header: "Tannarx, so'm", key: 'costPrice', width: 14, numFmt: '#,##0' },
+        ...(withCost ? [{ header: "Tannarx, so'm", key: 'costPrice', width: 14, numFmt: '#,##0' }] : []),
         { header: 'Qoldiq', key: 'stock', width: 10 },
         { header: 'Holat', key: 'status', width: 16 },
         { header: 'Havola (slug)', key: 'slug', width: 36 },

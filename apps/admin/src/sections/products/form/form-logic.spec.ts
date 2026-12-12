@@ -236,7 +236,7 @@ describe('ulashishdagi ko‘rinish (TC10 — saytdagi OG bilan bir xil)', () => 
       title: 'Paxta futbolka — 189\u00A0000\u00A0soʻm',
       description: 'Qisqa',
       imageUrl: 'https://cdn/1.jpg',
-      searchTitle: 'Paxta futbolka — Nafis',
+      searchTitle: 'Paxta futbolka — Tarvuz market',
     });
   });
 
@@ -244,7 +244,7 @@ describe('ulashishdagi ko‘rinish (TC10 — saytdagi OG bilan bir xil)', () => 
     const preview = sharePreview(values({ seoTitleUz: 'Futbolka' }), 'ru', { savedPrice: null, salePrice: null });
     expect(preview.title).toBe('Paxta futbolka — 239\u00A0000\u00A0сум');
     expect(preview.description).toMatch(/^Paxta futbolka\. Повседневная одежда/);
-    expect(preview.searchTitle).toBe('Futbolka — Nafis');
+    expect(preview.searchTitle).toBe('Futbolka — Tarvuz market');
   });
 });
 

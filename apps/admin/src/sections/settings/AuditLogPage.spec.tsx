@@ -32,7 +32,7 @@ const ENTRIES = [
     section: 'product',
     sectionLabel: 'Mahsulotlar',
     entity: { id: '4', label: 'Kuzgi aksiya' },
-    summary: '21 ta mahsulot',
+    summary: 'Sabab: Belgilangan boshlanish vaqti keldi',
     changes: { reason: 'Belgilangan boshlanish vaqti keldi' },
     ip: null,
     userAgent: null,
@@ -91,7 +91,7 @@ describe('Harakatlar jurnali (ADM-13, TC7)', () => {
     expect(product).toHaveTextContent('Mahsulotni oʻzgartirdi');
     // O'zbekcha nomlar (API summary emas): «Holat: Qoralama → Nashr etilgan»
     expect(product).toHaveTextContent('Narx: 239 000 → 189 000; Holat: Qoralama → Nashr etilgan');
-    expect(rowFor('Kuzgi aksiya')).toHaveTextContent('21 ta mahsulot');
+    expect(rowFor('Kuzgi aksiya')).toHaveTextContent('Sabab: Belgilangan boshlanish vaqti keldi');
     expect(rowFor('Kuzgi aksiya')).toHaveTextContent('Tizim');
     expect(lastQuery(fake).get('pageSize')).toBe('50');
     const crumbs = screen.getByRole('navigation', { name: 'Joylashuv' });
@@ -130,6 +130,65 @@ describe('Harakatlar jurnali (ADM-13, TC7)', () => {
     // Qayta bosish — yopiladi
     await user.click(rowFor('Conversions API tokeni: almashtirildi'));
     expect(rowFor('Conversions API tokeni: almashtirildi')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('a1-03: sahifa va banner yozuvlari — texnik kalit, enum, matn belgisi va rasm nusxasi chiqmaydi', async () => {
+    const user = userEvent.setup();
+    setup([
+      makeAudit(11, {
+        action: 'page.update',
+        actionLabel: 'Sahifa oʻzgardi',
+        section: 'page',
+        sectionLabel: 'Sahifalar',
+        entity: { id: '6', label: 'Yetkazib berish' },
+        summary: 'titleUz: Eski → Yangi',
+        changes: {
+          titleUz: { old: 'Eski', new: 'Yangi' },
+          showInFooter: { old: true, new: false },
+          contentUz: { old: 'matn #5af1d89e', new: 'matn #b9d12e60' },
+        },
+      }),
+      makeAudit(12, {
+        action: 'page.create',
+        actionLabel: 'Sahifa qoʻshildi',
+        section: 'page',
+        sectionLabel: 'Sahifalar',
+        entity: { id: '7', label: 'Kafolat' },
+        summary: 'slug: kafolat; status: DRAFT',
+        changes: { slug: 'kafolat', status: 'DRAFT' },
+      }),
+      makeAudit(13, {
+        action: 'banner.update',
+        actionLabel: 'Banner oʻzgardi',
+        section: 'banner',
+        sectionLabel: 'Bannerlar',
+        entity: { id: '3', label: 'Qishki chegirma' },
+        summary: 'desktopImage › id: — → 55',
+        changes: {
+          desktopImageId: { old: 54, new: 55 },
+          'desktopImage.id': { old: null, new: 55 },
+          'desktopImage.storageKey': { old: null, new: 'banners/55/asl.png' },
+          'mobileImage.mimeType': { old: null, new: 'image/png' },
+          targetType: { old: 'CATEGORY', new: 'URL' },
+        },
+      }),
+    ]);
+    await openLog();
+    await screen.findByText('3 ta yozuv');
+
+    expect(rowFor('Yetkazib berish')).toHaveTextContent(
+      'Sarlavha (uz): Eski → Yangi; Footerda: ha → yoʻq; Matn (uz): oʻzgartirildi',
+    );
+    expect(rowFor('Kafolat')).toHaveTextContent('Havola: kafolat; Holat: Qoralama');
+    expect(rowFor('Qishki chegirma')).toHaveTextContent(
+      'Rasm (kompyuter): 54 → 55; Qayerga olib boradi: Kategoriya → Boshqa havola',
+    );
+
+    await user.click(rowFor('Qishki chegirma'));
+    const panel = document.getElementById(rowFor('Qishki chegirma').getAttribute('aria-controls')!)!;
+    expect(within(panel).getByText('Rasm (kompyuter)').closest('div')).toHaveTextContent('Oldin54Keyin55');
+    expect(panel).not.toHaveTextContent(/desktopImage|mobileImage|storageKey|image\/png/);
+    expect(document.body).not.toHaveTextContent(/titleUz|showInFooter|contentUz|DRAFT|matn #/);
   });
 
   it('filtr: kim — soʻrov va manzilda', async () => {
