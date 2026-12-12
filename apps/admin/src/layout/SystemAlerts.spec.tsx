@@ -76,15 +76,71 @@ describe('tizim ogohlantirishlari (BE-11 C, META-03 TC7, META-04 C)', () => {
   });
 
   it('Menejer (390 px, Buyurtmalar): ogohlantirish ko‘rinadi, Sozlamalar o‘rniga «Administratorga xabar bering»', async () => {
+    const user = userEvent.setup();
     setViewportWidth(390);
     installFakeApi({ me: MANAGER, alerts: [TELEGRAM, CAPI] });
     renderApp('/orders');
     const region = await findBanner();
+    await user.click(within(region).getByRole('button', { name: 'Batafsil' }));
     expect(within(region).getAllByRole('alert')).toHaveLength(2);
     expect(region).toHaveTextContent('Telegram xabarlari yuborilmayapti');
     expect(region).toHaveTextContent('Meta Conversions API: hodisalar yuborilmayapti');
     expect(within(region).getAllByText('Administratorga xabar bering')).toHaveLength(2);
     expect(within(region).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('telefonda (390 px) bitta ixcham qator — to‘liq matn «Batafsil» bilan: «Javob kutayotgan» birinchi ekranda qoladi (ADM-03 S)', async () => {
+    const user = userEvent.setup();
+    setViewportWidth(390);
+    installFakeApi({ me: ADMIN, alerts: [TELEGRAM, CAPI, FEED] });
+    renderApp('/');
+    const region = await findBanner();
+    // Uzilish paytida 2–3 ta to'liq matn ekranning yarmidan ko'pini egallardi — endi bitta qator
+    const compact = within(region).getAllByRole('alert');
+    expect(compact).toHaveLength(1);
+    expect(compact[0]).toHaveTextContent('Telegram xabarlari yuborilmayapti · yana 2 ta');
+    expect(region).not.toHaveTextContent('Bot guruhdan chiqarilgan');
+    expect(region).not.toHaveTextContent('dan beri');
+    expect(within(region).queryByRole('link')).not.toBeInTheDocument();
+
+    const more = within(region).getByRole('button', { name: 'Batafsil' });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(more).toHaveAttribute('aria-controls', region.id);
+    await user.click(more);
+    const alerts = within(region).getAllByRole('alert');
+    expect(alerts).toHaveLength(3);
+    expect(alerts[0]).toHaveTextContent('Bot guruhdan chiqarilgan');
+    expect(alerts[0]).toHaveTextContent('(10.12.2026, 14:15 dan beri)');
+    expect(within(alerts[0]!).getByRole('link', { name: 'Telegram sozlamalarini ochish' })).toBeInTheDocument();
+
+    const collapse = within(region).getByRole('button', { name: 'Yigʻish' });
+    expect(collapse).toHaveAttribute('aria-expanded', 'true');
+    await user.click(collapse);
+    expect(within(region).getAllByRole('alert')).toHaveLength(1);
+    expect(region).not.toHaveTextContent('Bot guruhdan chiqarilgan');
+  });
+
+  it('telefonda bitta ogohlantirish — o‘z sarlavhasi; yopilsa qaytmaydi', async () => {
+    const user = userEvent.setup();
+    setViewportWidth(390);
+    installFakeApi({ me: MANAGER, alerts: [FEED] });
+    renderApp('/');
+    const region = await findBanner();
+    expect(within(region).getByRole('alert')).toHaveTextContent('Meta katalog (feed) yangilanmayapti');
+    expect(region).not.toHaveTextContent('yana');
+    expect(region).not.toHaveTextContent('connection terminated');
+    await user.click(within(region).getByRole('button', { name: 'Ogohlantirishni yopish' }));
+    await waitFor(() => expect(banner()).not.toBeInTheDocument());
+  });
+
+  it('kompyuterda «Batafsil» yo‘q — to‘liq matn darhol', async () => {
+    installFakeApi({ me: MANAGER, alerts: [TELEGRAM, CAPI] });
+    renderApp('/');
+    const region = await findBanner();
+    expect(within(region).getAllByRole('alert')).toHaveLength(2);
+    expect(region).toHaveTextContent('Bot guruhdan chiqarilgan');
+    expect(within(region).queryByRole('button', { name: 'Batafsil' })).not.toBeInTheDocument();
+    expect(within(region).queryByRole('button', { name: 'Yigʻish' })).not.toBeInTheDocument();
   });
 
   it('har daqiqada, oyna qaytganda va internet ulanganda yangilanadi: muammo chiqsa ko‘rinadi, tuzalsa yo‘qoladi', async () => {

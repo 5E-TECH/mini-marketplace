@@ -232,8 +232,11 @@ export interface MetaFeedStatus {
   generatedAt: string | null;
   /** true — yangisini yasab bo'lmadi, Meta'ga oxirgi tayyor nusxa berilmoqda */
   stale: boolean;
-  /** Oxirgi yasash xatosi (tuzalguncha turadi) */
-  error: { message: string; since: string } | null;
+  /**
+   * Oxirgi yasash xatosi (tuzalguncha turadi; ikkala til va API nusxalari uchun bitta). `stale` — o'sha xatoda Meta'ga
+   * oxirgi tayyor nusxa berildi (false — nusxa yo'q, 503)
+   */
+  error: { message: string; since: string; stale?: boolean } | null;
 }
 
 export function fetchMetaFeed(signal?: AbortSignal): Promise<MetaFeedStatus> {

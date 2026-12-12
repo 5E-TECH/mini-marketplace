@@ -348,12 +348,17 @@ export function MetaCard({
           title="Katalog (feed) yangilanmayapti"
           description={
             <>
-              Meta oxirgi tayyor nusxani olmoqda
-              {feedProblem.generatedAt ? ` (${fullTime(feedProblem.generatedAt)} holati)` : ''} — Commerce Managerʼda
-              narx va mavjudlik eskirgan boʻlishi mumkin.
+              {/* «Oxirgi tayyor nusxa» — faqat shu nusxa haqiqatan berilayotgan bo'lsa (stale). Xato boshqa tildagi
+                  feeddan yoki API'ning boshqa nusxasidan bo'lishi mumkin — unda faqat xato va qachondan beri */}
+              {feedProblem.stale
+                ? `Meta oxirgi tayyor nusxani olmoqda${
+                    feedProblem.generatedAt ? ` (${fullTime(feedProblem.generatedAt)} holati)` : ''
+                  } — Commerce Managerʼda narx va mavjudlik eskirgan boʻlishi mumkin.`
+                : null}
+              {feedProblem.stale && feedProblem.error ? ' ' : null}
               {feedProblem.error
-                ? ` Xato: ${feedProblem.error.message} (${fullTime(feedProblem.error.since)} dan beri).`
-                : ''}
+                ? `Xato: ${feedProblem.error.message} (${fullTime(feedProblem.error.since)} dan beri).`
+                : null}
             </>
           }
         />

@@ -1,8 +1,9 @@
-import { Alert } from 'antd';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Button } from 'antd';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { fetchAlerts, type AdminAlert } from '@/api/alerts';
 import { useSession } from '@/auth/session';
+import { useIsMobile } from '@/hooks/useMediaQuery';
 import { fullTime } from '@/sections/settings/format';
 
 /** Ogohlantirishlar shuncha vaqtda bir tekshiriladi (oyna ko'rinib turganda); oyna qaytganda — darhol */
@@ -28,6 +29,8 @@ const alertKey = (alert: AdminAlert) => `${alert.code}|${alert.since ?? ''}`;
  * Administratorga — tuzatish joyiga havola, Menejerga — «Administratorga xabar bering» (Sozlamalar unga yopiq).
  * Oyna ko'rinib turganda har daqiqada, oyna qaytganda, internet ulanganda va Sozlamalardan chiqilganda yangilanadi.
  * Yopilgani shu oynada qayta chiqmaydi; muammo qaytadan boshlansa (boshqa `since`) — yana chiqadi.
+ * Telefonda (≤ 899 px) bitta ixcham qator (sarlavha va «Batafsil»): to'liq matnlar uzilish paytida 2–3 ta bo'lib,
+ * dashboarddagi «Javob kutayotgan» tugmasini birinchi ekrandan surib yuborardi (ADM-03 S).
  */
 export function SystemAlerts() {
   const { state } = useSession();
@@ -35,8 +38,13 @@ export function SystemAlerts() {
   const role = state.status === 'authenticated' ? state.admin.role : null;
   const { pathname } = useLocation();
   const onSettings = pathname === SETTINGS_PATH;
+  const mobile = useIsMobile();
+  // «Batafsil»/«Yigʻish» shu blokni ochib-yopadi (aria-controls)
+  const listId = useId();
   const [alerts, setAlerts] = useState<AdminAlert[]>([]);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
+  // Telefonda to'liq matnlar ochilganmi («Batafsil»)
+  const [expanded, setExpanded] = useState(false);
   const inFlight = useRef<AbortController | null>(null);
 
   const refresh = useCallback(() => {
@@ -48,6 +56,8 @@ export function SystemAlerts() {
         if (controller.signal.aborted) return;
         // Ro'yxat o'zgarmagan bo'lsa (odatda bo'sh) qobiq qayta chizilmaydi
         setAlerts((previous) => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next));
+        // Hammasi tuzaldi — keyingi muammo telefonda yana ixcham chiqadi
+        if (!next.length) setExpanded(false);
       },
       // Xatoda oxirgi ma'lum ro'yxat qoladi; aloqa uzilgani haqida qobiq alohida xabar beradi
       () => undefined,
@@ -85,8 +95,46 @@ export function SystemAlerts() {
   );
   if (!visible.length) return null;
 
+  const dismiss = (list: AdminAlert[]) => {
+    setDismissed((previous) => {
+      const next = new Set(previous);
+      for (const alert of list) next.add(alertKey(alert));
+      return next;
+    });
+    if (list.length >= visible.length) setExpanded(false);
+  };
+
+  if (mobile && !expanded) {
+    const [first] = visible as [AdminAlert, ...AdminAlert[]];
+    return (
+      <section id={listId} className="adm-system-alerts" aria-label="Tizim ogohlantirishlari">
+        <Alert
+          key={visible.map(alertKey).join(',')}
+          className="adm-system-alert adm-system-alert--compact"
+          type={visible.some((alert) => alert.level === 'error') ? 'error' : 'warning'}
+          showIcon
+          title={visible.length > 1 ? `${first.title} · yana ${visible.length - 1} ta` : first.title}
+          action={
+            <Button
+              type="link"
+              size="small"
+              className="adm-system-alert__toggle"
+              aria-expanded={false}
+              aria-controls={listId}
+              onClick={() => setExpanded(true)}
+            >
+              Batafsil
+            </Button>
+          }
+          closable={{ 'aria-label': visible.length > 1 ? 'Ogohlantirishlarni yopish' : 'Ogohlantirishni yopish' }}
+          onClose={() => dismiss(visible)}
+        />
+      </section>
+    );
+  }
+
   return (
-    <section className="adm-system-alerts" aria-label="Tizim ogohlantirishlari">
+    <section id={listId} className="adm-system-alerts" aria-label="Tizim ogohlantirishlari">
       {visible.map((alert) => {
         const place = role === 'ADMIN' ? ALERT_PLACE[alert.section] : undefined;
         return (
@@ -112,10 +160,22 @@ export function SystemAlerts() {
               </>
             }
             closable={{ 'aria-label': 'Ogohlantirishni yopish' }}
-            onClose={() => setDismissed((previous) => new Set(previous).add(alertKey(alert)))}
+            onClose={() => dismiss([alert])}
           />
         );
       })}
+      {mobile ? (
+        <Button
+          type="link"
+          size="small"
+          className="adm-system-alert__toggle adm-system-alerts__collapse"
+          aria-expanded
+          aria-controls={listId}
+          onClick={() => setExpanded(false)}
+        >
+          Yigʻish
+        </Button>
+      ) : null}
     </section>
   );
 }

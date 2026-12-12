@@ -51,7 +51,7 @@ Matn XML uchun tozalanadi: `&`, `<`, `>`, qo'shtirnoqlar va XML'da taqiqlangan b
 ## Xato bo'lsa (monitoring)
 
 - Yangisini yasab bo'lmasa (masalan, baza ishlamayapti) — oxirgi tayyor nusxa beriladi (`X-Feed-Stale: 1`), Meta eski, lekin yaroqli katalogni oladi. Hech qachon yasalmagan bo'lsa — 503 (Meta keyinroq qayta oladi).
-- Admin panel tepasida ogohlantirish: `META_FEED_FAILED` (`GET /admin/alerts`).
+- Admin panel tepasida ogohlantirish: `META_FEED_FAILED` (`GET /admin/alerts`). Matni nusxa haqiqatan berilganini («Meta'ga oxirgi tayyor nusxa berilmoqda») yoki nusxa yo'qligini («Meta katalogni ololmayapti», 503 — masalan, API qayta ishga tushgandan keyin) aytadi; Telegram xabari ham shunday.
 - Telegram guruhiga xabar — soatiga ko'pi bilan bir marta.
 - Logda `MetaFeed` xatosi. Uptime Kuma (OPS-04) `/feeds/meta.xml` ni ham kuzatadi.
 - Feed tuzalgach ogohlantirish o'zi o'chadi.

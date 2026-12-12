@@ -30,6 +30,7 @@ import { DeliveryTermsCard, type TermsLang } from './DeliveryTermsCard';
 import { sameJson } from './editor-doc';
 import { LanguagesCard } from './LanguagesCard';
 import { MetaCard } from './MetaCard';
+import { SETTINGS_ANCHOR } from './parts';
 import { ShopCard } from './ShopCard';
 import {
   deliveryValues,
@@ -46,6 +47,8 @@ import {
 import { TelegramCard } from './TelegramCard';
 
 const TITLE = 'Sozlamalar';
+/** `/settings#…` bilan ochiladigan kartalar (tepadagi ogohlantirish, «Reklamaga tayyorlik») */
+const ANCHORS: readonly string[] = Object.values(SETTINGS_ANCHOR);
 const DESCRIPTION = 'Faqat Administrator rolida koʻrinadi';
 const SAVE_LABEL = 'Oʻzgarishlarni saqlash';
 
@@ -191,11 +194,12 @@ function SettingsForm({ initial }: { initial: Loaded }) {
     return () => controller.abort();
   }, []);
 
-  // `/settings#settings-meta` (tepadagi ogohlantirish, «Reklamaga tayyorlik») — o'sha kartaga
+  // `/settings#settings-meta` (tepadagi ogohlantirish, «Reklamaga tayyorlik») — o'sha kartaga. Faqat o'z kartalarimiz:
+  // qo'lda yozilgan yoki kesilgan manzil (`#%`, `#%E0%A4`) dekodlanmaydi va sahifani yiqitmaydi
   const { hash } = useLocation();
   useEffect(() => {
-    if (hash.length > 1)
-      document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView?.({ block: 'start' });
+    const anchor = hash.slice(1);
+    if (ANCHORS.includes(anchor)) document.getElementById(anchor)?.scrollIntoView?.({ block: 'start' });
   }, [hash]);
 
   // Hamma qiymatlar, ko'rinmayotgan maydonlar ham (yopilgan token maydoni, boshqa tildagi matn)

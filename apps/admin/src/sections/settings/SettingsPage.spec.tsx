@@ -474,6 +474,22 @@ describe('Sozlamalar (ADM-13)', () => {
       expect(alert).toHaveTextContent('Xato: connection terminated (10.12.2026, 14:00 dan beri)');
     });
 
+    it('xato bor, lekin bu nusxa yangi (stale: false — xato ruscha feeddan) — «oxirgi tayyor nusxa» deyilmaydi', async () => {
+      const { fake } = setup();
+      fake.feed = {
+        ...fake.feed,
+        stale: false,
+        error: { message: 'connection terminated', since: '2026-12-10T09:00:00.000Z', stale: false },
+      };
+      await openSettings();
+      const meta = card('Meta · Instagram va Facebook');
+      const warning = await within(meta).findByText('Katalog (feed) yangilanmayapti');
+      const alert = warning.closest('.ant-alert')!;
+      expect(alert).toHaveTextContent('Xato: connection terminated (10.12.2026, 14:00 dan beri).');
+      expect(alert).not.toHaveTextContent('oxirgi tayyor nusxa');
+      expect(alert).not.toHaveTextContent('holati');
+    });
+
     it('m3-03: feed hali hech yasalmagan (503) — sababi kartada, sahifa ishlayveradi', async () => {
       const { fake } = setup();
       fake.feedUnavailable = true;
@@ -507,6 +523,29 @@ describe('Sozlamalar (ADM-13)', () => {
       await waitFor(() => expect(scrolled).toContain(card(title)));
       expect(card(title)).toHaveAttribute('id', anchor);
     });
+
+    it.each(['%', '%E0%A4', 'boshqa-joy'])(
+      'noto‘g‘ri yoki begona manzil (#%s) — sahifa yiqilmaydi, hech qayerga surilmaydi',
+      async (anchor) => {
+        const scrolled: Element[] = [];
+        Object.defineProperty(Element.prototype, 'scrollIntoView', {
+          configurable: true,
+          writable: true,
+          value(this: Element) {
+            scrolled.push(this);
+          },
+        });
+        setup();
+        renderApp(`/settings#${anchor}`);
+        await screen.findByRole('textbox', { name: 'Telefon' }, { timeout: 8_000 });
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        });
+        expect(screen.queryByText('Sahifada xato yuz berdi')).not.toBeInTheDocument();
+        expect(field('Telefon')).toBeInTheDocument();
+        expect(scrolled).toHaveLength(0);
+      },
+    );
   });
 
   describe('TC6: Telegram «Test xabar»', () => {

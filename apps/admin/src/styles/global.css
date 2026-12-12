@@ -601,6 +601,20 @@ a.adm-system-alert__fix:hover {
   color: var(--adm-ink);
 }
 
+/* telefonda: bitta ixcham qator — sarlavha va «Batafsil» (to'liq matn bosilganda) */
+.adm-system-alert--compact .ant-alert-title {
+  font-weight: 600;
+}
+
+.adm-system-alert__toggle.ant-btn {
+  padding-inline: 4px;
+  font-weight: 600;
+}
+
+.adm-system-alerts__collapse.ant-btn {
+  align-self: flex-start;
+}
+
 /* jadval → kartalar (telefonda) */
 
 .adm-cards-wrap {
@@ -860,6 +874,15 @@ a.adm-system-alert__fix:hover {
     align-items: center;
     min-height: 44px;
     margin-top: 0;
+  }
+
+  .adm-system-alert__toggle.ant-btn {
+    min-height: 44px;
+  }
+
+  /* bosiladigan joy 44 px, ixcham qator esa balandlashmaydi */
+  .adm-system-alert--compact .adm-system-alert__toggle.ant-btn {
+    margin-block: -10px;
   }
 }
 
