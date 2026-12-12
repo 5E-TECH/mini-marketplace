@@ -337,7 +337,7 @@ const VALUE_FIELD: Record<ButtonKind, { label: string; placeholder: string; erro
   {
     telegram: {
       label: 'Telegram foydalanuvchi nomi yoki havolasi',
-      placeholder: '@nafis_uz',
+      placeholder: '@tarvuz_market',
       error: 'Telegram: @foydalanuvchi yoki t.me/… havolasi',
       inputMode: 'url',
     },

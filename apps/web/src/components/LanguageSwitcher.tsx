@@ -20,8 +20,8 @@ function remember(locale: Locale) {
 }
 
 /**
- * - `segmented` — ikki band (oddiy sarlavha, 404);
- * - `compact` — desktop sarlavhadagi «UZ · RU» (44 px chegarali);
+ * - `segmented` — ikki band («Oʻzbekcha | Русский»), ~190 px;
+ * - `compact` — desktop sarlavha va oddiy sarlavhadagi (404) «UZ · RU» (44 px chegarali, ~85 px);
  * - `grid` — mobil menyudagi ikki ustun;
  * - `inline` — footerdagi «Oʻzbekcha · Русский» (to'q fonda).
  */

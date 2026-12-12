@@ -103,6 +103,22 @@ describe('Sozlamalar (ADM-13)', () => {
     expect(patches(fake)).toEqual([]);
   });
 
+  it('Instagram va Telegram: misol nomlar yangi brenddan (@tarvuz.market, @tarvuz_market), xato xabarida ham', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup();
+    await openSettings();
+
+    expect(field('Instagram')).toHaveAttribute('placeholder', '@tarvuz.market');
+    expect(field('Telegram')).toHaveAttribute('placeholder', '@tarvuz_market');
+    // Maydon har bosishda chetdagi bo'shliqni olib tashlaydi — noto'g'ri belgi bilan tekshiriladi
+    await replaceText(user, field('Instagram'), 'tarvuz!');
+    await replaceText(user, field('Telegram'), 'ab');
+    await user.click(screen.getByRole('button', { name: SAVE }));
+    expect(await screen.findByText('Instagram nomi, masalan tarvuz.market')).toBeInTheDocument();
+    expect(screen.getByText('Telegram nomi: 5–32 belgi, masalan tarvuz_market')).toBeInTheDocument();
+    expect(patches(fake)).toEqual([]);
+  });
+
   it('TC2: umumiy toʻlov matni (RU) saqlanadi — muharrir hujjati koʻrinishida', async () => {
     const user = userEvent.setup();
     const { fake } = setup();

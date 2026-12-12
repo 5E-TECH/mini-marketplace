@@ -169,8 +169,9 @@ export const SETTINGS: Record<string, unknown> = {
   shop: {
     name: 'Tarvuz market',
     phone: '+998901234567',
-    telegram: 'nafis_uz',
-    instagram: 'nafis.uz',
+    // Namuna nomlar (haqiqiy akkauntlarni egasi Sozlamalar › Doʻkon da kiritadi)
+    telegram: 'tarvuz_market',
+    instagram: 'tarvuz.market',
     address: {
       uz: 'Toshkent, Chilonzor tumani, Bunyodkor koʻchasi 1',
       ru: 'Ташкент, Чиланзарский район, ул. Бунёдкор, 1',

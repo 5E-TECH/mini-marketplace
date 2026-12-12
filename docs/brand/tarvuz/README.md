@@ -43,7 +43,7 @@ Hamma SVG faqat path'lardan iborat. Ularda shrift, rasm, skript yoki tashqi havo
 
 **Admin (`apps/admin`):**
 
-- `public/favicon.svg` ← `favicon.svg`
+- `public/favicon.svg` ← `favicon.svg`, `public/favicon.ico` ← `favicon.ico` (SVG belgisiz brauzerlar), `public/apple-touch-icon-180.png` ← `apple-touch-icon-180.png` (iPhone bosh ekrani). `index.html` da pastdagi parchaning birinchi uch qatori (manifest hali yo'q)
 - Sidebar, telefon sarlavhasi, kirish sahifasi: `src/components/Logo.tsx` (inline SVG, yon menyuda `width: 184px`, «admin» tagida)
 - Yig'ilgan sidebar yo'q, shuning uchun `tarvuz-app-icon-48.svg` hozircha ishlatilmagan
 

@@ -36,4 +36,24 @@ describe('Logo («Tarvuz market»)', () => {
     const favicon = (path: string) => readFileSync(path, 'utf8');
     expect(favicon(join(process.cwd(), 'public', 'favicon.svg'))).toBe(favicon(join(BRAND_DIR, 'favicon.svg')));
   });
+
+  it('SVG belgisiz brauzer uchun favicon.ico va iPhone bosh ekrani belgisi — brend fayllari bilan baytma-bayt bir xil, index.html da ulangan', () => {
+    for (const file of ['favicon.ico', 'apple-touch-icon-180.png']) {
+      const published = readFileSync(join(process.cwd(), 'public', file));
+      expect(published.equals(readFileSync(join(BRAND_DIR, file))), file).toBe(true);
+    }
+    const html = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
+    const head = new DOMParser().parseFromString(html, 'text/html').head;
+    const links = [...head.querySelectorAll('link')].map((link) => ({
+      rel: link.getAttribute('rel'),
+      href: link.getAttribute('href'),
+      sizes: link.getAttribute('sizes'),
+      type: link.getAttribute('type'),
+    }));
+    expect(links).toEqual([
+      { rel: 'icon', href: '/favicon.ico', sizes: '32x32', type: null },
+      { rel: 'icon', href: '/favicon.svg', sizes: null, type: 'image/svg+xml' },
+      { rel: 'apple-touch-icon', href: '/apple-touch-icon-180.png', sizes: null, type: null },
+    ]);
+  });
 });

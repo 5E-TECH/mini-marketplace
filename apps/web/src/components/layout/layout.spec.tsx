@@ -12,6 +12,7 @@ import { AttributionCapture } from './AttributionCapture';
 import { CartLink } from './CartLink';
 import { FloatingContact } from './FloatingContact';
 import { MobileMenu } from './MobileMenu';
+import { SimpleHeader } from './SimpleHeader';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 
@@ -556,6 +557,8 @@ describe('SiteHeader', () => {
     expect(names).toEqual(['K0', 'K1', 'K2', 'K3', 'K4', 'K5', 'Barcha kategoriyalar', 'Aksiyalar']);
     const search = screen.getByRole('search');
     expect(search).toHaveAttribute('action', '/uz/search');
+    // 1280 px dan tor oynada qidiruvning boshlang'ich eni 140 px — 1185–1240 px da sarlavha ikki qatorga o'tmaydi
+    expect(search).toHaveClass('flex-[1_1_140px]', 'xl:flex-[1_1_200px]');
     // FE-05: maydon — takliflar bilan combobox
     expect(within(search).getByRole('combobox')).toHaveAttribute('name', 'q');
     expect(screen.getAllByRole('link', { name: 'Savat' })).toHaveLength(2);
@@ -565,6 +568,27 @@ describe('SiteHeader', () => {
     expect(ru.length).toBeGreaterThan(0);
     expect(ru[0]).toHaveAttribute('href', '/ru');
     expect(screen.getAllByRole('link', { name: 'UZ (Oʻzbekcha)' })[0]).toHaveAttribute('aria-current', 'true');
+  });
+});
+
+describe('SimpleHeader (404, xato sahifasi)', () => {
+  it('logotip «Tarvuz market» — bosh sahifaga; til — ixcham «UZ · RU» (telefonda logotip 20 px dan kichraymaydi)', () => {
+    navigation.pathname = '/ru/yoq-sahifa';
+    wrap(<SimpleHeader locale="ru" />, 'ru');
+    const header = screen.getByRole('banner');
+    const logo = within(header).getByRole('link', { name: 'Tarvuz market' });
+    expect(logo).toHaveAttribute('href', '/ru');
+    expect(within(logo).getByRole('img', { name: 'Tarvuz market' })).toHaveClass('h-7', 'md:h-6');
+    const nav = within(header).getByRole('navigation', { name: 'Язык' });
+    // To'liq «Oʻzbekcha | Русский» (~190 px) emas — «UZ · RU» (~85 px)
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['UZ (Oʻzbekcha)', 'RU (Русский)']);
+    expect(within(nav).getByRole('link', { name: 'RU (Русский)' })).toHaveAttribute('aria-current', 'true');
+    expect(within(nav).getByRole('link', { name: 'UZ (Oʻzbekcha)' })).toHaveAttribute('href', '/uz/yoq-sahifa');
+    expect(logo.parentElement).toHaveClass('gap-4');
   });
 });
 

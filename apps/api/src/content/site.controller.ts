@@ -13,8 +13,8 @@ const delivery = { tashkentCity: 30_000, tashkentRegion: 45_000, otherRegions: n
 const shop = {
   name: 'Tarvuz market',
   phone: '+998712000000',
-  telegram: 'nafis_uz',
-  instagram: 'nafis.uz',
+  telegram: 'tarvuz_market',
+  instagram: 'tarvuz.market',
   facebook: null,
   youtube: null,
   tiktok: null,

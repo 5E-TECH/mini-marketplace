@@ -25,6 +25,8 @@ interface Props {
  * Sayt sarlavhasi. Mobil (< 900 px): menyu, logotip, qidiruv va savat ikonkalari.
  * Desktop: logotip, kategoriyalar, qidiruv maydoni, til va «Savat» tugmasi. Logotip telefonda 28 px, desktopda 24 px:
  * 1280–1440 px da 5 ta kategoriya va aksiyalar bilan qator bitta qolishi uchun (sarlavha 72 px, sakramaydi).
+ * 1280 px dan tor oynada qidiruv maydonining boshlang'ich eni 140 px (keyin bo'sh joyga cho'ziladi): ~1185 px gacha
+ * qator bitta qoladi — 200 px bilan 1185–1240 px oralig'ida sarlavha ikki qatorga (133 px) o'tardi.
  * Sahifa surilganda tepada qotib turadi.
  */
 export function SiteHeader({ locale, t, categories, promo, pages, shop }: Props) {
@@ -70,7 +72,11 @@ export function SiteHeader({ locale, t, categories, promo, pages, shop }: Props)
             )}
           </nav>
         )}
-        <SearchForm locale={locale} label={t('header.searchPlaceholder')} className="flex-[1_1_200px]" />
+        <SearchForm
+          locale={locale}
+          label={t('header.searchPlaceholder')}
+          className="flex-[1_1_140px] xl:flex-[1_1_200px]"
+        />
         <div className="flex items-center gap-2">
           <LanguageSwitcher variant="compact" />
           <CartLink variant="button" />
