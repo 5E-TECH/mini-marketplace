@@ -97,6 +97,7 @@ Muhit o'zgaruvchilari noto'g'ri yoki yetishmaydi (.env.example ga qarang):
 **Sayt** (`/catalog/products`, ochiq):
 
 - Ro'yxat: `category` (slug, ota — bolalari bilan), `priceFrom`/`priceTo` (chegirmali narx bo'yicha), `inStock`, `onSale`, `promotion`, `isNew`, `isHit`; `sort`: `popular`, `cheap`, `expensive`, `new`; `facets` — filtr oynasi uchun.
+- «Yana yuklash»: `exclude=12,5,7` (ko'pi bilan 500 id) — saytda ko'rsatilganlar ro'yxatdan va `total` dan chiqariladi (`facets` o'zgarmaydi). `popular` tartibi har buyurtmada o'zgaradi: `page=2` bilan yuqoriga chiqqan mahsulot tushib qolardi, `exclude` + `page=1` bilan — yo'q.
 - Mahsulot: `/catalog/products/:slug?lang=uz|ru`. Eski havola → 301, `Location` da query (utm) o'zgarmaydi. Qoralama va yashirilgan → 404. `/catalog/products/:slug/similar` — shu kategoriyadan.
 - Mavjudlik: Bor / Kam qoldi (≤ 5) / Buyurtma asosida / Tugagan; `canOrder`, `maxQuantity`.
 - Javoblar ruxsat etilgan maydonlar ro'yxatidan quriladi — tannarx va ichki maydonlar chiqmaydi.

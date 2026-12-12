@@ -357,6 +357,8 @@ export const uz = {
     priceMin: 'Eng kam narx',
     priceMax: 'Eng koʻp narx',
     priceSwapped: '«Dan» narxi «gacha»dan katta edi — joyini almashtirdik',
+    /** Filtr oynasi: oraliq teskari, joyi «Koʻrsatish» bosilganda almashtiriladi */
+    priceReversed: '«Dan» narxi «gacha»dan katta — koʻrsatishda joyini almashtiramiz',
     inStock: 'Faqat mavjudlar',
     onSale: 'Faqat aksiyadagilar',
     clear: 'Tozalash',
