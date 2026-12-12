@@ -150,7 +150,25 @@ describe('Adminlar bo‘limi', () => {
 
     await agent.patch(`/admin/admins/${target.id}`).send({ isActive: false }).expect(200);
     await targetAgent.get('/admin/auth/me').expect(401);
-    await request(t.server).post('/admin/auth/login').send({ login: target.login, password: target.password }).expect(401);
+    const blocked = await request(t.server).post('/admin/auth/login').send({ login: target.login, password: target.password }).expect(403);
+    expect(blocked.body).toMatchObject({ code: 'ACCOUNT_BLOCKED', message: 'Hisobingiz bloklangan — Administratorga murojaat qiling' });
+  });
+
+  it('QA a1-02: «Blokdan chiqarish» xato urinishlar hisobini nolga qaytaradi — yana 5 ta urinish', async () => {
+    const target = await createAdmin(t.prisma, { role: 'MANAGER' });
+    const agent = await loginAgent(t.server, admin.login, admin.password);
+    const attempt = (password: string) => request(t.server).post('/admin/auth/login').send({ login: target.login, password });
+
+    await agent.patch(`/admin/admins/${target.id}`).send({ isActive: false }).expect(200);
+    for (let n = 1; n <= 3; n++) expect((await attempt('Xato-parol-1').expect(401)).body.details.remainingAttempts).toBe(5 - n);
+    expect((await attempt(target.password).expect(403)).body.code).toBe('ACCOUNT_BLOCKED');
+
+    // Boshqa maydonni saqlash hisobni o'zgartirmaydi; blokdan chiqarish — noldan
+    await agent.patch(`/admin/admins/${target.id}`).send({ fullName: 'Blokdagi menejer' }).expect(200);
+    expect((await attempt('Xato-parol-1').expect(401)).body.details.remainingAttempts).toBe(1);
+    await agent.patch(`/admin/admins/${target.id}`).send({ isActive: true }).expect(200);
+    expect((await attempt('Xato-parol-1').expect(401)).body.details.remainingAttempts).toBe(4);
+    await attempt(target.password).expect(200);
   });
 
   it('Administrator boshqa adminga yangi parol beradi → uning sessiyalari yopiladi, yangi parol ishlaydi', async () => {

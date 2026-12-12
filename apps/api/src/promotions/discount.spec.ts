@@ -76,7 +76,7 @@ describe('holat va belgi', () => {
 
   it('belgilar', () => {
     expect(promotionBadge({ type: 'PERCENT', value: 20 })).toBe('−20%');
-    expect(promotionBadge({ type: 'AMOUNT', value: 50_000 })).toBe("−50 000 so'm");
+    expect(promotionBadge({ type: 'AMOUNT', value: 50_000 })).toBe('−50 000 soʻm');
     expect(promotionBadge({ type: 'AMOUNT', value: 50_000 }, 'ru')).toBe('−50 000 сум');
     expect(promotionBadge({ type: 'FIXED_PRICE', value: 189_000 })).toBe('Maxsus narx');
   });

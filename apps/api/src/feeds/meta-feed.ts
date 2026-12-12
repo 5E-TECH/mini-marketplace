@@ -45,11 +45,38 @@ export function xmlEscape(value: string): string {
     .replace(/'/g, '&apos;');
 }
 
-/** Oddiy matn: HTML teglari va boshqaruv belgilari olib tashlanadi, bo'sh joylar yig'iladi, uzunligi chegaralanadi */
+/** HTML elementlari nomlari — faqat shular teg deb olinadi («<2 m>», «<sumka>» kabi matn teg emas) */
+const HTML_ELEMENTS = [
+  'a', 'abbr', 'address', 'article', 'aside', 'audio', 'b', 'bdi', 'bdo', 'big', 'blockquote', 'body', 'br', 'button', 'canvas', 'caption', 'center',
+  'cite', 'code', 'col', 'colgroup', 'dd', 'del', 'details', 'dfn', 'div', 'dl', 'dt', 'em', 'embed', 'figcaption', 'figure', 'font', 'footer', 'form',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'head', 'header', 'hr', 'html', 'i', 'iframe', 'img', 'input', 'ins', 'kbd', 'label', 'li', 'link', 'main',
+  'mark', 'meta', 'nav', 'noscript', 'object', 'ol', 'option', 'p', 'picture', 'pre', 'q', 's', 'samp', 'script', 'section', 'select', 'small',
+  'source', 'span', 'strike', 'strong', 'style', 'sub', 'summary', 'sup', 'svg', 'table', 'tbody', 'td', 'template', 'textarea', 'tfoot', 'th',
+  'thead', 'title', 'tr', 'tt', 'u', 'ul', 'var', 'video', 'wbr',
+];
+/** Haqiqiy HTML tegi («<b>», «</p>», «<br/>», «<a href="…">») va izoh («<!-- … -->») */
+const HTML_TAG = new RegExp(`<!--[\\s\\S]*?-->|<\\/?(?:${HTML_ELEMENTS.join('|')})(?=[\\s/>])(?:"[^"]*"|'[^']*'|[^'"<>])*>`, 'gi');
+
+const NAMED_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const ENTITY = /&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(amp|lt|gt|quot|apos|nbsp));/gi;
+
+/** HTML belgilari («&lt;», «&amp;», «&#39;») bir marta ochiladi: «&amp;lt;» → «&lt;» (matn sifatida), «<» emas */
+function decodeEntities(value: string): string {
+  return value.replace(ENTITY, (entity: string, decimal: string | undefined, hex: string | undefined, name: string | undefined) => {
+    if (name) return NAMED_ENTITIES[name.toLowerCase()];
+    const code = decimal ? Number(decimal) : Number.parseInt(hex ?? '', 16);
+    return code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : entity;
+  });
+}
+
+/**
+ * Oddiy matn (META-04 C): avval faqat haqiqiy HTML teglari olib tashlanadi, keyin HTML belgilari bir marta ochiladi —
+ * matndagi «<», «>» va «&» saytdagidek qoladi («Kabel <2 m>», «5 < 10 va 20 > 3»), XML uchun `xmlEscape` bir marta qochiradi.
+ * Boshqaruv belgilari olib tashlanadi, bo'sh joylar yig'iladi, uzunligi chegaralanadi.
+ */
 export function feedText(value: string | null | undefined, max: number): string {
   if (!value) return '';
-  const text = value
-    .replace(/<[^>]*>/g, ' ')
+  const text = decodeEntities(value.replace(HTML_TAG, ' '))
     .replace(INVALID_XML, '')
     .replace(/\s+/g, ' ')
     .trim();

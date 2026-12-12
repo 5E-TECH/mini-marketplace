@@ -36,8 +36,9 @@ const SUGGEST_PRODUCTS = 6;
 const SUGGEST_CATEGORIES = 3;
 
 /**
- * Mahsulot qidiruvi (BE-15): nom (uz/ru) va artikul. Kalit — `search_key()` (lotin/kirill, apostroflarga chidamli),
- * har bir so'z topilishi kerak (tartibi muhim emas). Hech narsa topilmasa — xato yozilgan so'zlarga yaqinlari (trigram).
+ * Mahsulot qidiruvi (BE-15): nom (uz/ru), artikul va kategoriya nomi (uz/ru, ota kategoriya ham). Kalit — `search_key()`
+ * (lotin/kirill, apostroflarga chidamli), har bir so'z topilishi kerak (tartibi muhim emas): mahsulot nomida yoki kategoriyasi nomida.
+ * Hech narsa topilmasa — xato yozilgan so'zlarga yaqinlari (trigram).
  */
 @Injectable()
 export class ProductSearchService {
@@ -57,10 +58,17 @@ export class ProductSearchService {
       tokens.length === 1
         ? await this.prisma.$queryRaw<{ id: number }[]>`SELECT id FROM products WHERE replace(search_key(sku), ' ', '') = ${tokens[0]}`
         : [];
+    // So'z mahsulot nomida yoki kategoriyasi nomida bo'lsa ham mos: «kiyim», «одежда» → Kiyim (bolalari bilan) mahsulotlari
+    const byCategory = await this.categoriesByToken(tokens);
+    const tokenWhere = (token: string): Prisma.ProductWhereInput => {
+      const inName: Prisma.ProductWhereInput = { searchText: { contains: escapeLike(token) } };
+      const categoryIds = byCategory.get(token);
+      return categoryIds ? { OR: [inName, { categoryId: { in: categoryIds } }] } : inName;
+    };
     const strict = await this.prisma.product.findMany({
       where: {
         ...VISIBLE,
-        OR: [{ AND: tokens.map((token) => ({ searchText: { contains: escapeLike(token) } })) }, ...(bySku.length ? [{ id: { in: bySku.map((row) => row.id) } }] : [])],
+        OR: [{ AND: tokens.map(tokenWhere) }, ...(bySku.length ? [{ id: { in: bySku.map((row) => row.id) } }] : [])],
       },
       select: candidateSelect,
     });
@@ -164,6 +172,25 @@ export class ProductSearchService {
     return categories
       .map((category) => ({ slug: category.slug, name: localized(category.nameUz, category.nameRu, locale), count: counts.get(category.id) ?? 0 }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }
+
+  /**
+   * Har bir so'z uchun — nomida (uz yoki ru) shu so'z bilan boshlanadigan so'z bor ko'rinadigan kategoriyalar va ularning bolalari
+   * (takliflardagi kategoriya qoidasi bilan bir xil). Mos kategoriya bo'lmasa — so'z ro'yxatda yo'q.
+   */
+  private async categoriesByToken(tokens: string[]): Promise<Map<string, number[]>> {
+    const categories = await this.prisma.category.findMany({ where: visibleCategoryWhere, select: { id: true, parentId: true, nameUz: true, nameRu: true } });
+    const words = new Map(categories.map((category) => [category.id, searchKey(`${category.nameUz} ${category.nameRu ?? ''}`).split(' ')]));
+    const result = new Map<string, number[]>();
+    for (const token of tokens) {
+      const matched = new Set(categories.filter((category) => words.get(category.id)!.some((word) => word.startsWith(token))).map((category) => category.id));
+      if (!matched.size) continue;
+      result.set(
+        token,
+        categories.filter((category) => matched.has(category.id) || (category.parentId !== null && matched.has(category.parentId))).map((category) => category.id),
+      );
+    }
+    return result;
   }
 
   /** Nomi so'zlarga mos ko'rinadigan kategoriyalar (har bir so'z nomdagi biror so'zning boshi), mahsulotlar soni bilan */

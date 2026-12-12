@@ -187,8 +187,8 @@ describe('Yangi buyurtma xabari (TC1–TC3)', () => {
     expect(lines).toContain('Mijoz: Aziz <b>Karimov</b>_');
     // Xalqaro ko'rinishda alohida qatorda — Telegram uni bosiladigan raqam qiladi
     expect(lines).toContain('Telefon: +998901234567');
-    expect(lines).toContain(`• ${item.nameUz} (NF-TC1) × 2 — 478 000 so'm`);
-    expect(lines).toContain("Jami: 478 000 so'm");
+    expect(lines).toContain(`• ${item.nameUz} (NF-TC1) × 2 — 478 000 soʻm`);
+    expect(lines).toContain('Jami: 478 000 soʻm');
     expect(lines).toContain('Yetkazish: Kuryer — Chilonzor 9');
     await waitUntil(() => telegramSentAt(number), (value) => value !== null);
   });

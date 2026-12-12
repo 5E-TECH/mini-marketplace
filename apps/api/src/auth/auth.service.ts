@@ -11,6 +11,7 @@ import { AuthThrottleService } from './auth-throttle.service.js';
 import { SessionService } from './session.service.js';
 
 const INVALID_CREDENTIALS = "Login yoki parol noto'g'ri";
+export const ACCOUNT_BLOCKED = 'Hisobingiz bloklangan — Administratorga murojaat qiling';
 
 export const lockedMessage = (seconds: number) =>
   `${LOGIN_MAX_FAILURES} marta noto'g'ri urinish. Kirish ${Math.ceil(seconds / 60)} daqiqaga bloklandi`;
@@ -50,14 +51,15 @@ export class AuthService {
       throw this.locked(lockedFor);
     }
 
-    const canLogin = admin !== null && admin.isActive && admin.deletedAt === null;
-    const valid = canLogin
-      ? await verifyPassword(body.password, admin.passwordHash)
+    // O'chirilgan admin — mavjud bo'lmagan login kabi. Bloklanganning paroli ham tekshiriladi (javob vaqti bir xil)
+    const found = admin !== null && admin.deletedAt === null ? admin : null;
+    const valid = found
+      ? await verifyPassword(body.password, found.passwordHash)
       : (await verifyPassword(body.password, await this.dummy()), false);
 
-    if (!valid || !admin) {
+    if (!valid || !found) {
       const failure = await this.throttle.registerFailure(body.login);
-      const reason = !admin ? "Bunday login yo'q" : !canLogin ? "Admin bloklangan yoki o'chirilgan" : "Noto'g'ri parol";
+      const reason = !admin ? "Bunday login yo'q" : !found || !found.isActive ? "Admin bloklangan yoki o'chirilgan" : "Noto'g'ri parol";
       await this.recordFailure(body.login, admin?.id, reason, failure.lockedForSeconds || undefined);
       if (failure.lockedForSeconds) throw this.locked(failure.lockedForSeconds);
       throw new AppException(HttpStatus.UNAUTHORIZED, AuthErrorCode.InvalidCredentials, INVALID_CREDENTIALS, undefined, {
@@ -65,18 +67,25 @@ export class AuthService {
       });
     }
 
+    // Bloklangan admin to'g'ri parol yozdi: aniq xabar (faqat paroldan keyin — login borligi parolsiz oshkor bo'lmaydi),
+    // urinish blokka sanalmaydi
+    if (!found.isActive) {
+      await this.recordFailure(body.login, found.id, "Bloklangan admin: parol to'g'ri");
+      throw new AppException(HttpStatus.FORBIDDEN, AuthErrorCode.AccountBlocked, ACCOUNT_BLOCKED);
+    }
+
     await this.throttle.reset(body.login);
-    const session = await this.sessions.create(admin.id, body.remember, client);
-    await this.prisma.adminUser.update({ where: { id: admin.id }, data: { lastLoginAt: new Date() } });
+    const session = await this.sessions.create(found.id, body.remember, client);
+    await this.prisma.adminUser.update({ where: { id: found.id }, data: { lastLoginAt: new Date() } });
     await this.audit.record({
       action: 'auth.login',
       section: 'auth',
-      entityId: admin.id,
-      entityLabel: admin.login,
+      entityId: found.id,
+      entityLabel: found.login,
       changes: { remember: body.remember },
-      actor: { type: AuditActorType.ADMIN, id: admin.id, name: admin.fullName },
+      actor: { type: AuditActorType.ADMIN, id: found.id, name: found.fullName },
     });
-    return { admin: adminView(admin), session };
+    return { admin: adminView(found), session };
   }
 
   async me(current: AuthAdmin) {

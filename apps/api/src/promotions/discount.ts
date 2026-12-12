@@ -75,12 +75,12 @@ export function statusAt(startsAt: Date, endsAt: Date, now: Date): PromotionStat
   return startsAt <= now ? PromotionStatus.ACTIVE : PromotionStatus.SCHEDULED;
 }
 
-/** Kartochka va aksiya kartasidagi belgi: «−20%», «−50 000 so'm», «Maxsus narx» */
+/** Kartochka va aksiya kartasidagi belgi: «−20%», «−50 000 soʻm» (ʻ — U+02BB, saytdagi narxlar bilan bir xil), «Maxsus narx» */
 export function promotionBadge(rule: Pick<DiscountRule, 'type' | 'value'>, locale: Locale = 'uz'): string {
   if (rule.type === DiscountType.PERCENT) return `−${rule.value}%`;
   if (rule.type === DiscountType.AMOUNT) {
     const amount = rule.value.toLocaleString('ru-RU').replace(/ /g, ' ');
-    return locale === 'ru' ? `−${amount} сум` : `−${amount} so'm`;
+    return locale === 'ru' ? `−${amount} сум` : `−${amount} soʻm`;
   }
   return locale === 'ru' ? 'Спеццена' : 'Maxsus narx';
 }

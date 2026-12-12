@@ -268,6 +268,20 @@ describe('Oldindan ko‘rish, ro‘yxat va sayt', () => {
     expect(page.upcoming.map((row: { id: number }) => row.id)).toContain(upcoming.id);
     expect(page.totals.products).toBe(page.active.reduce((sum: number, row: { productCount: number }) => sum + row.productCount, 0));
 
+    // QA s2-catalog-promos-04: «Tez orada» belgisi — «soʻm» (ʻ U+02BB), saytdagi narxlar bilan bir xil; ruschasi «сум»
+    const { body: amount } = await create({
+      nameUz: 'Krossovka haftaligi',
+      type: 'AMOUNT',
+      value: 50_000,
+      productIds: [(await product(459_000)).id],
+      startsAt: '2027-02-01T00:00',
+      endsAt: '2027-02-07T23:59',
+    }).expect(201);
+    const badgeOf = async (lang: string) =>
+      ((await request(t.server).get('/catalog/promotions').query({ lang }).expect(200)).body.upcoming as { id: number; badge: string }[]).find((row) => row.id === amount.id)?.badge;
+    expect(await badgeOf('uz')).toBe('−50 000 soʻm');
+    expect(await badgeOf('ru')).toBe('−50 000 сум');
+
     const filtered = (await request(t.server).get('/catalog/products').query({ promotion: promo.id }).expect(200)).body;
     expect(filtered.items.map((row: { slug: string }) => row.slug)).toEqual([item.slug]);
     const byDiscount = (await request(t.server).get('/catalog/products').query({ onSale: true, sort: 'discount', pageSize: 60 }).expect(200)).body.items;

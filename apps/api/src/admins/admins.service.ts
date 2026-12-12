@@ -84,7 +84,7 @@ export class AdminsService {
   }
 
   async update(id: number, body: UpdateAdminBody) {
-    const admin = await this.prisma.$transaction(async (tx) => {
+    const { updated: admin, wasActive } = await this.prisma.$transaction(async (tx) => {
       await this.lockActiveAdmins(tx);
       const target = await this.findOrThrow(tx, id);
       const losesAdminRights =
@@ -98,10 +98,12 @@ export class AdminsService {
         { action: 'admin.update', section: 'admin', entityId: id, entityLabel: labelOf(updated), before: target, after: updated, only: AUDITED_FIELDS },
         tx,
       );
-      return updated;
+      return { updated, wasActive: target.isActive };
     });
     // Bloklangan admin darhol chiqadi
     if (body.isActive === false) await this.sessions.revokeAll(id);
+    // Blokdan chiqarilgan admin noldan boshlaydi: blok paytidagi xato urinishlar sanalmaydi (yangi parol berilgandagi kabi)
+    if (body.isActive === true && !wasActive) await this.throttle.reset(admin.login);
     return view(admin);
   }
 

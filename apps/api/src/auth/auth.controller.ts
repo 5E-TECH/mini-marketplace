@@ -26,7 +26,7 @@ import {
   resetVerifySchema,
 } from './auth.schemas.js';
 import type { ChangePasswordBody, LoginBody, ResetConfirmBody, ResetRequestBody, ResetVerifyBody } from './auth.schemas.js';
-import { AuthService, lockedMessage } from './auth.service.js';
+import { ACCOUNT_BLOCKED, AuthService, lockedMessage } from './auth.service.js';
 import { clientInfo } from './auth.types.js';
 import type { AuthAdmin } from './auth.types.js';
 import { clearSessionCookie, setSessionCookie } from './cookies.js';
@@ -82,7 +82,13 @@ export class AuthController {
   @ApiBadRequestResponse({
     example: errorExample(HttpStatus.BAD_REQUEST, '/admin/auth/login', [{ field: 'password', message: 'Parolni kiriting' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
   })
-  @ApiForbiddenResponse({ description: 'Begona saytdan kelgan so‘rov (CSRF)', example: csrf })
+  @ApiForbiddenResponse({
+    description: 'Bloklangan admin to‘g‘ri parol yozdi (urinish blokka sanalmaydi; parol xato bo‘lsa — 401) yoki begona saytdan kelgan so‘rov (CSRF)',
+    examples: {
+      ACCOUNT_BLOCKED: { summary: 'Hisob bloklangan', value: errorExample(HttpStatus.FORBIDDEN, '/admin/auth/login', undefined, AuthErrorCode.AccountBlocked, ACCOUNT_BLOCKED) },
+      CSRF_ORIGIN: { summary: 'Begona sayt', value: csrf },
+    },
+  })
   async login(@Body({ schema: loginSchema }) body: LoginBody, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const { admin, session } = await this.auth.login(body, clientInfo(req));
     setSessionCookie(res, session.token, {

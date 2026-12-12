@@ -46,6 +46,8 @@ export const ErrorCode = {
   // Kirish (apps/api/src/auth/auth.constants.ts)
   InvalidCredentials: 'INVALID_CREDENTIALS',
   LoginLocked: 'LOGIN_LOCKED',
+  /** Bloklangan admin to'g'ri parol yozdi (403) */
+  AccountBlocked: 'ACCOUNT_BLOCKED',
   SessionExpired: 'SESSION_EXPIRED',
   CsrfOrigin: 'CSRF_ORIGIN',
 } as const;

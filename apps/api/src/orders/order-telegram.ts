@@ -7,7 +7,8 @@ export const ORDER_SOURCE_LABELS: Record<OrderSource, string> = {
   ORDER_PAGE: 'Buyurtma sahifasi',
 };
 
-const money = (value: number) => `${value.toLocaleString('ru-RU').replace(/ /g, ' ')} so'm`;
+/** «468 000 soʻm» — ʻ (U+02BB), saytdagi narxlar bilan bir xil */
+const money = (value: number) => `${value.toLocaleString('ru-RU').replace(/ /g, ' ')} soʻm`;
 
 /** UTM bo'yicha manba: «instagram / kuzgi_aksiya» yoki «To'g'ridan-to'g'ri» */
 export function utmLabel(order: { utmSource: string | null; utmCampaign: string | null }): string {

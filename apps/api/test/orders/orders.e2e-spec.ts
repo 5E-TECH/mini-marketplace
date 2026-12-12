@@ -84,7 +84,7 @@ describe('TC1–TC4: buyurtma berish', () => {
 
     const message = await t.telegram.waitFor(GROUP_CHAT);
     expect(message.text).toContain(`Yangi buyurtma #${res.body.number}`);
-    expect(message.text).toContain("Jami: 468 000 so'm");
+    expect(message.text).toContain('Jami: 468 000 soʻm');
     expect(message.text).toMatch(/Telefon: \+99890\d{7}/);
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect((await t.prisma.order.findUniqueOrThrow({ where: { id: res.body.number } })).telegramSentAt).not.toBeNull();

@@ -35,7 +35,7 @@ export class SearchController {
   @ApiOperation({
     summary: 'Qidiruv natijalari',
     description:
-      "Nom (uz/ru) va artikul bo'yicha; lotin/kirill («футболка» = «futbolka»), oʻ/o‘/o' va chala so'z («futbolk») farq qilmaydi, so'zlar tartibi muhim emas. " +
+      "Nom (uz/ru), artikul va kategoriya nomi (uz/ru: «kiyim», «одежда» → kategoriya mahsulotlari) bo'yicha; lotin/kirill («футболка» = «futbolka»), oʻ/o‘/o' va chala so'z («futbolk») farq qilmaydi, so'zlar tartibi muhim emas. " +
       "Artikul aynan mos bo'lsa — birinchi. Aniq topilmasa — xato yozilganga yaqinlari (`fuzzy: true`). Qoralama va yashirilgan mahsulotlar chiqmaydi. " +
       "`facets` — tablar (filtrsiz natijalardagi kategoriyalar va aksiyadagilar soni). Topilmasa — `popularQueries`.",
   })
@@ -83,7 +83,8 @@ export class SearchController {
   @Header('Cache-Control', CACHE_60)
   @ApiOperation({
     summary: 'Mashhur so‘rovlar',
-    description: "So'nggi 30 kundagi qidiruvlar (shu tilda), natija bergan so'rovlargina. Qidiruvlar hali kam bo'lsa — asosiy kategoriyalar nomi bilan to'ldiriladi.",
+    description:
+      "So'nggi 30 kundagi qidiruvlar (shu tilda), natija bergan so'rovlargina. Qidiruvlar hali kam bo'lsa — saytda mahsuloti bor asosiy kategoriyalar nomi bilan to'ldiriladi (qidiruv ularni topadi).",
   })
   @ApiOkResponse({ example: { items: ['futbolka', 'sviter', 'krossovka', 'sumka', 'kurtka'] } })
   async popularQueries(@Query({ schema: popularQuerySchema }) query: PopularQuery) {
