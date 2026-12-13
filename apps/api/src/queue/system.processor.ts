@@ -13,7 +13,7 @@ export class SystemProcessor extends WorkerHost {
       case SystemJob.Ping:
         return this.ping(job as Job<PingJobData>);
       default:
-        throw new Error(`Noma'lum vazifa: ${job.name}`);
+        throw new Error(`Nomaʼlum vazifa: ${job.name}`);
     }
   }
 

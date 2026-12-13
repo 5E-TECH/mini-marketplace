@@ -38,7 +38,7 @@ const BOTH_ROLES = [AdminRole.ADMIN, AdminRole.MANAGER] as const;
 
 const adminExample = { id: 1, login: 'admin', fullName: 'Administrator', role: 'ADMIN' };
 const unauthorized = errorExample(HttpStatus.UNAUTHORIZED, '/admin/auth/me', undefined, AuthErrorCode.SessionExpired, 'Sessiya tugagan. Qaytadan kiring');
-const csrf = errorExample(HttpStatus.FORBIDDEN, '/admin/auth/login', undefined, AuthErrorCode.CsrfOrigin, "So'rov ruxsat etilmagan manzildan keldi");
+const csrf = errorExample(HttpStatus.FORBIDDEN, '/admin/auth/login', undefined, AuthErrorCode.CsrfOrigin, 'Soʻrov ruxsat etilmagan manzildan keldi');
 
 @ApiTags('Admin · Kirish')
 @Controller('admin/auth')
@@ -61,15 +61,15 @@ export class AuthController {
   @ApiOperation({
     summary: 'Kirish',
     description:
-      `Muvaffaqiyatli bo'lsa \`${SESSION_COOKIE}\` cookie'si o'rnatiladi (HttpOnly, SameSite=Strict, Path=/admin). ` +
-      "«Eslab qolish» (remember) bo'lmasa — brauzer yopilganda chiqadi. 5 ta noto'g'ri urinishdan keyin 15 daqiqa blok.",
+      `Muvaffaqiyatli boʻlsa \`${SESSION_COOKIE}\` cookieʼsi oʻrnatiladi (HttpOnly, SameSite=Strict, Path=/admin). ` +
+      '«Eslab qolish» (remember) boʻlmasa — brauzer yopilganda chiqadi. 5 ta notoʻgʻri urinishdan keyin 15 daqiqa blok.',
   })
   @ApiOkResponse({
     example: { admin: adminExample, session: { remember: false, expiresAt: '2026-11-28T22:00:00.000Z' } },
   })
   @ApiUnauthorizedResponse({
-    description: "Login yoki parol noto'g'ri (login borligi oshkor qilinmaydi)",
-    example: errorExample(HttpStatus.UNAUTHORIZED, '/admin/auth/login', undefined, AuthErrorCode.InvalidCredentials, "Login yoki parol noto'g'ri", {
+    description: 'Login yoki parol notoʻgʻri (login borligi oshkor qilinmaydi)',
+    example: errorExample(HttpStatus.UNAUTHORIZED, '/admin/auth/login', undefined, AuthErrorCode.InvalidCredentials, 'Login yoki parol notoʻgʻri', {
       remainingAttempts: 4,
     }),
   })
@@ -80,10 +80,10 @@ export class AuthController {
     }),
   })
   @ApiBadRequestResponse({
-    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/auth/login', [{ field: 'password', message: 'Parolni kiriting' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
+    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/auth/login', [{ field: 'password', message: 'Parolni kiriting' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan'),
   })
   @ApiForbiddenResponse({
-    description: 'Bloklangan admin to‘g‘ri parol yozdi (urinish blokka sanalmaydi; parol xato bo‘lsa — 401) yoki begona saytdan kelgan so‘rov (CSRF)',
+    description: 'Bloklangan admin toʻgʻri parol yozdi (urinish blokka sanalmaydi; parol xato boʻlsa — 401) yoki begona saytdan kelgan soʻrov (CSRF)',
     examples: {
       ACCOUNT_BLOCKED: { summary: 'Hisob bloklangan', value: errorExample(HttpStatus.FORBIDDEN, '/admin/auth/login', undefined, AuthErrorCode.AccountBlocked, ACCOUNT_BLOCKED) },
       CSRF_ORIGIN: { summary: 'Begona sayt', value: csrf },
@@ -155,10 +155,10 @@ export class AuthController {
   @Post('change-password')
   @HttpCode(HttpStatus.OK)
   @ApiCookieAuth()
-  @ApiOperation({ summary: "O'z parolini almashtirish (boshqa qurilmalardagi sessiyalar yopiladi)" })
+  @ApiOperation({ summary: 'Oʻz parolini almashtirish (boshqa qurilmalardagi sessiyalar yopiladi)' })
   @ApiOkResponse({ example: { closedSessions: 2 } })
   @ApiBadRequestResponse({
-    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/auth/change-password', [{ field: 'currentPassword', message: "Joriy parol noto'g'ri" }], AuthErrorCode.WrongPassword, "Joriy parol noto'g'ri"),
+    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/auth/change-password', [{ field: 'currentPassword', message: 'Joriy parol notoʻgʻri' }], AuthErrorCode.WrongPassword, 'Joriy parol notoʻgʻri'),
   })
   @ApiUnauthorizedResponse({ example: unauthorized })
   changePassword(@CurrentAdmin() admin: AuthAdmin, @Body({ schema: changePasswordSchema }) body: ChangePasswordBody) {
@@ -169,12 +169,12 @@ export class AuthController {
   @Post('password-reset/request')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Parolni tiklash, 1-qadam: kod so‘rash',
-    description: "Javob har doim bir xil — login bor-yo'qligi oshkor qilinmaydi. Qayta so'rash 45 soniyadan keyin.",
+    summary: 'Parolni tiklash, 1-qadam: kod soʻrash',
+    description: 'Javob har doim bir xil — login bor-yoʻqligi oshkor qilinmaydi. Qayta soʻrash 45 soniyadan keyin.',
   })
   @ApiOkResponse({ example: { message: RESET_REQUEST_MESSAGE, codeTtlSeconds: 600, resendAfterSeconds: 45 } })
   @ApiTooManyRequestsResponse({
-    example: errorExample(HttpStatus.TOO_MANY_REQUESTS, '/admin/auth/password-reset/request', undefined, AuthErrorCode.ResetCooldown, "Kodni qayta so'rash uchun 32 soniya kuting", {
+    example: errorExample(HttpStatus.TOO_MANY_REQUESTS, '/admin/auth/password-reset/request', undefined, AuthErrorCode.ResetCooldown, 'Kodni qayta soʻrash uchun 32 soniya kuting', {
       retryAfterSeconds: 32,
     }),
   })
@@ -185,10 +185,10 @@ export class AuthController {
   @Public()
   @Post('password-reset/verify')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Parolni tiklash, 2-qadam: Telegram kodini tekshirish', description: '5 ta noto‘g‘ri urinishdan keyin yangi kod so‘raladi.' })
+  @ApiOperation({ summary: 'Parolni tiklash, 2-qadam: Telegram kodini tekshirish', description: '5 ta notoʻgʻri urinishdan keyin yangi kod soʻraladi.' })
   @ApiOkResponse({ example: { resetToken: 'Vb2y4R8oQm1n7XkP0sLq9wE3tZ5cH6jA2dF8gK1mN0o', expiresInSeconds: 600 } })
   @ApiBadRequestResponse({
-    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/auth/password-reset/verify', undefined, AuthErrorCode.InvalidResetCode, "Kod noto'g'ri. Yana 4 ta urinish qoldi", {
+    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/auth/password-reset/verify', undefined, AuthErrorCode.InvalidResetCode, 'Kod notoʻgʻri. Yana 4 ta urinish qoldi', {
       remainingAttempts: 4,
     }),
   })
@@ -199,10 +199,10 @@ export class AuthController {
   @Public()
   @Post('password-reset/confirm')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Parolni tiklash, 3-qadam: yangi parol', description: 'Standart bo‘yicha hamma qurilmalardagi sessiyalar yopiladi.' })
+  @ApiOperation({ summary: 'Parolni tiklash, 3-qadam: yangi parol', description: 'Standart boʻyicha hamma qurilmalardagi sessiyalar yopiladi.' })
   @ApiOkResponse({ example: { message: 'Parol yangilandi. Endi yangi parol bilan kiring', closedSessions: 1 } })
   @ApiBadRequestResponse({
-    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/auth/password-reset/confirm', [{ field: 'newPassword', message: "Kamida bitta raqam bo'lishi kerak" }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
+    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/auth/password-reset/confirm', [{ field: 'newPassword', message: 'Kamida bitta raqam boʻlishi kerak' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan'),
   })
   confirmReset(@Body({ schema: resetConfirmSchema }) body: ResetConfirmBody) {
     return this.reset.confirm(body);

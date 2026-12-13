@@ -57,7 +57,7 @@ const validationExample = errorExample(
   PATH,
   [{ field: 'url', message: 'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/tarvuz_market)' }],
   ErrorCode.Validation,
-  "Ma'lumotlar noto'g'ri to'ldirilgan",
+  'Maʼlumotlar notoʻgʻri toʻldirilgan',
 );
 const notFound = errorExample(HttpStatus.NOT_FOUND, `${PATH}/99`, undefined, ErrorCode.NotFound, 'Banner topilmadi');
 
@@ -65,13 +65,13 @@ const notFound = errorExample(HttpStatus.NOT_FOUND, `${PATH}/99`, undefined, Err
 @ApiTags('Admin · Bannerlar')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ example: errorExample(HttpStatus.UNAUTHORIZED, PATH, undefined, ErrorCode.Unauthorized, 'Avval tizimga kiring') })
-@ApiForbiddenResponse({ description: 'Menejer', example: errorExample(HttpStatus.FORBIDDEN, PATH, undefined, ErrorCode.Forbidden, "Bu bo'lim uchun ruxsat yo'q") })
+@ApiForbiddenResponse({ description: 'Menejer', example: errorExample(HttpStatus.FORBIDDEN, PATH, undefined, ErrorCode.Forbidden, 'Bu boʻlim uchun ruxsat yoʻq') })
 @Controller('admin/banners')
 export class AdminBannersController {
   constructor(private readonly banners: BannersService) {}
 
   @Get()
-  @ApiOperation({ summary: "Bannerlar (slayder tartibida)", description: '`state`: ACTIVE — saytda; SCHEDULED — boshlanishi kelmagan; ENDED — muddati tugagan; DISABLED — o‘chirilgan.' })
+  @ApiOperation({ summary: "Bannerlar (slayder tartibida)", description: '`state`: ACTIVE — saytda; SCHEDULED — boshlanishi kelmagan; ENDED — muddati tugagan; DISABLED — oʻchirilgan.' })
   @ApiOkResponse({ example: { items: [bannerExample] } })
   list() {
     return this.banners.list();
@@ -87,10 +87,10 @@ export class AdminBannersController {
 
   @Post()
   @ApiOperation({
-    summary: "Banner qo'shish",
+    summary: 'Banner qoʻshish',
     description:
-      "Rasm avval `POST /admin/media` bilan yuklanadi (desktop 1440×560, mobil 750×560). Vaqt — Toshkent (`2026-12-31T23:59`), bo'sh — darhol/muddatsiz. " +
-      "Saytda muddat bo'yicha o'zi chiqadi va yo'qoladi; slayder oxiriga qo'shiladi.",
+      'Rasm avval `POST /admin/media` bilan yuklanadi (desktop 1440×560, mobil 750×560). Vaqt — Toshkent (`2026-12-31T23:59`), boʻsh — darhol/muddatsiz. ' +
+      'Saytda muddat boʻyicha oʻzi chiqadi va yoʻqoladi; slayder oxiriga qoʻshiladi.',
   })
   @ApiCreatedResponse({ example: bannerExample })
   @ApiBadRequestResponse({ example: validationExample })
@@ -99,15 +99,15 @@ export class AdminBannersController {
   }
 
   @Put('order')
-  @ApiOperation({ summary: 'Slayder tartibi', description: 'Hamma banner IDlari yangi tartibda (sudrab o‘zgartirish).' })
+  @ApiOperation({ summary: 'Slayder tartibi', description: 'Hamma banner IDlari yangi tartibda (sudrab oʻzgartirish).' })
   @ApiOkResponse({ example: { items: [bannerExample] } })
-  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, `${PATH}/order`, [{ field: 'ids', message: "Hamma bannerlar bir martadan bo'lishi kerak (3 ta)" }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan") })
+  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, `${PATH}/order`, [{ field: 'ids', message: 'Hamma bannerlar bir martadan boʻlishi kerak (3 ta)' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan') })
   reorder(@Body({ schema: bannerOrderSchema }) body: BannerOrderBody) {
     return this.banners.reorder(body);
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: "Bannerni o'zgartirish", description: "Faqat yuborilgan maydonlar. Almashtirilgan rasm boshqa joyda ishlatilmasa — o'chiriladi." })
+  @ApiOperation({ summary: 'Bannerni oʻzgartirish', description: 'Faqat yuborilgan maydonlar. Almashtirilgan rasm boshqa joyda ishlatilmasa — oʻchiriladi.' })
   @ApiOkResponse({ example: bannerExample })
   @ApiBadRequestResponse({ example: validationExample })
   @ApiNotFoundResponse({ example: notFound })
@@ -117,7 +117,7 @@ export class AdminBannersController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: "Bannerni o'chirish", description: "Rasmlari boshqa joyda ishlatilmasa — xotiradan ham o'chadi." })
+  @ApiOperation({ summary: 'Bannerni oʻchirish', description: 'Rasmlari boshqa joyda ishlatilmasa — xotiradan ham oʻchadi.' })
   @ApiNoContentResponse()
   @ApiNotFoundResponse({ example: notFound })
   async remove(@Param('id', { schema: bannerIdSchema }) id: number) {

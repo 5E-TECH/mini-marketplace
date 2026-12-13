@@ -25,9 +25,9 @@ export class AlertsController {
   @ApiOperation({
     summary: 'Admin panel tepasidagi ogohlantirishlar',
     description:
-      "Masalan: Telegram xabarlari yuborilmayapti (bot guruhdan chiqarilgan, token bekor qilingan) yoki Telegram ulanmagan. Bo'sh ro'yxat — hammasi joyida. " +
-      "Vaqtinchalik uzilish (tarmoq, 429) 5 daqiqadan oshsa ko'rsatiladi. Meta katalog feed yasalmasa — `META_FEED_FAILED`; " +
-      "Conversions API'ga hodisalar yetmasa (token noto'g'ri, Meta javob bermaydi) — `META_CAPI_FAILED`.",
+      'Masalan: Telegram xabarlari yuborilmayapti (bot guruhdan chiqarilgan, token bekor qilingan) yoki Telegram ulanmagan. Boʻsh roʻyxat — hammasi joyida. ' +
+      'Vaqtinchalik uzilish (tarmoq, 429) 5 daqiqadan oshsa koʻrsatiladi. Meta katalog feed yasalmasa — `META_FEED_FAILED`; ' +
+      'Conversions APIʼga hodisalar yetmasa (token notoʻgʻri, Meta javob bermaydi) — `META_CAPI_FAILED`.',
   })
   @ApiOkResponse({
     example: [
@@ -35,7 +35,7 @@ export class AlertsController {
         code: 'TELEGRAM_BOT_REMOVED',
         level: 'error',
         title: 'Telegram xabarlari yuborilmayapti',
-        message: "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing. Buyurtmalar saqlanmoqda — tuzatilgach guruhga qayta yuboriladi",
+        message: 'Bot guruhdan chiqarilgan. Botni guruhga qayta qoʻshing. Buyurtmalar saqlanmoqda — tuzatilgach guruhga qayta yuboriladi',
         since: '2026-12-03T09:15:00.000Z',
         section: 'settings.telegram',
       },
@@ -54,10 +54,10 @@ export class AlertsController {
       if (status.state !== 'FAILING') return [];
       const hint =
         status.kind === 'TOKEN'
-          ? "Conversions API tokeni noto'g'ri yoki muddati o'tgan — Sozlamalar › Meta'da yangi token kiriting. Hodisalar navbatda: token tuzatilgach qayta yuboriladi"
+          ? 'Conversions API tokeni notoʻgʻri yoki muddati oʻtgan — Sozlamalar › Metaʼda yangi token kiriting. Hodisalar navbatda: token tuzatilgach qayta yuboriladi'
           : status.kind === 'REQUEST'
-            ? "Meta hodisani qabul qilmadi — Sozlamalar › Meta'da Pixel ID va Test Events kodini tekshiring"
-            : "Meta javob bermayapti — hodisalar 5 marta qayta yuborildi, yetmaganlari xato ro'yxatida (Sozlamalar › Meta)";
+            ? 'Meta hodisani qabul qilmadi — Sozlamalar › Metaʼda Pixel ID va Test Events kodini tekshiring'
+            : 'Meta javob bermayapti — hodisalar 5 marta qayta yuborildi, yetmaganlari xato roʻyxatida (Sozlamalar › Meta)';
       return [
         {
           code: 'META_CAPI_FAILED',

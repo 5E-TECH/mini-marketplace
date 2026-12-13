@@ -26,7 +26,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     try {
       await this.$connect();
     } catch (error) {
-      this.logger.warn(`Bazaga ulanib bo'lmadi, so'rovlar kelganda qayta uriniladi: ${(error as Error).message}`);
+      this.logger.warn(`Bazaga ulanib boʻlmadi, soʻrovlar kelganda qayta uriniladi: ${(error as Error).message}`);
     }
   }
 

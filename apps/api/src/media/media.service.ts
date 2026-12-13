@@ -124,7 +124,7 @@ export class MediaService {
   async markFailed(mediaId: number, reason: string) {
     await this.prisma.media.updateMany({
       where: { id: mediaId, status: { not: MediaStatus.READY } },
-      data: { status: MediaStatus.FAILED, errorMessage: `Siqib bo'lmadi: ${reason}`.slice(0, 300) },
+      data: { status: MediaStatus.FAILED, errorMessage: `Siqib boʻlmadi: ${reason}`.slice(0, 300) },
     });
   }
 
@@ -172,8 +172,8 @@ export class MediaService {
     } catch (error) {
       if (!(error instanceof BrokenImageError)) throw error;
       this.logger.warn(`Buzilgan rasm rad etildi: ${error.message}`);
-      throw new AppException(HttpStatus.BAD_REQUEST, MediaErrorCode.BrokenImage, `${who}: rasm buzilgan yoki o'qib bo'lmaydi. Boshqa faylni tanlang`, [
-        { field, message: "Rasm buzilgan yoki o'qib bo'lmaydi" },
+      throw new AppException(HttpStatus.BAD_REQUEST, MediaErrorCode.BrokenImage, `${who}: rasm buzilgan yoki oʻqib boʻlmaydi. Boshqa faylni tanlang`, [
+        { field, message: 'Rasm buzilgan yoki oʻqib boʻlmaydi' },
       ]);
     }
     return {
@@ -192,8 +192,8 @@ export class MediaService {
     const limit = SIZE_LIMITS[kind.kind];
     if (file.size <= limit) return;
     const what = kind.kind === 'video' ? 'Video' : kind.kind === 'svg' ? 'SVG' : 'Rasm';
-    throw new AppException(HttpStatus.PAYLOAD_TOO_LARGE, MediaErrorCode.TooLarge, `${who} — ${mb(file.size)}. ${what} ko'pi bilan ${mb(limit)} bo'lishi mumkin`, [
-      { field, message: `${what} ko'pi bilan ${mb(limit)}` },
+    throw new AppException(HttpStatus.PAYLOAD_TOO_LARGE, MediaErrorCode.TooLarge, `${who} — ${mb(file.size)}. ${what} koʻpi bilan ${mb(limit)} boʻlishi mumkin`, [
+      { field, message: `${what} koʻpi bilan ${mb(limit)}` },
     ]);
   }
 
@@ -207,7 +207,7 @@ export class MediaService {
       else await this.storage.put(key, createReadStream(item.body.path), item.mime, item.sizeBytes);
     } catch (error) {
       this.logger.error(`Fayl xotirasiga yozilmadi: ${(error as Error).message}`);
-      throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, MediaErrorCode.StorageUnavailable, "Fayl xotirasi vaqtincha ishlamayapti. Birozdan keyin qayta urinib ko'ring");
+      throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, MediaErrorCode.StorageUnavailable, 'Fayl xotirasi vaqtincha ishlamayapti. Birozdan keyin qayta urinib koʻring');
     }
 
     const media = await this.prisma.media.create({
@@ -223,7 +223,7 @@ export class MediaService {
     });
     if (item.kind === 'image') {
       // Navbatga tushmasa — rasm baribir ko'rinadi; tozalash vazifasi keyinroq qayta navbatga qo'yadi
-      await this.enqueue(media.id).catch((error: Error) => this.logger.error(`#${media.id} siqish navbatiga qo'yilmadi: ${error.message}`));
+      await this.enqueue(media.id).catch((error: Error) => this.logger.error(`#${media.id} siqish navbatiga qoʻyilmadi: ${error.message}`));
     }
     return media;
   }

@@ -11,7 +11,7 @@ import { FEED_EXCLUSION, MetaFeedService } from './meta-feed.service.js';
 @ApiTags('Admin · Katalog feed')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ example: errorExample(HttpStatus.UNAUTHORIZED, '/admin/feeds/meta', undefined, ErrorCode.Unauthorized, 'Avval tizimga kiring') })
-@ApiForbiddenResponse({ description: 'Begona saytdan so‘rov (CSRF)' })
+@ApiForbiddenResponse({ description: 'Begona saytdan soʻrov (CSRF)' })
 @Roles(AdminRole.ADMIN, AdminRole.MANAGER)
 @Controller('admin/feeds')
 export class AdminFeedsController {
@@ -21,8 +21,8 @@ export class AdminFeedsController {
   @ApiOperation({
     summary: 'Meta katalog holati va feedga tushmagan mahsulotlar',
     description:
-      "Commerce Manager'ga qo'yiladigan manzil, feeddagi va nashr etilgan mahsulotlar soni, feedga tushmaganlari sababi bilan " +
-      `(${Object.keys(FEED_EXCLUSION).join(', ')}), oxirgi yasalgan vaqt va xato (bo'lsa).`,
+      'Commerce Managerʼga qoʻyiladigan manzil, feeddagi va nashr etilgan mahsulotlar soni, feedga tushmaganlari sababi bilan ' +
+      `(${Object.keys(FEED_EXCLUSION).join(', ')}), oxirgi yasalgan vaqt va xato (boʻlsa).`,
   })
   @ApiOkResponse({
     example: {

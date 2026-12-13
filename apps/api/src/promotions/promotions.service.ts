@@ -23,7 +23,7 @@ export const STATUS_LABELS: Record<PromotionStatus, string> = {
   SCHEDULED: 'Rejalashtirilgan',
   ACTIVE: 'Faol',
   ENDED: 'Tugagan',
-  DISABLED: "O'chirilgan",
+  DISABLED: 'Oʻchirilgan',
 };
 
 const include = {
@@ -36,7 +36,7 @@ type PromotionRow = Prisma.PromotionGetPayload<{ include: typeof include }>;
 const AUDITED = ['nameUz', 'nameRu', 'descriptionUz', 'descriptionRu', 'type', 'value', 'rounding', 'scope', 'startsAt', 'endsAt', 'showTimer', 'showOnHome', 'status', 'productIds', 'categoryIds'] as const;
 
 const notFound = () => new AppException(HttpStatus.NOT_FOUND, ErrorCode.NotFound, 'Aksiya topilmadi');
-const invalid = (fields: FieldError[]) => new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan", fields);
+const invalid = (fields: FieldError[]) => new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan', fields);
 
 export interface ProductBrief {
   id: number;
@@ -133,7 +133,7 @@ export class PromotionsService {
     const startsAt = fromTashkentTime(body.startsAt);
     const endsAt = fromTashkentTime(body.endsAt);
     const now = new Date();
-    if (endsAt <= now) throw invalid([{ field: 'endsAt', message: "Tugash vaqti o'tib ketgan" }]);
+    if (endsAt <= now) throw invalid([{ field: 'endsAt', message: 'Tugash vaqti oʻtib ketgan' }]);
     const analysis = await this.analyze(body, { rounding: body.rounding });
     this.assertAmountBelowPrices(body, analysis);
 
@@ -317,19 +317,19 @@ export class PromotionsService {
     if (analysis.belowCostCount) {
       warnings.push({
         code: 'SALE_BELOW_COST',
-        message: `${analysis.belowCostCount} ta mahsulotda chegirmali narx tannarxdan past bo'ladi`,
+        message: `${analysis.belowCostCount} ta mahsulotda chegirmali narx tannarxdan past boʻladi`,
         products: analysis.belowCost,
       });
     }
     for (const overlap of analysis.overlaps) {
       warnings.push({
         code: 'OVERLAP',
-        message: `${overlap.sharedCount} ta mahsulot «${overlap.name}» aksiyasida ham bor — eng katta chegirma qo'llanadi`,
+        message: `${overlap.sharedCount} ta mahsulot «${overlap.name}» aksiyasida ham bor — eng katta chegirma qoʻllanadi`,
         promotion: overlap,
       });
     }
     if (analysis.notDiscountedCount) {
-      warnings.push({ code: 'NOT_DISCOUNTED', message: `${analysis.notDiscountedCount} ta mahsulotda yangi narx eski narxdan kichik emas — ularga ta'sir qilmaydi` });
+      warnings.push({ code: 'NOT_DISCOUNTED', message: `${analysis.notDiscountedCount} ta mahsulotda yangi narx eski narxdan kichik emas — ularga taʼsir qilmaydi` });
     }
     return warnings;
   }

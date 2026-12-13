@@ -4,7 +4,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { AppException, defaultsByStatus, ErrorBody, ErrorCode } from './errors.js';
 import { requestIdOf } from './request-id.js';
 
-const INVALID_JSON = "So'rov tanasi to'g'ri JSON emas";
+const INVALID_JSON = 'Soʻrov tanasi toʻgʻri JSON emas';
 const isJsonParseError = (error: unknown) => (error as { type?: string } | null)?.type === 'entity.parse.failed';
 
 interface DatabaseRejection {
@@ -25,7 +25,7 @@ function databaseRejection(exception: Prisma.PrismaClientKnownRequestError): Dat
     case 'P2002':
       return { status: HttpStatus.CONFLICT, code: ErrorCode.Conflict, message: 'Bunday qiymat allaqachon bor' };
     case 'P2003':
-      return { status: HttpStatus.CONFLICT, code: ErrorCode.Conflict, message: "Bog'liq ma'lumot bor yoki topilmadi" };
+      return { status: HttpStatus.CONFLICT, code: ErrorCode.Conflict, message: 'Bogʻliq maʼlumot bor yoki topilmadi' };
     case 'P2025':
       return { status: HttpStatus.NOT_FOUND, code: ErrorCode.NotFound, message: 'Topilmadi' };
     case 'P2000':
@@ -35,7 +35,7 @@ function databaseRejection(exception: Prisma.PrismaClientKnownRequestError): Dat
     return {
       status: HttpStatus.BAD_REQUEST,
       code: 'CONSTRAINT_VIOLATION',
-      message: "Ma'lumot qoidaga zid",
+      message: 'Maʼlumot qoidaga zid',
       ...(constraint ? { details: { constraint } } : {}),
     };
   }

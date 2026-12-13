@@ -31,8 +31,8 @@ export const resetCodeKey = (login: string) => `auth:reset:code:${keyPart(login)
 const resetTokenKey = (token: string) => `auth:reset:token:${sha256(token)}`;
 
 export const RESET_REQUEST_MESSAGE =
-  "Agar bu login mavjud va Telegram ulangan bo'lsa, «Tarvuz market admin» botidan 6 xonali kod keladi. Kod 10 daqiqa amal qiladi. " +
-  "Telegram bog'lanmagan bo'lsa, Administratorga murojaat qiling — u parolni Sozlamalar › Adminlar bo'limidan yangilaydi.";
+  'Agar bu login mavjud va Telegram ulangan boʻlsa, «Tarvuz market admin» botidan 6 xonali kod keladi. Kod 10 daqiqa amal qiladi. ' +
+  'Telegram bogʻlanmagan boʻlsa, Administratorga murojaat qiling — u parolni Sozlamalar › Adminlar boʻlimidan yangilaydi.';
 
 /** Urinishni atomar sanaydi: kod yo'q bo'lsa nil, bor bo'lsa [urinishlar, adminId, hash] */
 const COUNT_ATTEMPT = `
@@ -95,13 +95,13 @@ export class PasswordResetService {
           purpose: 'parol tiklash kodi',
           text:
             `Tarvuz market admin: parolni tiklash kodi — ${code}\n` +
-            `Kod 10 daqiqa amal qiladi. Agar siz so'ramagan bo'lsangiz, bu xabarni e'tiborsiz qoldiring.`,
+            `Kod 10 daqiqa amal qiladi. Agar siz soʻramagan boʻlsangiz, bu xabarni eʼtiborsiz qoldiring.`,
         },
         // Kod navbat yozuvida saqlanib qolmasin
         { attempts: 3, removeOnComplete: true },
       );
     } else if (admin) {
-      this.logger.warn(`Admin #${admin.id} parol tiklashni so'radi, lekin Telegram ulanmagan`);
+      this.logger.warn(`Admin #${admin.id} parol tiklashni soʻradi, lekin Telegram ulanmagan`);
     }
     // Javob hamma uchun bir xil, jurnalda esa Administrator haqiqiy holatni ko'radi
     await this.audit.record({
@@ -121,7 +121,7 @@ export class PasswordResetService {
     const key = resetCodeKey(login);
     const result = (await this.throttle.guard(() => this.redis.eval(COUNT_ATTEMPT, 1, key))) as [number, string, string] | null;
     if (!result) {
-      throw this.invalidCode("Kod muddati o'tgan yoki so'ralmagan. Yangi kod so'rang", 0);
+      throw this.invalidCode('Kod muddati oʻtgan yoki soʻralmagan. Yangi kod soʻrang', 0);
     }
 
     const [attempts, adminId, storedHash] = result;
@@ -139,9 +139,9 @@ export class PasswordResetService {
     const remaining = Math.max(RESET_CODE_MAX_ATTEMPTS - Number(attempts), 0);
     if (remaining === 0) {
       await this.throttle.guard(() => this.redis.del(key));
-      throw this.invalidCode("Kod noto'g'ri. Urinishlar tugadi — yangi kod so'rang", 0);
+      throw this.invalidCode('Kod notoʻgʻri. Urinishlar tugadi — yangi kod soʻrang', 0);
     }
-    throw this.invalidCode(`Kod noto'g'ri. Yana ${remaining} ta urinish qoldi`, remaining);
+    throw this.invalidCode(`Kod notoʻgʻri. Yana ${remaining} ta urinish qoldi`, remaining);
   }
 
   /** 3-qadam: yangi parol. Token bir martalik; standart bo'yicha hamma sessiyalar yopiladi. */
@@ -154,7 +154,7 @@ export class PasswordResetService {
     if (!admin) throw this.invalidToken();
 
     if (await verifyPassword(newPassword, admin.passwordHash)) {
-      throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan", [
+      throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan', [
         { field: 'newPassword', message: 'Yangi parol eskisidan farq qilishi kerak' },
       ]);
     }
@@ -188,7 +188,7 @@ export class PasswordResetService {
     return new AppException(
       HttpStatus.TOO_MANY_REQUESTS,
       AuthErrorCode.ResetCooldown,
-      `Kodni qayta so'rash uchun ${seconds} soniya kuting`,
+      `Kodni qayta soʻrash uchun ${seconds} soniya kuting`,
       undefined,
       { retryAfterSeconds: seconds },
     );

@@ -14,5 +14,5 @@ export const isRealMoment = (value: string) => {
 export const localDateTime = z
   .string()
   .trim()
-  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'Sana-vaqt YYYY-MM-DDTHH:mm ko‘rinishida (Toshkent vaqti)')
-  .refine(isRealMoment, "Bunday sana-vaqt yo'q");
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'Sana-vaqt YYYY-MM-DDTHH:mm koʻrinishida (Toshkent vaqti)')
+  .refine(isRealMoment, 'Bunday sana-vaqt yoʻq');

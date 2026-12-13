@@ -10,7 +10,7 @@ export interface StoredVariant {
   sizeBytes: number;
 }
 
-export const MEDIA_STATUS_LABELS = { PENDING: 'Siqilmoqda', READY: 'Tayyor', FAILED: 'Siqib bo‘lmadi' } as const;
+export const MEDIA_STATUS_LABELS = { PENDING: 'Siqilmoqda', READY: 'Tayyor', FAILED: 'Siqib boʻlmadi' } as const;
 
 /** Bazadagi `variants` JSON — noto'g'ri yozuvlar tashlab ketiladi */
 export function parseVariants(value: unknown): StoredVariant[] {

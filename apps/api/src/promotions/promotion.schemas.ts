@@ -7,20 +7,20 @@ const text = (max: number) =>
   z
     .string()
     .trim()
-    .max(max, `Ko'pi bilan ${max} belgi`)
+    .max(max, `Koʻpi bilan ${max} belgi`)
     .transform((value) => (value === '' ? null : value))
     .nullable()
     .optional();
 
 
 const fields = {
-  nameUz: z.string().trim().min(1, 'Aksiya nomini kiriting').max(120, "Ko'pi bilan 120 belgi"),
+  nameUz: z.string().trim().min(1, 'Aksiya nomini kiriting').max(120, 'Koʻpi bilan 120 belgi'),
   nameRu: text(120),
   descriptionUz: text(300),
   descriptionRu: text(300),
   type: z.enum(['PERCENT', 'AMOUNT', 'FIXED_PRICE'], { error: 'Chegirma turi: PERCENT, AMOUNT yoki FIXED_PRICE' }),
   /** PERCENT: 1–99; AMOUNT: so'm; FIXED_PRICE: yangi narx, so'm */
-  value: z.number({ error: "Qiymat son bo'lishi kerak" }).int('Butun son').positive("0 dan katta bo'lishi kerak").max(2_000_000_000),
+  value: z.number({ error: 'Qiymat son boʻlishi kerak' }).int('Butun son').positive('0 dan katta boʻlishi kerak').max(2_000_000_000),
   /** Yaxlitlash: 1 (yo'q), 1000 yoki 10000 so'mgacha */
   rounding: z.union([z.literal(1), z.literal(1_000), z.literal(10_000)], { error: 'Yaxlitlash: 1, 1000 yoki 10000' }),
   scope: z.enum(['PRODUCTS', 'CATEGORIES', 'ALL'], { error: 'Qamrov: PRODUCTS, CATEGORIES yoki ALL' }),
@@ -46,13 +46,13 @@ export interface PromotionDraft {
 export function draftErrors(draft: PromotionDraft): FieldError[] {
   const errors: FieldError[] = [];
   if (draft.type === 'PERCENT' && (draft.value < 1 || draft.value > 99)) {
-    errors.push({ field: 'value', message: "Foiz 1 dan 99 gacha bo'lishi kerak" });
+    errors.push({ field: 'value', message: 'Foiz 1 dan 99 gacha boʻlishi kerak' });
   }
   if (draft.scope === 'PRODUCTS' && !draft.productIds?.length) errors.push({ field: 'productIds', message: 'Kamida bitta mahsulot tanlang' });
   if (draft.scope === 'CATEGORIES' && !draft.categoryIds?.length) errors.push({ field: 'categoryIds', message: 'Kamida bitta kategoriya tanlang' });
   if (draft.startsAt && draft.endsAt && isRealMoment(draft.startsAt) && isRealMoment(draft.endsAt)) {
     if (fromTashkentTime(draft.endsAt) <= fromTashkentTime(draft.startsAt)) {
-      errors.push({ field: 'endsAt', message: "Tugash vaqti boshlanishdan keyin bo'lishi kerak" });
+      errors.push({ field: 'endsAt', message: 'Tugash vaqti boshlanishdan keyin boʻlishi kerak' });
     }
   }
   return errors;
@@ -69,7 +69,7 @@ export type CreatePromotionBody = z.infer<typeof createPromotionSchema>;
 /** Faqat yuborilgan maydonlar; qoidalar birlashtirilgan holatda serverda tekshiriladi */
 export const updatePromotionSchema = z
   .strictObject(z.object(fields).partial().shape)
-  .refine((body) => Object.keys(body).length > 0, { message: "Kamida bitta maydonni o'zgartiring" });
+  .refine((body) => Object.keys(body).length > 0, { message: 'Kamida bitta maydonni oʻzgartiring' });
 export type UpdatePromotionBody = z.infer<typeof updatePromotionSchema>;
 
 /** Oldindan ko'rish: sanalar ixtiyoriy; tahrirlashda — o'zi to'qnashuvdan chiqariladi */

@@ -11,7 +11,7 @@ export function attachRedisLogging(client: Redis, logger: Logger, name: string) 
   client.on('error', (error: Error) => {
     if (error.message === lastError) return;
     lastError = error.message;
-    logger.error(`${name}: Redis bilan aloqa yo'q — ${error.message}`);
+    logger.error(`${name}: Redis bilan aloqa yoʻq — ${error.message}`);
   });
   client.on('ready', () => {
     if (lastError) logger.log(`${name}: Redis bilan aloqa tiklandi`);

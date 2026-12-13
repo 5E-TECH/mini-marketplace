@@ -43,7 +43,7 @@ export class OrderPageService {
     if ('unavailable' in lookup) {
       return {
         status: 'UNAVAILABLE' as const,
-        statusLabel: locale === 'ru' ? 'Нет в продаже' : "Sotuvda yo'q",
+        statusLabel: locale === 'ru' ? 'Нет в продаже' : 'Sotuvda yoʻq',
         product: lookup.unavailable,
         suggestions: await this.catalog.suggestions(lookup.productId, lookup.categoryId, locale),
         ...common,

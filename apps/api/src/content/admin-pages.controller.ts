@@ -52,13 +52,13 @@ const slugTaken = errorExample(HttpStatus.CONFLICT, PATH, [{ field: 'slug', mess
 @ApiTags('Admin · Sahifalar')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ example: errorExample(HttpStatus.UNAUTHORIZED, PATH, undefined, ErrorCode.Unauthorized, 'Avval tizimga kiring') })
-@ApiForbiddenResponse({ description: 'Menejer', example: errorExample(HttpStatus.FORBIDDEN, PATH, undefined, ErrorCode.Forbidden, "Bu bo'lim uchun ruxsat yo'q") })
+@ApiForbiddenResponse({ description: 'Menejer', example: errorExample(HttpStatus.FORBIDDEN, PATH, undefined, ErrorCode.Forbidden, 'Bu boʻlim uchun ruxsat yoʻq') })
 @Controller('admin/pages')
 export class AdminPagesController {
   constructor(private readonly pages: PagesService) {}
 
   @Get()
-  @ApiOperation({ summary: "Sahifalar ro'yxati", description: '`ruMissing` — ruscha matn yo‘q (rus saytida o‘zbekcha chiqadi). `isSystem` — doimiy sahifa: manzili o‘zgarmaydi, o‘chirilmaydi.' })
+  @ApiOperation({ summary: 'Sahifalar roʻyxati', description: '`ruMissing` — ruscha matn yoʻq (rus saytida oʻzbekcha chiqadi). `isSystem` — doimiy sahifa: manzili oʻzgarmaydi, oʻchirilmaydi.' })
   @ApiOkResponse({
     example: {
       items: [
@@ -80,11 +80,11 @@ export class AdminPagesController {
 
   @Post()
   @ApiOperation({
-    summary: "Sahifa qo'shish",
-    description: "`slug` bo'sh bo'lsa — o'zbekcha sarlavhadan. Standart: qoralama, footerda yo'q. Matn — muharrir hujjati yoki HTML: saqlashdan oldin tozalanadi (XSS; docs/editor.md).",
+    summary: 'Sahifa qoʻshish',
+    description: '`slug` boʻsh boʻlsa — oʻzbekcha sarlavhadan. Standart: qoralama, footerda yoʻq. Matn — muharrir hujjati yoki HTML: saqlashdan oldin tozalanadi (XSS; docs/editor.md).',
   })
   @ApiCreatedResponse({ example: { ...pageExample, id: 6, slug: 'qaytarish-shartlari', isSystem: false } })
-  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, PATH, [{ field: 'titleUz', message: 'Sarlavhani kiriting' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan") })
+  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, PATH, [{ field: 'titleUz', message: 'Sarlavhani kiriting' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan') })
   @ApiConflictResponse({ example: slugTaken })
   create(@Body({ schema: createPageSchema }) body: CreatePageBody) {
     return this.pages.create(body);
@@ -92,19 +92,19 @@ export class AdminPagesController {
 
   @Patch(':id')
   @ApiOperation({
-    summary: "Sahifani o'zgartirish",
-    description: "`version` bilan: boshqa admin orada saqlagan bo'lsa — 409 VERSION_CONFLICT. Qoralama — saytda 404, adminda bor. Saytda 1 daqiqa ichida ko'rinadi.",
+    summary: 'Sahifani oʻzgartirish',
+    description: '`version` bilan: boshqa admin orada saqlagan boʻlsa — 409 VERSION_CONFLICT. Qoralama — saytda 404, adminda bor. Saytda 1 daqiqa ichida koʻrinadi.',
   })
   @ApiOkResponse({ example: pageExample })
   @ApiBadRequestResponse({
     examples: {
       SYSTEM_PAGE: {
         summary: 'Doimiy sahifa manzili',
-        value: errorExample(HttpStatus.BAD_REQUEST, `${PATH}/4`, [{ field: 'slug', message: "Doimiy sahifa manzili o'zgarmaydi" }], PageErrorCode.SystemPage, "Bu doimiy sahifa — manzilini o'zgartirib bo'lmaydi (sayt va buyurtma formasi unga havola qiladi)"),
+        value: errorExample(HttpStatus.BAD_REQUEST, `${PATH}/4`, [{ field: 'slug', message: 'Doimiy sahifa manzili oʻzgarmaydi' }], PageErrorCode.SystemPage, 'Bu doimiy sahifa — manzilini oʻzgartirib boʻlmaydi (sayt va buyurtma formasi unga havola qiladi)'),
       },
       VALIDATION: {
-        summary: 'Noto‘g‘ri manzil',
-        value: errorExample(HttpStatus.BAD_REQUEST, `${PATH}/6`, [{ field: 'slug', message: 'Manzil: kichik lotin harflari, raqam va «-» (masalan, qaytarish-shartlari)' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
+        summary: 'Notoʻgʻri manzil',
+        value: errorExample(HttpStatus.BAD_REQUEST, `${PATH}/6`, [{ field: 'slug', message: 'Manzil: kichik lotin harflari, raqam va «-» (masalan, qaytarish-shartlari)' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan'),
       },
     },
   })
@@ -113,7 +113,7 @@ export class AdminPagesController {
       SLUG_TAKEN: { summary: 'Manzil band', value: slugTaken },
       VERSION_CONFLICT: {
         summary: 'Boshqa admin saqlagan',
-        value: errorExample(HttpStatus.CONFLICT, `${PATH}/4`, undefined, PageErrorCode.VersionConflict, "Bu sahifani boshqa admin o'zgartirdi. Sahifani yangilang", { currentVersion: 3 }),
+        value: errorExample(HttpStatus.CONFLICT, `${PATH}/4`, undefined, PageErrorCode.VersionConflict, 'Bu sahifani boshqa admin oʻzgartirdi. Sahifani yangilang', { currentVersion: 3 }),
       },
     },
   })
@@ -132,9 +132,9 @@ export class AdminPagesController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: "Sahifani o'chirish", description: "Doimiy sahifalarni o'chirib bo'lmaydi (409) — ularni qoralama qilish mumkin." })
+  @ApiOperation({ summary: 'Sahifani oʻchirish', description: 'Doimiy sahifalarni oʻchirib boʻlmaydi (409) — ularni qoralama qilish mumkin.' })
   @ApiNoContentResponse()
-  @ApiConflictResponse({ example: errorExample(HttpStatus.CONFLICT, `${PATH}/1`, undefined, PageErrorCode.SystemPage, "Bu doimiy sahifa — o'chirib bo'lmaydi. Saytda ko'rinmasin desangiz, qoralama qiling") })
+  @ApiConflictResponse({ example: errorExample(HttpStatus.CONFLICT, `${PATH}/1`, undefined, PageErrorCode.SystemPage, 'Bu doimiy sahifa — oʻchirib boʻlmaydi. Saytda koʻrinmasin desangiz, qoralama qiling') })
   @ApiNotFoundResponse({ example: notFound })
   async remove(@Param('id', { schema: pageIdSchema }) id: number) {
     await this.pages.remove(id);

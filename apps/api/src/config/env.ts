@@ -6,7 +6,7 @@ const url = (example: string) =>
     .trim()
     .min(1, `majburiy, masalan: ${example}`)
     .pipe(
-      z.url({ error: `URL formatida bo'lishi kerak, masalan: ${example}` }),
+      z.url({ error: `URL formatida boʻlishi kerak, masalan: ${example}` }),
     );
 
 const required = (example: string) =>
@@ -47,12 +47,12 @@ export const envSchema = z
     S3_BUCKET: required('nafis-media'),
     /** Rasmlarning ochiq manzili (CDN yoki nginx). Bo'sh bo'lsa: S3_ENDPOINT/S3_BUCKET */
     MEDIA_PUBLIC_URL: z
-      .url({ error: 'URL formatida bo‘lishi kerak, masalan: https://cdn.tarvuz.uz' })
+      .url({ error: 'URL formatida boʻlishi kerak, masalan: https://cdn.tarvuz.uz' })
       .optional(),
 
     /** Saytning ochiq manzili — reklama havolalari shu bilan yasaladi (BE-14). Productionda majburiy */
     SITE_URL: z
-      .url({ error: 'URL formatida bo‘lishi kerak, masalan: https://tarvuz.uz' })
+      .url({ error: 'URL formatida boʻlishi kerak, masalan: https://tarvuz.uz' })
       .default('http://localhost:3000'),
 
     /** Admin panel manzillari (vergul bilan). Bo'sh bo'lsa ishlab chiqishda http://localhost:5173 */
@@ -82,9 +82,9 @@ export const envSchema = z
     /** Meta Conversions API: yuborilmasa qayta urinish oralig'i, ms (keyingilari ikki barobar, 5 marta). Testlarda qisqa */
     META_RETRY_DELAY_MS: z.coerce.number().int().min(100).max(3_600_000).default(30_000),
     /** Meta Graph API manzili (odatda o'zgartirilmaydi — https://graph.facebook.com; testlarda soxta server) */
-    META_GRAPH_URL: z.url({ error: "to'liq manzil bo'lishi kerak, masalan https://graph.facebook.com" }).optional(),
+    META_GRAPH_URL: z.url({ error: 'toʻliq manzil boʻlishi kerak, masalan https://graph.facebook.com' }).optional(),
     /** Telegram Bot API manzili (odatda o'zgartirilmaydi; testlarda soxta server) */
-    TELEGRAM_API_URL: z.url({ error: "to'liq manzil bo'lishi kerak, masalan https://api.telegram.org" }).optional(),
+    TELEGRAM_API_URL: z.url({ error: 'toʻliq manzil boʻlishi kerak, masalan https://api.telegram.org' }).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(env.SITE_URL)) {
@@ -112,7 +112,7 @@ export type Env = z.infer<typeof envSchema>;
 export class EnvValidationError extends Error {
   constructor(readonly problems: string[]) {
     super(
-      `Muhit o'zgaruvchilari noto'g'ri yoki yetishmaydi (.env.example ga qarang):\n` +
+      `Muhit oʻzgaruvchilari notoʻgʻri yoki yetishmaydi (.env.example ga qarang):\n` +
         problems.map((problem) => `  - ${problem}`).join('\n'),
     );
     this.name = 'EnvValidationError';

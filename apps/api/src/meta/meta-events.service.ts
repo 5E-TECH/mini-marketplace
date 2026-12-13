@@ -153,7 +153,7 @@ export class MetaEventsService {
       await job.retry('failed', { resetAttemptsMade: true, resetAttemptsStarted: true });
       retried += 1;
     }
-    if (retried) this.logger.log(`Yuborilmay qolgan ${retried} ta hodisa qayta navbatga qo'yildi`);
+    if (retried) this.logger.log(`Yuborilmay qolgan ${retried} ta hodisa qayta navbatga qoʻyildi`);
     return { retried, expired };
   }
 }

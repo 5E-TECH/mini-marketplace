@@ -25,7 +25,7 @@ export const adLinkSchema = z.strictObject({
     .string({ error: 'Kampaniya nomini kiriting' })
     .trim()
     .min(1, 'Kampaniya nomini kiriting')
-    .max(200, "Ko'pi bilan 200 belgi")
+    .max(200, 'Koʻpi bilan 200 belgi')
     .transform(normalizeCampaign)
     .pipe(z.string().min(1, 'Kampaniya nomida kamida bitta harf yoki raqam boʻlsin')),
   /** utm_content={{ad.name}} — e'lon nomi avtomatik (Telegram uchun qo'yilmaydi) */

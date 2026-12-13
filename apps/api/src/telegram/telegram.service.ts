@@ -116,7 +116,7 @@ export class TelegramService {
   private notConfigured(settings: TelegramSettings): TelegramError {
     return new TelegramError(
       TelegramErrorKind.NotConfigured,
-      settings.tokenUnreadable ? "Bot tokeni o'qilmadi (AUTH_SECRET almashtirilgan) — Sozlamalarda tokenni qayta kiriting" : 'Telegram bot ulanmagan: Sozlamalarda bot tokenini kiriting',
+      settings.tokenUnreadable ? 'Bot tokeni oʻqilmadi (AUTH_SECRET almashtirilgan) — Sozlamalarda tokenni qayta kiriting' : 'Telegram bot ulanmagan: Sozlamalarda bot tokenini kiriting',
     );
   }
 
@@ -144,7 +144,7 @@ export class TelegramService {
       const value = await this.rawSettings();
       const { token, settings } = this.describe(value);
       if (!token) throw this.notConfigured(settings);
-      if (!value.chatId) throw new TelegramError(TelegramErrorKind.NotConfigured, "Telegram guruhi ulanmagan: Sozlamalarda guruh chat ID'sini kiriting");
+      if (!value.chatId) throw new TelegramError(TelegramErrorKind.NotConfigured, 'Telegram guruhi ulanmagan: Sozlamalarda guruh chat IDʼsini kiriting');
       let sent: TelegramSentMessage;
       try {
         sent = await this.api.sendMessage(token, value.chatId, text);
@@ -152,7 +152,7 @@ export class TelegramService {
         const migrated = error instanceof TelegramError && error.kind === TelegramErrorKind.ChatMigrated ? error.details.migrateToChatId : undefined;
         if (!migrated) throw error;
         await this.patchSettings({ chatId: migrated });
-        this.logger.warn(`Guruh supergroup'ga aylangan — chat ID yangilandi`);
+        this.logger.warn(`Guruh supergroupʼga aylangan — chat ID yangilandi`);
         sent = await this.api.sendMessage(token, migrated, text);
       }
       await this.recordSuccess();

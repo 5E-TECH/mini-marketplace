@@ -31,14 +31,14 @@ const adminExample = {
   lastLoginAt: '2026-11-28T09:12:00.000Z',
   createdAt: '2026-11-20T10:00:00.000Z',
 };
-const forbidden = errorExample(HttpStatus.FORBIDDEN, '/admin/admins', undefined, ErrorCode.Forbidden, "Bu bo'lim uchun ruxsat yo'q");
+const forbidden = errorExample(HttpStatus.FORBIDDEN, '/admin/admins', undefined, ErrorCode.Forbidden, 'Bu boʻlim uchun ruxsat yoʻq');
 const unauthorized = errorExample(HttpStatus.UNAUTHORIZED, '/admin/admins', undefined, ErrorCode.Unauthorized, 'Avval tizimga kiring');
 const lastAdmin = errorExample(
   HttpStatus.CONFLICT,
   '/admin/admins/1',
   undefined,
   AdminErrorCode.LastAdmin,
-  "Oxirgi Administratorni o'chirib, bloklab yoki rolini o'zgartirib bo'lmaydi. Avval boshqa Administrator qo'shing",
+  'Oxirgi Administratorni oʻchirib, bloklab yoki rolini oʻzgartirib boʻlmaydi. Avval boshqa Administrator qoʻshing',
 );
 const notFound = errorExample(HttpStatus.NOT_FOUND, '/admin/admins/99', undefined, ErrorCode.NotFound, 'Admin topilmadi');
 
@@ -52,17 +52,17 @@ export class AdminsController {
   constructor(private readonly admins: AdminsService) {}
 
   @Get()
-  @ApiOperation({ summary: "Adminlar ro'yxati" })
+  @ApiOperation({ summary: 'Adminlar roʻyxati' })
   @ApiOkResponse({ example: [adminExample] })
   list() {
     return this.admins.list();
   }
 
   @Post()
-  @ApiOperation({ summary: "Admin qo'shish" })
+  @ApiOperation({ summary: 'Admin qoʻshish' })
   @ApiCreatedResponse({ example: adminExample })
   @ApiBadRequestResponse({
-    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/admins', [{ field: 'password', message: "Kamida 8 belgi bo'lishi kerak" }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
+    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/admins', [{ field: 'password', message: 'Kamida 8 belgi boʻlishi kerak' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan'),
   })
   @ApiConflictResponse({
     example: errorExample(HttpStatus.CONFLICT, '/admin/admins', [{ field: 'login', message: 'Bu login band — boshqasini tanlang' }], AdminErrorCode.LoginTaken, 'Bu login band'),
@@ -81,7 +81,7 @@ export class AdminsController {
   }
 
   @Put(':id/password')
-  @ApiOperation({ summary: 'Adminga yangi parol berish (Telegram ulanmagan bo‘lsa). Uning sessiyalari yopiladi' })
+  @ApiOperation({ summary: 'Adminga yangi parol berish (Telegram ulanmagan boʻlsa). Uning sessiyalari yopiladi' })
   @ApiOkResponse({ example: { closedSessions: 1 } })
   @ApiNotFoundResponse({ example: notFound })
   setPassword(
@@ -94,7 +94,7 @@ export class AdminsController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: "Adminni o'chirish (jurnal yozuvlari saqlanadi)" })
+  @ApiOperation({ summary: 'Adminni oʻchirish (jurnal yozuvlari saqlanadi)' })
   @ApiNoContentResponse()
   @ApiNotFoundResponse({ example: notFound })
   @ApiConflictResponse({ example: lastAdmin })

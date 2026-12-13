@@ -54,7 +54,7 @@ const templateExample = {
   createdAt: '2026-12-06T09:00:00.000Z',
   updatedAt: '2026-12-06T09:30:00.000Z',
 };
-const validation = errorExample(HttpStatus.BAD_REQUEST, PATH, [{ field: 'contentUz', message: "Shablon matni bo'sh — matn, rasm yoki boshqa blok qo'shing" }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan");
+const validation = errorExample(HttpStatus.BAD_REQUEST, PATH, [{ field: 'contentUz', message: 'Shablon matni boʻsh — matn, rasm yoki boshqa blok qoʻshing' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan');
 const notFound = errorExample(HttpStatus.NOT_FOUND, `${PATH}/99`, undefined, ErrorCode.NotFound, 'Shablon topilmadi');
 
 /**
@@ -64,7 +64,7 @@ const notFound = errorExample(HttpStatus.NOT_FOUND, `${PATH}/99`, undefined, Err
 @ApiTags('Admin · Muharrir')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ example: errorExample(HttpStatus.UNAUTHORIZED, PATH, undefined, ErrorCode.Unauthorized, 'Avval tizimga kiring') })
-@ApiForbiddenResponse({ description: 'Begona saytdan so‘rov (CSRF)' })
+@ApiForbiddenResponse({ description: 'Begona saytdan soʻrov (CSRF)' })
 @Roles(AdminRole.ADMIN, AdminRole.MANAGER)
 @Controller('admin/editor')
 export class AdminEditorController {
@@ -76,10 +76,10 @@ export class AdminEditorController {
   @Post('clean')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Matnni tozalash (oldindan ko‘rish)',
+    summary: 'Matnni tozalash (oldindan koʻrish)',
     description:
       'Saqlamaydi. Word, Google Docs yoki boshqa saytdan nusxalangan HTML (yoki hujjat) → toza muharrir hujjati va nima olib tashlangani. ' +
-      "Saqlashda (mahsulot, sahifa, sozlama, shablon) xuddi shu tozalash avtomatik bajariladi — bu so'rov faqat adminga ogohlantirish ko'rsatish uchun. " +
+      'Saqlashda (mahsulot, sahifa, sozlama, shablon) xuddi shu tozalash avtomatik bajariladi — bu soʻrov faqat adminga ogohlantirish koʻrsatish uchun. ' +
       `Olib tashlash sabablari: ${Object.keys(REMOVED_MESSAGES).join(', ')}.`,
   })
   @ApiBody({
@@ -100,7 +100,7 @@ export class AdminEditorController {
     },
   })
   @ApiBadRequestResponse({
-    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/editor/clean', [{ field: 'content', message: "Matn juda chuqur joylashgan: ichma-ich 40 qavatdan ko'p" }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
+    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/editor/clean', [{ field: 'content', message: 'Matn juda chuqur joylashgan: ichma-ich 40 qavatdan koʻp' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan'),
   })
   clean(@Body({ schema: cleanContentSchema }) body: CleanContentBody) {
     return this.editor.preview(body.content, { sharedBlocks: body.product });
@@ -121,7 +121,7 @@ export class AdminEditorController {
   }
 
   @Get('templates/:id')
-  @ApiOperation({ summary: 'Shablon', description: 'Umumiy blok uchun — u turgan mahsulotlar ro‘yxati.' })
+  @ApiOperation({ summary: 'Shablon', description: 'Umumiy blok uchun — u turgan mahsulotlar roʻyxati.' })
   @ApiOkResponse({ example: templateExample })
   @ApiNotFoundResponse({ example: notFound })
   get(@Param('id', { schema: templateIdSchema }) id: number) {
@@ -132,9 +132,9 @@ export class AdminEditorController {
   @ApiOperation({
     summary: 'Shablon saqlash',
     description:
-      "`isShared: false` — oddiy shablon: muharrir uning matnini nusxa sifatida qo'yadi. " +
-      '`isShared: true` — umumiy blok: mahsulot matniga `{ type: "sharedBlock", attrs: { templateId } }` bo‘lib qo‘yiladi va shablon o‘zgarsa hamma joyda yangilanadi. ' +
-      "Turini keyin o'zgartirib bo'lmaydi. Matn HTML ham bo'lishi mumkin — tozalanadi.",
+      '`isShared: false` — oddiy shablon: muharrir uning matnini nusxa sifatida qoʻyadi. ' +
+      '`isShared: true` — umumiy blok: mahsulot matniga `{ type: "sharedBlock", attrs: { templateId } }` boʻlib qoʻyiladi va shablon oʻzgarsa hamma joyda yangilanadi. ' +
+      'Turini keyin oʻzgartirib boʻlmaydi. Matn HTML ham boʻlishi mumkin — tozalanadi.',
   })
   @ApiBody({ schema: { type: 'object' }, examples: { shared: { summary: 'Umumiy blok', value: { name: 'Kafolat', isShared: true, contentUz: warrantyDoc, contentRu: doc('Гарантия 12 месяцев') } } } })
   @ApiCreatedResponse({ example: { ...templateExample, usageCount: 0, products: [] } })
@@ -146,8 +146,8 @@ export class AdminEditorController {
 
   @Patch('templates/:id')
   @ApiOperation({
-    summary: "Shablonni o'zgartirish",
-    description: "Umumiy blok matni o'zgarsa — u turgan hamma mahsulot tavsifi shu so'rovning o'zida yangilanadi (`updatedProducts` — nechta mahsulot).",
+    summary: 'Shablonni oʻzgartirish',
+    description: 'Umumiy blok matni oʻzgarsa — u turgan hamma mahsulot tavsifi shu soʻrovning oʻzida yangilanadi (`updatedProducts` — nechta mahsulot).',
   })
   @ApiBody({ schema: { type: 'object' }, examples: { content: { summary: 'Matn', value: { contentUz: doc('Kafolat 24 oy') } } } })
   @ApiOkResponse({ example: { ...templateExample, contentUz: doc('Kafolat 24 oy'), updatedProducts: 3 } })
@@ -160,14 +160,14 @@ export class AdminEditorController {
   @Delete('templates/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
-    summary: "Shablonni o'chirish",
+    summary: 'Shablonni oʻchirish',
     description:
-      "Umumiy blok mahsulotlarda ishlatilgan bo'lsa — 409 (`details.usageCount` va mahsulotlar), admin tasdiqlagach `?confirm=true`. " +
-      "`content=keep` (standart) — mahsulotlarda matn oddiy matn bo'lib qoladi; `content=remove` — mahsulotlardan ham olib tashlanadi.",
+      'Umumiy blok mahsulotlarda ishlatilgan boʻlsa — 409 (`details.usageCount` va mahsulotlar), admin tasdiqlagach `?confirm=true`. ' +
+      '`content=keep` (standart) — mahsulotlarda matn oddiy matn boʻlib qoladi; `content=remove` — mahsulotlardan ham olib tashlanadi.',
   })
   @ApiNoContentResponse()
   @ApiConflictResponse({
-    example: errorExample(HttpStatus.CONFLICT, `${PATH}/3`, undefined, TemplateErrorCode.InUse, "Bu umumiy blok 3 ta mahsulotda ishlatilgan. O'chirish uchun tasdiqlang (?confirm=true)", {
+    example: errorExample(HttpStatus.CONFLICT, `${PATH}/3`, undefined, TemplateErrorCode.InUse, 'Bu umumiy blok 3 ta mahsulotda ishlatilgan. Oʻchirish uchun tasdiqlang (?confirm=true)', {
       usageCount: 3,
       products: [{ id: 12, name: 'Qora krossovka', sku: 'NF-1012' }],
     }),

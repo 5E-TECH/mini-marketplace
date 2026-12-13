@@ -20,7 +20,7 @@ export class OrderPageController {
     summary: 'Buyurtma sahifasi uchun hamma maʼlumot bitta soʻrovda',
     description:
       'status: AVAILABLE — buyurtma berish mumkin; SOLD_OUT — tugagan (mahsulot va takliflar bilan); UNAVAILABLE — sotuvdan olingan (faqat nomi va takliflar). ' +
-      "404 faqat bunday mahsulot hech qachon bo'lmagan bo'lsa. Eski havola → 301, query (utm) saqlanadi. Buyurtma: `POST /orders` (`source: ORDER_PAGE`).",
+      '404 faqat bunday mahsulot hech qachon boʻlmagan boʻlsa. Eski havola → 301, query (utm) saqlanadi. Buyurtma: `POST /orders` (`source: ORDER_PAGE`).',
   })
   @ApiOkResponse({
     example: {
@@ -51,12 +51,12 @@ export class OrderPageController {
     example: { statusCode: 301, code: 'MOVED_PERMANENTLY', slug: 'paxta-futbolka-oversize-oq', location: '/catalog/order-page/paxta-futbolka-oversize-oq?lang=uz&utm_source=instagram' },
   })
   @ApiBadRequestResponse({
-    example: errorExample(HttpStatus.BAD_REQUEST, '/catalog/order-page/paxta-futbolka?lang=en', [{ field: 'lang', message: 'Noto‘g‘ri variant: quyidagilardan biri kutilgan "uz"|"ru"' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
+    example: errorExample(HttpStatus.BAD_REQUEST, '/catalog/order-page/paxta-futbolka?lang=en', [{ field: 'lang', message: 'Notoʻgʻri variant: quyidagilardan biri kutilgan "uz"|"ru"' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan'),
   })
   @ApiNotFoundResponse({ example: errorExample(HttpStatus.NOT_FOUND, '/catalog/order-page/yoq', undefined, ErrorCode.NotFound, 'Mahsulot topilmadi') })
   @ApiTooManyRequestsResponse({
-    description: "Bitta IP'dan daqiqada 120 tadan ko'p (botlarga qarshi)",
-    example: errorExample(HttpStatus.TOO_MANY_REQUESTS, '/catalog/order-page/paxta-futbolka', undefined, ErrorCode.TooManyRequests, "So'rovlar juda ko'p, birozdan keyin urinib ko'ring", { retryAfterSeconds: 42 }),
+    description: 'Bitta IPʼdan daqiqada 120 tadan koʻp (botlarga qarshi)',
+    example: errorExample(HttpStatus.TOO_MANY_REQUESTS, '/catalog/order-page/paxta-futbolka', undefined, ErrorCode.TooManyRequests, 'Soʻrovlar juda koʻp, birozdan keyin urinib koʻring', { retryAfterSeconds: 42 }),
   })
   async get(
     @Param('slug', { schema: slugParamSchema }) slug: string,

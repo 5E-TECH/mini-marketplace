@@ -12,7 +12,7 @@ const money = (value: number) => `${value.toLocaleString('ru-RU').replace(/ /g,
 
 /** UTM bo'yicha manba: «instagram / kuzgi_aksiya» yoki «To'g'ridan-to'g'ri» */
 export function utmLabel(order: { utmSource: string | null; utmCampaign: string | null }): string {
-  if (!order.utmSource) return "To'g'ridan-to'g'ri";
+  if (!order.utmSource) return 'Toʻgʻridan-toʻgʻri';
   return order.utmCampaign ? `${order.utmSource} / ${order.utmCampaign}` : order.utmSource;
 }
 

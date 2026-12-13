@@ -50,7 +50,7 @@ export class GraphHttpService implements HttpServiceInterface {
       response = await fetch(target, { method, headers, body: JSON.stringify(body), signal: AbortSignal.timeout(this.timeoutMs) });
     } catch (error) {
       const timeout = (error as Error).name === 'TimeoutError';
-      throw new MetaGraphError('TEMPORARY', timeout ? `Meta javob bermadi (${this.timeoutMs / 1000} s)` : `Meta'ga ulanib bo'lmadi: ${safeMessage((error as Error).message)}`);
+      throw new MetaGraphError('TEMPORARY', timeout ? `Meta javob bermadi (${this.timeoutMs / 1000} s)` : `Metaʼga ulanib boʻlmadi: ${safeMessage((error as Error).message)}`);
     }
     const text = await response.text();
     let data: Record<string, unknown> = {};
@@ -62,7 +62,7 @@ export class GraphHttpService implements HttpServiceInterface {
     if (!response.ok) {
       const error = (data.error ?? {}) as { message?: string; code?: number; fbtrace_id?: string };
       const code = typeof error.code === 'number' ? error.code : null;
-      const message = `Meta ${response.status}${code !== null ? ` (kod ${code})` : ''}: ${error.message ?? (text.slice(0, 200) || 'javob yo‘q')}`;
+      const message = `Meta ${response.status}${code !== null ? ` (kod ${code})` : ''}: ${error.message ?? (text.slice(0, 200) || 'javob yoʻq')}`;
       throw new MetaGraphError(classify(response.status, code), safeMessage(message), response.status, code);
     }
     return data;

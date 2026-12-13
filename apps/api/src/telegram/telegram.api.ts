@@ -48,7 +48,7 @@ export class TelegramApi {
     } catch (error) {
       // fetch xatosida manzil (token bilan) chiqmasligi uchun faqat sabab nomi
       const reason = (error as Error).name === 'TimeoutError' ? 'javob kelmadi' : (error as Error).name;
-      throw new TelegramError(TelegramErrorKind.Network, `Telegram bilan aloqa yo'q (${reason}) — keyinroq qayta yuboriladi`);
+      throw new TelegramError(TelegramErrorKind.Network, `Telegram bilan aloqa yoʻq (${reason}) — keyinroq qayta yuboriladi`);
     }
 
     const body = (await response.json().catch(() => null)) as (TelegramErrorResponse & { ok?: boolean; result?: T }) | null;

@@ -51,7 +51,7 @@ const SIZES = { desktop: { width: 1440, height: 560 }, mobile: { width: 750, hei
 const TARGET_FIELD = { PROMOTION: 'promotionId', CATEGORY: 'categoryId', PRODUCT: 'productId', URL: 'url' } as const;
 
 const notFound = () => new AppException(HttpStatus.NOT_FOUND, ErrorCode.NotFound, 'Banner topilmadi');
-const invalid = (fields: FieldError[]) => new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan", fields);
+const invalid = (fields: FieldError[]) => new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan', fields);
 const toDate = (value: string | null | undefined) => (value ? fromTashkentTime(value) : null);
 
 /** Banner bosilganda saytdagi yo'l (til prefiksisiz: sayt `/uz` yoki `/ru` qo'shadi) */
@@ -154,7 +154,7 @@ export class BannersService {
       const existing = (await tx.banner.findMany({ select: { id: true } })).map((banner) => banner.id).sort((a, b) => a - b);
       const sent = [...new Set(body.ids)].sort((a, b) => a - b);
       if (sent.length !== body.ids.length || sent.join() !== existing.join()) {
-        throw invalid([{ field: 'ids', message: `Hamma bannerlar bir martadan bo'lishi kerak (${existing.length} ta)` }]);
+        throw invalid([{ field: 'ids', message: `Hamma bannerlar bir martadan boʻlishi kerak (${existing.length} ta)` }]);
       }
       for (const [position, id] of body.ids.entries()) await tx.banner.update({ where: { id }, data: { position } });
       await this.audit.record({ action: 'banner.reorder', section: 'banner', changes: { order: body.ids } }, tx);
@@ -217,7 +217,7 @@ export class BannersService {
 
     const startsAt = toDate(body.startsAt);
     const endsAt = toDate(body.endsAt);
-    if (startsAt && endsAt && endsAt <= startsAt) errors.push({ field: 'endsAt', message: 'Tugash vaqti boshlanishdan keyin bo‘lishi kerak' });
+    if (startsAt && endsAt && endsAt <= startsAt) errors.push({ field: 'endsAt', message: 'Tugash vaqti boshlanishdan keyin boʻlishi kerak' });
     if (errors.length) throw invalid(errors);
 
     return {
@@ -244,11 +244,11 @@ export class BannersService {
       banner.targetType === 'PROMOTION' ? banner.promotion?.nameUz : banner.targetType === 'CATEGORY' ? banner.category?.nameUz : banner.targetType === 'PRODUCT' ? banner.product?.nameUz : banner.url;
     const warnings: { code: string; message: string }[] = [];
     if (banner.desktopImage.width !== null && (banner.desktopImage.width < SIZES.desktop.width || (banner.desktopImage.height ?? 0) < SIZES.desktop.height)) {
-      warnings.push({ code: 'DESKTOP_IMAGE_SMALL', message: `Desktop rasm ${SIZES.desktop.width}×${SIZES.desktop.height} dan kichik — katta ekranda xira ko'rinishi mumkin` });
+      warnings.push({ code: 'DESKTOP_IMAGE_SMALL', message: `Desktop rasm ${SIZES.desktop.width}×${SIZES.desktop.height} dan kichik — katta ekranda xira koʻrinishi mumkin` });
     }
-    if (!banner.mobileImage) warnings.push({ code: 'NO_MOBILE_IMAGE', message: 'Mobil rasm yo‘q — telefonda desktop rasm kesilib ko‘rinadi' });
-    if (!banner.titleRu) warnings.push({ code: 'RU_MISSING', message: "Ruscha sarlavha yo'q — rus tilidagi saytda o'zbekcha chiqadi" });
-    if (!bannerPath(banner)) warnings.push({ code: 'TARGET_MISSING', message: "Banner hech qayerga olib bormaydi (manzil o'chirilgan yoki saytda yo'q)" });
+    if (!banner.mobileImage) warnings.push({ code: 'NO_MOBILE_IMAGE', message: 'Mobil rasm yoʻq — telefonda desktop rasm kesilib koʻrinadi' });
+    if (!banner.titleRu) warnings.push({ code: 'RU_MISSING', message: 'Ruscha sarlavha yoʻq — rus tilidagi saytda oʻzbekcha chiqadi' });
+    if (!bannerPath(banner)) warnings.push({ code: 'TARGET_MISSING', message: 'Banner hech qayerga olib bormaydi (manzil oʻchirilgan yoki saytda yoʻq)' });
 
     return {
       id: banner.id,
@@ -281,6 +281,6 @@ export class BannersService {
 
   private async cleanupImages(mediaIds: number[]) {
     if (!mediaIds.length) return;
-    await this.mediaCleanup.deleteIfUnused(mediaIds).catch((error: Error) => this.logger.warn(`Banner rasmlari tozalanmadi (kunlik tozalash qayta ko'radi): ${error.message}`));
+    await this.mediaCleanup.deleteIfUnused(mediaIds).catch((error: Error) => this.logger.warn(`Banner rasmlari tozalanmadi (kunlik tozalash qayta koʻradi): ${error.message}`));
   }
 }

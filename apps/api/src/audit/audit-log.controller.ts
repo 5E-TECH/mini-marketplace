@@ -23,7 +23,7 @@ const itemExample = {
   createdAt: '2026-12-03T09:15:00.000Z',
   actor: { type: 'ADMIN', id: 1, name: 'Administrator' },
   action: 'admin.update',
-  actionLabel: "Admin ma'lumotlari o'zgardi",
+  actionLabel: 'Admin maʼlumotlari oʻzgardi',
   section: 'admin',
   sectionLabel: 'Adminlar',
   entity: { id: '2', label: 'Menejer (menejer)' },
@@ -41,26 +41,26 @@ const itemExample = {
 @ApiUnauthorizedResponse({ example: errorExample(HttpStatus.UNAUTHORIZED, '/admin/audit-logs', undefined, ErrorCode.Unauthorized, 'Avval tizimga kiring') })
 @ApiForbiddenResponse({
   description: 'Menejer',
-  example: errorExample(HttpStatus.FORBIDDEN, '/admin/audit-logs', undefined, ErrorCode.Forbidden, "Bu bo'lim uchun ruxsat yo'q"),
+  example: errorExample(HttpStatus.FORBIDDEN, '/admin/audit-logs', undefined, ErrorCode.Forbidden, 'Bu boʻlim uchun ruxsat yoʻq'),
 })
 @Controller('admin/audit-logs')
 export class AuditLogController {
   constructor(private readonly logs: AuditLogService) {}
 
   @Get()
-  @ApiOperation({ summary: "Jurnal: filtr (kim, bo'lim, harakat, sana — Toshkent kuni) va sahifalash", description: 'Yangi yozuvlar birinchi.' })
+  @ApiOperation({ summary: 'Jurnal: filtr (kim, boʻlim, harakat, sana — Toshkent kuni) va sahifalash', description: 'Yangi yozuvlar birinchi.' })
   @ApiOkResponse({ example: { items: [itemExample], total: 1, page: 1, pageSize: 50 } })
   @ApiBadRequestResponse({
     example: errorExample(HttpStatus.BAD_REQUEST, '/admin/audit-logs?from=2026-12-10&to=2026-12-01', [
-      { field: 'to', message: "«gacha» sanasi «dan» sanasidan oldin bo'lmasligi kerak" },
-    ], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
+      { field: 'to', message: '«gacha» sanasi «dan» sanasidan oldin boʻlmasligi kerak' },
+    ], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan'),
   })
   list(@Query({ schema: auditListSchema }) query: AuditListQuery) {
     return this.logs.list(query);
   }
 
   @Get('meta')
-  @ApiOperation({ summary: "Filtr ro'yxatlari: kim (o'chirilgan adminlar ham), bo'limlar, harakatlar" })
+  @ApiOperation({ summary: 'Filtr roʻyxatlari: kim (oʻchirilgan adminlar ham), boʻlimlar, harakatlar' })
   @ApiOkResponse({
     example: {
       actors: [
@@ -76,11 +76,11 @@ export class AuditLogController {
   }
 
   @Get('export')
-  @ApiOperation({ summary: "Excel'ga eksport (ro'yxatdagi filtrlar bilan, ko'pi bilan 50 000 qator)" })
+  @ApiOperation({ summary: 'Excelʼga eksport (roʻyxatdagi filtrlar bilan, koʻpi bilan 50 000 qator)' })
   @ApiProduces(XLSX_CONTENT_TYPE)
   @ApiOkResponse({ description: '`jurnal-YYYY-MM-DD.xlsx` fayli' })
   @ApiBadRequestResponse({
-    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/audit-logs/export', undefined, 'EXPORT_TOO_LARGE', "Juda ko'p qator (61200). Bir faylga ko'pi bilan 50000 — sana oralig'ini toraytiring", {
+    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/audit-logs/export', undefined, 'EXPORT_TOO_LARGE', 'Juda koʻp qator (61200). Bir faylga koʻpi bilan 50000 — sana oraligʻini toraytiring', {
       total: 61_200,
       limit: 50_000,
     }),

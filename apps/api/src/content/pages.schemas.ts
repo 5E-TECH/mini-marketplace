@@ -6,7 +6,7 @@ const text = (max: number) =>
   z
     .string()
     .trim()
-    .max(max, `Ko'pi bilan ${max} belgi`)
+    .max(max, `Koʻpi bilan ${max} belgi`)
     .transform((value) => (value === '' ? null : value))
     .nullable()
     .optional();
@@ -25,7 +25,7 @@ const fields = {
       .regex(SLUG_PATTERN, 'Manzil: kichik lotin harflari, raqam va «-» (masalan, qaytarish-shartlari)')
       .optional(),
   ),
-  titleUz: z.string({ error: 'Sarlavhani kiriting' }).trim().min(1, 'Sarlavhani kiriting').max(200, "Ko'pi bilan 200 belgi"),
+  titleUz: z.string({ error: 'Sarlavhani kiriting' }).trim().min(1, 'Sarlavhani kiriting').max(200, 'Koʻpi bilan 200 belgi'),
   titleRu: text(200),
   contentUz: editorDoc,
   contentRu: editorDoc,
@@ -52,5 +52,5 @@ export type UpdatePageBody = z.infer<typeof updatePageSchema>;
 export const pageDraftSchema = z.strictObject({ data: z.record(z.string(), z.unknown()) });
 export type PageDraftBody = z.infer<typeof pageDraftSchema>;
 
-export const pageIdSchema = z.coerce.number({ error: 'Sahifa raqami noto‘g‘ri' }).int('Sahifa raqami noto‘g‘ri').positive('Sahifa raqami noto‘g‘ri');
+export const pageIdSchema = z.coerce.number({ error: 'Sahifa raqami notoʻgʻri' }).int('Sahifa raqami notoʻgʻri').positive('Sahifa raqami notoʻgʻri');
 export const pageSlugSchema = z.string().trim().toLowerCase().min(1).max(SLUG_MAX_LENGTH);

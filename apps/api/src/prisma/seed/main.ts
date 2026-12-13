@@ -21,7 +21,7 @@ async function main(): Promise<number> {
 
   const args = new Set(process.argv.slice(2));
   if (process.env.NODE_ENV === 'production' && !args.has('--force')) {
-    console.error("Seed productionda ishlamaydi: u sinov ma'lumotlarini yozadi. Staging uchun: --force");
+    console.error('Seed productionda ishlamaydi: u sinov maʼlumotlarini yozadi. Staging uchun: --force');
     return 1;
   }
   const connectionString = process.env.DATABASE_URL;
@@ -48,7 +48,7 @@ async function main(): Promise<number> {
     });
 
     if (result.skipped) {
-      console.log("Baza bo'sh emas — seed o'tkazib yuborildi. Qaytadan to'ldirish: npm run db:seed -- --reset");
+      console.log('Baza boʻsh emas — seed oʻtkazib yuborildi. Qaytadan toʻldirish: npm run db:seed -- --reset');
       return 0;
     }
 
@@ -58,7 +58,7 @@ async function main(): Promise<number> {
         `${counts.orders} buyurtma, ${counts.admins} admin, ${counts.pages} sahifa, ${counts.settings} sozlama, ${counts.adLinks} reklama havolasi.`,
     );
     if (generated.length > 0) {
-      console.log("Parollar yaratildi (SEED_*_PASSWORD berilmagan) — saqlab qo'ying, qayta ko'rsatilmaydi:");
+      console.log('Parollar yaratildi (SEED_*_PASSWORD berilmagan) — saqlab qoʻying, qayta koʻrsatilmaydi:');
       console.log(generated.join('\n'));
     }
     return 0;

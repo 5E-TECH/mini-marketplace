@@ -67,10 +67,10 @@ export class MediaCleanupService {
         deleted.push(media.id);
       } catch (error) {
         // Shu orada bog'langan (P2003) yoki xotira ishlamayapti — keyingi tozalashda qayta ko'riladi
-        this.logger.warn(`#${media.id} faylni o'chirib bo'lmadi: ${(error as Error).message}`);
+        this.logger.warn(`#${media.id} faylni oʻchirib boʻlmadi: ${(error as Error).message}`);
       }
     }
-    if (deleted.length) this.logger.log(`${deleted.length} ta ishlatilmagan fayl o'chirildi`);
+    if (deleted.length) this.logger.log(`${deleted.length} ta ishlatilmagan fayl oʻchirildi`);
     return deleted;
   }
 
