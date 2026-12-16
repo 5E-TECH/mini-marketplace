@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { AdminAlert } from '@/api/alerts';
+import type { AdminAlert, NewOrdersDelivery } from '@/api/alerts';
 import type { Admin } from '@/api/types';
 
 export const ADMIN: Admin = { id: 1, login: 'admin', fullName: 'Administrator', role: 'ADMIN' };
@@ -16,6 +16,8 @@ export interface FakeApiState {
   activePromotions: number;
   /** `GET /admin/alerts` javobi (ikkala rolga); `'down'` — 500 */
   alerts: AdminAlert[] | 'down';
+  /** `GET /admin/alerts/telegram` — yangi buyurtma xabari guruhga boryaptimi (Buyurtmalar sarlavhasi) */
+  telegram: NewOrdersDelivery;
   calls: string[];
 }
 
@@ -36,6 +38,7 @@ export function installFakeApi(initial: Partial<Omit<FakeApiState, 'calls'>> = {
     newOrders: 0,
     activePromotions: 0,
     alerts: [],
+    telegram: 'ON',
     ...initial,
     calls: [],
   };
@@ -86,6 +89,7 @@ export function installFakeApi(initial: Partial<Omit<FakeApiState, 'calls'>> = {
     if (url.pathname === '/admin/alerts') {
       return state.alerts === 'down' ? error(500, 'INTERNAL', 'Server xatosi') : json(200, state.alerts);
     }
+    if (url.pathname === '/admin/alerts/telegram') return json(200, { newOrders: state.telegram });
     if (url.pathname === '/admin/promotions') {
       return json(200, {
         items: [],

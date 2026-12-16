@@ -8,7 +8,7 @@ import { AdminRole } from '../generated/prisma/enums.js';
 import { META_CAPI_STATUS_KEY, type MetaCapiStatus } from '../meta/meta.constants.js';
 import { Redis } from 'ioredis';
 import { REDIS } from '../redis/redis.module.js';
-import { type AdminAlert, TelegramSettingsService } from './telegram-settings.service.js';
+import { type AdminAlert, type NewOrdersDelivery, TelegramSettingsService } from './telegram-settings.service.js';
 
 @ApiTags('Admin · Sozlamalar')
 @ApiCookieAuth()
@@ -26,7 +26,9 @@ export class AlertsController {
     summary: 'Admin panel tepasidagi ogohlantirishlar',
     description:
       "Masalan: Telegram xabarlari yuborilmayapti (bot guruhdan chiqarilgan, token bekor qilingan) yoki Telegram ulanmagan. Bo'sh ro'yxat — hammasi joyida. " +
-      "Vaqtinchalik uzilish (tarmoq, 429) 5 daqiqadan oshsa ko'rsatiladi. Meta katalog feed yasalmasa — `META_FEED_FAILED`; " +
+      "Vaqtinchalik uzilish (tarmoq, 429) 5 daqiqadan oshsa ko'rsatiladi — `selfHealing: true`: tizim oʻzi kutib yuboradi, hech kim hech narsa tuzatishi shart emas " +
+      '(tarmoq va Telegram 5xx — 1 soatgacha; undan uzoq davom etsa, odatda server Telegramʼga chiqa olmayapti — `selfHealing` yoʻq). ' +
+      "Matn guruhga yetmagan xabarlar soni va ular qachon yuborilishini aytadi. Meta katalog feed yasalmasa — `META_FEED_FAILED`; " +
       "Conversions API'ga hodisalar yetmasa (token noto'g'ri, Meta javob bermaydi) — `META_CAPI_FAILED`.",
   })
   @ApiOkResponse({
@@ -35,7 +37,7 @@ export class AlertsController {
         code: 'TELEGRAM_BOT_REMOVED',
         level: 'error',
         title: 'Telegram xabarlari yuborilmayapti',
-        message: "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing. Buyurtmalar saqlanmoqda — tuzatilgach guruhga qayta yuboriladi",
+        message: "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing. Buyurtmalar saqlanmoqda, guruhga yetmagan 2 ta xabar tuzatilgach oʻzi yuboriladi (24 soatdan eskilari yuborilmaydi)",
         since: '2026-12-03T09:15:00.000Z',
         section: 'settings.telegram',
       },
@@ -43,6 +45,19 @@ export class AlertsController {
   })
   async list(): Promise<AdminAlert[]> {
     return [...(await this.settings.alerts()), ...(await this.feedAlerts()), ...(await this.capiAlerts())];
+  }
+
+  @Get('telegram')
+  @Roles(AdminRole.ADMIN, AdminRole.MANAGER)
+  @ApiOperation({
+    summary: 'Yangi buyurtma xabari Telegram guruhga boryaptimi',
+    description:
+      "Buyurtmalar sahifasi sarlavhasi uchun (ikkala rolga): `ON` — boryapti; `OFF` — Sozlamalarda oʻchirilgan; `NOT_CONFIGURED` — bot yoki guruh ulanmagan; " +
+      '`FAILING` — yuborilmayapti (shu payt `GET /admin/alerts` da Telegram ogohlantirishi bor; vaqtinchalik uzilish — 5 daqiqadan keyin).',
+  })
+  @ApiOkResponse({ example: { newOrders: 'FAILING' } })
+  async telegram(): Promise<{ newOrders: NewOrdersDelivery }> {
+    return { newOrders: await this.settings.newOrdersDelivery() };
   }
 
   /** Meta Conversions API'ga hodisalar yetmayapti (META-03) — holatni navbat ishchisi Redis'ga yozadi */

@@ -75,6 +75,11 @@ export const envSchema = z
      * Sozlamalarda token bo'lmasa shu ishlatiladi (buyurtmalar guruhi va parol tiklash kodi uchun).
      */
     TELEGRAM_BOT_TOKEN: z.string().trim().optional(),
+    /**
+     * Telegram ishlamay qolganda guruhga yetmagan xabarlar shuncha soniyada bir tekshiriladi va Telegram qaytishi
+     * bilan o'zi yuboriladi (standart 30; Telegram'ga so'rov 1–10 daqiqada ko'pi bilan bitta). 0 — o'chiq (testlar)
+     */
+    TELEGRAM_RECOVERY_SECONDS: z.coerce.number().int().min(0).max(3600).default(30),
     /** Rasmni siqish yiqilsa qayta urinish oralig'i, ms (keyingilari ikki barobar). Testlarda qisqa */
     MEDIA_RETRY_DELAY_MS: z.coerce.number().int().min(100).max(600_000).default(5_000),
     /** Meta katalog feed keshi, soniya (Commerce Manager soatda bir oladi). 0 — keshsiz (testlar) */

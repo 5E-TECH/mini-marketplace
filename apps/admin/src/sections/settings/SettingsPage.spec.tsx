@@ -457,7 +457,11 @@ describe('Sozlamalar (ADM-13)', () => {
       const meta = card('Meta · Instagram va Facebook');
       await waitFor(() => expect(meta).toHaveTextContent('46 ta'));
 
-      await user.click(within(meta).getByRole('button', { name: '2 tasi tushmadi' }));
+      const excludedButton = within(meta).getByRole('button', { name: '2 tasi tushmadi' });
+      // m13-r1: tagi chizilgan havola koʻrinishi shu qoidadan (settings.css.spec.ts) — tugma oʻsha joyda turibdi
+      expect(excludedButton).toHaveClass('ant-btn-link');
+      expect(excludedButton.closest('.adm-st-facts dd')).not.toBeNull();
+      await user.click(excludedButton);
       const dialog = await screen.findByRole('dialog', { name: 'Feedga tushmagan mahsulotlar · 2' });
       expect(dialog).toHaveTextContent('Rasm yoʻq — 2 ta · Kategoriya yashirilgan — 1 ta');
       const items = within(dialog).getAllByRole('listitem');
@@ -565,6 +569,29 @@ describe('Sozlamalar (ADM-13)', () => {
   });
 
   describe('TC6: Telegram «Test xabar»', () => {
+    it('m4-rv-01: Telegram cheklagan (429) — kartada server matni (tepadagi ogohlantirish bilan bir xil): eskirgan «3 soniya» va «tuzatilgach» yoʻq', async () => {
+      const { fake } = setup();
+      fake.telegram.status = {
+        state: 'FAILING',
+        lastSuccessAt: '2026-12-16T05:58:00.000Z',
+        error: {
+          kind: 'RATE_LIMITED',
+          message: 'Telegram guruhga yuborishni vaqtincha cheklayapti (juda koʻp soʻrov)',
+          since: '2026-12-16T06:00:00.000Z',
+          note: 'Buyurtmalar saqlanmoqda, guruhga yetmagan 1 ta xabar Telegram yana qabul qila boshlagach oʻzi yuboriladi (24 soatdan eskilari yuborilmaydi)',
+        },
+      };
+      await openSettings();
+      const telegram = card('Telegram bildirishnomalar');
+
+      const alert = within(telegram).getByRole('alert');
+      expect(alert).toHaveTextContent(
+        'Telegram guruhga yuborishni vaqtincha cheklayapti (juda koʻp soʻrov) (16.12.2026, 11:00 dan beri). Buyurtmalar saqlanmoqda, guruhga yetmagan 1 ta xabar Telegram yana qabul qila boshlagach oʻzi yuboriladi (24 soatdan eskilari yuborilmaydi).',
+      );
+      expect(alert).not.toHaveTextContent('tuzatilgach');
+      expect(alert).not.toHaveTextContent('soniya');
+    });
+
     it('saqlangan bot va guruhga yuboriladi', async () => {
       const user = userEvent.setup();
       const { fake } = setup();

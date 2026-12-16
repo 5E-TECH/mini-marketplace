@@ -30,7 +30,12 @@ const settingsExample = {
   status: {
     state: 'FAILING',
     lastSuccessAt: '2026-12-03T09:10:00.000Z',
-    error: { kind: 'BOT_REMOVED', message: "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing", since: '2026-12-03T09:15:00.000Z' },
+    error: {
+      kind: 'BOT_REMOVED',
+      message: "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing",
+      since: '2026-12-03T09:15:00.000Z',
+      note: 'Buyurtmalar saqlanmoqda, guruhga yetmagan 2 ta xabar tuzatilgach oʻzi yuboriladi (24 soatdan eskilari yuborilmaydi)',
+    },
   },
 };
 
@@ -48,7 +53,8 @@ export class TelegramSettingsController {
     summary: 'Telegram sozlamalari va holati',
     description:
       "Token hech qachon qaytmaydi — faqat bor-yo'qligi va oxirgi 4 belgisi. `status.state`: OK — guruhga oxirgi xabar yetib bordi; " +
-      'FAILING — yuborilmayapti (`error.message` — sabab va nima qilish kerak); UNKNOWN — hali yuborilmagan yoki sozlama yangilangan.',
+      'FAILING — yuborilmayapti (`error.message` — sabab va nima qilish kerak; `error.note` — buyurtmalar va guruhga yetmagan xabarlar bilan hozir nima boʻlayapti, ' +
+      'tepadagi ogohlantirish bilan bir xil); UNKNOWN — hali yuborilmagan yoki sozlama yangilangan.',
   })
   @ApiOkResponse({ example: settingsExample })
   get() {
@@ -121,7 +127,7 @@ export class TelegramSettingsController {
     example: errorExample(HttpStatus.TOO_MANY_REQUESTS, `${PATH}/test`, undefined, ErrorCode.TooManyRequests, "So'rovlar juda ko'p, birozdan keyin urinib ko'ring", { retryAfterSeconds: 42 }),
   })
   @ApiBadGatewayResponse({
-    example: errorExample(HttpStatus.BAD_GATEWAY, `${PATH}/test`, undefined, TelegramSettingsErrorCode.Unavailable, "Telegram bilan aloqa yo'q (javob kelmadi) — keyinroq qayta yuboriladi", {
+    example: errorExample(HttpStatus.BAD_GATEWAY, `${PATH}/test`, undefined, TelegramSettingsErrorCode.Unavailable, "Telegram bilan aloqa yoʻq (javob kelmadi)", {
       kind: 'NETWORK',
     }),
   })

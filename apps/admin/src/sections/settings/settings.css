@@ -512,9 +512,16 @@
   text-align: right;
 }
 
+/*
+ * Qatordagi havola-tugmalar («48 tasi tushmadi», «Qayta yuborish») yonidagi qalin qiymatdan faqat rangi bilan farq
+ * qilardi (1.44:1) — bosiladigan ekani bilinmasdi (m13-r1). Admindagi boshqa matn havolalari («Batafsil»,
+ * «Barchasi») kabi tagi chizilgan: telefonda hover yo'q — chiziq doim, fokus halqasi antd'niki qoladi.
+ */
 .adm-st-facts dd .ant-btn-link {
   height: auto;
   padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .adm-st-result:empty {
