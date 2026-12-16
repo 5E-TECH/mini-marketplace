@@ -32,7 +32,7 @@ import { quickOrderPrice, quickOrderProduct } from '@/lib/quick-order/product';
 import { isSaleActive, nextExpiry } from '@/lib/sale';
 import { canonicalLocale } from '@/lib/seo/alternates';
 import { productJsonLd } from '@/lib/seo/json-ld';
-import { notFoundMetadata, pageMetadata } from '@/lib/seo/metadata';
+import { errorMetadata, notFoundMetadata, pageMetadata } from '@/lib/seo/metadata';
 import { productDescription, productOgImage, productPageLanguages, productShareTitle } from '@/lib/seo/product';
 import { shareProduct } from '@/lib/share/product';
 import type { ViewedInput } from '@/lib/viewed/store';
@@ -43,13 +43,13 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
-  // API xatosi — sahifaning o'zi xato sahifasini ko'rsatadi (umumiy sarlavha). Til tekshiruvi mahsulot so'rovi
-  // bilan bir vaqtda (faqat slug kerak) — javobni ketma-ket kutmaydi
+  // API xatosi — sahifaning o'zi xato sahifasini ko'rsatadi, sarlavha ham xato sahifasiniki. Til tekshiruvi mahsulot
+  // so'rovi bilan bir vaqtda (faqat slug kerak) — javobni ketma-ket kutmaydi
   const [product, languages] = await Promise.all([
     getProduct(locale, slug).catch(() => undefined),
     productPageLanguages(slug, locale),
   ]);
-  if (product === undefined) return {};
+  if (product === undefined) return errorMetadata(locale);
   // Yo'q yoki yashirilgan — sahifa 404: bosh sahifaning kanonik/hreflang'i meros qolmaydi
   if (product === null) return notFoundMetadata(locale);
   const price = currentPrice(product, Date.now());

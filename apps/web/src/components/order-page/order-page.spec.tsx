@@ -579,8 +579,13 @@ describe('Buyurtma sahifasi: SSR, SEO va manzil', () => {
     // yo'q slug: `{}` emas — Next RSC payload'ga ham not-found metadata'sini qo'yishi uchun
     await expect(generateMetadata(pageProps('yoq'))).rejects.toThrow('NEXT_NOT_FOUND');
     await expect(generateMetadata(pageProps('yoq', 'ru'))).rejects.toThrow('NEXT_NOT_FOUND');
+    // API xatosi — 404 emas: sahifa xato ko'rsatadi, sarlavha ham shuniki (brand-01), head tushib qolmaydi
     api.pages[SLUG] = 500;
-    expect(await generateMetadata(pageProps(SLUG))).toEqual({});
+    expect(await generateMetadata(pageProps(SLUG))).toEqual({
+      title: 'Sahifani ochib boʻlmadi',
+      alternates: {},
+      robots: { index: false, follow: true },
+    });
 
     incoming.headers = new Headers({ 'x-nafis-locale': 'uz' });
     const meta = await notFoundMetadata();

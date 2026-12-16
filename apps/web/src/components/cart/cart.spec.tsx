@@ -1246,9 +1246,13 @@ describe('Buyurtma qabul qilindi', () => {
     expect(calls('/orders/thank-you/not-a-token')).toHaveLength(0);
     api.thankYou = 404;
     expect((await meta(TOKEN, 'ru')).title).toBe('Страница не найдена');
-    // API ishlamasa sahifa xato ko'rsatadi — sarlavha saytning umumiysi (layout'dan)
+    // API ishlamasa sahifa xato ko'rsatadi — sarlavha ham xato sahifasiniki (brand-01), saytning umumiysi emas
     api.thankYou = 500;
-    expect(await meta(TOKEN)).toEqual({ robots: { index: false, follow: false }, alternates: {} });
+    expect(await meta(TOKEN)).toEqual({
+      title: 'Sahifani ochib boʻlmadi',
+      robots: { index: false, follow: false },
+      alternates: {},
+    });
   });
 });
 

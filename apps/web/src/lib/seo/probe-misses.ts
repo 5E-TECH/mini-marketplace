@@ -1,4 +1,4 @@
-import { ApiError } from '@/lib/api/client';
+import { isMissingError } from '@/lib/api/client';
 
 /** Yo'q deb bilingan manzil shuncha vaqt qayta so'ralmaydi, ms */
 export const PROBE_MISS_TTL_MS = 60_000;
@@ -12,10 +12,6 @@ const MAX_KEY_LENGTH = 256;
 
 /** kalit → qachongacha «yo'q» (ms) */
 const misses = new Map<string, number>();
-
-function isNotFound(error: unknown): boolean {
-  return error instanceof ApiError && (error.status === 404 || error.status === 400);
-}
 
 function rememberMiss(key: string) {
   if (key.length > MAX_KEY_LENGTH) return;
@@ -48,7 +44,7 @@ export async function unlessMissing<T>(key: string, load: () => Promise<T>): Pro
   try {
     return await load();
   } catch (error) {
-    if (!isNotFound(error)) throw error;
+    if (!isMissingError(error)) throw error;
     rememberMiss(key);
     return null;
   }

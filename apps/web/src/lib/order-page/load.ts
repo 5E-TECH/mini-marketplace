@@ -1,6 +1,6 @@
 import { cache } from 'react';
 import type { Locale } from '@/i18n/config';
-import { ApiError, apiFetch } from '@/lib/api/client';
+import { apiFetch, isMissingError } from '@/lib/api/client';
 import { clientIpHeaders } from '@/lib/api/client-ip';
 import { getThankYouFor, type ThankYou } from '@/lib/api/orders';
 import type { OrderPageData } from '@/lib/api/types';
@@ -19,7 +19,7 @@ export const getOrderPage = cache(async (locale: Locale, slug: string): Promise<
       headers: await clientIpHeaders(),
     });
   } catch (error) {
-    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
+    if (isMissingError(error)) return null;
     throw error;
   }
 });
@@ -33,7 +33,7 @@ export const getOrderThankYou = cache(async (token: string): Promise<ThankYou | 
     return await getThankYouFor(token, await clientIpHeaders());
   } catch (error) {
     // Yo'q, eskirgan yoki noto'g'ri token — buyurtma sahifasiga; API ishlamasa — xato sahifasi
-    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
+    if (isMissingError(error)) return null;
     throw error;
   }
 });
