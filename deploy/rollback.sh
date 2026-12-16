@@ -26,7 +26,6 @@ main() {
     target=$(state_get previous)
     [[ -n $target ]] || die "Oldingi versiya yozilmagan ($STATE_DIR/previous) — versiyani aniq bering: deploy/rollback.sh <commit>"
   fi
-  log "Orqaga qaytarish: $(short_sha "$(state_get current)") → $(short_sha "$target")"
   exec "$DEPLOY_DIR/update.sh" --no-fetch --rollback "$target"
 }
 

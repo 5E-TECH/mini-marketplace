@@ -275,7 +275,7 @@ Tartib (OPS-01 TC8, OPS-02 TC4):
    tushganda migratsiya qilmaydi). Zaxira (serverdagi nusxa) yoki migratsiya yiqilsa — hech narsa almashmaydi, kod eski
    commitga qaytadi, Telegram'ga xabar keladi (OPS-02 C1). Migratsiya yiqilganda: [Migratsiya yiqilsa](#migratsiya-yiqilsa).
    Zaxirani **boshqa joyga** nusxalash ishlamasa (provayder uzilgan) — deploy toʻxtamaydi: nusxa serverda qoladi,
-   Telegram'ga ogohlantirish keladi (rclone urinishlari ~1 daqiqa bilan cheklangan).
+   Telegram'ga ogohlantirish keladi (boshqa joy javob bermasa koʻpi bilan ~2 daqiqa kutiladi).
 5. api, web, admin almashtiriladi: yangi konteyner eskisi yonida, sogʻlom boʻlgach nginx unga yuboradi va eskisi
    muloyim toʻxtatiladi. Proksi faqat sozlamasi oʻzgarganda qayta yaratiladi (avval `nginx -t`).
 6. Proksi orqali tekshiruv (sayt, admin, API — 90 soniya ichida 200). Yiqilsa — **avtomatik orqaga** (oldingi
@@ -389,7 +389,8 @@ HSTS 2 yil: SSL Labs'da A yoki A+ (OPS-01 TC7, [tekshiruv](#deploydan-keyingi-te
 | Xabar | Yiqilsa yoki joy yetmasa — Telegram (kunlik: `journalctl -u nafis-backup`). Deploydan oldingi nusxa boshqa joyga ketmasa — ogohlantirish, deploy davom etadi |
 
 Zaxira past ustuvorlik bilan ishlaydi (sayt sekinlashmaydi), joy oldindan tekshiriladi. Boshqa joy javob bermasa rclone
-~1 daqiqada voz kechadi (ulanish 10 s, 2 urinish) — kunlik zaxira «❌» xabari bilan tugaydi, serverdagi nusxa qoladi.
+chaqiruvi umumiy vaqt bilan cheklangan: deploydan oldingi zaxirada 2 daqiqa (deploy kutib turadi), kunlikda 2 soat
+(katta rasm/video arxivi uchun) — keyin kunlik zaxira «❌» xabari bilan tugaydi, serverdagi nusxa qoladi.
 
 **Boshqa joyni ulash** (rclone; S3-mos xotira misolida):
 

@@ -161,14 +161,16 @@ SELECT format('ALTER ROUTINE %s OWNER TO %I', p.oid::regprocedure, :'app_user')
 SQL
 }
 
-# Zaxira vositalari konteynerida rclone (boshqa joy). Vaqtlar cheklangan: boshqa joy ishlamasa deploy, orqaga qaytarish
-# va kunlik zaxira 10–30 daqiqa osilib qolmasin (bir urinish ~1 daqiqada tugaydi)
+# Zaxira vositalari konteynerida rclone (boshqa joy). Boshqa joy javob bermay «osilib» qolsa (ulanish ochiladi,
+# javob yoʻq) rclone ning oʻz urinishlari 10+ daqiqa davom etadi (lokal sinovda — 10 daqiqadan koʻp), shuning uchun
+# har chaqiruvga umumiy vaqt chegarasi: RCLONE_MAX_TIME (sukut 2 soat — katta rasm/video arxivi uchun; deploydan
+# oldingi zaxira — 2 daqiqa, backup.sh). Chegaradan oshsa — xato (124), chaqiruvchi xabar beradi.
 rclone_run() {
   local conf=$1
   shift
   dc run --rm --no-deps -T --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$conf:/config/rclone.conf:ro" \
     -e RCLONE_CONTIMEOUT=10s -e RCLONE_TIMEOUT=60s -e RCLONE_RETRIES=2 -e RCLONE_LOW_LEVEL_RETRIES=3 \
-    backup "$@"
+    backup timeout -k 15s "${RCLONE_MAX_TIME:-2h}" "$@"
 }
 
 # --- versiyalar va docker compose -------------------------------------------------------------------------

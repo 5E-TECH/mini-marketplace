@@ -179,9 +179,7 @@ stage_apply() {
 
   # 4) Migratsiya — yangi image bilan, eski API ishlab turgan paytda (migratsiyalar orqaga mos boʻlishi kerak).
   # Konteynerlar ishga tushganda migratsiya qilmaydi (compose: command) — faqat shu yerda, zaxiradan keyin.
-  if ((ROLLBACK)); then
-    log "Migratsiya oʻtkazib yuborildi (orqaga qaytarishda baza oʻzgarmaydi)"
-  else
+  if ((!ROLLBACK)); then
     log "Migratsiya (prisma migrate deploy)…"
     if ! dc run --rm --no-deps -T api npx prisma migrate deploy; then
       abort "migratsiya yiqildi — eski versiya ishlab turibdi, lekin baza qisman oʻzgargan boʻlishi mumkin. Keyingi deploylar ham shu migratsiyada toʻxtaydi: docs/deploy.md «Migratsiya yiqilsa»${PREDEPLOY_SET:+ (deploydan oldingi zaxira: $PREDEPLOY_SET)}"

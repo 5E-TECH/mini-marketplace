@@ -11,7 +11,8 @@
 # boʻlsa serverda 14 ta). Shifr kaliti: BACKUP_AGE_RECIPIENT (ochiq kalit). Yopiq kalit serverda SAQLANMAYDI.
 # Boshqa joyda eskilarini oʻchirish: BACKUP_REMOTE_PRUNE=true (sukut); false — provayderning muddat qoidasi
 # (lifecycle) oʻchiradi va kalitga oʻchirish huquqi berilmaydi (docs/deploy.md «Zaxira»).
-# predeploy: boshqa joyga nusxa yiqilsa ham (serverdagi nusxa tayyor) — ogohlantirish, deploy toʻxtamaydi.
+# predeploy: boshqa joyga nusxa yiqilsa ham (serverdagi nusxa tayyor) — ogohlantirish, deploy toʻxtamaydi; boshqa joy
+# javob bermasa koʻpi bilan ~2 daqiqa kutiladi (lib.sh rclone_run, RCLONE_MAX_TIME).
 # Tiklash: deploy/restore.sh. Ish paytida sayt sekinlashmasligi uchun past ustuvorlik (nice/ionice) bilan ishlaydi.
 set -Eeuo pipefail
 
@@ -28,7 +29,7 @@ main() {
       daily | manual | predeploy) KIND=$arg ;;
       --db-only) db_only=1 ;;
       -h | --help)
-        sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
         exit 0
         ;;
       *) die "Nomaʼlum parametr: $arg" ;;
@@ -54,6 +55,8 @@ main() {
   remote_prune=$(env_get BACKUP_REMOTE_PRUNE true)
   if [[ $KIND == predeploy ]]; then
     keep=$(env_get BACKUP_KEEP_PREDEPLOY 10)
+    # Faqat baza (kichik) va deploy kutib turibdi: boshqa joy osilib qolsa — 2 daqiqadan keyin voz kechiladi
+    RCLONE_MAX_TIME=${RCLONE_MAX_TIME:-2m}
   else
     keep=$(env_get BACKUP_KEEP 14)
   fi
