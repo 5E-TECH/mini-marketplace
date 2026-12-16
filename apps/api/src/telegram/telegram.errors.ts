@@ -20,13 +20,21 @@ export const TelegramErrorKind = {
   Server: 'SERVER',
   /** Tarmoq xatosi yoki vaqt tugadi */
   Network: 'NETWORK',
-  /** Boshqa 400 (masalan, xabar juda uzun) */
+  /**
+   * Telegram aynan shu xabarni rad etdi (juda uzun, bo'sh): guruh ishlayapti, xabarni qayta yuborishdan foyda yo'q —
+   * umumiy holatga («xabarlar yuborilmayapti») ta'sir qilmaydi, qayta yuborilmaydi
+   */
+  MessageRejected: 'MESSAGE_REJECTED',
+  /** Boshqa 400 */
   BadRequest: 'BAD_REQUEST',
 } as const;
 export type TelegramErrorKind = (typeof TelegramErrorKind)[keyof typeof TelegramErrorKind];
 
 /** Bular vaqtinchalik — kutib qayta yuboriladi. Qolganlari admin aralashmaguncha tuzalmaydi. */
 const TEMPORARY = new Set<TelegramErrorKind>([TelegramErrorKind.RateLimited, TelegramErrorKind.Server, TelegramErrorKind.Network]);
+
+/** Vaqtinchalik xato turi (holatda saqlangan `errorKind` uchun) */
+export const isTemporaryKind = (kind: TelegramErrorKind | null | undefined): boolean => (kind ? TEMPORARY.has(kind) : false);
 
 export class TelegramError extends Error {
   constructor(
@@ -53,6 +61,9 @@ export interface TelegramErrorResponse {
   parameters?: { retry_after?: number; migrate_to_chat_id?: number };
 }
 
+/** Xabarning o'ziga tegishli rad javoblari (guruh, bot yoki token emas) */
+const MESSAGE_REJECTED = /message is too long|message_too_long|text is empty|text must be non-empty|can't parse entities|entities too long|entities_too_long/;
+
 /** Telegram javobini (status + description) admin tushunadigan xatoga aylantiradi */
 export function telegramError(status: number, body: TelegramErrorResponse | null): TelegramError {
   const description = body?.description ?? '';
@@ -61,7 +72,8 @@ export function telegramError(status: number, body: TelegramErrorResponse | null
 
   if (status === 429) {
     const retryAfterSeconds = Math.max(1, body?.parameters?.retry_after ?? 5);
-    return new TelegramError(TelegramErrorKind.RateLimited, `Telegram so'rovlarni vaqtincha chekladi — ${retryAfterSeconds} soniyadan keyin qayta yuboriladi`, {
+    // Qayta yuborish va'da qilinmaydi: test xabar qayta yuborilmaydi, navbatdagi xabar esa keyinroq (telegram.backoff.ts)
+    return new TelegramError(TelegramErrorKind.RateLimited, `Telegram soʻrovlarni vaqtincha chekladi (${retryAfterSeconds} soniya kutishni soʻradi)`, {
       ...details,
       retryAfterSeconds,
     });
@@ -87,7 +99,11 @@ export function telegramError(status: number, body: TelegramErrorResponse | null
     return new TelegramError(TelegramErrorKind.ChatNotFound, "Guruh topilmadi: chat ID noto'g'ri yoki bot guruhga qo'shilmagan", details);
   }
   if (status >= 500) {
-    return new TelegramError(TelegramErrorKind.Server, 'Telegram vaqtincha ishlamayapti — keyinroq qayta yuboriladi', details);
+    // Qayta yuborish va'da qilinmaydi (test xabar qayta yuborilmaydi) — navbatdagilar haqida ogohlantirish aytadi
+    return new TelegramError(TelegramErrorKind.Server, `Telegram vaqtincha ishlamayapti (xato ${status})`, details);
+  }
+  if (status === 400 && MESSAGE_REJECTED.test(text)) {
+    return new TelegramError(TelegramErrorKind.MessageRejected, `Telegram bu xabarni qabul qilmadi: ${description}`, details);
   }
   return new TelegramError(TelegramErrorKind.BadRequest, `Telegram xabarni qabul qilmadi: ${description || `xato ${status}`}`, details);
 }

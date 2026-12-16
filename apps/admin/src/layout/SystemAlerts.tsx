@@ -154,7 +154,8 @@ export function SystemAlerts() {
                   <Link to={place.to} className="adm-system-alert__fix">
                     {place.label}
                   </Link>
-                ) : role === 'MANAGER' ? (
+                ) : role === 'MANAGER' && !alert.selfHealing ? (
+                  // Vaqtinchalik uzilishda (Telegram cheklagan) Administrator ham hech narsa tuzatmaydi — tizim o'zi kutib yuboradi
                   <strong className="adm-system-alert__fix">{MANAGER_HINT}</strong>
                 ) : null}
               </>

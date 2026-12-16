@@ -1,10 +1,11 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import { AppException, ErrorCode } from '../common/errors.js';
-import { TelegramError, TelegramErrorKind } from '../telegram/telegram.errors.js';
-import { type TelegramSettingValue, TelegramService } from '../telegram/telegram.service.js';
+import { isTemporaryKind, TelegramError, TelegramErrorKind } from '../telegram/telegram.errors.js';
+import { type TelegramSettings, type TelegramSettingValue, TelegramService, type TelegramStatus } from '../telegram/telegram.service.js';
 import { LowStockService } from './low-stock.service.js';
 import type { TestTelegramBody, UpdateTelegramBody } from './telegram-settings.schemas.js';
+import { UndeliveredMessagesService } from './undelivered.service.js';
 
 export const TelegramSettingsErrorCode = {
   /** Telegram so'rovni rad etdi (token, guruh) — `fields` qaysi maydon ekanini ko'rsatadi */
@@ -15,6 +16,12 @@ export const TelegramSettingsErrorCode = {
 
 /** Vaqtinchalik xato shuncha davom etsa — adminga ogohlantirish (qisqa uzilishlarda bezovta qilmaslik uchun) */
 const TEMPORARY_ALERT_AFTER_MS = 5 * 60_000;
+/**
+ * Tarmoq yoki Telegram 5xx xatosi shuncha davom etsa — endi o'zi o'tib ketishi kutilmaydi: odatda server Telegram'ga
+ * chiqa olmayapti (DNS, xavfsizlik devori, TELEGRAM_API_URL) va buni odam tuzatadi — Menejerga «Administratorga xabar
+ * bering» qaytadi. 429 da tuzatadigan narsa yo'q — Telegram o'zi ochadi.
+ */
+const SELF_HEALING_MAX_MS = 3600_000;
 
 export const TEST_MESSAGE =
   '✅ Tarvuz market: test xabar\nBot ulandi. Yangi buyurtmalar va «qoldiq kam» xabarlari shu guruhga keladi.';
@@ -28,6 +35,22 @@ const FIELD_OF: Partial<Record<TelegramErrorKind, 'botToken' | 'chatId'>> = {
   [TelegramErrorKind.UserBlocked]: 'chatId',
 };
 
+/**
+ * Ogohlantirish va kartadagi sabab: Telegram xatosining o'z matni (qanday tuzatish bilan). 429 da — eskirgan tafsilotsiz:
+ * «3 soniya kutishni soʻradi» ogohlantirish chiqqan paytda (5 daqiqadan keyin) allaqachon yolg'on
+ */
+function failureCause(status: TelegramStatus): string {
+  if (status.errorKind === TelegramErrorKind.RateLimited) return 'Telegram guruhga yuborishni vaqtincha cheklayapti (juda koʻp soʻrov)';
+  return status.errorMessage ?? 'Telegram xatosi';
+}
+
+/** Tuzatadigan narsa yo'q (vaqtinchalik uzilish): 429 — har doim; tarmoq va 5xx — 1 soatgacha */
+function selfHealing(status: TelegramStatus): boolean {
+  if (status.errorKind === TelegramErrorKind.RateLimited) return true;
+  if (!isTemporaryKind(status.errorKind)) return false;
+  return Date.now() - new Date(status.failingSince ?? Date.now()).getTime() < SELF_HEALING_MAX_MS;
+}
+
 export interface AdminAlert {
   code: string;
   level: 'error' | 'warning';
@@ -36,7 +59,18 @@ export interface AdminAlert {
   since: string | null;
   /** Qayerda tuzatiladi */
   section: string;
+  /**
+   * Vaqtinchalik uzilish (Telegram cheklagan; tarmoq yoki Telegram 5xx — 1 soatgacha): hech kim hech narsa tuzatishi
+   * shart emas, tizim o'zi kutib yuboradi — Menejerga «Administratorga xabar bering» kerak emas
+   */
+  selfHealing?: boolean;
 }
+
+/**
+ * Yangi buyurtma xabari hozir guruhga boryaptimi (Buyurtmalar sahifasi sarlavhasi uchun): `ON` — boryapti,
+ * `OFF` — Sozlamalarda o'chirilgan, `NOT_CONFIGURED` — bot yoki guruh ulanmagan, `FAILING` — yuborilmayapti (ogohlantirish bor)
+ */
+export type NewOrdersDelivery = 'ON' | 'OFF' | 'NOT_CONFIGURED' | 'FAILING';
 
 /** Sozlamalar › Telegram bildirishnomalar */
 @Injectable()
@@ -45,6 +79,7 @@ export class TelegramSettingsService {
     private readonly telegram: TelegramService,
     private readonly lowStock: LowStockService,
     private readonly audit: AuditService,
+    private readonly undelivered: UndeliveredMessagesService,
   ) {}
 
   async view() {
@@ -60,7 +95,12 @@ export class TelegramSettingsService {
       status: {
         state: status.state,
         lastSuccessAt: status.lastSuccessAt,
-        error: status.state === 'FAILING' ? { kind: status.errorKind, message: status.errorMessage, since: status.failingSince } : null,
+        // Kartadagi matn tepadagi ogohlantirish bilan bir manbadan (Administrator Sozlamalarda faqat shu kartani ko'radi):
+        // `message` — sabab, `note` — buyurtmalar va guruhga yetmagan xabarlar bilan hozir nima bo'layapti
+        error:
+          status.state === 'FAILING'
+            ? { kind: status.errorKind, message: failureCause(status), since: status.failingSince, note: await this.failureNote(status, settings) }
+            : null,
       },
     };
   }
@@ -148,21 +188,52 @@ export class TelegramSettingsService {
         section,
       });
     }
-    if (status.state === 'FAILING') {
-      const temporary = [TelegramErrorKind.RateLimited, TelegramErrorKind.Server, TelegramErrorKind.Network].includes(status.errorKind as never);
-      const longEnough = !temporary || Date.now() - new Date(status.failingSince ?? Date.now()).getTime() >= TEMPORARY_ALERT_AFTER_MS;
-      if (longEnough) {
-        alerts.push({
-          code: `TELEGRAM_${status.errorKind ?? 'FAILING'}`,
-          level: 'error',
-          title: 'Telegram xabarlari yuborilmayapti',
-          message: `${status.errorMessage ?? 'Telegram xatosi'}. Buyurtmalar saqlanmoqda — tuzatilgach guruhga qayta yuboriladi`,
-          since: status.failingSince,
-          section,
-        });
-      }
+    if (this.alertWorthy(status)) {
+      alerts.push({
+        code: `TELEGRAM_${status.errorKind ?? 'FAILING'}`,
+        level: 'error',
+        title: 'Telegram xabarlari yuborilmayapti',
+        message: `${failureCause(status)}. ${await this.failureNote(status, settings)}`,
+        since: status.failingSince,
+        section,
+        ...(selfHealing(status) ? { selfHealing: true } : {}),
+      });
     }
     return alerts;
+  }
+
+  /** Buyurtmalar sahifasi: yangi buyurtma xabari hozir guruhga boryaptimi (yuqoridagi ogohlantirishlar bilan bir xil mezon) */
+  async newOrdersDelivery(): Promise<NewOrdersDelivery> {
+    const [settings, status] = await Promise.all([this.telegram.settings(), this.telegram.status()]);
+    if (!settings.notifyNewOrder) return 'OFF';
+    // Ishchi (OrdersProcessor) bilan bir xil shart: sozlamalardagi token o'qilmasa ham muhitdagi zaxira token bilan boradi
+    if (!settings.tokenSource || !settings.chatId) return 'NOT_CONFIGURED';
+    return this.alertWorthy(status) ? 'FAILING' : 'ON';
+  }
+
+  /** Guruhga yuborish xatosi ogohlantirishga arziydimi: doimiy xato — darhol, vaqtinchalik — 5 daqiqa davom etsa */
+  private alertWorthy(status: TelegramStatus): boolean {
+    if (status.state !== 'FAILING') return false;
+    return !isTemporaryKind(status.errorKind) || Date.now() - new Date(status.failingSince ?? Date.now()).getTime() >= TEMPORARY_ALERT_AFTER_MS;
+  }
+
+  /**
+   * Buyurtmalar va guruhga yetmagan xabarlar bilan tizim aynan hozir nima qilayotgani (m4-rv-01) — ogohlantirishda ham,
+   * Sozlamalar › Telegram kartasida ham. Yetmagan xabarlarni tiklanishni tekshirish o'zi yetkazadi
+   * (undelivered.service.ts) — «Test xabar» bosish shart emas; 24 soatdan eskilari yuborilmasligi ham aytiladi
+   * (va'da jim yo'qolmasin).
+   */
+  private async failureNote(status: TelegramStatus, settings: TelegramSettings): Promise<string> {
+    const temporary = isTemporaryKind(status.errorKind);
+    const { total, expired } = await this.undelivered.summary(settings).catch(() => ({ total: 0, expired: 0 }));
+    const when = temporary ? 'Telegram yana qabul qila boshlagach' : 'tuzatilgach';
+    const how = this.undelivered.automatic ? 'oʻzi yuboriladi' : 'navbatdagi xabar yoki «Test xabar» bilan yuboriladi';
+    const note = total
+      ? `Buyurtmalar saqlanmoqda, guruhga yetmagan ${total} ta xabar ${when} ${how} (24 soatdan eskilari yuborilmaydi)`
+      : temporary
+        ? 'Buyurtmalar saqlanmoqda, yangilarining xabari Telegram yana qabul qila boshlagach yuboriladi'
+        : 'Buyurtmalar saqlanmoqda, lekin tuzatilmaguncha yangilarining xabari guruhga bormaydi';
+    return expired ? `${note}. ${expired} ta xabar 24 soatdan eskirgani uchun guruhga qayta yuborilmaydi` : note;
   }
 
   private toHttp(error: TelegramError): AppException {

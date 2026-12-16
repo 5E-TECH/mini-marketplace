@@ -5,8 +5,9 @@ export const ORDERS_QUEUE = 'orders';
 export const OrderJob = { NotifyNew: 'notify-new-order' } as const;
 
 /**
- * Yangi buyurtma xabari: Telegram vaqtincha ishlamasa ~4 soat davomida qayta uriniladi
- * (oraliq 5 soniyadan boshlab oshadi, 10 daqiqadan oshmaydi; 429 bo'lsa Telegram aytgan vaqt kutiladi).
+ * Yangi buyurtma xabari: Telegram vaqtincha ishlamasa ~4 soat davomida qayta uriniladi (oraliq 5 soniyadan boshlab
+ * oshadi, 10 daqiqadan oshmaydi; 429 bo'lsa ham — Telegram aytgan vaqtdan oldin emas, telegram.backoff.ts).
+ * Urinishlar tugasa ham xabar yo'qolmaydi: Telegram qaytganda tiklanishni tekshirish uni o'zi yuboradi (undelivered.service.ts).
  */
 export function notifyNewOrderJob(orderId: number, jobId = `order-${orderId}`): { name: string; data: { orderId: number }; opts: JobsOptions } {
   return {

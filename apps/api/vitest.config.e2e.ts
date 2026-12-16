@@ -24,6 +24,8 @@ export default defineConfig({
       TELEGRAM_BOT_TOKEN: '1000:e2e-soxta-token',
       // Testlar vaqtni o'zi boshqaradi (engine.tick(now)) — fon tekshiruvi aralashmasin
       PROMOTION_TICK_SECONDS: '0',
+      // Telegram tiklanishini tekshirish ham — testlar uni o'zi chaqiradi (UndeliveredMessagesService.probe)
+      TELEGRAM_RECOVERY_SECONDS: '0',
       // Fayllar alohida test bucketida (ish bucketidagi rasmlarga tegmaydi); manzil — S3_ENDPOINT/bucket
       S3_BUCKET: 'nafis-media-test',
       MEDIA_PUBLIC_URL: '',

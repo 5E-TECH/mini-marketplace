@@ -8,7 +8,7 @@ import { configureApp } from '../../src/app.setup.js';
 import { hashPassword } from '../../src/common/password.js';
 import type { AdminRole } from '../../src/generated/prisma/enums.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
-import { TelegramApi, type TelegramBotInfo, type TelegramSentMessage } from '../../src/telegram/telegram.api.js';
+import { TelegramApi, type TelegramBotInfo, type TelegramChatMember, type TelegramSentMessage } from '../../src/telegram/telegram.api.js';
 import { TelegramError, TelegramErrorKind, telegramError } from '../../src/telegram/telegram.errors.js';
 
 /**
@@ -17,6 +17,8 @@ import { TelegramError, TelegramErrorKind, telegramError } from '../../src/teleg
  */
 export class FakeTelegram {
   readonly messages: { chatId: string; text: string; token: string }[] = [];
+  /** Xabarsiz tekshiruvlar (getChatMember) — qaysi chat */
+  readonly memberChecks: string[] = [];
   /** Keyingi shuncha yuborish «aloqa yo'q» (vaqtinchalik) xatosi bilan tugaydi */
   failNext = 0;
   /** Keyingi chaqiruvlar (getMe yoki sendMessage) shu xatolar bilan tugaydi — navbat bilan */
@@ -52,6 +54,17 @@ export class FakeTelegram {
       message_id: this.nextId++,
       chat: { id: Number(chatId), type: group ? 'supergroup' : 'private', ...(group ? { title: 'Test guruh' } : {}) },
     });
+  }
+
+  /** Bot guruhda kimligi (xabarsiz tekshiruv): chiqarilgan guruhda 403, yo'q guruhda 400 — xuddi yuborishdagidek */
+  getChatMember(token: string, chatId: string, _userId: number): Promise<TelegramChatMember> {
+    this.memberChecks.push(chatId);
+    const error =
+      this.errors.shift() ??
+      (this.invalidTokens.has(token) ? telegramError(401, { description: 'Unauthorized' }) : undefined) ??
+      (this.kickedFrom.has(chatId) ? telegramError(403, { description: 'Forbidden: bot was kicked from the supergroup chat' }) : undefined) ??
+      (this.missingChats.has(chatId) ? telegramError(400, { description: 'Bad Request: chat not found' }) : undefined);
+    return error ? Promise.reject(error) : Promise.resolve({ status: 'administrator' });
   }
 
   /** Navbat ishchisi xabarni yuborguncha kutadi */
