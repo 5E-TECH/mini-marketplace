@@ -381,6 +381,8 @@ set -euo pipefail
 APP_ENV_FILE=/opt/tarvuz/deploy/.env THRESHOLD=90 PATHS="/"
 # shellcheck source=/dev/null
 [[ -f /etc/default/nafis-disk-alert ]] && . /etc/default/nafis-disk-alert
+# Sinash uchun: NAFIS_DISK_THRESHOLD=1
+THRESHOLD=${NAFIS_DISK_THRESHOLD:-$THRESHOLD}
 STATE=/var/lib/nafis/disk-alert.state
 
 env_get() { # .env bajarilmaydi — faqat oʻqiladi
@@ -445,7 +447,7 @@ WantedBy=timers.target
 EOF
   systemctl daemon-reload
   systemctl enable --now nafis-disk-alert.timer >/dev/null 2>&1 || warn "nafis-disk-alert.timer yoqilmadi"
-  ok "/usr/local/sbin/nafis-disk-alert (sinash: sudo THRESHOLD=1 /usr/local/sbin/nafis-disk-alert)"
+  ok "/usr/local/sbin/nafis-disk-alert (sinash: sudo NAFIS_DISK_THRESHOLD=1 /usr/local/sbin/nafis-disk-alert)"
 }
 
 setup_dirs_and_repo() {

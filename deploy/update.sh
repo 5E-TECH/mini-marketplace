@@ -7,6 +7,8 @@
 #   deploy/update.sh --force         shu versiyani qayta yigʻib chiqarish (masalan, .env da domen oʻzgarsa)
 #   deploy/update.sh --with-infra    PostgreSQL/Redis/MinIO sozlamasi oʻzgargan boʻlsa ularni ham qayta yaratish
 #                                    (sayt bir necha soniya toʻxtaydi)
+#   deploy/update.sh --auto          staging taymeri uchun (install-timers.sh --auto-deploy): oʻzgarish yoʻq yoki
+#                                    shu commit avval yiqilgan boʻlsa — jim chiqadi
 #
 # Tartib: navbat → kod (git) → image'lar (commit tegi bilan) → BAZA ZAXIRASI → migratsiya → yangi konteyner eskisi
 # yonida sogʻlom boʻlgach almashadi (sayt toʻxtamaydi) → proksi orqali tekshiruv → yiqilsa avtomatik orqaga.
@@ -15,7 +17,7 @@
 set -euo pipefail
 
 usage() {
-  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -23,7 +25,7 @@ main() {
   # shellcheck source=deploy/lib.sh
   source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
 
-  local ref="" fetch=1 force=0 with_infra=0 rollback=0 arg
+  local ref="" fetch=1 force=0 with_infra=0 rollback=0 auto=0 arg
   for arg in "$@"; do
     case $arg in
       -h | --help) usage ;;
@@ -31,6 +33,7 @@ main() {
       --force) force=1 ;;
       --with-infra) with_infra=1 ;;
       --rollback) rollback=1 ;;
+      --auto) auto=1 ;;
       -*) die "Nomaʼlum parametr: $arg (deploy/update.sh --help)" ;;
       *) [[ -z $ref ]] || die "Faqat bitta versiya beriladi"; ref=$arg ;;
     esac
@@ -42,7 +45,7 @@ main() {
   validate_env
 
   if [[ ${NAFIS_UPDATE_STAGE:-} != apply ]]; then
-    stage_checkout "$ref" "$fetch" "$force" "$rollback" "$@"
+    stage_checkout "$ref" "$fetch" "$force" "$rollback" "$auto" "$@"
   fi
   stage_apply "$with_infra" "$rollback"
 }
@@ -50,9 +53,16 @@ main() {
 # 1-bosqich: navbat, kodni olish va kerakli commitga oʻtish. Keyin skriptning YANGI nusxasi davom ettiradi
 # (exec) — shunda yangi versiyadagi oʻzgargan deploy skriptlari ham ishlaydi.
 stage_checkout() {
-  local ref=$1 fetch=$2 force=$3 rollback=$4
-  shift 4
-  acquire_lock deploy 9 3600
+  local ref=$1 fetch=$2 force=$3 rollback=$4 auto=$5
+  shift 5
+  if ((auto)); then
+    # Taymer: boshqa deploy ketayotgan boʻlsa — keyingi safar
+    mkdir -p "$STATE_DIR"
+    exec 9>>"$STATE_DIR/deploy.lock"
+    flock -n 9 || exit 0
+  else
+    acquire_lock deploy 9 3600
+  fi
 
   git -C "$REPO_DIR" rev-parse --git-dir >/dev/null 2>&1 || die "$REPO_DIR git repo emas"
   if [[ -n $(git -C "$REPO_DIR" status --porcelain --untracked-files=no) ]]; then
@@ -76,8 +86,11 @@ stage_checkout() {
   local prev
   prev=$(state_get current)
   if [[ $sha == "$prev" ]] && ((!force)); then
-    ok "$(short_sha "$sha") allaqachon ishlayapti — oʻzgarish yoʻq (qayta chiqarish: --force)"
+    ((auto)) || ok "$(short_sha "$sha") allaqachon ishlayapti — oʻzgarish yoʻq (qayta chiqarish: --force)"
     exit 0
+  fi
+  if ((auto)) && [[ $sha == "$(state_get failed)" ]]; then
+    exit 0 # bu commit avval yiqilgan (xabar ketgan) — keyingisini kutamiz
   fi
 
   git -C "$REPO_DIR" -c advice.detachedHead=false checkout --quiet --detach "$sha"
@@ -158,6 +171,7 @@ image_exists() {
 # Konteynerlar hali almashtirilmagan: kodni eski commitga qaytarib, toʻxtash
 abort() {
   local reason=$1
+  state_set failed "$SHA"
   history_add "deploy $APP_VERSION ref=$REF FAILED: $reason"
   if [[ -n $PREV ]]; then
     git -C "$REPO_DIR" -c advice.detachedHead=false checkout --quiet --detach "$PREV" || true
@@ -169,6 +183,7 @@ abort() {
 # Konteynerlarning bir qismi almashgan: oldingi versiyani qaytarish (image'lari serverda bor)
 rollback_now() {
   local reason=$1
+  state_set failed "$SHA"
   history_add "deploy $APP_VERSION ref=$REF FAILED: $reason → rollback"
   if [[ -z $PREV ]]; then
     notify "❌ Birinchi deploy ($APP_VERSION) yiqildi: $reason. Qaytariladigan versiya yoʻq."
