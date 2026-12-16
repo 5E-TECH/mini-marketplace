@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import { Prisma } from '../generated/prisma/client.js';
 import { AppException, ValidationException } from './errors.js';
 import { HttpExceptionFilter } from './http-exception.filter.js';
+import { NUL_TEXT_MESSAGE } from './nul-byte.js';
 
 function run(exception: unknown) {
   const json = vi.fn((_body: Record<string, unknown>) => undefined);
@@ -94,5 +95,20 @@ describe('HttpExceptionFilter', () => {
     expect(run(new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: '7' })).status).toBe(409);
     expect(run(new Prisma.PrismaClientKnownRequestError('none', { code: 'P2025', clientVersion: '7' })).status).toBe(404);
     expect(run(new Prisma.PrismaClientKnownRequestError('other', { code: 'P1001', clientVersion: '7' })).status).toBe(500);
+  });
+
+  it('matndagi NUL bazaga yetib qolsa (22021 matn, 22P05 JSONB) — 500 emas, 400 va ERROR log yo‘q', () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    for (const code of ['22021', '22P05']) {
+      const rejected = new Prisma.PrismaClientKnownRequestError(`Database error. Code: \`${code}\``, {
+        code: 'P2039',
+        clientVersion: '7',
+        meta: { driverAdapterError: { cause: { originalCode: code } } },
+      });
+      expect(run(rejected)).toMatchObject({ status: 400, body: { code: 'VALIDATION_ERROR', message: NUL_TEXT_MESSAGE } });
+    }
+    expect(error).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(2);
   });
 });

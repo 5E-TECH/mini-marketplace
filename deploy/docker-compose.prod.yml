@@ -1,0 +1,259 @@
+# Production va staging serveri (bitta fayl — farqi faqat deploy/.env da). Lokal ishlab chiqish uchun emas:
+# u repo ildizidagi docker-compose.yml. Toʻgʻridan-toʻgʻri `docker compose` bilan emas, deploy/dc.sh orqali
+# ishlating — u .env ni tekshiradi va versiya teglarini (APP_VERSION, PROXY_TAG, TOOLS_TAG) hamda SITE_INDEXING ni
+# qoʻyadi. Batafsil: docs/deploy.md.
+#
+# Tashqariga faqat proxy (80, 443) ochiladi. Baza, Redis, MinIO, API, sayt va admin — faqat ichki tarmoqda.
+# Domenlar faqat .env da (SITE_HOST, WWW_HOST, ADMIN_HOST, API_HOST); qolgan hamma manzil shulardan yasaladi.
+
+name: ${COMPOSE_PROJECT_NAME:-nafis}
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:17-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nafis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?deploy/.env da POSTGRES_PASSWORD kerak}
+      POSTGRES_DB: ${POSTGRES_DB:-nafis}
+      TZ: UTC
+    command: ["postgres", "-c", "shared_buffers=${POSTGRES_SHARED_BUFFERS:-256MB}", "-c", "max_connections=100"]
+    shm_size: 256mb
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+      start_interval: 2s
+    stop_grace_period: 60s
+    mem_limit: ${POSTGRES_MEM_LIMIT:-1g}
+    logging: *logging
+
+  redis:
+    image: ${REDIS_IMAGE:-redis:8-alpine}
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?deploy/.env da REDIS_PASSWORD kerak}
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    # noeviction — BullMQ talabi (navbatdagi vazifa oʻchirilmaydi), AOF — qayta yoqilganda navbat saqlanadi.
+    # Parol buyruq qatorida (ps) koʻrinmasin deb konfig faylga yoziladi; redis-server redis foydalanuvchisi bilan.
+    # /tmp emas: qayta ishga tushganda root u yerdagi redis faylini qayta yoza olmaydi (fs.protected_regular).
+    command:
+      - sh
+      - -c
+      - >-
+        umask 077 && mkdir -p /etc/redis && printf 'requirepass %s\n' "$$REDIS_PASSWORD" > /etc/redis/tarvuz.conf &&
+        chown redis /etc/redis/tarvuz.conf &&
+        exec docker-entrypoint.sh redis-server /etc/redis/tarvuz.conf --appendonly yes --appendfsync everysec
+        --maxmemory-policy noeviction --maxmemory ${REDIS_MAXMEMORY:-256mb}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+      start_interval: 2s
+    mem_limit: ${REDIS_MEM_LIMIT:-512m}
+    logging: *logging
+
+  # S3-mos fayl xotirasi (rasm, video). Tashqariga ochilmaydi: rasmlarni proxy https://<SITE_HOST>/media/ dan
+  # faqat oʻqish uchun beradi. Veb-konsol oʻchiq (MINIO_BROWSER=off).
+  minio:
+    image: ${MINIO_IMAGE:-cgr.dev/chainguard/minio:latest}
+    restart: unless-stopped
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-nafis}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?deploy/.env da S3_SECRET_KEY kerak}
+      MINIO_BROWSER: "off"
+      MINIO_UPDATE: "off"
+    volumes:
+      - minio-data:/data
+    # Image'da faqat bash va coreutils (curl/grep yoʻq) — tekshiruv bash ning oʻzi bilan
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /minio/health/live HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && read -r line <&3 && [[ $$line == *' 200 '* ]]"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+      start_interval: 2s
+    mem_limit: ${MINIO_MEM_LIMIT:-1g}
+    logging: *logging
+
+  api:
+    image: ${IMAGE_PREFIX:-nafis}/api:${APP_VERSION:?deploy/dc.sh orqali ishga tushiring}
+    build:
+      context: ../apps/api
+    # Migratsiya konteyner ishga tushganda EMAS, faqat deploy/update.sh da (zaxiradan keyin) va deploy/restore.sh da.
+    # Image'ning oʻz CMD si (avval migrate deploy) ishlatilmaydi: migratsiya yiqilib baza «yarim» qolsa, eski API qayta
+    # ishga tushganda (server qayta yoqilsa, yiqilsa) yiqilgan migratsiya tufayli toʻxtab qolmasin.
+    command: ["node", "dist/main.js"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      LOG_LEVEL: ${LOG_LEVEL:-log}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-}
+      # CORS: faqat sayt va admin panel (boshqa domendan soʻrov rad etiladi — OPS-01 TC2)
+      CORS_ORIGINS: https://${SITE_HOST:?deploy/.env da SITE_HOST kerak}
+      ADMIN_ORIGINS: https://${ADMIN_HOST:?deploy/.env da ADMIN_HOST kerak}
+      SITE_URL: https://${SITE_HOST}
+      MEDIA_PUBLIC_URL: https://${SITE_HOST}/media
+      # Ilova superuser emas: bazaning egasi boʻlgan alohida rol (deploy/lib.sh ensure_app_db_role yaratadi).
+      # Superuser (POSTGRES_USER) faqat zaxira, tiklash va konsol uchun.
+      DATABASE_URL: postgresql://${POSTGRES_APP_USER:-nafis_app}:${POSTGRES_APP_PASSWORD:?deploy/.env da POSTGRES_APP_PASSWORD kerak}@postgres:5432/${POSTGRES_DB:-nafis}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-nafis}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      S3_BUCKET: ${S3_BUCKET:-nafis-media}
+      AUTH_SECRET: ${AUTH_SECRET:?deploy/.env da AUTH_SECRET kerak}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      PROMOTION_TICK_SECONDS: ${PROMOTION_TICK_SECONDS:-30}
+      TELEGRAM_RECOVERY_SECONDS: ${TELEGRAM_RECOVERY_SECONDS:-30}
+      FEED_CACHE_SECONDS: ${FEED_CACHE_SECONDS:-600}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 120s
+      start_interval: 2s
+    # Navbatdagi vazifa (rasm siqish) tugashi uchun vaqt
+    stop_grace_period: 30s
+    mem_limit: ${API_MEM_LIMIT:-1g}
+    logging: *logging
+
+  # Sayt (Next.js SSR). NEXT_PUBLIC_* build paytida kodga yoziladi — domen oʻzgarsa image qayta yigʻiladi
+  # (deploy/update.sh --force). Server (SSR) API ni ichki tarmoqdan chaqiradi.
+  web:
+    image: ${IMAGE_PREFIX:-nafis}/web:${APP_VERSION:?deploy/dc.sh orqali ishga tushiring}
+    build:
+      context: ../apps/web
+      args:
+        NEXT_PUBLIC_API_URL: https://${API_HOST}
+        NEXT_PUBLIC_SITE_URL: https://${SITE_HOST}
+        MEDIA_PUBLIC_URL: https://${SITE_HOST}/media
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:4000
+      MEDIA_PUBLIC_URL: https://${SITE_HOST}/media
+      # Faqat productionda true (deploy/lib.sh DEPLOY_ENV dan oladi): staging — robots.txt Disallow, noindex
+      SITE_INDEXING: ${SITE_INDEXING:?deploy/dc.sh orqali ishga tushiring}
+      # Boʻsh — productionda admin sozlamalaridagi Pixel, staging'da Pixel oʻchiq; test Pixel ID yoki `off` (META-02)
+      META_PIXEL_ID: ${META_PIXEL_ID:-}
+      META_APP_ID: ${META_APP_ID:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    stop_grace_period: 15s
+    mem_limit: ${WEB_MEM_LIMIT:-1g}
+    logging: *logging
+
+  # Admin panel (statik SPA, ichida nginx). VITE_* build paytida kodga yoziladi.
+  admin:
+    image: ${IMAGE_PREFIX:-nafis}/admin:${APP_VERSION:?deploy/dc.sh orqali ishga tushiring}
+    build:
+      context: ../apps/admin
+      args:
+        VITE_API_URL: https://${API_HOST}
+        VITE_SITE_URL: https://${SITE_HOST}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/healthz || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+    mem_limit: ${ADMIN_MEM_LIMIT:-128m}
+    logging: *logging
+
+  # Tashqi proksi: HTTPS, domenlar, rasmlar. Yagona ochiq xizmat.
+  proxy:
+    image: ${IMAGE_PREFIX:-nafis}/proxy:${PROXY_TAG:?deploy/dc.sh orqali ishga tushiring}
+    build:
+      context: ./nginx
+    restart: unless-stopped
+    ports:
+      # IPv4 da: Docker IPv6 ni userland-proxy orqali uzatsa mijoz IPʼsi yoʻqoladi (cheklovlar buziladi)
+      - "${PROXY_BIND_ADDR:-0.0.0.0}:${PROXY_HTTP_PORT:-80}:80"
+      - "${PROXY_BIND_ADDR:-0.0.0.0}:${PROXY_HTTPS_PORT:-443}:443"
+    environment:
+      DEPLOY_ENV: ${DEPLOY_ENV:?deploy/.env da DEPLOY_ENV kerak}
+      SITE_HOST: ${SITE_HOST}
+      WWW_HOST: ${WWW_HOST:-}
+      ADMIN_HOST: ${ADMIN_HOST}
+      API_HOST: ${API_HOST:?deploy/.env da API_HOST kerak}
+      CERT_NAME: ${SITE_HOST}
+      S3_BUCKET: ${S3_BUCKET:-nafis-media}
+      BASIC_AUTH_USER: ${BASIC_AUTH_USER:-}
+      BASIC_AUTH_PASSWORD: ${BASIC_AUTH_PASSWORD:-}
+    volumes:
+      - letsencrypt:/etc/letsencrypt:ro
+      - acme-webroot:/var/www/acme:ro
+      - proxy-cache:/var/cache/nginx
+    # Proksi qayta yaratilganda (sozlamasi yoki image'i oʻzgarsa) eski nginx yangi ulanish qabul qilmaydi, lekin sekin
+    # mijoz (katta fayl yuklash) uni uzoq ushlab turishi mumkin — 3 soniyadan keyin majburan toʻxtaydi, yangisi 80/443
+    # ni darhol oladi (OPS-01 TC8: uzilish 10 soniyadan kam). Oddiy reload (yangilashda) bunga tegmaydi — muloyim.
+    stop_grace_period: 3s
+    mem_limit: ${PROXY_MEM_LIMIT:-256m}
+    logging: *logging
+
+  # Let's Encrypt (deploy/certs.sh). Doimiy ishlamaydi — faqat `run` bilan.
+  certbot:
+    image: ${CERTBOT_IMAGE:-certbot/certbot:v5.1.0}
+    profiles: ["tools"]
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - acme-webroot:/var/www/acme
+      - certbot-lib:/var/lib/letsencrypt
+      # Batafsil log (certs.sh yiqilsa): deploy/dc.sh run --rm --entrypoint tail certbot -n 100 /var/log/letsencrypt/letsencrypt.log
+      - certbot-log:/var/log/letsencrypt
+    logging: *logging
+
+  # Zaxira vositalari (deploy/backup.sh, deploy/restore.sh). Doimiy ishlamaydi — faqat `run` bilan.
+  backup:
+    image: ${IMAGE_PREFIX:-nafis}/backup:${TOOLS_TAG:?deploy/dc.sh orqali ishga tushiring}
+    build:
+      context: ./backup
+    profiles: ["tools"]
+    environment:
+      RCLONE_CONFIG: /config/rclone.conf
+    volumes:
+      - minio-data:/volumes/minio
+      - ${BACKUP_DIR:?deploy/dc.sh orqali ishga tushiring}:/backups
+    logging: *logging
+
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:
+  letsencrypt:
+  acme-webroot:
+  certbot-lib:
+  certbot-log:
+  proxy-cache:

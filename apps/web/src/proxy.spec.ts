@@ -2,6 +2,7 @@ import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { NextRequest } from 'next/server';
 import { LOCALES } from '@/i18n/config';
 import { clearSlugChecks, SLUG_FOUND_TTL_MS, SLUG_UNKNOWN_TTL_MS } from '@/lib/not-found-route';
+import { clearOrderPageHandoffs, ORDER_PAGE_HEADER, takeOrderPage } from '@/lib/order-page/handoff';
 import { config, proxy } from './proxy';
 
 type RunInit = { headers?: Record<string, string>; method?: string };
@@ -14,9 +15,17 @@ function run(path: string, cookie?: string, init: RunInit = {}) {
   return proxy(request);
 }
 
-/** Soxta API: shu slug'lar bor (eski slug — 301), qolgani 404; 200 dan uzun slug — 400 (API dagi `slugParamSchema`) */
+/**
+ * Soxta API: shu slug'lar bor (eski slug — 301, `fetch` o'zi yangisiga o'tadi), qolgani 404; 200 dan uzun slug — 400
+ * (API dagi `slugParamSchema`); NUL'li slug — eski API dagidek 500 (PostgreSQL 22021, werr-new-01)
+ */
 const api = vi.hoisted(() => ({
-  found: new Set(['/catalog/products/kuzgi-kurtka-qora', '/catalog/categories/kiyim', '/site/pages/biz-haqimizda']),
+  found: new Set([
+    '/catalog/products/kuzgi-kurtka-qora',
+    '/catalog/categories/kiyim',
+    '/site/pages/biz-haqimizda',
+    '/catalog/order-page/kuzgi-kurtka-qora',
+  ]),
   moved: new Set(['/catalog/order-page/eski-kurtka']),
   down: false,
 }));
@@ -29,12 +38,18 @@ beforeEach(() => {
   clearSlugChecks();
   Object.assign(api, { down: false });
   fetchMock.mockReset();
-  fetchMock.mockImplementation(async (input) => {
+  clearOrderPageHandoffs();
+  fetchMock.mockImplementation(async (input, init) => {
     if (api.down) throw new TypeError('fetch failed');
     const path = decodeURIComponent(new URL(String(input)).pathname);
+    if (path.includes('\0')) return json(500, { statusCode: 500, code: 'INTERNAL_ERROR' });
     if ((path.split('/').at(-1) ?? '').length > 200) return json(400, { statusCode: 400, code: 'VALIDATION_ERROR' });
     if (api.found.has(path)) return json(200, { slug: path.split('/').at(-1) });
-    if (api.moved.has(path)) return new Response(null, { status: 301, headers: { Location: '/catalog/order-page/x' } });
+    if (api.moved.has(path)) {
+      if (init?.redirect === 'manual')
+        return new Response(null, { status: 301, headers: { Location: '/catalog/order-page/x' } });
+      return json(200, { slug: 'x' });
+    }
     return json(404, { statusCode: 404, code: 'NOT_FOUND' });
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -216,25 +231,20 @@ describe('JavaScript‘siz 404: hujjat so‘rovida yo‘q slug — HTML i to‘l
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('bor sahifa va eski slug (301 — sahifa yangisiga yo‘naltiradi) o‘tadi; «bor» 5 daqiqa eslab qolinadi', async () => {
+  it('bor sahifa o‘tadi; «bor» 5 daqiqa eslab qolinadi', async () => {
     vi.useFakeTimers({ now: Date.parse('2026-12-16T10:00:00Z'), toFake: ['Date'] });
-    for (const path of [
-      '/uz/product/kuzgi-kurtka-qora',
-      '/ru/catalog/kiyim',
-      '/uz/page/biz-haqimizda',
-      '/uz/order/eski-kurtka',
-    ]) {
+    for (const path of ['/uz/product/kuzgi-kurtka-qora', '/ru/catalog/kiyim', '/uz/page/biz-haqimizda']) {
       expect((await run(path)).headers.get('x-middleware-next'), path).toBe('1');
     }
-    expect(apiCalls()).toHaveLength(4);
+    expect(apiCalls()).toHaveLength(3);
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ redirect: 'manual', cache: 'no-store' });
     // Reklamadan kelgan keyingi mijozlar — API ga so'rovsiz
     await run('/uz/product/kuzgi-kurtka-qora');
     await run('/ru/product/kuzgi-kurtka-qora');
-    expect(apiCalls()).toHaveLength(4);
+    expect(apiCalls()).toHaveLength(3);
     vi.setSystemTime(Date.now() + SLUG_FOUND_TTL_MS + 1);
     await run('/uz/product/kuzgi-kurtka-qora');
-    expect(apiCalls()).toHaveLength(5);
+    expect(apiCalls()).toHaveLength(4);
   });
 
   it('«yo‘q» eslab qolinmaydi — endi nashr qilingan mahsulot darhol ochiladi', async () => {
@@ -256,10 +266,12 @@ describe('JavaScript‘siz 404: hujjat so‘rovida yo‘q slug — HTML i to‘l
     expect(apiCalls()).toHaveLength(2);
   });
 
-  it('500 va 429 (buyurtma sahifasi cheklovi) — 404 emas, sahifa o‘zi', async () => {
+  it('500 va 429 — 404 emas, sahifa o‘zi (buyurtma sahifasi — 503 bilan, pastda)', async () => {
     fetchMock.mockResolvedValueOnce(json(500)).mockResolvedValueOnce(json(429));
     expect((await run('/uz/catalog/a')).headers.get('x-middleware-next')).toBe('1');
-    expect((await run('/uz/order/b')).headers.get('x-middleware-next')).toBe('1');
+    const order = await run('/uz/order/b');
+    expect(order.headers.get('x-middleware-next')).toBe('1');
+    expect(order.status).toBe(503);
   });
 
   it('sayt ichidagi o‘tish, prefetch va POST (server action) tekshirilmaydi — 404 ni brauzer chizadi', async () => {
@@ -272,6 +284,8 @@ describe('JavaScript‘siz 404: hujjat so‘rovida yo‘q slug — HTML i to‘l
       expect((await run('/uz/product/nope-xyz', undefined, init)).headers.get('x-middleware-next')).toBe('1');
     }
     expect((await run('/uz/product/nope-xyz?_rsc=abc')).headers.get('x-middleware-next')).toBe('1');
+    // Buyurtma sahifasi ham: sayt ichida ma'lumotni sahifa o'zi oladi
+    expect((await run('/uz/order/nope-xyz', undefined, variants[0])).headers.get('x-middleware-next')).toBe('1');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -290,5 +304,111 @@ describe('JavaScript‘siz 404: hujjat so‘rovida yo‘q slug — HTML i to‘l
   it('bir vaqtda kelgan tashriflar — bitta tekshiruv', async () => {
     await Promise.all([run('/uz/product/kuzgi-kurtka-qora'), run('/uz/product/kuzgi-kurtka-qora')]);
     expect(apiCalls()).toHaveLength(1);
+  });
+});
+
+/** Proxy sahifaga qoldirgan buyurtma sahifasi javobi (`x-nafis-order-page` so'rov sarlavhasi) */
+const handoffHeader = (response: Response) => response.headers.get(`x-middleware-request-${ORDER_PAGE_HEADER}`);
+
+describe('werr-new-01: manzildagi %00 (NUL) va boshqa boshqaruv belgilari — sayt 404 i, API ga so‘ralmaydi', () => {
+  it.each([
+    ['/uz/catalog/abc%00', 'uz'],
+    ['/ru/catalog/%00', 'ru'],
+    ['/uz/product/abc%00', 'uz'],
+    ['/ru/product/kuzgi-kurtka-qora%00', 'ru'],
+    ['/uz/page/abc%00', 'uz'],
+    ['/uz/order/abc%00', 'uz'],
+    ['/ru/order/kuzgi-kurtka-qora%00', 'ru'],
+    ['/uz/product/a%0Ab', 'uz'],
+    ['/ru/catalog/a%1Fb', 'ru'],
+    ['/uz/order/a%7Fb', 'uz'],
+  ] as const)('%s → global 404 (%s)', async (path, locale) => {
+    expectNotFound(await run(path, undefined, { headers: { 'sec-fetch-dest': 'document' } }), locale);
+    expectNotFound(await run(path), locale);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('matndagi «%00» (%2500) — oddiy slug: API so‘raladi, yo‘q bo‘lsa 404', async () => {
+    expectNotFound(await run('/uz/product/abc%2500'), 'uz');
+    expect(apiCalls().map((url) => decodeURIComponent(url.pathname))).toEqual(['/catalog/products/abc%00']);
+  });
+});
+
+describe('werr-new-02: reklama buyurtma sahifasi — ma’lumotni proxy oladi va sahifaga beradi (bitta so‘rov)', () => {
+  const document = { headers: { 'sec-fetch-dest': 'document' } };
+
+  it('bor: sahifa o‘tadi (200), javob sahifaga — bir marta; har tashrif — bitta API so‘rovi, mijoz IP si bilan', async () => {
+    const response = await run('/uz/order/kuzgi-kurtka-qora', undefined, {
+      headers: { 'sec-fetch-dest': 'document', 'x-forwarded-for': '198.51.100.7' },
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+    expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+    const header = handoffHeader(response);
+    expect(header).toMatch(/^found:/);
+    expect(takeOrderPage(header, 'uz', 'kuzgi-kurtka-qora')).toEqual({
+      kind: 'found',
+      data: { slug: 'kuzgi-kurtka-qora' },
+    });
+    expect(takeOrderPage(header, 'uz', 'kuzgi-kurtka-qora')).toBeUndefined();
+
+    expect(apiCalls().map((url) => `${url.pathname}${url.search}`)).toEqual([
+      '/catalog/order-page/kuzgi-kurtka-qora?lang=uz',
+    ]);
+    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('x-forwarded-for')).toBe('198.51.100.7');
+    // «Bor» eslab qolinmaydi: holat (sotuvda / tugagan) va narx har tashrifda yangi, sahifa esa API ni qayta so'ramaydi
+    await run('/ru/order/kuzgi-kurtka-qora', undefined, document);
+    expect(apiCalls()).toHaveLength(2);
+  });
+
+  it('eski slug: fetch yangisiga o‘tadi — sahifa o‘zi yo‘naltiradi', async () => {
+    const response = await run('/uz/order/eski-kurtka', undefined, document);
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+    expect(takeOrderPage(handoffHeader(response), 'uz', 'eski-kurtka')).toEqual({ kind: 'found', data: { slug: 'x' } });
+  });
+
+  it.each([
+    ['500', () => json(500, { statusCode: 500, code: 'INTERNAL_ERROR', message: 'x' })],
+    ['502 (JSON siz)', () => new Response('Bad Gateway', { status: 502 })],
+    ['429 (IP cheklovi)', () => json(429, { statusCode: 429, code: 'TOO_MANY_REQUESTS', message: 'x' })],
+  ])('API %s → HTTP 503, sahifa xato ko‘rinishini chizadi (oq sahifa yoki 404 emas)', async (_name, reply) => {
+    fetchMock.mockImplementation(async () => reply());
+    for (const locale of ['uz', 'ru'] as const) {
+      const response = await run(`/${locale}/order/kuzgi-kurtka-qora`, undefined, document);
+      expect(response.status).toBe(503);
+      expect(response.headers.get('x-middleware-next')).toBe('1');
+      expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+      expect(response.headers.get('x-middleware-request-x-nafis-locale')).toBe(locale);
+      const header = handoffHeader(response);
+      expect(header).toMatch(/^failed:/);
+      expect(takeOrderPage(header, locale, 'kuzgi-kurtka-qora')?.kind).toBe('failed');
+    }
+  });
+
+  it('API ga ulanib bo‘lmadi (tarmoq) — ham 503', async () => {
+    api.down = true;
+    const response = await run('/ru/order/kuzgi-kurtka-qora', undefined, document);
+    expect(response.status).toBe(503);
+    expect(handoffHeader(response)).toMatch(/^failed:/);
+  });
+
+  it('mijoz yuborgan x-nafis-order-page sarlavhasi sahifaga yetmaydi (Next uni so‘rovdan o‘chiradi)', async () => {
+    const forged = { [ORDER_PAGE_HEADER]: 'failed:00000000-0000-4000-8000-000000000000' };
+    const rsc = { ...forged, 'sec-fetch-dest': 'empty', rsc: '1' };
+    for (const [path, headers] of [
+      ['/uz/catalog/kiyim', forged],
+      ['/uz/order/kuzgi-kurtka-qora/success', forged],
+      ['/ru/order/kuzgi-kurtka-qora', rsc],
+    ] as const) {
+      const response = await run(path, undefined, { headers });
+      expect(handoffHeader(response), path).toBeNull();
+      expect(response.headers.get('x-middleware-override-headers')?.split(','), path).not.toContain(ORDER_PAGE_HEADER);
+    }
+    // Hujjat so'rovida — proxy o'zinikini qo'yadi
+    const page = await run('/ru/order/kuzgi-kurtka-qora', undefined, {
+      headers: { ...forged, 'sec-fetch-dest': 'document' },
+    });
+    expect(page.status).toBe(200);
+    expect(handoffHeader(page)).toMatch(/^found:/);
   });
 });

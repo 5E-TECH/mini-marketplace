@@ -14,6 +14,7 @@ import { resetAttributionMemory } from '@/lib/analytics/attribution';
 import type { ThankYou } from '@/lib/api/orders';
 import type { OrderPageData, ProductCardData, ProductDetail, ProductPhoto } from '@/lib/api/types';
 import { resetMetaSentMemory } from '@/lib/meta/checkout';
+import { clearOrderPageHandoffs, handOffOrderPage, ORDER_PAGE_HEADER } from '@/lib/order-page/handoff';
 import * as orderFormModule from './OrderForm';
 
 const navigation = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }));
@@ -426,6 +427,7 @@ beforeEach(() => {
   api.created = new Map();
   observers.length = 0;
   incoming.headers = new Headers();
+  clearOrderPageHandoffs();
   navigation.refresh.mockClear();
   navigation.replace.mockClear();
   scrollIntoView.mockClear();
@@ -572,7 +574,98 @@ describe('Buyurtma sahifasi: SSR, SEO va manzil', () => {
     await expect(OrderPage(pageProps('yoq'))).rejects.toThrow('NEXT_NOT_FOUND');
     await expect(OrderPage(pageProps(SLUG, 'en' as Locale))).rejects.toThrow('NEXT_NOT_FOUND');
     api.pages[SLUG] = 500;
-    await expect(OrderPage(pageProps(SLUG))).rejects.not.toThrow('NEXT_NOT_FOUND');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const html = renderToString(await pageTree());
+    expect(html).toContain('Sahifani ochib boʻlmadi');
+    expect(html).not.toContain('Bu sahifa topilmadi');
+  });
+
+  /** Xato ko'rinishi: oddiy sarlavha (logotip, til), «Sahifani ochib boʻlmadi», tugma, bosh sahifa havolasi, xato kodi */
+  const expectErrorView = (html: string, locale: Locale) => {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const text = getMessages(locale);
+    expect(doc.querySelector('header a[href="/' + locale + '"]'), 'logotip').not.toBeNull();
+    expect(doc.querySelector('main h1')?.textContent).toBe(text.error.title);
+    expect(doc.querySelector('main')?.textContent).toContain(text.error.text);
+    expect(doc.querySelector('main button')?.textContent).toBe(text.common.retry);
+    expect(doc.querySelector(`main a[href="/${locale}"]`)?.textContent).toBe(text.error.toHome);
+    expect(doc.querySelector('main')?.textContent).toMatch(locale === 'uz' ? /Xato kodi: \d+/ : /Код ошибки: \d+/);
+    expect(doc.querySelector('title')?.textContent).toBe(`${text.error.title} — Tarvuz market`);
+    // Buyurtma formasi va mahsulot yo'q
+    expect(html).not.toContain(NAME);
+    expect(doc.querySelector('form')).toBeNull();
+  };
+
+  it('werr-new-02: API ishlamasa (5xx, 429, tarmoq) — xato ko‘rinishi HTML ning o‘zida (JavaScript‘siz ham), uz va ru', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const apiReply = fetchMock.getMockImplementation();
+    for (const locale of ['uz', 'ru'] as const) {
+      for (const failure of [500, 502, 429, 'network'] as const) {
+        fetchMock.mockClear();
+        api.pages[SLUG] = failure === 'network' ? orderPage() : failure;
+        // API ga ulanib bo'lmadi
+        fetchMock.mockImplementation(async (input, init) => {
+          if (failure === 'network' && String(input).includes('/catalog/order-page/'))
+            throw new TypeError('fetch failed');
+          return apiReply!(input, init);
+        });
+        // Sahifa xatoni tashlamaydi (aks holda Next HTML ni bo'sh `__next_error__` qobig'i bilan berardi)
+        const html = renderToString(await pageTree(SLUG, locale));
+        expectErrorView(html, locale);
+        expect(calls(`/catalog/order-page/${SLUG}`), String(failure)).toHaveLength(1);
+      }
+    }
+    // Server logida — sahifadagi xato kodi bilan
+    const [message] = logged.mock.calls.at(-1) ?? [];
+    expect(String(message)).toMatch(
+      /^\[buyurtma sahifasi\] \/ru\/order\/paxta-futbolka: API dan olinmadi \(xato kodi \d+\)$/,
+    );
+  });
+
+  it('«Qayta urinish» — sahifani serverdan qayta oladi (`router.refresh`); API tiklansa — buyurtma sahifasi', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const apiReply = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input) === '/healthz' ? new Response('ok') : apiReply!(input, init),
+    );
+    api.pages[SLUG] = 503;
+    const { unmount } = render(await pageTree());
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sahifani ochib boʻlmadi');
+    expect(screen.getByRole('link', { name: 'Bosh sahifaga' })).toHaveAttribute('href', '/uz');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Qayta urinish' }));
+    });
+    expect(navigation.refresh).toHaveBeenCalledTimes(1);
+    unmount();
+    api.pages[SLUG] = orderPage();
+    render(await pageTree());
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(NAME);
+  });
+
+  it('hujjat so‘rovi: proxy olgan javob ishlatiladi — API ga qayta so‘ralmaydi (IP cheklovi ikki barobar yeyilmaydi)', async () => {
+    incoming.headers = new Headers({
+      [ORDER_PAGE_HEADER]: handOffOrderPage('uz', SLUG, { kind: 'found', data: orderPage() }),
+    });
+    const html = plain(renderToString(await pageTree()));
+    expect(html).toContain(NAME);
+    expect(html).toContain('189 000 soʻm');
+    expect(calls(`/catalog/order-page/${SLUG}`)).toHaveLength(0);
+  });
+
+  it('hujjat so‘rovi: proxy «API ishlamadi» degan (HTTP 503) — sahifa ham xato ko‘rinishi, API ga qayta so‘ramaydi', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    api.pages[SLUG] = orderPage();
+    for (const locale of ['uz', 'ru'] as const) {
+      // Proxy qoldirgan javob bilan ham, u topilmasa ham (masalan, boshqa jarayon)
+      for (const header of [
+        handOffOrderPage(locale, SLUG, { kind: 'failed', error: new Error('API 429') }),
+        'failed:00000000-0000-4000-8000-000000000000',
+      ]) {
+        incoming.headers = new Headers({ [ORDER_PAGE_HEADER]: header });
+        expectErrorView(renderToString(await pageTree(SLUG, locale)), locale);
+      }
+    }
+    expect(calls(`/catalog/order-page/${SLUG}`)).toHaveLength(0);
   });
 
   it('404 sarlavhasi: metadata ham `notFound()` (gidratsiyadan keyin ham) — `[locale]/not-found`: «Bu sahifa topilmadi», noindex, kanoniksiz; API xatosi — 404 emas', async () => {

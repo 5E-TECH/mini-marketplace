@@ -1,0 +1,58 @@
+# Faqat lokal sinov (smoke) uchun qoʻshimcha: serverda ISHLATILMAYDI. deploy/smoke/prepare.sh yozgan .env bilan
+# NAFIS_COMPOSE_EXTRA orqali ulanadi (docs/deploy.md «Lokal sinov»). Production faylining oʻzi oʻzgarmaydi —
+# bu yerda faqat serverda tabiiy boʻlgan narsalar taqlid qilinadi:
+#
+# - Tarmoq «ochiq» manzillarda (11.78.90.0/24): Next.js rasm optimizatori shaxsiy IP (10.x, 172.16.x…) dagi
+#   manzildan rasm olmaydi, serverda esa sayt domeni ochiq IP ga qaraydi.
+# - Sayt konteyneri SITE_HOST ni proksiga (DNS oʻrniga) va lokal sinov CA siga ishonadi (Let's Encrypt oʻrniga).
+# - offsite — «boshqa joy» (S3-mos) zaxira xotirasi; pebble — Let's Encrypt oʻrniga sinov ACME serveri.
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${SMOKE_SUBNET:-11.78.90.0/24}
+
+services:
+  proxy:
+    networks:
+      default:
+        ipv4_address: ${SMOKE_PROXY_IP:-11.78.90.250}
+
+  web:
+    extra_hosts:
+      - "${SITE_HOST}:${SMOKE_PROXY_IP:-11.78.90.250}"
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/smoke-ca.pem
+    volumes:
+      - ${SMOKE_DIR:?}/tls/ca.pem:/run/smoke-ca.pem:ro
+
+  offsite:
+    image: ${MINIO_IMAGE:-cgr.dev/chainguard/minio:latest}
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: ${SMOKE_OFFSITE_USER:?}
+      MINIO_ROOT_PASSWORD: ${SMOKE_OFFSITE_PASSWORD:?}
+      MINIO_BROWSER: "off"
+    volumes:
+      - offsite-data:/data
+    mem_limit: 512m
+
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:2.8.0
+    profiles: ["acme"]
+    command: ["-config", "/smoke/pebble-config.json", "-strict"]
+    environment:
+      PEBBLE_VA_NOSLEEP: "1"
+      PEBBLE_WFE_NONCEREJECT: "0"
+    extra_hosts:
+      - "${SITE_HOST}:${SMOKE_PROXY_IP:-11.78.90.250}"
+      - "${WWW_HOST}:${SMOKE_PROXY_IP:-11.78.90.250}"
+      - "${ADMIN_HOST}:${SMOKE_PROXY_IP:-11.78.90.250}"
+      - "${API_HOST}:${SMOKE_PROXY_IP:-11.78.90.250}"
+    volumes:
+      - ${SMOKE_DIR}/pebble-config.json:/smoke/pebble-config.json:ro
+    mem_limit: 128m
+
+volumes:
+  offsite-data:

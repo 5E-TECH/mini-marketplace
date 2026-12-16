@@ -1,0 +1,26 @@
+# Konteynerlar nomi Docker DNS orqali har soniyada qayta aniqlanadi (resolve): yangilashda yangi konteyner
+# eskisi bilan birga turadi, nginx ikkalasiga yuboradi, eskisi yopilgach — faqat yangisiga. Konteyner hali
+# yoʻq boʻlsa ham nginx ishga tushadi (qayta yoqilganda tartib muhim emas).
+upstream web_backend {
+  zone web_backend 64k;
+  server web:3000 resolve max_fails=3 fail_timeout=5s;
+  keepalive 32;
+}
+
+upstream api_backend {
+  zone api_backend 64k;
+  server api:4000 resolve max_fails=3 fail_timeout=5s;
+  keepalive 32;
+}
+
+upstream admin_backend {
+  zone admin_backend 64k;
+  server admin:80 resolve max_fails=3 fail_timeout=5s;
+  keepalive 8;
+}
+
+upstream minio_backend {
+  zone minio_backend 64k;
+  server minio:9000 resolve max_fails=3 fail_timeout=5s;
+  keepalive 16;
+}

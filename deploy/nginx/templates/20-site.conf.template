@@ -1,0 +1,96 @@
+# Sayt: https://${SITE_HOST} → Next.js (web:3000). Rasmlar (/media/) — MinIO, Meta feed (/feeds/) — API.
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name ${SITE_HOST};
+
+  include /etc/nginx/snippets/proxy.conf;
+  include /etc/nginx/snippets/hide-app-headers.conf;
+
+  # Hamma add_header shu yerda (location ichida add_header yozilsa, bular meros boʻlmay qoladi).
+  # CSP faqat xavfsiz qismi bilan: Next.js inline skriptlari (nonce yoʻq), Meta Pixel, Yandex xarita,
+  # YouTube/Instagram videolari ishlashi uchun script-src/img-src cheklanmagan.
+  add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+  # HIT/MISS — faqat keshlanadigan manzillarda (boshqalarida boʻsh, sarlavha chiqmaydi)
+  add_header X-Cache-Status $upstream_cache_status always;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header X-Frame-Options "SAMEORIGIN" always;
+  add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+  add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+  add_header Content-Security-Policy "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests" always;
+  add_header X-Robots-Tag $robots_tag always;
+
+  auth_basic $auth_realm;
+  auth_basic_user_file /etc/nginx/htpasswd;
+
+  # Rasm va videolar: MinIO dagi «${S3_BUCKET}» bucketining faqat ochiq media/ papkasi, faqat oʻqish.
+  # MEDIA_PUBLIC_URL = https://${SITE_HOST}/media → fayl manzili /media/media/YYYY/MM/<uuid>/…
+  # Parolsiz: Next.js rasm optimizatori (/_next/image) ularni serverdan, parolsiz oladi.
+  location ^~ /media/media/ {
+    auth_basic off;
+    limit_except GET {
+      deny all;
+    }
+    set $args "";
+
+    proxy_pass http://minio_backend/${S3_BUCKET}/media/;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host minio:9000;
+    proxy_set_header Authorization "";
+    proxy_set_header Cookie "";
+    proxy_connect_timeout 1s;
+    proxy_read_timeout 60s;
+
+    include /etc/nginx/snippets/hide-app-headers.conf;
+    proxy_hide_header X-Amz-Request-Id;
+    proxy_hide_header X-Amz-Id-2;
+    proxy_hide_header X-Ratelimit-Limit;
+    proxy_hide_header X-Ratelimit-Remaining;
+    proxy_hide_header Set-Cookie;
+
+    proxy_cache media;
+    proxy_cache_key $uri;
+    proxy_cache_valid 200 10m;
+    proxy_ignore_headers Cache-Control Expires Set-Cookie;
+    proxy_cache_lock on;
+    proxy_cache_use_stale error timeout updating;
+
+    # Yoʻq fayl (MinIO 403 AccessDenied qaytaradi) — oddiy 404
+    proxy_intercept_errors on;
+    error_page 403 404 = @media_missing;
+  }
+
+  location @media_missing {
+    return 404;
+  }
+
+  location ^~ /media/ {
+    return 404;
+  }
+
+  # Meta katalog feed: https://${SITE_HOST}/feeds/meta.xml (SITE_URL bilan yasaladi) — API beradi
+  location ^~ /feeds/ {
+    proxy_pass http://api_backend;
+  }
+
+  # Hash nomli fayllar: yangilash paytida eski va yangi konteyner birga turadi — fayl birida topilmasa
+  # (404) ikkinchisidan olinadi, keshdagisi esa eski sahifa ochiq qolgan brauzerga ham beriladi.
+  location ^~ /_next/static/ {
+    proxy_pass http://web_backend;
+    proxy_next_upstream error timeout invalid_header http_404;
+    proxy_cache static;
+    proxy_cache_key $host$uri;
+    proxy_cache_valid 200 7d;
+  }
+
+  location = /healthz {
+    auth_basic off;
+    access_log off;
+    proxy_pass http://web_backend;
+  }
+
+  location / {
+    proxy_pass http://web_backend;
+  }
+}
