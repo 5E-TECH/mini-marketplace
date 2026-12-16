@@ -16,6 +16,7 @@ import { CategoryEditor, type OpenOptions } from './CategoryEditor';
 import { CategoryTree, type MoveVia } from './CategoryTree';
 import { PlusIcon } from './icons';
 import { applyPlacement, bannersLeavingSite, findCategory, locate, saveSteps, type Placement } from './tree';
+import { useHideCategory } from './useHideCategory';
 import './categories.css';
 
 type Load = { status: 'loading' } | { status: 'error'; error: unknown } | { status: 'ready' };
@@ -87,6 +88,8 @@ export default function CategoriesPage() {
   const epoch = useRef(0);
   /** Saqlanmagan ↑/↓ dan keyin fokus shu kategoriyaga qaytadi */
   const [restoreFocus, setRestoreFocus] = useState<{ id: number; nonce: number } | null>(null);
+  // Yashirin otaga ko'chirishdan oldin — saytdan olinadigan bannerlar va tasdiq (tahrirlash formasidagi oyna)
+  const { confirmHide, dialog: hideDialog } = useHideCategory();
 
   const fetchTree = useCallback(async (signal?: AbortSignal) => {
     let started;
@@ -211,19 +214,35 @@ export default function CategoriesPage() {
   // --- tartib ----------------------------------------------------------------------
   const announce = (text: string) => setAnnouncement((previous) => (previous === text ? `${text} ` : text));
 
+  /**
+   * Yashirin otaga ko'chirilgan kategoriya saytdan yo'qoladi — unga (va bolalariga) olib boradigan bannerlar ham
+   * chiqmaydi. Tahrirlash formasidagi kabi (useHideCategory) avval qaysilari ekani ko'rsatilib, tasdiq so'raladi;
+   * daraxt tasdiqdan keyingina o'zgaradi — «Bekor qilish» da hech narsa qaytarilmaydi, so'rov ham ketmaydi (a3-rv-R2)
+   */
   const move = (id: number, placement: Placement, via: MoveVia) => {
+    const before = treeRef.current;
+    const node = findCategory(before, id);
+    if (!node || saveSteps(before, applyPlacement(before, id, placement), id).length === 0) return;
+    const leaving = bannersLeavingSite(before, node, { isVisible: node.isVisible, parentId: placement.parentId });
+    if (leaving.length === 0) {
+      applyMove(id, placement, via, 0);
+      return;
+    }
+    void confirmHide(node, leaving).then((ok) => {
+      if (ok) applyMove(id, placement, via, leaving.length);
+    });
+  };
+
+  /** Ko'chirish: daraxtda darhol, serverga navbat bilan. `hiddenBanners` — shu sababli saytdan olinadigan bannerlar soni */
+  const applyMove = (id: number, placement: Placement, via: MoveVia, hiddenBanners: number) => {
+    // Tasdiq kutilganda daraxt serverdan qayta o'qilgan bo'lishi mumkin — joriy daraxtdan hisoblanadi
     const before = treeRef.current;
     const after = applyPlacement(before, id, placement);
     const steps = saveSteps(before, after, id);
-    if (steps.length === 0) return;
-    // Yashirin otaga sudralgan bola saytdan yo'qoladi — unga olib boradigan bannerlar ham chiqmaydi (a3-rv-R2)
-    const movedNode = findCategory(before, id);
-    const leaving = movedNode
-      ? bannersLeavingSite(before, movedNode, { isVisible: movedNode.isVisible, parentId: placement.parentId })
-      : [];
+    const at = locate(after, id);
+    if (steps.length === 0 || !at) return;
     setTree(after);
 
-    const at = locate(after, id)!;
     const name = at.node.nameUz;
     const where = at.parent ? `«${at.parent.nameUz}» ichida` : 'asosiy kategoriyalar orasida';
     const verb = via === 'drag' ? 'koʻchirildi' : 'surildi';
@@ -240,14 +259,15 @@ export default function CategoriesPage() {
         }
         // Navbat ketma-ket: oldingilari saqlangan, demak serverda aynan shu tartib
         confirmed.current = after;
-        message.success({ content: 'Tartib saqlandi', key: 'category-order', duration: 1.5 });
-        if (leaving.length > 0) {
-          message.warning({
-            content: `«${name}» yashirin kategoriya ichida — unga olib boradigan ${leaving.length} ta banner saytda chiqmaydi`,
-            key: 'category-hidden-banners',
-            duration: 6,
-          });
-        }
+        message.success(
+          hiddenBanners > 0
+            ? {
+                content: `Tartib saqlandi. ${hiddenBanners} ta banner saytda chiqmaydi — kategoriya koʻrsatilsa, qaytadi`,
+                key: 'category-order',
+                duration: 5,
+              }
+            : { content: 'Tartib saqlandi', key: 'category-order', duration: 1.5 },
+        );
         // Boshqa otaga ko'chdi — otalardagi mahsulot soni serverdan (TC3)
         if (steps.some((item) => item.kind === 'parent')) reloadAfterQueue.current = true;
       } catch (error) {
@@ -429,6 +449,7 @@ export default function CategoriesPage() {
       <div className="sr-only" aria-live="polite">
         {announcement}
       </div>
+      {hideDialog}
     </div>
   );
 }

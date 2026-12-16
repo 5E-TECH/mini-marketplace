@@ -802,15 +802,49 @@ describe('a3-03: banner olib boradigan kategoriya', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Bekor qilish' }));
     await waitFor(() => expect(screen.queryByText('«Poyabzal» saytda yashirilsinmi?')).toBeNull());
     expect(mutations(fake)).toEqual([]);
+  });
 
-    // Sudrab yashirin otaga — saqlangach ogohlantirish
+  it('a3-rv-R2: yashirin otaga sudralsa — formadagidek oldin bannerlar va tasdiq; «Bekor qilish» — joyida, soʻrov yoʻq', async () => {
+    const rows = makeCategories();
+    rows.find((row) => row.id === 13)!.banners = [
+      banner(7, 'Yozgi tuflilar'),
+      banner(9, 'Kuzgi chegirma', { targetType: 'URL', url: '/catalog/tuflilar' }),
+    ];
+    rows.find((row) => row.id === 5)!.isVisible = false;
+    const { fake } = setup(rows);
+    const user = userEvent.setup();
+    await openPage('/categories?id=2');
+    const order = names();
+
     dragTo('Tuflilar', 'Uy uchun', 'into');
+    let dialog = await dialogWith('«Tuflilar» saytda yashirilsinmi?');
+    expect(dialog).toHaveTextContent('Bosh sahifadagi 2 ta banner shu kategoriyaga olib boradi');
+    expect(
+      within(within(dialog).getByRole('list', { name: 'Saytdan olib qoʻyiladigan bannerlar' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Yozgi tuflilarKategoriya · Faol', 'Kuzgi chegirmaBoshqa havola: /catalog/tuflilar · Faol']);
+    // Tasdiqlanmaguncha daraxt o'zgarmaydi va hech narsa saqlanmaydi
+    expect(names()).toEqual(order);
+    await user.click(within(dialog).getByRole('button', { name: 'Bekor qilish' }));
+    await waitFor(() => expect(screen.queryByText('«Tuflilar» saytda yashirilsinmi?')).toBeNull());
+    expect(mutations(fake)).toEqual([]);
+    expect(names()).toEqual(order);
+
+    // Tasdiqlansa — ko'chiriladi, xabarda bannerlar ham aytiladi
+    dragTo('Tuflilar', 'Uy uchun', 'into');
+    dialog = await dialogWith('«Tuflilar» saytda yashirilsinmi?');
+    await user.click(within(dialog).getByRole('button', { name: 'Yashirish' }));
     await waitFor(() => expect(mutations(fake)).toEqual(['PATCH /admin/categories/13 {"parentId":5}']));
     expect(
-      await screen.findByText(
-        '«Tuflilar» yashirin kategoriya ichida — unga olib boradigan 1 ta banner saytda chiqmaydi',
-      ),
+      await screen.findByText('Tartib saqlandi. 2 ta banner saytda chiqmaydi — kategoriya koʻrsatilsa, qaytadi'),
     ).toBeInTheDocument();
+    expect(names().slice(-2)).toEqual(['Uy uchun', 'Tuflilar']);
+
+    // Ko'rinadigan otaga qaytarish — so'ralmaydi (bannerlar saytga qaytadi)
+    dragTo('Tuflilar', 'Krossovkalar', 'after');
+    await waitFor(() => expect(mutations(fake)).toContain('PATCH /admin/categories/13 {"parentId":2}'));
+    expect(screen.queryByText('«Tuflilar» saytda yashirilsinmi?')).toBeNull();
   });
 });
 

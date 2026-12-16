@@ -1148,6 +1148,44 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
     expect(siteHome(fake, 'uz').banners.map((banner) => banner.id)).toEqual([1, 2, 4]);
   });
 
+  it('a3-rv-R2: faol bannerlar faqat yashirin yoki yo‘q kategoriyaga olib borsa — «faol banner yoʻq», saytdagidek', async () => {
+    const rows = [
+      makeRow(1, { titleUz: 'Kategoriya banneri', targetType: 'CATEGORY', promotionId: null, categoryId: 2 }),
+      makeRow(2, { titleUz: 'Yoʻq kategoriya', targetType: 'URL', promotionId: null, url: '/catalog/bunday-yoq' }),
+      makeRow(3, { titleUz: 'Oʻchirilgan', isActive: false }),
+    ];
+    const { fake, user } = setup('/banners', { rows });
+    await openList();
+    // Sayt: slayder chiqmaydi — admin ham shuni aytadi (ikkala ogohlantirish)
+    expect(siteHome(fake, 'uz').banners).toEqual([]);
+    const notices = [
+      'Hozir saytda faol banner yoʻq — slayder chiqmaydi, bosh sahifa keyingi blokdan boshlanadi',
+      'Hozir faol banner yoʻq — slayder saytda chiqmaydi, bosh sahifa keyingi blokdan boshlanadi',
+    ];
+    for (const notice of notices) expect(await screen.findByText(notice)).toBeInTheDocument();
+
+    // Formada: holat satri ostida — saytda chiqmaydi, havola ostida — nima qilish kerak
+    await user.click(within(rowOf('Yoʻq kategoriya')).getByRole('link', { name: 'Tahrirlash: Yoʻq kategoriya' }));
+    const form = await panel();
+    expect(within(form).getByText('Saytda muddatsiz koʻrinadi')).toBeInTheDocument();
+    expect(within(form).getByText('Kategoriya topilmadi — banner saytda chiqmaydi')).toBeInTheDocument();
+    expect(
+      within(form).getByText('Havoladagi kategoriya topilmadi — banner saytda chiqmaydi. Havolani toʻgʻrilang'),
+    ).toBeInTheDocument();
+
+    // Havola to'g'rilandi — banner saytga chiqadi, ogohlantirishlar yo'qoladi
+    const link = within(form).getByLabelText('Havola');
+    await user.clear(link);
+    await user.type(link, '/catalog/futbolkalar');
+    expect(within(form).queryByText('Kategoriya topilmadi — banner saytda chiqmaydi')).toBeNull();
+    await user.click(within(form).getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByText('Banner saqlandi. Saytda 1 daqiqa ichida koʻrinadi')).toBeInTheDocument();
+    expect(siteHome(fake, 'uz').banners.map((banner) => banner.id)).toEqual([2]);
+    await waitFor(() => {
+      for (const notice of notices) expect(screen.queryByText(notice)).toBeNull();
+    });
+  });
+
   it('o‘chirish: tasdiqdan keyin ro‘yxatdan va saytdan yo‘qoladi', async () => {
     const { fake, user, location } = setup('/banners?id=1');
     const form = await panel();

@@ -3,7 +3,7 @@ import type { Banner } from '@/api/banners';
 import { bannerToValues, changedFields, emptyBannerValues, formFieldOf, valuesToInput } from './banner-form';
 import { bannerPalette, contrastRatio, formatRatio, parseColor } from './color';
 import { checkImageSize, coverCrop, SITE_IMAGE_BOX } from './crop';
-import { isSafeLink, linkProblem, LINK_MESSAGE } from './link';
+import { deadCategoryTarget, isSafeLink, linkProblem, LINK_MESSAGE } from './link';
 import { editorKey, leavesEditor, parseEditor } from './paths';
 import { bannerStateOf, formatDateTime, formatPeriod, tashkentNow, tashkentToMs } from './time';
 
@@ -165,6 +165,19 @@ describe('havola (C: noto‘g‘ri havola) — API qoidasi', () => {
     expect(linkProblem('http://nafis.uz')).toBe('Havola https:// bilan boshlanishi kerak (http:// xavfsiz emas)');
     expect(linkProblem('  ')).toBeNull();
     expect(linkProblem(`/${'a'.repeat(500)}`)).toBe('Koʻpi bilan 500 belgi');
+  });
+
+  it('a3-rv-R2: yashirin yoki yoʻq kategoriyaga olib boradigan banner saytda chiqmaydi (API `deadCategoryTarget`)', () => {
+    const of = (targetType: Banner['targetType'], ...codes: string[]) =>
+      deadCategoryTarget({ targetType, warnings: codes.map((code) => ({ code, message: code })) });
+    expect(of('CATEGORY', 'TARGET_HIDDEN')).toBe('HIDDEN');
+    expect(of('URL', 'RU_MISSING', 'TARGET_HIDDEN')).toBe('HIDDEN');
+    expect(of('CATEGORY', 'TARGET_MISSING')).toBe('MISSING');
+    expect(of('URL', 'TARGET_MISSING')).toBe('MISSING');
+    // Aksiya va mahsulot banneri chiqadi — faqat hech qayerga olib bormaydi
+    expect(of('PROMOTION', 'TARGET_MISSING')).toBeNull();
+    expect(of('PRODUCT', 'TARGET_MISSING')).toBeNull();
+    expect(of('URL', 'NO_MOBILE_IMAGE')).toBeNull();
   });
 });
 
