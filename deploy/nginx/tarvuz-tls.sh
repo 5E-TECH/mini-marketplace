@@ -14,8 +14,9 @@ else
   if [ ! -s "$self/fullchain.pem" ] || [ ! -s "$self/privkey.pem" ]; then
     mkdir -p "$self"
     san="DNS:$SITE_HOST,DNS:$ADMIN_HOST,DNS:$API_HOST${WWW_HOST:+,DNS:$WWW_HOST}"
+    # Domenlar SAN da; CN qisqa va oʻzgarmas (CN 64 belgidan oshmasligi kerak — uzun domen bilan openssl yiqiladi)
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 \
-      -subj "/CN=$SITE_HOST" -addext "subjectAltName=$san" \
+      -subj "/CN=tarvuz-selfsigned" -addext "subjectAltName=$san" \
       -keyout "$self/privkey.pem" -out "$self/fullchain.pem" 2>/dev/null
     chmod 0600 "$self/privkey.pem"
   fi

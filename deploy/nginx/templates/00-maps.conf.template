@@ -1,6 +1,10 @@
 # Muhitga bogʻliq qiymatlar. ${...} — konteyner ishga tushganda .env dan yoziladi (40-tarvuz-config.sh),
 # $nomi — nginx oʻzgaruvchisi.
 
+# Uzun kalitlar: staging kaliti (64 belgi), https://<domen>, uzun domen nomlari. Sukut (64) bilan nginx ishga tushmaydi
+map_hash_bucket_size 256;
+server_names_hash_bucket_size 256;
+
 # Staging: sayt, admin va API Basic parol bilan yopiq (production — ochiq)
 map "${DEPLOY_ENV}" $auth_realm {
   staging "Tarvuz market staging";
