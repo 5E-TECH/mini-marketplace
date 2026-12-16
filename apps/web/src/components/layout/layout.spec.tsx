@@ -557,8 +557,10 @@ describe('SiteHeader', () => {
     expect(names).toEqual(['K0', 'K1', 'K2', 'K3', 'K4', 'K5', 'Barcha kategoriyalar', 'Aksiyalar']);
     const search = screen.getByRole('search');
     expect(search).toHaveAttribute('action', '/uz/search');
-    // Sarlavha bitta qatorda: sig'magan kategoriyalar «Yana» ga o'tadi (HeaderNav), qidiruv 200 / 240 px dan qisqarmaydi
-    expect(search).toHaveClass('min-w-[200px]', 'flex-[1_1_200px]', 'lg:min-w-[240px]', 'lg:flex-[1_1_240px]');
+    // Sarlavha bitta qatorda: sig'magan kategoriyalar «Yana» ga o'tadi (HeaderNav), qidiruv 200 px dan qisqarmaydi —
+    // har qanday enda (240 px da 1280 px dagi qatorga seed'dagi 5 kategoriya sig'masdi, QA a3-rv-R3)
+    expect(search).toHaveClass('min-w-[200px]', 'flex-[1_1_200px]');
+    expect(search.className).not.toMatch(/lg:(min-w|flex)-/);
     // FE-05: maydon — takliflar bilan combobox
     expect(within(search).getByRole('combobox')).toHaveAttribute('name', 'q');
     expect(screen.getAllByRole('link', { name: 'Savat' })).toHaveLength(2);

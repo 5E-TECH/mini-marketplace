@@ -618,11 +618,17 @@ export const uz = {
     newTab: '(yangi oynada ochiladi)',
     askTelegram: 'Savolingiz bormi? Telegramda yozing',
     errors: {
-      /** Forma tepasidagi umumiy xabar: «3 ta maydonni toʻldiring:» + maydonlar ro'yxati */
+      /** Forma tepasidagi umumiy xabar: «3 ta maydonni toʻldiring:» + bo'sh yoki chala maydonlar ro'yxati */
       summary: {
         one: '{count} ta maydonni toʻldiring:',
         few: '{count} ta maydonni toʻldiring:',
         many: '{count} ta maydonni toʻldiring:',
+      },
+      /** O'sha xabarda to'ldirilgan, lekin noto'g'ri maydonlar: «1 ta maydonni tekshiring: telefon raqam.» */
+      invalidSummary: {
+        one: '{count} ta maydonni tekshiring:',
+        few: '{count} ta maydonni tekshiring:',
+        many: '{count} ta maydonni tekshiring:',
       },
       and: ' va ',
       fields: { name: 'ism', phone: 'telefon raqam', address: 'manzil', comment: 'izoh' },

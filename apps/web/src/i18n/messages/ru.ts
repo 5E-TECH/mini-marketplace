@@ -567,6 +567,11 @@ export const ru: PartialMessages = {
         few: 'Заполните {count} поля:',
         many: 'Заполните {count} полей:',
       },
+      invalidSummary: {
+        one: 'Проверьте {count} поле:',
+        few: 'Проверьте {count} поля:',
+        many: 'Проверьте {count} полей:',
+      },
       and: ' и ',
       fields: { name: 'имя', phone: 'номер телефона', address: 'адрес', comment: 'комментарий' },
       phoneInvalid: 'Неверный номер телефона. Например: 90 123 45 67',

@@ -626,7 +626,35 @@ describe('Savat: buyurtma formasi', () => {
     await typeKeys(phoneInput(), '0901234567');
     fireEvent.click(submitButton());
     expect(phoneInput()).toHaveAccessibleDescription('Telefon raqam notoʻgʻri. Masalan: 90 123 45 67');
+    // QA s34-new-01: tepadagi xabar ham «notoʻgʻri» deydi — to'ldirilgan maydonni «toʻldiring» demaydi
+    expect(plain(screen.getByRole('alert').textContent)).toBe('1 ta maydonni tekshiring: telefon raqam.');
     expect(phoneInput()).toHaveFocus();
+    expect(calls('/orders')).toHaveLength(0);
+  });
+
+  it('QA s34-new-01: bo‘sh va noto‘g‘ri maydon birga — tepada ikkalasi alohida («toʻldiring» va «tekshiring»)', async () => {
+    seed();
+    renderCart();
+    await quoted();
+    fill({ name: '', phone: '', address: '' });
+    await typeKeys(phoneInput(), '890123456');
+    fireEvent.click(submitButton());
+    expect(plain(screen.getByRole('alert').textContent)).toBe(
+      '2 ta maydonni toʻldiring: ism va manzil. 1 ta maydonni tekshiring: telefon raqam.',
+    );
+    expect(screen.getByRole('alert').querySelectorAll('b')).toHaveLength(2);
+    expect(nameInput()).toHaveFocus();
+
+    // Bo'shlari to'ldirildi — faqat noto'g'risi qoladi
+    fireEvent.change(nameInput(), { target: { value: 'FE10 Test' } });
+    fireEvent.change(addressInput()!, { target: { value: 'Chilonzor tumani, 1-uy' } });
+    expect(plain(screen.getByRole('alert').textContent)).toBe('1 ta maydonni tekshiring: telefon raqam.');
+
+    // Raqam qisqa (chala) — endi «toʻldiring», maydon ostidagi «toʻliq kiriting» bilan bir xil
+    fireEvent.change(phoneInput(), { target: { value: '90123' } });
+    fireEvent.click(submitButton());
+    expect(phoneInput()).toHaveAccessibleDescription('Telefon raqamni toʻliq kiriting');
+    expect(plain(screen.getByRole('alert').textContent)).toBe('1 ta maydonni toʻldiring: telefon raqam.');
     expect(calls('/orders')).toHaveLength(0);
   });
 
@@ -940,6 +968,8 @@ describe('Savat: buyurtma formasi', () => {
     fireEvent.click(submitButton());
     expect(await screen.findByText('Telefon raqam notoʻgʻri. Masalan: 90 123 45 67')).toBeInTheDocument();
     expect(phoneInput()).toHaveFocus();
+    // Server rad etgan raqam to'ldirilgan — tepada «tekshiring» (s34-new-01)
+    expect(plain(screen.getByRole('alert').textContent)).toBe('1 ta maydonni tekshiring: telefon raqam.');
   });
 
   it('Q: InitiateCheckout — forma ochilganda bir marta (fokus, keyingi maydonlar, yuborish — takrorlanmaydi)', async () => {
@@ -989,6 +1019,16 @@ describe('Savat: buyurtma formasi', () => {
     expect(summary()).toMatchObject({ 'Товары (2 шт.)': '568 000 сум' });
     fireEvent.click(submitButton());
     expect(plain(screen.getByRole('alert').textContent)).toBe('Заполните 3 поля: имя, номер телефона и адрес.');
+    // QA s34-new-01: невозможный номер — «Проверьте», а не «Заполните»; оба вида вместе — два предложения
+    fireEvent.change(screen.getByLabelText('Номер телефона'), { target: { value: '890123456' } });
+    fireEvent.click(submitButton());
+    expect(screen.getByText('Неверный номер телефона. Например: 90 123 45 67')).toBeInTheDocument();
+    expect(plain(screen.getByRole('alert').textContent)).toBe(
+      'Заполните 2 поля: имя и адрес. Проверьте 1 поле: номер телефона.',
+    );
+    fireEvent.change(screen.getByLabelText('Ваше имя'), { target: { value: 'FE10 Test' } });
+    fireEvent.change(screen.getByLabelText('Адрес'), { target: { value: 'Чиланзар, 1' } });
+    expect(plain(screen.getByRole('alert').textContent)).toBe('Проверьте 1 поле: номер телефона.');
     const offer = screen.getByRole('link', { name: /публичной оферты/ });
     expect(offer).toHaveAttribute('href', '/ru/page/ommaviy-oferta');
     // Bo'sh qism o'zbekchaga qaytib ketmaydi (oldin «… shartlariga rozilik bildirasiz» qo'shilardi)
@@ -1266,21 +1306,28 @@ describe('validateCheckout va normalizeComment', () => {
   };
 
   it('kuryerda manzil majburiy, olib ketishda — yo‘q; ism ≥ 2 belgi, telefon 9 raqam', () => {
-    expect(Object.keys(validateCheckout(draft, t as never))).toEqual(['address']);
+    expect(validateCheckout(draft, t as never)).toEqual({
+      address: { message: 'cart.errors.address', kind: 'missing' },
+    });
     expect(validateCheckout({ ...draft, method: 'PICKUP' }, t as never)).toEqual({});
-    expect(Object.keys(validateCheckout({ ...draft, name: ' A ', phone: '90123', address: 'x' }, t as never))).toEqual([
-      'name',
-      'phone',
-    ]);
-    // 9 raqam, lekin bunday kod yo'q (0 bilan) — «noto'g'ri»
+    // Bo'sh yoki chala — «missing» (tepada «toʻldiring»)
+    expect(validateCheckout({ ...draft, name: ' A ', phone: '90123', address: 'x' }, t as never)).toEqual({
+      name: { message: 'form.nameRequired', kind: 'missing' },
+      phone: { message: 'form.phoneIncomplete', kind: 'missing' },
+    });
+    // 9 raqam, lekin bunday kod yo'q (0 bilan) — «noto'g'ri» (tepada «tekshiring», s34-new-01)
     expect(validateCheckout({ ...draft, phone: '090123456', address: 'x' }, t as never)).toEqual({
-      phone: 'cart.errors.phoneInvalid',
+      phone: { message: 'cart.errors.phoneInvalid', kind: 'invalid' },
     });
     // 8 bilan faqat 88 kodi bor: «89 012 34 56» (eski «8» bilan yozilib bitta raqam tushgan) — «noto'g'ri»
     expect(validateCheckout({ ...draft, phone: '890123456', address: 'x' }, t as never)).toEqual({
-      phone: 'cart.errors.phoneInvalid',
+      phone: { message: 'cart.errors.phoneInvalid', kind: 'invalid' },
     });
     expect(validateCheckout({ ...draft, phone: '881234567', address: 'x' }, t as never)).toEqual({});
+    // 1000 belgidan uzun izoh — to'ldirilgan, lekin noto'g'ri
+    expect(validateCheckout({ ...draft, address: 'x', comment: 'a'.repeat(1001) }, t as never)).toEqual({
+      comment: { message: 'cart.errors.comment', kind: 'invalid' },
+    });
   });
 
   it('qator ko‘chishi bo‘shliqqa almashadi, emoji qoladi', () => {

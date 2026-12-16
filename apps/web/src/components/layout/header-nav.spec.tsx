@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { renderToString } from 'react-dom/server';
 import { getMessages, getT } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
@@ -41,14 +42,22 @@ const category = (slug: string, name: string): MenuCategory => ({
   children: [],
 });
 
-/** Seed'dagi 5 kategoriya va admin qo'shgan oltinchisi (a3-01: «Bolalar uchun») */
+/** Seed'dagi 5 ta yuqori kategoriya va admin qo'shgan oltinchisi (a3-01: «Bolalar uchun») */
 const SIX = [
   category('kiyim', 'Kiyim'),
   category('poyabzal', 'Poyabzal'),
-  category('sumkalar', 'Sumkalar'),
   category('aksessuarlar', 'Aksessuarlar'),
   category('uy-uchun', 'Uy uchun'),
+  category('gozallik', 'Goʻzallik'),
   category('bolalar', 'Bolalar uchun'),
+];
+const SEED = SIX.slice(0, 5);
+const SEED_RU = [
+  category('kiyim', 'Одежда'),
+  category('poyabzal', 'Обувь'),
+  category('aksessuarlar', 'Аксессуары'),
+  category('uy-uchun', 'Для дома'),
+  category('gozallik', 'Красота'),
 ];
 
 function wrap(ui: ReactNode, locale: Locale = 'uz') {
@@ -82,17 +91,77 @@ describe('fitHeaderNav', () => {
   });
 });
 
-/* ---------- O'lchamlar (jsdom'da joylashuv yo'q — brauzerdagi qiymatlar) ---------- */
+/* ---------- O'lchamlar (jsdom'da CSS va joylashuv yo'q) ---------- */
 
 interface Layout {
-  /** Qator eni (konteyner 1280 px bilan cheklangan) */
-  row: number;
-  /** Til va savat */
+  /** Oyna eni: qator eni — `max-w-[1280px]` bilan, oraliq va qidiruv eni — shu endagi klassdan */
+  viewport: number;
+  /** Til va savat: uz 190, ru 210 px; savat soni nishoni bilan +28 px */
   actions: number;
 }
 
-/** Kategoriya havolasi eni: 10 px × harflar soni */
-const textWidth = (element: Element) => (element.textContent ?? '').length * 10;
+/** globals.css dagi `--breakpoint-*` */
+const BREAKPOINTS: Record<string, number> = { sm: 600, md: 900, lg: 1200, xl: 1280 };
+
+/**
+ * Elementning o'z Tailwind klassidan qiymat — `viewport` enda amalda bo'lgani (`gap-x-6 lg:gap-x-8` → 1440 da
+ * «8»). O'lchamlar qo'lda yozilmaydi: komponentdagi oraliq, qidiruv eni yoki logotip balandligi o'zgarsa, test ham
+ * shuni ko'radi (QA a3-rv-R3 oldingi testlar logotipni 85 px va qidiruvni 240 px deb qotirib qo'ygani uchun o'tib ketgan)
+ */
+function twValue(element: Element, utility: string, viewport: number): string | null {
+  let value: string | null = null;
+  let from = -1;
+  for (const token of (element.getAttribute('class') ?? '').split(/\s+/)) {
+    const parts = token.split(':');
+    const base = parts.pop()!;
+    if (!base.startsWith(`${utility}-`) || parts.some((variant) => !(variant in BREAKPOINTS))) continue;
+    const min = parts.length ? BREAKPOINTS[parts[0]!]! : 0;
+    if (viewport >= min && min > from) {
+      value = base.slice(utility.length + 1);
+      from = min;
+    }
+  }
+  return value;
+}
+
+/** `6` → 24 (spacing 4 px), `[22px]` → 22 */
+function twPx(element: Element, utility: string, viewport: number): number {
+  const value = twValue(element, utility, viewport);
+  if (value === null) return 0;
+  const arbitrary = /^\[(\d+(?:\.\d+)?)px\]$/.exec(value);
+  if (arbitrary) return Number(arbitrary[1]);
+  expect(value).toMatch(/^\d+(\.\d+)?$/);
+  return Number(value) * 4;
+}
+
+/**
+ * Brauzerdagi haqiqiy enlar (Chrome, Inter 15 px; QA a3-rv-R3 o'lchovi, test stend): seed kategoriyalari, «Aksiyalar»
+ * va «Yana» tugmasi (chevron bilan). Boshqa matn — 10 px × harflar soni
+ */
+const TEXT_WIDTH: Record<string, number> = {
+  Kiyim: 41,
+  Poyabzal: 66,
+  Aksessuarlar: 94,
+  'Uy uchun': 69,
+  Goʻzallik: 62,
+  Одежда: 64,
+  Обувь: 46,
+  Аксессуары: 92,
+  'Для дома': 76,
+  Красота: 64,
+  Aksiyalar: 71,
+  Акции: 49,
+  Yana: 56,
+  Ещё: 51,
+};
+const textWidth = (text: string | null | undefined) => TEXT_WIDTH[text ?? ''] ?? (text ?? '').length * 10;
+
+/** Logotip eni: balandlik klassidan (`h-6` → 24 px) × SVG nisbati (viewBox) */
+function logoWidth(link: Element, viewport: number) {
+  const svg = link.querySelector('svg')!;
+  const [, , width, height] = svg.getAttribute('viewBox')!.split(' ').map(Number);
+  return (twPx(svg, 'h', viewport) * width!) / height!;
+}
 
 function stubLayout(layout: Layout) {
   // Desktop qatoridagi kategoriyalar (mobil menyu oynasida ham `nav` bor)
@@ -103,28 +172,33 @@ function stubLayout(layout: Layout) {
 
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     let width = 0;
-    if (this === row()) width = layout.row;
+    const vp = layout.viewport;
+    if (this === row()) width = Math.min(vp, twPx(row(), 'max-w', vp));
     // Logotip — qatordagi birinchi element (nomi brendga bog'liq emas)
-    else if (this === row().firstElementChild) width = 85;
+    else if (this === row().firstElementChild) width = logoWidth(this, vp);
     else if (this.parentElement === row() && this.querySelector('a[href$="/cart"]')) width = layout.actions;
-    else if (this.parentElement === list()) width = textWidth(this);
-    else if (this === more()) width = 60;
-    else if (this.parentElement === nav() && this.tagName === 'A') width = 80;
+    // Kategoriyalar (ro'yxat boshidagi eni 0 li tirgakning matni yo'q — 0)
+    else if (this.parentElement === list()) width = this.textContent ? textWidth(this.textContent) : 0;
+    else if (this === more()) width = textWidth(this.querySelector('button')?.textContent);
+    else if (this.parentElement === nav() && this.tagName === 'A') width = textWidth(this.textContent);
     return { width, height: 44, top: 0, left: 0, right: width, bottom: 44, x: 0, y: 0, toJSON: () => ({}) };
   });
   const computed = window.getComputedStyle.bind(window);
   vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
     const style = computed(element);
+    const vp = layout.viewport;
+    const flex = (twValue(element, 'flex', vp) ?? '').match(/^\[(\d+)_(\d+)_(\d+)px\]$/);
     const values: Record<string, string> =
       element === row()
-        ? { paddingLeft: '32px', paddingRight: '32px', columnGap: '32px' }
-        : element === nav() || element === list()
-          ? { columnGap: '22px' }
-          : element.getAttribute('role') === 'search'
-            ? { flexGrow: '1', minWidth: '240px' }
-            : element.tagName === 'TEMPLATE'
-              ? { display: 'none' }
-              : {};
+        ? { paddingLeft: `${twPx(element, 'px', vp)}px`, paddingRight: `${twPx(element, 'px', vp)}px` }
+        : element.getAttribute('role') === 'search'
+          ? { flexGrow: flex?.[1] ?? '0', minWidth: `${twPx(element, 'min-w', vp)}px` }
+          : element.tagName === 'TEMPLATE'
+            ? { display: 'none' }
+            : {};
+    if (element === row() || element === nav() || element === list()) {
+      values.columnGap = `${twPx(element, 'gap-x', vp)}px`;
+    }
     return new Proxy(style, {
       get: (target, key: string) => {
         if (key in values) return values[key];
@@ -169,15 +243,15 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('SiteHeader — bitta qator', () => {
   it('a3-01: 1440 px, 6 kategoriya («Bolalar uchun») — sig‘maganlari «Yana» ichida, qator ikkiga bo‘linmaydi', () => {
-    stubLayout({ row: 1280, actions: 190 });
+    stubLayout({ viewport: 1440, actions: 190 });
     renderHeader(SIX);
     // Qator o'ralmaydi (ilgari `flex-wrap` — til va savat ikkinchi qatorga tushardi)
     const row = categoriesNav().parentElement!;
     expect(row).not.toHaveClass('flex-wrap');
     expect(row).toHaveClass('md:flex');
-    // 1280 − 64 − 85 (logo) − 240 (qidiruv) − 190 − 3 × 32 = 605 < 650 + 102 → «Yana» bilan 605 − 102 − 82 = 421:
-    // Kiyim, Poyabzal, Sumkalar, Aksessuarlar (396)
-    expect(visibleLinks()).toEqual(['Kiyim', 'Poyabzal', 'Sumkalar', 'Aksessuarlar', 'Aksiyalar']);
+    // 1280 − 64 − 191.6 (logo) − 200 (qidiruv) − 190 − 3 × 24 = 562.4 < 572 + 93 → «Yana» bilan 562.4 − 93 − 78 =
+    // 391.4: Kiyim, Poyabzal, Aksessuarlar, Uy uchun (336)
+    expect(visibleLinks()).toEqual(['Kiyim', 'Poyabzal', 'Aksessuarlar', 'Uy uchun', 'Aksiyalar']);
 
     const more = within(categoriesNav()).getByRole('button', { name: 'Yana' });
     expect(more).toHaveAttribute('aria-expanded', 'false');
@@ -192,17 +266,17 @@ describe('SiteHeader — bitta qator', () => {
         .getAllByRole('link')
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
-      ['Uy uchun', '/uz/catalog/uy-uchun'],
+      ['Goʻzallik', '/uz/catalog/gozallik'],
       ['Bolalar uchun', '/uz/catalog/bolalar'],
     ]);
     // Tab tartibi: ko'rinadigan kategoriyalar → «Yana» → ro'yxat → «Aksiyalar»
     expect(tabOrder()).toEqual([
       'Kiyim',
       'Poyabzal',
-      'Sumkalar',
       'Aksessuarlar',
-      'Yana',
       'Uy uchun',
+      'Yana',
+      'Goʻzallik',
       'Bolalar uchun',
       'Aksiyalar',
     ]);
@@ -220,23 +294,84 @@ describe('SiteHeader — bitta qator', () => {
   });
 
   it('s1-home-nav-04: 1024 px, 5 kategoriya — qator bitta, sig‘maganlari «Yana» da; keng ekranda hammasi qatorda', () => {
-    stubLayout({ row: 1024, actions: 190 });
-    renderHeader(SIX.slice(0, 5));
-    // 1024 − 64 − 85 − 240 − 190 − 96 = 349 → 349 − 102 − 82 = 165: «Kiyim» + «Poyabzal» (152)
+    stubLayout({ viewport: 1024, actions: 190 });
+    renderHeader(SEED);
+    // 1024 − 64 − 191.6 − 200 − 190 − 72 = 306.4 → 306.4 − 93 − 78 = 135.4: «Kiyim» + «Poyabzal» (129)
     expect(visibleLinks()).toEqual(['Kiyim', 'Poyabzal', 'Aksiyalar']);
     expect(within(categoriesNav()).getByRole('button', { name: 'Yana' })).toBeInTheDocument();
   });
 
-  it('5 kategoriya, 1440 px — maketdagidek hammasi qatorda, «Yana» yo‘q', () => {
-    stubLayout({ row: 1280, actions: 190 });
-    renderHeader(SIX.slice(0, 5));
-    // 605 ≥ 410 + 4 × 22 + 102
-    expect(visibleLinks()).toEqual(['Kiyim', 'Poyabzal', 'Sumkalar', 'Aksessuarlar', 'Uy uchun', 'Aksiyalar']);
-    expect(within(categoriesNav()).queryByRole('button')).toBeNull();
+  describe('QA a3-rv-R3: 192 px li «Tarvuz market» logotipi bilan seed’dagi 5 kategoriya ≥ 1280 px da qatorda', () => {
+    const SEED_ROW = ['Kiyim', 'Poyabzal', 'Aksessuarlar', 'Uy uchun', 'Goʻzallik', 'Aksiyalar'];
+    const SEED_ROW_RU = ['Одежда', 'Обувь', 'Аксессуары', 'Для дома', 'Красота', 'Акции'];
+
+    it('logotip 24 px (≥ 20 px, bir qatorli), qisqarmaydi; qator oralig‘i va qidiruv eni har qanday enda bir xil', () => {
+      stubLayout({ viewport: 1440, actions: 190 });
+      renderHeader(SEED);
+      const row = categoriesNav().parentElement!;
+      const logo = row.firstElementChild!;
+      expect(logo).toHaveClass('shrink-0');
+      expect(twPx(logo.querySelector('svg')!, 'h', 1440)).toBe(24);
+      expect(logoWidth(logo, 1440)).toBeCloseTo(191.6, 1);
+      const search = within(row).getByRole('search');
+      for (const viewport of [900, 1024, 1185, 1280, 1440, 1920]) {
+        expect(twPx(row, 'gap-x', viewport)).toBe(24);
+        expect(twPx(search, 'min-w', viewport)).toBe(200);
+        // Boshlang'ich eni = eng kichik eni: qator to'lganda kategoriyalar qisqarmaydi (qidiruv o'z eniga qadar o'sadi)
+        expect(twValue(search, 'flex', viewport)).toBe('[1_1_200px]');
+      }
+    });
+
+    it.each([1280, 1366, 1440, 1920])('%i px — uz va ru: hammasi qatorda, «Yana» yo‘q', (viewport) => {
+      stubLayout({ viewport, actions: 190 });
+      const uz = renderHeader(SEED);
+      // 1280 − 64 − 191.6 − 200 − 190 − 3 × 24 = 562.4 ≥ 420 + 93 (zaxira 49). Oldin (32 px, 240 px): 498.4 — 3 tasi
+      expect(visibleLinks()).toEqual(SEED_ROW);
+      expect(within(categoriesNav()).queryByRole('button')).toBeNull();
+      uz.unmount();
+      vi.restoreAllMocks();
+
+      stubLayout({ viewport, actions: 210 });
+      renderHeader(SEED_RU, 'ru');
+      // 1280 − 64 − 191.6 − 200 − 210 − 72 = 542.4 ≥ 430 + 71 (zaxira 41). Oldin: 478.4 — 3 tasi
+      expect(visibleLinks()).toEqual(SEED_ROW_RU);
+      expect(within(categoriesNav()).queryByRole('button')).toBeNull();
+    });
+
+    it('savatda mahsulot bor (soni nishoni +28 px) — 1280 px da ham hammasi qatorda', () => {
+      stubLayout({ viewport: 1280, actions: 190 + 28 });
+      const uz = renderHeader(SEED);
+      expect(visibleLinks()).toEqual(SEED_ROW);
+      uz.unmount();
+      vi.restoreAllMocks();
+
+      stubLayout({ viewport: 1280, actions: 210 + 28 });
+      renderHeader(SEED_RU, 'ru');
+      // 542.4 − 28 = 514.4 ≥ 501
+      expect(visibleLinks()).toEqual(SEED_ROW_RU);
+    });
+
+    it.each([
+      [900, [], []],
+      [1024, ['Kiyim', 'Poyabzal'], ['Одежда', 'Обувь']],
+      [1185, ['Kiyim', 'Poyabzal', 'Aksessuarlar'], ['Одежда', 'Обувь', 'Аксессуары']],
+    ])('%i px — tor oynada sig‘maganlari «Yana» da (s1-home-nav-04)', (viewport, shownUz, shownRu) => {
+      stubLayout({ viewport, actions: 190 });
+      const uz = renderHeader(SEED);
+      expect(visibleLinks()).toEqual([...shownUz, 'Aksiyalar']);
+      expect(within(categoriesNav()).getByRole('button', { name: 'Yana' })).toBeInTheDocument();
+      uz.unmount();
+      vi.restoreAllMocks();
+
+      stubLayout({ viewport, actions: 210 });
+      renderHeader(SEED_RU, 'ru');
+      expect(visibleLinks()).toEqual([...shownRu, 'Акции']);
+      expect(within(categoriesNav()).getByRole('button', { name: 'Ещё' })).toBeInTheDocument();
+    });
   });
 
   it('ruscha: «Ещё»; ko‘p kategoriya — «Все категории» ham ro‘yxat oxirida', () => {
-    stubLayout({ row: 1280, actions: 270 });
+    stubLayout({ viewport: 1440, actions: 270 });
     const many = Array.from({ length: 9 }, (_, i) => category(`k-${i}`, `Категория ${i}`));
     renderHeader(many, 'ru');
     const more = within(categoriesNav()).getByRole('button', { name: 'Ещё' });
@@ -266,14 +401,14 @@ describe('SiteHeader — bitta qator', () => {
         disconnect() {}
       },
     );
-    const layout = { row: 1024, actions: 190 };
+    const layout = { viewport: 1024, actions: 190 };
     stubLayout(layout);
-    renderHeader(SIX.slice(0, 5));
+    renderHeader(SEED);
     expect(visibleLinks()).toEqual(['Kiyim', 'Poyabzal', 'Aksiyalar']);
 
-    layout.row = 1280;
+    layout.viewport = 1440;
     act(() => observers.forEach((callback) => callback([], {} as ResizeObserver)));
-    expect(visibleLinks()).toEqual(['Kiyim', 'Poyabzal', 'Sumkalar', 'Aksessuarlar', 'Uy uchun', 'Aksiyalar']);
+    expect(visibleLinks()).toEqual(['Kiyim', 'Poyabzal', 'Aksessuarlar', 'Uy uchun', 'Goʻzallik', 'Aksiyalar']);
     expect(within(categoriesNav()).queryByRole('button')).toBeNull();
     vi.unstubAllGlobals();
   });
@@ -290,15 +425,73 @@ describe('SiteHeader — bitta qator', () => {
         disconnect() {}
       },
     );
-    stubLayout({ row: 1280, actions: 190 });
-    renderHeader(SIX.slice(0, 5));
+    // Savatda mahsulot bor: 562.4 − 28 = 534.4 ≥ 513
+    stubLayout({ viewport: 1440, actions: 190 + 28 });
+    renderHeader(SEED);
     // Qidiruv `Suspense` i oqimda kelsa, qatorda vaqtincha `<template id="B:0">` turadi (display: none)
     const row = categoriesNav().parentElement!;
     row.insertBefore(document.createElement('template'), row.querySelector('form'));
     act(() => observers.forEach((callback) => callback([], {} as ResizeObserver)));
-    // Ortiqcha 32 px oraliq hisoblansa, «Uy uchun» «Yana» ga tushib qolardi (605 − 32 < 600)
-    expect(visibleLinks()).toEqual(['Kiyim', 'Poyabzal', 'Sumkalar', 'Aksessuarlar', 'Uy uchun', 'Aksiyalar']);
+    // Ortiqcha 24 px oraliq hisoblansa, «Goʻzallik» «Yana» ga tushib qolardi (534.4 − 24 < 513)
+    expect(visibleLinks()).toEqual(['Kiyim', 'Poyabzal', 'Aksessuarlar', 'Uy uchun', 'Goʻzallik', 'Aksiyalar']);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('SiteHeader — JavaScript o‘chiq (server HTML)', () => {
+  const serverHtml = (categories: MenuCategory[], locale: Locale = 'uz') => {
+    const html = renderToString(
+      <I18nProvider locale={locale} messages={getMessages(locale)}>
+        <SiteHeader
+          locale={locale}
+          t={getT(locale)}
+          categories={categories}
+          promo={{ names: 'Kuzgi aksiya', badge: '−20%' }}
+          pages={[]}
+          shop={shop}
+        />
+      </I18nProvider>,
+    );
+    // Desktop qatoridagi kategoriyalar
+    const nav = [...html.matchAll(/<nav aria-label="(?:Kategoriyalar|Категории)"[^>]*>([\s\S]*?)<\/nav>/g)].at(-1);
+    expect(nav).toBeDefined();
+    return nav![1]!;
+  };
+
+  it('a2 (QA): «Yana» — katalogga havola (<noscript>), «Aksiyalar» dan oldin; JS bilan chizilmaydi', () => {
+    const nav = serverHtml(SIX);
+    const noscript = /<noscript[^>]*>([\s\S]*?)<\/noscript>/.exec(nav);
+    expect(noscript).not.toBeNull();
+    // Sig'magan kategoriyalar katalogda: hamma kategoriya JS'siz ham topiladi
+    expect(noscript![1]).toMatch(/^<a [^>]*href="\/uz\/catalog"[^>]*>Yana<\/a>$/);
+    expect(nav.indexOf('<noscript')).toBeGreaterThan(nav.indexOf('aria-expanded'));
+    expect(nav.indexOf('<noscript')).toBeLessThan(nav.indexOf('href="/uz/promotions"'));
+
+    const ru = serverHtml(SEED_RU, 'ru');
+    expect(/<noscript[^>]*>([\s\S]*?)<\/noscript>/.exec(ru)![1]).toMatch(/href="\/ru\/catalog"[^>]*>Ещё<\/a>$/);
+
+    // Brauzerda (JS bilan) `<noscript>` ichi chizilmaydi — qatorda ortiqcha «Yana» havolasi yo'q
+    stubLayout({ viewport: 1440, actions: 190 });
+    renderHeader(SEED);
+    expect(within(categoriesNav()).queryByRole('link', { name: 'Yana' })).toBeNull();
+  });
+
+  it('qatordagi kategoriyalar bo‘sh joyga yoyiladi (teshik qolmaydi), birinchisi ham sig‘masa — yarim kesilmaydi', () => {
+    const nav = serverHtml(SIX);
+    const list = /<div class="([^"]*flex-wrap[^"]*)">([\s\S]*?)<\/div>/.exec(nav);
+    expect(list).not.toBeNull();
+    const [, listClass = '', items = ''] = list!;
+    expect(listClass).toContain('overflow-hidden');
+    // Ro'yxat boshida eni 0 li tirgak: oralig'ini o'zi qaytaradi, birinchi kategoriyadan oldin turadi
+    expect(items).toMatch(/^<span aria-hidden="true" class="[^"]*\bw-0\b[^"]*"><\/span><a /);
+    expect(items).toMatch(/^<span [^>]*class="[^"]*-mr-\[22px\]/);
+    // JS'siz oraliq qisqaroq (18 px — «Yana» havolasi bilan ham 1280 px da 5 kategoriya sig'adi), tirgak unga mos
+    expect(listClass.split(' ')).toEqual(expect.arrayContaining(['gap-x-[22px]', 'noscript:gap-x-[18px]']));
+    expect(items).toMatch(/^<span [^>]*class="[^"]*noscript:-mr-\[18px\]/);
+    // 1280 − 64 − 191.6 − 200 − 190 − 72 = 562.4 ≥ 332 + 4 × 18 + (18 + 36 «Yana») + (18 + 71 «Aksiyalar») = 547
+    const links = [...items.matchAll(/<a [^>]*class="([^"]*)"[^>]*>([^<]*)<\/a>/g)];
+    expect(links.map((link) => link[2])).toEqual(SIX.map((item) => item.name));
+    for (const link of links) expect(link[1]!.split(' ')).toEqual(expect.arrayContaining(['noscript:grow']));
   });
 });
 

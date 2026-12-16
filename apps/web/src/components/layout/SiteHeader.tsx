@@ -56,24 +56,24 @@ export function SiteHeader({ locale, t, categories, promo, pages, shop }: Props)
       </div>
 
       {/*
-        Bitta qator har qanday enda (maket): sig'magan kategoriyalar «Yana» ga o'tadi (`HeaderNav`), qidiruv
-        900–1199 px da 200 px gacha, kattaroq ekranda 240 px gacha qisqaradi.
+        Bitta qator har qanday enda (maket): sig'magan kategoriyalar «Yana» ga o'tadi (`HeaderNav`), qidiruv 200 px
+        gacha qisqaradi. Oraliq (24 px) va qidiruvning eng kichik eni har qanday enda bir xil: 192 px li logotip bilan
+        1280 px da (konteyner shu enda to'xtaydi) seed'dagi 5 kategoriya va «Aksiyalar» qatorga sig'adi — uz ~49 px,
+        ru ~41 px zaxira, savat soni nishoni (~28 px) bilan ham (QA a3-rv-R3: 32 px va 240 px da 3 tasi sig'ardi).
+        Bo'sh joy qidiruvga qoladi (5 kategoriyada ~240 px). Qidiruvning boshlang'ich eni = eng kichik eni: kattaroq
+        bo'lsa, qator to'lganda kategoriyalar ham qisqarib, «Yana» hisobidagidan kam sig'ardi.
       */}
-      <div className="mx-auto hidden max-w-[1280px] items-center gap-x-6 px-8 py-3.5 md:flex lg:gap-x-8">
+      <div className="mx-auto hidden max-w-[1280px] items-center gap-x-6 px-8 py-3.5 md:flex">
         <Logo locale={locale} className="shrink-0" logoClassName="h-6" />
         {(links.length > 0 || promo) && (
           <HeaderNav
             label={t('header.categories')}
             links={links}
             promo={promo ? { href: localePath(locale, '/promotions'), label: t('common.promotions') } : null}
-            moreLabel={t('header.more')}
+            more={{ href: localePath(locale, '/catalog'), label: t('header.more') }}
           />
         )}
-        <SearchForm
-          locale={locale}
-          label={t('header.searchPlaceholder')}
-          className="min-w-[200px] flex-[1_1_200px] lg:min-w-[240px] lg:flex-[1_1_240px]"
-        />
+        <SearchForm locale={locale} label={t('header.searchPlaceholder')} className="min-w-[200px] flex-[1_1_200px]" />
         <div className="flex shrink-0 items-center gap-2">
           <LanguageSwitcher variant="compact" />
           <CartLink variant="button" />
