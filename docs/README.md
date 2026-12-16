@@ -6,7 +6,7 @@ Mijozga berilgan texnik topshiriqning Markdown nusxasi. Asl hujjat onlayn turadi
 
 ## deploy.md
 
-Staging va production serverga chiqarish (OPS-01, OPS-02, OPS-03): egasi uchun — server tanlash, Eskiz DNS, SSH va zaxira kalitlari, Telegram, Meta; dasturchi uchun — birinchi oʻrnatish, bir buyruq bilan yangilash va orqaga qaytarish, SSL, kunlik shifrlangan zaxira, tiklash, deploydan keyingi tekshiruv va lokal sinov. Fayllar: `deploy/`.
+Staging va production serverga chiqarish (OPS-01, OPS-02, OPS-03): egasi uchun — server tanlash, Eskiz DNS, SSH va zaxira kalitlari, Telegram, Meta; dasturchi uchun — birinchi oʻrnatish, bir buyruq bilan yangilash va orqaga qaytarish, migratsiya yiqilsa nima qilish, SSL, kunlik shifrlangan zaxira, tiklash, har oylik xavfsizlik yangilanishlari, deploydan keyingi tekshiruv va lokal sinov. Fayllar: `deploy/`; maxfiy kalitlar tekshiruvi — `.gitleaks.toml`, `.github/workflows/secret-scan.yml`.
 
 ## design/
 
