@@ -535,7 +535,7 @@ describe('Chekka holatlar', () => {
     try {
       const alerts = (await manager.get('/admin/alerts').expect(200)).body as { code: string; message: string }[];
       expect(alerts.find((alert) => alert.code === 'TELEGRAM_BOT_REMOVED')?.message).toBe(
-        'Bot guruhdan chiqarilgan. Botni guruhga qayta qoʻshing. Buyurtmalar saqlanmoqda — tuzatilgach guruhga qayta yuboriladi',
+        'Bot guruhdan chiqarilgan. Botni guruhga qayta qoʻshing. Buyurtmalar saqlanmoqda, lekin tuzatilmaguncha yangilarining xabari guruhga bormaydi',
       );
       expect((await telegramStatus()).error).toMatchObject({ kind: 'BOT_REMOVED', message: 'Bot guruhdan chiqarilgan. Botni guruhga qayta qoʻshing' });
     } finally {
