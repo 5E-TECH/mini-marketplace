@@ -22,8 +22,8 @@ function isDocumentRequest(request: NextRequest): boolean {
  * Global 404 ga (to'liq server render, HTTP 404, manzil o'zgarmaydi):
  * - ochib bo'lmaydigan manzil (`/uz/page/%E0%A4%A` — kesilgan havola): aks holda Next sayt qobig'isiz xom
  *   «Internal Server Error» (500) beradi;
- * - hujjat so'rovida yo'q slug (`/uz/product/yoq`): sahifaning o'z `notFound()` i JavaScript'siz bo'sh oq sahifa
- *   bo'lardi (`isMissingSlugPage`).
+ * - hujjat so'rovida yo'q slug (`/uz/product/yoq`) yoki noto'g'ri rahmat tokeni (`/uz/cart/thank-you/abc`): sahifaning
+ *   o'z `notFound()` i JavaScript'siz bo'sh oq sahifa bo'lardi (`isMissingSlugPage`).
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -48,6 +48,11 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Next ichki fayllari, API proksi, Meta feed, /healthz (aynan shu) va nuqtali fayllar (favicon.ico, robots.txt) — tegilmaydi
-  matcher: ['/((?!_next/|api/|feeds/|healthz$|.*\\.[a-zA-Z0-9]+$).*)'],
+  /*
+   * Tegilmaydi: Next ichki fayllari, API proksi, Meta feed, /healthz (aynan shu) va nuqtali fayllar (favicon.ico,
+   * robots.txt, /foo.png). Tilli manzil nuqta bilan tugasa ham (`/uz/product/x.html`, `/uz/page/%E0%A4%A.php`) proxy'dan
+   * o'tadi: /uz/… va /ru/… ostida statik fayl yo'q, buzuq kod va yo'q slug esa shu yerda tekshiriladi. Qiymat — oddiy
+   * satr (Next uni build paytida o'qiydi, o'zgaruvchi qo'yib bo'lmaydi): tillar `LOCALES` bilan bir xil (proxy.spec).
+   */
+  matcher: ['/((?!_next/|api/|feeds/|healthz$|(?!(?:uz|ru)/).*\\.[a-zA-Z0-9]+$).*)'],
 };

@@ -1,12 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import { FeedbackLayer } from '@/components/feedback/FeedbackLayer';
 import { AttributionCapture } from '@/components/layout/AttributionCapture';
-import { SiteShell } from '@/components/layout/SiteShell';
 import { MetaPixel } from '@/components/meta/MetaPixel';
-import { NotFoundContent, NotFoundView } from '@/components/pages/NotFoundView';
+import { notFoundPage } from '@/components/pages/NotFoundView';
 import { getMessages, getT } from '@/i18n';
 import { I18nProvider } from '@/i18n/provider';
-import { getCachedSiteConfig } from '@/lib/api/site';
 import { requestLocale } from '@/lib/request-locale';
 import { robotsFor } from '@/lib/seo/indexing';
 import { siteMetadata } from '@/lib/seo/metadata';
@@ -23,7 +21,7 @@ import './globals.css';
  * footer va suzuvchi aloqa tugmasi — reklamadagi eskirgan havoladan kelgan mijoz shu yerdan davom etadi (FE-02).
  * `[locale]/layout.tsx` dagidek Meta Pixel (PageView + server nusxasi — META-02 TC1) va reklama manbasini eslab qolish
  * (fbclid, utm) ham bor. Sozlamalarni olib bo'lmasa (API ishlamayapti) ham 404 chiqadi — logotip va til bilan.
- * Mazmuni (qidiruv, «Hozir aksiyada») — `NotFoundContent`.
+ * Qobiq va mazmuni (qidiruv, «Hozir aksiyada») — `notFoundPage`, `[locale]/not-found.tsx` bilan bir xil.
  *
  * Qobiq ma'lumoti (sozlamalar, kategoriyalar, aksiyalar) va Pixel ID — 60 s keshdan (`cached`): har qanday noma'lum
  * manzil (bot tekshiruvlari: /wp-login.php, /.env) API ga so'rov yubormaydi, «Hozir aksiyada» kabi.
@@ -47,28 +45,14 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function GlobalNotFound() {
   const locale = await requestLocale();
-  const t = getT(locale);
-  // So'rov qobiq va Pixel bilan umumiy (React `cache`) — ikkinchi marta API ga bormaydi
-  const withShell = await getCachedSiteConfig(locale).then(
-    () => true,
-    (error: unknown) => {
-      console.error('[404] Sozlamalar olinmadi — oddiy sarlavha bilan:', error);
-      return false;
-    },
-  );
+  const page = await notFoundPage(locale, getT(locale));
   return (
     <html lang={locale} className={`${inter.variable} ${manrope.variable}`}>
       <body className="flex min-h-dvh flex-col">
         {/* Meta Pixel (META-02): yuklovchi gidratsiyadan oldin, PageView boshqa hodisalardan oldin */}
         <MetaPixel locale={locale} cached />
         <I18nProvider locale={locale} messages={getMessages(locale)}>
-          {withShell ? (
-            <SiteShell locale={locale} cached>
-              <NotFoundContent locale={locale} t={t} />
-            </SiteShell>
-          ) : (
-            <NotFoundView locale={locale} t={t} />
-          )}
+          {page}
           <FeedbackLayer />
         </I18nProvider>
         <AttributionCapture />

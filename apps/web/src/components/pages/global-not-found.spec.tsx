@@ -8,12 +8,14 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import LocaleNotFound from '@/app/[locale]/not-found';
 import GlobalNotFound, { generateMetadata, viewport } from '@/app/global-not-found';
 import { generateMetadata as layoutMetadata, viewport as layoutViewport } from '@/app/[locale]/layout';
 import { AttributionCapture } from '@/components/layout/AttributionCapture';
 import { SiteShell } from '@/components/layout/SiteShell';
 import { MetaPixel } from '@/components/meta/MetaPixel';
-import { getT } from '@/i18n';
+import { getMessages, getT } from '@/i18n';
+import { I18nProvider } from '@/i18n/provider';
 import type { MenuCategory, PromotionsList, SiteConfig } from '@/lib/api/types';
 import { resetMetaSentMemory } from '@/lib/meta/checkout';
 import { NotFoundContent, NotFoundView } from './NotFoundView';
@@ -236,6 +238,40 @@ describe('global 404 (mos yo‘li yo‘q manzil)', () => {
     expect((Children.toArray(provider.props.children)[0] as El).type).toBe(NotFoundView);
     expect(screen.getByRole('banner')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Bu sahifa topilmadi' })).toBeInTheDocument();
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
+  });
+});
+
+describe('yo‘q reklama buyurtma sahifasi (`[locale]/not-found`) — global 404 bilan bir xil', () => {
+  /*
+   * Hujjat so'rovini proxy global 404 ga yuboradi (sayt qobig'i bilan); sayt ichidagi o'tishda va proxy tekshira
+   * olmaganda sahifaning `notFound()` i shu yerda chiziladi — manzil qanday ochilganidan qat'i nazar bitta ko'rinish.
+   */
+  it('sayt qobig‘i (kategoriyalar, qidiruv, savat, footer) va 404 mazmuni — ruscha', async () => {
+    request.header = 'ru';
+    const page = (await LocaleNotFound()) as El;
+    expect(page.type).toBe(SiteShell);
+    expect((page.props.children as El).type).toBe(NotFoundContent);
+    render(
+      <I18nProvider locale="ru" messages={getMessages('ru')}>
+        {await resolveTree(page)}
+      </I18nProvider>,
+    );
+    const header = screen.getByRole('banner');
+    expect(within(header).getByRole('navigation', { name: 'Категории' })).toBeInTheDocument();
+    expect(within(header).getAllByRole('link', { name: 'Корзина' })[0]).toHaveAttribute('href', '/ru/cart');
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+    expect(screen.getByRole('main')).toContainElement(
+      screen.getByRole('heading', { level: 1, name: 'Страница не найдена' }),
+    );
+  });
+
+  it('sozlamalarni olib bo‘lmasa — global 404 dagidek logotip va til bilan', async () => {
+    api.configDown = true;
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    request.header = 'uz';
+    expect(((await LocaleNotFound()) as El).type).toBe(NotFoundView);
     expect(log).toHaveBeenCalled();
     log.mockRestore();
   });

@@ -11,13 +11,14 @@ import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 
 /**
- * Oddiy sahifalar qobig'i: e'lon satri, sarlavha, footer va suzuvchi aloqa tugmasi. `(site)/layout.tsx` va mos yo'li
- * yo'q manzil 404 sahifasi (`app/global-not-found.tsx`, Desktop404) — ikkalasida bir xil.
+ * Oddiy sahifalar qobig'i: e'lon satri, sarlavha, footer va suzuvchi aloqa tugmasi. `(site)/layout.tsx` va sayt
+ * guruhidan tashqaridagi 404 sahifasi (`notFoundPage`: mos yo'li yo'q manzil va yo'q buyurtma sahifasi, Desktop404) —
+ * hammasida bir xil.
  *
  * Sozlamalar olinmasa — xato tashlanadi (layout'da — `[locale]/error.tsx`). Kategoriyalar yoki aksiyalar olinmasa,
  * sahifa baribir ochiladi: menyu shu qismlarsiz chiqadi.
  *
- * `cached` — mos yo'li yo'q manzil 404 i: ma'lumot har so'rovda emas, 60 s keshdan (`NOT_FOUND_REVALIDATE`).
+ * `cached` — sayt guruhidan tashqaridagi 404: ma'lumot har so'rovda emas, 60 s keshdan (`NOT_FOUND_REVALIDATE`).
  */
 export async function SiteShell({
   locale,

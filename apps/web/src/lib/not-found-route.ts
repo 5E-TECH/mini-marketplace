@@ -1,6 +1,7 @@
 import { LOCALES, type Locale } from '@/i18n/config';
 import { buildApiUrl } from '@/lib/api/client';
 import { forwardedIpHeaders } from '@/lib/api/client-ip';
+import { isThankYouToken } from '@/lib/api/orders';
 import { isPageSlug } from '@/lib/api/site';
 
 /**
@@ -24,6 +25,15 @@ export function isDecodablePath(pathname: string): boolean {
   }
 }
 
+/** Yo'l bo'lagi (Next sahifaga beradigan parametr); ochib bo'lmasa — null */
+function decodeSegment(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
+
 /** Slug'li sahifalar (`notFound()` chaqiradiganlar) va slug tekshiriladigan API manzili */
 const SLUG_PAGES = {
   product: '/catalog/products',
@@ -36,6 +46,8 @@ type SlugPage = keyof typeof SLUG_PAGES;
 
 /** `/{til}/{tur}/<slug>` — aynan bitta slug (`/uz/order/<slug>/success`, `/uz/catalog` emas) */
 const SLUG_PAGE_PATH = new RegExp(`^/(${LOCALES.join('|')})/(${Object.keys(SLUG_PAGES).join('|')})/([^/]+)$`);
+/** Savatdan keyingi rahmat sahifasi: `/{til}/cart/thank-you/<token>` */
+const THANK_YOU_PATH = new RegExp(`^/(?:${LOCALES.join('|')})/cart/thank-you/([^/]+)$`);
 
 /** Bor deb topilgan sahifa shuncha vaqt qayta tekshirilmaydi, ms (reklamadagi bitta mahsulotga ming tashrif — 1 so'rov) */
 export const SLUG_FOUND_TTL_MS = 5 * 60_000;
@@ -97,17 +109,20 @@ async function lookup(kind: SlugPage, slug: string, locale: Locale, request: Hea
  * Arzon: «bor» natija 5 daqiqa eslab qolinadi (reklamadan kelgan mijozlar sahifasi kutmaydi), yo'q slug'da esa sahifa
  * umuman chizilmaydi — global 404 qobig'i keshdan. «Yo'q» eslab qolinmaydi: endi nashr qilingan mahsulot darhol ochiladi.
  * Tekshirib bo'lmasa (API ishlamaydi yoki sekin) — sahifaning o'zi hal qiladi (xato sahifasi yoki `notFound()`).
+ *
+ * Rahmat sahifasi (`/uz/cart/thank-you/<token>`) — faqat token ko'rinishi (UUID, sahifadagi `isThankYouToken`), API ga
+ * so'rovsiz: `GET /orders/thank-you/:token` birinchi ochilishni belgilaydi (Purchase bir marta) va IP bo'yicha
+ * cheklangan. Ko'rinishi to'g'ri, lekin topilmagan token — sahifaning o'zi (`notFound()`).
  */
 export async function isMissingSlugPage(pathname: string, request: Headers): Promise<boolean> {
+  const thankYou = THANK_YOU_PATH.exec(pathname);
+  if (thankYou) return !isThankYouToken(decodeSegment(thankYou[1] ?? '') ?? '');
+
   const match = SLUG_PAGE_PATH.exec(pathname);
   if (!match) return false;
   const [, locale, kind, raw] = match as unknown as [string, Locale, SlugPage, string];
-  let slug: string;
-  try {
-    slug = decodeURIComponent(raw);
-  } catch {
-    return true;
-  }
+  const slug = decodeSegment(raw);
+  if (slug === null) return true;
   // Statik sahifa noto'g'ri ko'rinishdagi slug'ni API ga so'ramay 404 qiladi (`page/[slug]`) — bu yerda ham
   if (kind === 'page' && !isPageSlug(slug)) return true;
 

@@ -1,4 +1,6 @@
+import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { NextRequest } from 'next/server';
+import { LOCALES } from '@/i18n/config';
 import { clearSlugChecks, SLUG_FOUND_TTL_MS, SLUG_UNKNOWN_TTL_MS } from '@/lib/not-found-route';
 import { config, proxy } from './proxy';
 
@@ -89,16 +91,37 @@ describe('til yo‘naltirish (proxy)', () => {
     expect((await run('/uz')).headers.get('x-middleware-request-x-nafis-locale')).toBe('uz');
   });
 
+  /** Next'ning o'z tekshiruvi bilan (build'dagi kabi `config.matcher` dan): proxy shu manzilda ishlaydimi */
+  const matches = (path: string) => unstable_doesMiddlewareMatch({ config, url: `http://localhost:3000${path}` });
+
   it("Next fayllari, feed va statik fayllar proxy'dan o'tmaydi", () => {
-    const pattern = new RegExp(`^${config.matcher[0]?.replace('/((?!', '/(?!').replace(').*)', ').*')}$`);
-    expect(pattern.test('/_next/static/chunk.js')).toBe(false);
-    expect(pattern.test('/feeds/meta.xml')).toBe(false);
-    expect(pattern.test('/favicon.ico')).toBe(false);
-    expect(pattern.test('/robots.txt')).toBe(false);
-    expect(pattern.test('/healthz')).toBe(false);
-    expect(pattern.test('/healthzz')).toBe(true);
-    expect(pattern.test('/catalog/kiyim')).toBe(true);
-    expect(pattern.test('/')).toBe(true);
+    expect(matches('/_next/static/chunk.js')).toBe(false);
+    expect(matches('/feeds/meta.xml')).toBe(false);
+    expect(matches('/favicon.ico')).toBe(false);
+    expect(matches('/robots.txt')).toBe(false);
+    expect(matches('/og-tarvuz-market.png')).toBe(false);
+    expect(matches('/uz.png')).toBe(false);
+    expect(matches('/healthz')).toBe(false);
+    expect(matches('/healthzz')).toBe(true);
+    expect(matches('/catalog/kiyim')).toBe(true);
+    expect(matches('/')).toBe(true);
+  });
+
+  it('brand-03 (sharh): tilli manzil nuqta bilan tugasa ham proxy’dan o‘tadi — buzuq kod va yo‘q slug tekshiriladi', () => {
+    for (const path of [
+      '/uz/product/%E0%A4%A.html',
+      '/uz/page/%E0%A4%A.php',
+      '/uz/product/%E0.png',
+      '/ru/catalog/%E0%A4%A.jpg',
+      '/ru/page/%zz.html',
+      '/uz/product/nope.html',
+      '/uz/foo.png',
+    ]) {
+      expect(matches(path), path).toBe(true);
+    }
+    // Matcher — oddiy satr (Next uni build paytida o'qiydi): undagi tillar `LOCALES` bilan bir xil
+    for (const locale of LOCALES) expect(matches(`/${locale}/product/x.html`), locale).toBe(true);
+    expect(matches('/en/product/x.html')).toBe(false);
   });
 });
 
@@ -119,6 +142,13 @@ describe('brand-03: ochib bo‘lmaydigan (buzuq foiz-kodli) manzil — 500 emas,
     ['/uz/page/%C3%28', 'uz'],
     ['/ru/order/abc%', 'ru'],
     ['/uz/%E0%A4%A', 'uz'],
+    // Nuqta bilan tugaydigani ham (sharh: matcher ularni o'tkazib yuborardi)
+    ['/uz/product/%E0%A4%A.html', 'uz'],
+    ['/uz/page/%E0%A4%A.php', 'uz'],
+    ['/uz/product/%E0.png', 'uz'],
+    ['/uz/page/abc%E0%A4%A.html', 'uz'],
+    ['/ru/catalog/%E0%A4%A.jpg', 'ru'],
+    ['/ru/page/%zz.html', 'ru'],
   ] as const)('%s → global 404 (%s), API so‘ralmaydi', async (path, locale) => {
     // Sayt ichidagi o'tish (RSC) ham — Next uni ham ocha olmaydi
     const variants: Record<string, string>[] = [{}, { 'sec-fetch-dest': 'empty', rsc: '1' }];
@@ -147,6 +177,9 @@ describe('JavaScript‘siz 404: hujjat so‘rovida yo‘q slug — HTML i to‘l
     ['/uz/order/nope-xyz', '/catalog/order-page/nope-xyz', 'uz'],
     [`/uz/catalog/${long}`, `/catalog/categories/${long}`, 'uz'],
     [`/ru/product/${long}`, `/catalog/products/${long}`, 'ru'],
+    // Nuqtali slug (bot, `.html` bilan tugagan eski havola)
+    ['/uz/product/nope.html', '/catalog/products/nope.html', 'uz'],
+    ['/ru/order/nope.php', '/catalog/order-page/nope.php', 'ru'],
   ] as const)('%s → API %s 404/400 → global 404', async (path, apiPath, locale) => {
     expectNotFound(await run(path, undefined, { headers: { 'sec-fetch-dest': 'document' } }), locale);
     expect(apiCalls().map((url) => decodeURIComponent(url.pathname))).toEqual([apiPath]);
@@ -158,7 +191,29 @@ describe('JavaScript‘siz 404: hujjat so‘rovida yo‘q slug — HTML i to‘l
     expect(apiCalls()).toHaveLength(1);
     expectNotFound(await run(`/ru/page/${long}`), 'ru');
     expectNotFound(await run('/uz/page/Biz_Haqimizda'), 'uz');
+    expectNotFound(await run('/uz/page/foo.bar'), 'uz');
     expect(apiCalls()).toHaveLength(1);
+  });
+
+  it('rahmat sahifasi: noto‘g‘ri ko‘rinishdagi token — global 404, API ga so‘rovsiz (Purchase belgisi va IP cheklovi)', async () => {
+    const token = '0b6f3c1e-6a43-4d1e-9a3c-2f9d8e7b6a51';
+    for (const [path, locale] of [
+      ['/uz/cart/thank-you/abc', 'uz'],
+      ['/ru/cart/thank-you/not-a-token', 'ru'],
+      [`/uz/cart/thank-you/${token.slice(0, 20)}`, 'uz'],
+      [`/uz/cart/thank-you/${token}x`, 'uz'],
+      ['/uz/cart/thank-you/1048', 'uz'],
+    ] as const) {
+      expectNotFound(await run(path, undefined, { headers: { 'sec-fetch-dest': 'document' } }), locale);
+    }
+    // To'g'ri ko'rinishdagi token — sahifaning o'zi (API ni faqat sahifa so'raydi, bir marta)
+    for (const path of [`/uz/cart/thank-you/${token}`, `/ru/cart/thank-you/${token.toUpperCase()}`]) {
+      expect((await run(path)).headers.get('x-middleware-next'), path).toBe('1');
+    }
+    // Sayt ichidagi o'tishda 404 ni brauzer chizadi
+    const rsc = await run('/uz/cart/thank-you/abc', undefined, { headers: { 'sec-fetch-dest': 'empty', rsc: '1' } });
+    expect(rsc.headers.get('x-middleware-next')).toBe('1');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('bor sahifa va eski slug (301 — sahifa yangisiga yo‘naltiradi) o‘tadi; «bor» 5 daqiqa eslab qolinadi', async () => {
@@ -220,15 +275,9 @@ describe('JavaScript‘siz 404: hujjat so‘rovida yo‘q slug — HTML i to‘l
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('boshqa sahifalar (katalog, qidiruv, rahmat, buyurtma muvaffaqiyati) tekshirilmaydi', async () => {
-    for (const path of [
-      '/uz/catalog',
-      '/uz/search',
-      '/uz/order/kurtka/success',
-      '/uz/cart/thank-you/abc',
-      '/uz/promotions',
-    ]) {
-      await run(path);
+  it('boshqa sahifalar (katalog, qidiruv, savat, buyurtma muvaffaqiyati) tekshirilmaydi', async () => {
+    for (const path of ['/uz/catalog', '/uz/search', '/uz/order/kurtka/success', '/uz/cart', '/uz/promotions']) {
+      expect((await run(path)).headers.get('x-middleware-next'), path).toBe('1');
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });
