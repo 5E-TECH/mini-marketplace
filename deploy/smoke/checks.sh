@@ -116,7 +116,7 @@ common_checks() {
   tls_try() { openssl s_client -connect "127.0.0.1:$PROXY_HTTPS_PORT" -servername "$SITE_HOST" "$@" </dev/null >/dev/null 2>&1; }
   check "TLS 1.3 ishlaydi" tls_try -tls1_3
   check "TLS 1.2 (ECDHE + AES-GCM) ishlaydi" tls_try -tls1_2 -cipher ECDHE-ECDSA-AES128-GCM-SHA256
-  check "TLS 1.1 rad etiladi" bash -c '! "$@"' _ openssl s_client -connect "127.0.0.1:$PROXY_HTTPS_PORT" \
+  check "TLS 1.1 rad etiladi" bash -c '! "$@" </dev/null >/dev/null 2>&1' _ openssl s_client -connect "127.0.0.1:$PROXY_HTTPS_PORT" \
     -servername "$SITE_HOST" -tls1_1 -cipher 'DEFAULT:@SECLEVEL=0'
   check "TLS 1.2 da kuchsiz shifr (CBC, ECDHE siz) rad etiladi" bash -c '! "$@" </dev/null >/dev/null 2>&1' _ \
     openssl s_client -connect "127.0.0.1:$PROXY_HTTPS_PORT" -servername "$SITE_HOST" -tls1_2 -cipher AES128-SHA
@@ -169,8 +169,8 @@ production_checks() {
   check "Next statik fayli proksi keshida (X-Cache-Status: HIT)" has_hdr x-cache-status HIT
   code=$(req "$(S /)")
   check "/ → til sahifasiga (https, http emas)" bash -c '[[ $1 =~ ^30[78]$ && $2 =~ ^(https://$3)?/uz ]]' _ "$code" "$(hdr location)" "$SITE_HOST"
-  code=$(req "$(S /yoq-sahifa)")
-  check "Notanish sahifa → 404" eq "$code" 404
+  code=$(req "$(S /yoq-sahifa)" -L)
+  check "Notanish sahifa → (til prefiksi bilan) 404" eq "$code" 404
 
   section "robots.txt va sitemap (production — ochiq)"
   code=$(req "$(S /robots.txt)")
@@ -182,7 +182,7 @@ production_checks() {
   section "Meta katalog feed (https://$SITE_HOST/feeds/meta.xml)"
   code=$(req "$(S /feeds/meta.xml)")
   check "feed → 200 XML" bash -c '[[ $1 == 200 ]] && grep -qi "^content-type:.*xml" "$2"' _ "$code" "$WORK/h"
-  check "feed dagi havolalar https://$SITE_HOST" bash -c 'grep -q "https://$1/" "$2"' _ "$SITE_HOST" "$WORK/b"
+  check "feed dagi havola https://$SITE_HOST (SITE_URL)" bash -c 'grep -q "<link>https://$1" "$2"' _ "$SITE_HOST" "$WORK/b"
 
   section "API (https://$API_HOST)"
   code=$(req "$(A /health)")
@@ -272,9 +272,11 @@ EOF
   code=$(req "$(S "$key")")
   check "Ikkinchi soʻrov proksi keshidan (HIT)" has_hdr x-cache-status HIT
   code=$(req "$(S "$key")" -X PUT --data-binary 'x')
-  check "PUT → 403 (faqat oʻqish)" eq "$code" 403
+  check "PUT rad etiladi (403/404, faqat oʻqish)" bash -c '[[ $1 == 403 || $1 == 404 ]]' _ "$code"
   code=$(req "$(S "$key")" -X DELETE)
-  check "DELETE → 403" eq "$code" 403
+  check "DELETE rad etiladi (403/404)" bash -c '[[ $1 == 403 || $1 == 404 ]]' _ "$code"
+  code=$(req "$(S "$key")" -H 'Cache-Control: no-cache')
+  check "PUT/DELETE dan keyin rasm joyida → 200" eq "$code" 200
   code=$(req "$(S /media/media/2020/01/yoq/fayl.jpg)")
   check "Yoʻq rasm → 404" eq "$code" 404
   code=$(req "$(S "/media/$S3_BUCKET/${key#/media/}")")
