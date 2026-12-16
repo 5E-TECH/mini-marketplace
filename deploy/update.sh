@@ -121,8 +121,9 @@ stage_apply() {
     dc build "$svc" || abort "image yigʻilmadi ($svc)"
   done
 
-  # 2) Baza, Redis va MinIO ishlayotganiga ishonch hosil qilish (sozlamasi oʻzgargan boʻlsa — faqat --with-infra)
-  if ((with_infra)); then
+  # 2) Baza, Redis va MinIO ishlayotganiga ishonch hosil qilish (sozlamasi oʻzgargan boʻlsa — faqat --with-infra
+  # yoki birinchi deploy, sayt hali ishlamayotganda)
+  if ((with_infra)) || [[ -z $PREV ]]; then
     dc up -d postgres redis minio || abort "baza/Redis/MinIO ishga tushmadi"
   else
     dc up -d --no-recreate postgres redis minio || abort "baza/Redis/MinIO ishga tushmadi"
@@ -132,9 +133,18 @@ stage_apply() {
     wait_service_healthy "$svc" 180 || abort "$svc sogʻlom emas"
   done
 
-  # 3) Migratsiyadan oldin baza zaxirasi (OPS-02 TC4)
-  log "Baza zaxirasi (migratsiyadan oldin)…"
-  "$DEPLOY_DIR/backup.sh" predeploy --db-only || abort "baza zaxirasi olinmadi — migratsiya qilinmadi"
+  # 3) Migratsiyadan oldin baza zaxirasi (OPS-02 TC4). Birinchi deployda baza boʻsh — zaxira kerak emas
+  local has_schema
+  has_schema=$(dc exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc \
+    "SELECT to_regclass('public._prisma_migrations') IS NOT NULL" 2>/dev/null) || has_schema=""
+  case $has_schema in
+    t)
+      log "Baza zaxirasi (migratsiyadan oldin)…"
+      "$DEPLOY_DIR/backup.sh" predeploy --db-only || abort "baza zaxirasi olinmadi — migratsiya qilinmadi"
+      ;;
+    f) log "Baza hali boʻsh (birinchi deploy) — zaxira kerak emas" ;;
+    *) abort "bazaga ulanib boʻlmadi — migratsiya qilinmadi" ;;
+  esac
 
   # 4) Migratsiya — yangi image bilan, eski API ishlab turgan paytda (migratsiyalar orqaga mos boʻlishi kerak)
   if ((ROLLBACK)); then
@@ -176,7 +186,11 @@ abort() {
   if [[ -n $PREV ]]; then
     git -C "$REPO_DIR" -c advice.detachedHead=false checkout --quiet --detach "$PREV" || true
   fi
-  notify "❌ Deploy $APP_VERSION yiqildi: $reason. Sayt eski versiyada (${PREV:+$(short_sha "$PREV")}) ishlab turibdi."
+  if [[ -n $PREV ]]; then
+    notify "❌ Deploy $APP_VERSION yiqildi: $reason. Sayt eski versiyada ($(short_sha "$PREV")) ishlab turibdi."
+  else
+    notify "❌ Birinchi deploy ($APP_VERSION) yiqildi: $reason."
+  fi
   die "$reason"
 }
 
