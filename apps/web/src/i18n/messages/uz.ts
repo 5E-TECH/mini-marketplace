@@ -72,6 +72,11 @@ export const uz = {
     /** Desktop sarlavhaga sig'magan kategoriyalar ro'yxati tugmasi */
     more: 'Yana',
     searchPlaceholder: 'Mahsulot yoki artikul qidirish',
+    /**
+     * Desktop sarlavhadagi qidiruv (placeholder va maydon nomi bir xil): 5 kategoriya qatorda bo'lganda matnga
+     * 156–213 px qoladi — to'liq matn (uz 191, ru 234 px) savat soni bilan, ruschasi doim «…» bo'lib kesilardi
+     */
+    searchPlaceholderShort: 'Mahsulot yoki artikul',
     /** Savat tugmasining ekran o'quvchi uchun nomi; shakl soniga qarab tanlanadi (ruschada 3 xil) */
     cartCount: {
       one: 'Savat, {count} ta mahsulot',
@@ -618,11 +623,17 @@ export const uz = {
     newTab: '(yangi oynada ochiladi)',
     askTelegram: 'Savolingiz bormi? Telegramda yozing',
     errors: {
-      /** Forma tepasidagi umumiy xabar: «3 ta maydonni toʻldiring:» + maydonlar ro'yxati */
+      /** Forma tepasidagi umumiy xabar: «3 ta maydonni toʻldiring:» + bo'sh yoki chala maydonlar ro'yxati */
       summary: {
         one: '{count} ta maydonni toʻldiring:',
         few: '{count} ta maydonni toʻldiring:',
         many: '{count} ta maydonni toʻldiring:',
+      },
+      /** O'sha xabarda to'ldirilgan, lekin noto'g'ri maydonlar: «1 ta maydonni tekshiring: telefon raqam.» */
+      invalidSummary: {
+        one: '{count} ta maydonni tekshiring:',
+        few: '{count} ta maydonni tekshiring:',
+        many: '{count} ta maydonni tekshiring:',
       },
       and: ' va ',
       fields: { name: 'ism', phone: 'telefon raqam', address: 'manzil', comment: 'izoh' },
