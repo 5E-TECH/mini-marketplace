@@ -163,7 +163,8 @@ stage_apply() {
   # 6) Tashqaridan koʻrinadigan tekshiruv
   check_through_proxy 90 || rollback_now "proksi orqali tekshiruv yiqildi"
 
-  state_set previous "$PREV"
+  # --force bilan shu versiyani qayta chiqarganda «oldingi» oʻzgarmaydi (rollback.sh haqiqiy oldingisiga qaytsin)
+  [[ $PREV == "$SHA" ]] || state_set previous "$PREV"
   state_set current "$SHA"
   history_add "$( ((ROLLBACK)) && echo rollback || echo deploy) $APP_VERSION ref=$REF prev=$(short_sha "$PREV") user=$(id -un) ok"
   prune_images
