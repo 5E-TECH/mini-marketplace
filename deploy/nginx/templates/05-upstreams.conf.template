@@ -1,4 +1,4 @@
-# Konteynerlar nomi Docker DNS orqali har 2 soniyada qayta aniqlanadi (resolve): yangilashda yangi konteyner
+# Konteynerlar nomi Docker DNS orqali har soniyada qayta aniqlanadi (resolve): yangilashda yangi konteyner
 # eskisi bilan birga turadi, nginx ikkalasiga yuboradi, eskisi yopilgach — faqat yangisiga. Konteyner hali
 # yoʻq boʻlsa ham nginx ishga tushadi (qayta yoqilganda tartib muhim emas).
 upstream web_backend {

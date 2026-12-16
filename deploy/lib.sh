@@ -251,8 +251,8 @@ rollout() {
       return 1
     fi
   done
-  # nginx yangi konteyner manzilini olsin (resolver valid=2s)
-  sleep 4
+  # nginx yangi konteyner manzilini olsin (resolver valid=1s)
+  sleep 3
   grace=$(docker inspect -f '{{.Config.StopTimeout}}' "${old[0]}" 2>/dev/null || true)
   [[ $grace =~ ^[0-9]+$ ]] || grace=30
   docker stop --time "$grace" "${old[@]}" >/dev/null
