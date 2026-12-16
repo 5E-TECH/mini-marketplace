@@ -214,6 +214,71 @@ describe('a3-03: bosh sahifa banneri olib boradigan kategoriya o‘chmaydi (o‘
     await admin.delete(`/admin/banners/${d.id}`).expect(204);
     await admin.delete(`/admin/categories/${id}`).query({ moveProductsTo: other }).expect(204);
   });
+
+  it('a3-rv-R2: yashirilgan (yoki yo‘q) kategoriyaga olib boradigan banner saytda chiqmaydi — ikkala turda, ota orqali ham; adminda ogohlantirish; qayta ko‘rsatilsa — qaytadi', async () => {
+    const id = (await createCategory({ nameUz: 'Yashiriladigan kat' }).expect(201)).body.id;
+    const child = (await createCategory({ nameUz: 'Yashiriladigan ichki', parentId: id }).expect(201)).body.id;
+    // Eski havola (301) bilan yozilgan «Boshqa havola» ham shu kategoriya sahifasi
+    await admin.patch(`/admin/categories/${id}`).send({ slug: 'yashiriladigan-kat-yangi' }).expect(200);
+    const a = await newBanner({ titleUz: 'A kategoriya', targetType: 'CATEGORY', categoryId: id });
+    const b = await newBanner({ titleUz: 'B havola', targetType: 'URL', url: '/catalog/yashiriladigan-kat?sort=new' });
+    const c = await newBanner({ titleUz: 'C ichki', targetType: 'URL', url: 'https://localhost:3000/ru/catalog/yashiriladigan-ichki' });
+    const d = await newBanner({ titleUz: 'D ichki kategoriya', targetType: 'CATEGORY', categoryId: child });
+    const missing = await newBanner({ titleUz: 'Yoʻq kategoriya', targetType: 'URL', url: '/catalog/bunday-kategoriya-yoq' });
+    const other = await newBanner({ titleUz: 'Boshqa sahifa', targetType: 'URL', url: '/promotions' });
+    const own = [a.id, b.id, c.id, d.id, missing.id, other.id];
+
+    const shown = async () => {
+      const ids: number[] = [];
+      for (const lang of ['uz', 'ru']) {
+        const { body } = await request(t.server).get('/site/home').query({ lang }).expect(200);
+        const list = (body.banners as { id: number }[]).map((banner) => banner.id).filter((bannerId) => own.includes(bannerId));
+        if (lang === 'uz') ids.push(...list);
+        else expect(list).toEqual(ids);
+      }
+      return ids;
+    };
+    const warnings = async () => {
+      const { body } = await admin.get('/admin/banners').expect(200);
+      return Object.fromEntries(
+        (body.items as { id: number; warnings: { code: string; message: string }[] }[])
+          .filter((banner) => own.includes(banner.id))
+          .map((banner) => [banner.id, banner.warnings.filter((warning) => warning.code.startsWith('TARGET_')).map((warning) => `${warning.code}: ${warning.message}`)]),
+      );
+    };
+    const HIDDEN = 'TARGET_HIDDEN: Kategoriya saytda yashirin — banner saytda chiqmaydi. Kategoriya koʻrsatilsa, banner qaytadi';
+
+    // Mavjud bo'lmagan kategoriya sahifasiga olib boradigan havola (404) — hech qachon chiqmaydi
+    expect(await shown()).toEqual([a.id, b.id, c.id, d.id, other.id]);
+    expect(await warnings()).toEqual({
+      [a.id]: [],
+      [b.id]: [],
+      [c.id]: [],
+      [d.id]: [],
+      [missing.id]: ['TARGET_MISSING: Havoladagi kategoriya topilmadi — banner saytda chiqmaydi'],
+      [other.id]: [],
+    });
+
+    // Ota yashirildi: o'ziga va bolasiga olib boradiganlar (ikkala tur) saytdan yo'qoladi, adminda — ogohlantirish
+    await admin.patch(`/admin/categories/${id}`).send({ isVisible: false }).expect(200);
+    expect(await shown()).toEqual([other.id]);
+    expect(await warnings()).toMatchObject({ [a.id]: [HIDDEN], [b.id]: [HIDDEN], [c.id]: [HIDDEN], [d.id]: [HIDDEN], [other.id]: [] });
+    // Bitta banner o'qilganda (tahrirlash formasi) ham
+    expect((await admin.get(`/admin/banners/${b.id}`).expect(200)).body.warnings.map((warning: { code: string }) => warning.code)).toContain('TARGET_HIDDEN');
+
+    // Qayta ko'rsatildi — bannerlar o'zi qaytadi
+    await admin.patch(`/admin/categories/${id}`).send({ isVisible: true }).expect(200);
+    expect(await shown()).toEqual([a.id, b.id, c.id, d.id, other.id]);
+    expect(await warnings()).toMatchObject({ [a.id]: [], [b.id]: [], [c.id]: [], [d.id]: [] });
+
+    // Faqat bola yashirildi — otasiga olib boradiganlar qoladi
+    await admin.patch(`/admin/categories/${child}`).send({ isVisible: false }).expect(200);
+    expect(await shown()).toEqual([a.id, b.id, other.id]);
+    await admin.patch(`/admin/categories/${child}`).send({ isVisible: true }).expect(200);
+    expect(await shown()).toEqual([a.id, b.id, c.id, d.id, other.id]);
+
+    for (const bannerId of own) await admin.delete(`/admin/banners/${bannerId}`).expect(204);
+  });
 });
 
 describe('TC5: havola o‘zgarsa eski havola 301', () => {

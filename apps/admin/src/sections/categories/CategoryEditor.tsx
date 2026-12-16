@@ -15,8 +15,9 @@ import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { IconField, type IconValue } from './IconField';
 import { CloseIcon, PlusIcon, TrashIcon } from './icons';
 import { normalizeSlugInput, slugify, slugProblem } from './slug';
-import { flatten, slugOwner } from './tree';
+import { bannersLeavingSite, flatten, slugOwner } from './tree';
 import { useDeleteCategory } from './useDeleteCategory';
+import { useHideCategory } from './useHideCategory';
 
 /** «Ota kategoriya» ro'yxatida asosiy (1-daraja) */
 const ROOT = 0;
@@ -129,6 +130,7 @@ export function CategoryEditor({
   // Yangi kategoriyada havola nomdan yoziladi, foydalanuvchi o'zi o'zgartirmaguncha
   const slugEdited = useRef(false);
   const { remove, dialog } = useDeleteCategory(tree);
+  const { confirmHide, dialog: hideDialog } = useHideCategory();
   // Panel qayta yaratiladi (tugma bilan birga) — fokus yo'qolmasin: yangisida nomga, qolganida sarlavhaga
   const titleRef = useRef<HTMLHeadingElement>(null);
   const focusTitle = useRef(focusOnMount);
@@ -212,6 +214,15 @@ export function CategoryEditor({
     // Javob kutilganda boshqa kategoriyaga/bo'limga o'tilsa — javobdan keyin qaytarilmaydi. Panel faqat qayta yaratilgan
     // bo'lsa (oyna kengligi o'zgarib, o'ngdagi panel ↔ oyna), manzil o'sha — yaratilgan kategoriya ochiladi
     const from = selectionKey;
+    // Saytdan yashirilsa (o'zi yoki yashirin otaga ko'chirilib) — unga olib boradigan bannerlar saytda chiqmaydi:
+    // o'chirishdagi kabi avval qaysilari ekani ko'rsatiladi va tasdiq so'raladi (a3-rv-R2)
+    const leaving = creating
+      ? []
+      : bannersLeavingSite(tree, node, {
+          isVisible: current.isVisible,
+          parentId: current.parent === ROOT ? null : current.parent,
+        });
+    if (!creating && !(await confirmHide(node, leaving))) return;
     setSaving(true);
     try {
       if (creating) {
@@ -240,7 +251,11 @@ export function CategoryEditor({
       const next = { ...current, nameUz: saved.nameUz, nameRu: saved.nameRu ?? '', slug: saved.slug };
       setBase(next);
       form.setFieldsValue(next);
-      message.success('Saqlandi');
+      message.success(
+        leaving.length > 0
+          ? `Saqlandi. ${leaving.length} ta banner saytda chiqmaydi — kategoriya koʻrsatilsa, qaytadi`
+          : 'Saqlandi',
+      );
       await reload();
     } catch (error) {
       // Saqlash paytida forma o'chiq (disabled) — xato maydoniga fokus qo'yishdan oldin yoqiladi
@@ -422,6 +437,7 @@ export function CategoryEditor({
         </p>
       ) : null}
       {dialog}
+      {hideDialog}
     </div>
   );
 }

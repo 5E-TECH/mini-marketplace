@@ -147,7 +147,8 @@ export function useDeleteCategory(tree: AdminCategory[]) {
   return { remove, dialog };
 }
 
-const targetText = (banner: CategoryBanner) =>
+/** Banner qanday olib boradi: «Kategoriya» yoki «Boshqa havola: /catalog/…» (yashirish oynasida ham) */
+export const bannerTargetText = (banner: CategoryBanner) =>
   banner.targetType === 'CATEGORY' ? 'Kategoriya' : `Boshqa havola: ${banner.url ?? ''}`;
 
 interface BlockedByBannersDialogProps {
@@ -195,7 +196,7 @@ function BlockedByBannersDialog({ blocked, onDone }: BlockedByBannersDialogProps
                 {banner.title}
               </Link>
               <span className="adm-cat-banners__meta">
-                {targetText(banner)} · {banner.stateLabel}
+                {bannerTargetText(banner)} · {banner.stateLabel}
               </span>
             </li>
           ))}

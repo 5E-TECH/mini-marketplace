@@ -119,6 +119,30 @@ describe('ro‘yxat, qidiruv, tablar', () => {
     },
   );
 
+  it.each([1024, 1280])(
+    'a2-rv-r1: «Buyurtma asosida» ustunni kengaytirmaydi (%i px) — son bir qatorda, belgi uning ostida o‘raladi',
+    async (width) => {
+      setViewportWidth(width);
+      setup([
+        makeProduct(1, { nameUz: 'Zigʻir koʻylak, yashil', stock: 0, isMadeToOrder: true }),
+        makeProduct(2, { nameUz: 'Kuzgi kurtka' }),
+      ]);
+      renderApp('/products');
+      await waitRows(2);
+      const stockColumn = columnTitles().indexOf('Qoldiq') + 1;
+      const cells = [
+        document.querySelectorAll('.adm-pl-table thead th')[stockColumn]!,
+        ...tableRows().map((row) => row.querySelectorAll('td')[stockColumn]!),
+      ];
+      // `adm-pl-nowrap` «0 Buyurtma asosida» ni bir qatorda ushlab, ustunni 94 → 136 px ga kengaytirardi
+      for (const cell of cells) expect(cell).not.toHaveClass('adm-pl-nowrap');
+      const madeToOrder = tableRows().find((row) => row.textContent?.includes('Zigʻir koʻylak'))!;
+      const stockCell = madeToOrder.querySelectorAll('td')[stockColumn]!;
+      expect(stockCell.querySelector('.adm-pl-stock')).toHaveTextContent(/^0$/);
+      expect(stockCell.querySelector('.adm-pl-stock-note')).toHaveTextContent('Buyurtma asosida');
+    },
+  );
+
   it('a2-03: 1 280 px dan — hamma ustun', async () => {
     setViewportWidth(1280);
     setup([makeProduct(1, { nameUz: 'Paxta futbolka', price: 239_000 })]);

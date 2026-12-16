@@ -294,6 +294,57 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
     );
   });
 
+  it('a3-rv-R1: sana matni o‘chirilsa (Ctrl+A, Backspace — «×» emas) — muddatsiz: holat yangilanadi, null saqlanadi', async () => {
+    const { fake, user } = setup('/banners?id=1');
+    const form = await panel();
+    const save = within(form).getByRole('button', { name: 'Saqlash' });
+    const end = within(form).getByLabelText(/^Tugashi/, { selector: 'input' });
+    expect(end).toHaveValue('30.11.2099, 23:59');
+    expect(within(form).getByText('Saytda 30-noyabr 2099, 23:59 gacha')).toBeInTheDocument();
+    expect(save).toBeDisabled();
+
+    await user.click(end);
+    await user.keyboard('{Control>}a{/Control}{Backspace}');
+    await user.tab();
+    expect(end).toHaveValue('');
+    expect(end).toHaveAttribute('placeholder', 'Muddatsiz');
+    // Eski sana formada qolib ketmaydi: holat satri «muddatsiz», forma o'zgargan
+    expect(await within(form).findByText('Saytda muddatsiz koʻrinadi')).toBeInTheDocument();
+    expect(within(form).queryByText('Saytda 30-noyabr 2099, 23:59 gacha')).toBeNull();
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+    await waitFor(() =>
+      expect(lastCall(fake, 'PATCH /admin/banners/1')).toBe('PATCH /admin/banners/1 {"endsAt":null}'),
+    );
+    expect(fake.rows.find((row) => row.id === 1)!.endsAt).toBeNull();
+    expect(end).toHaveValue('');
+  });
+
+  it('a3-rv-R1: boshlanish sanasi o‘chirilsa — «Darhol»: rejalashtirilgan banner endi faol, startsAt null saqlanadi', async () => {
+    const { fake, user } = setup('/banners?id=2');
+    const form = await panel();
+    const start = within(form).getByLabelText(/^Boshlanishi/, { selector: 'input' });
+    expect(start).toHaveValue('27.11.2099, 00:00');
+    expect(
+      within(form).getByText('Rejalashtirilgan: saytda 27-noyabr 2099, 00:00 dan chiqadi (Toshkent)'),
+    ).toBeInTheDocument();
+
+    // Belgilab o'chirib, boshqa maydonni bosish (Tab emas) — natija bir xil
+    await user.click(start);
+    await user.keyboard('{Control>}a{/Control}{Delete}');
+    await user.click(within(form).getByLabelText(/^Sarlavha \(RU\)/));
+    expect(start).toHaveValue('');
+    expect(start).toHaveAttribute('placeholder', 'Darhol');
+    expect(await within(form).findByText('Saytda 30-noyabr 2099, 23:59 gacha')).toBeInTheDocument();
+    expect(within(form).getByText('Faol')).toBeInTheDocument();
+    await user.click(within(form).getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() =>
+      expect(lastCall(fake, 'PATCH /admin/banners/2')).toBe('PATCH /admin/banners/2 {"startsAt":null}'),
+    );
+    expect(await screen.findByText('Banner saqlandi. Saytda 1 daqiqa ichida koʻrinadi')).toBeInTheDocument();
+    expect(fake.rows.find((row) => row.id === 2)!.startsAt).toBeNull();
+  });
+
   it('TC3: tartibni sudrash → darhol saqlanadi, saytda shu tartib', async () => {
     const rows = [
       makeRow(1, { titleUz: 'Birinchi', position: 0 }),
@@ -1037,6 +1088,102 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
       }),
     );
     expect(siteHome(fake, 'uz').banners[0]).toMatchObject({ id: 1, path: null });
+  });
+
+  it('a3-rv-R2: yashirin kategoriyaga olib boradigan banner (ikkala tur) — saytda chiqmaydi, ro‘yxatda va formada aytiladi', async () => {
+    // «Poyabzal» (id 2) saytda yashirin, «Futbolkalar» — ko'rinadi
+    const rows = [
+      makeRow(1, { titleUz: 'Kategoriya banneri', targetType: 'CATEGORY', promotionId: null, categoryId: 2 }),
+      makeRow(2, {
+        titleUz: 'Havola banneri',
+        targetType: 'URL',
+        promotionId: null,
+        url: '/catalog/poyabzal?sort=new',
+      }),
+      makeRow(3, { titleUz: 'Yoʻq kategoriya', targetType: 'URL', promotionId: null, url: '/catalog/bunday-yoq' }),
+      makeRow(4, { titleUz: 'Koʻrinadigan', targetType: 'URL', promotionId: null, url: '/catalog/futbolkalar' }),
+    ];
+    const { fake, user } = setup('/banners', { rows });
+    await openList();
+    for (const title of ['Kategoriya banneri', 'Havola banneri']) {
+      expect(within(rowOf(title)).getByText('Kategoriya yashirin')).toBeInTheDocument();
+      expect(
+        within(rowOf(title)).getByText(
+          'Kategoriya saytda yashirin — banner saytda chiqmaydi. Kategoriya koʻrsatilsa, banner qaytadi',
+        ),
+      ).toBeInTheDocument();
+    }
+    expect(within(rowOf('Yoʻq kategoriya')).getByText('Manzil yoʻq')).toBeInTheDocument();
+    expect(within(rowOf('Koʻrinadigan')).queryByRole('list', { name: 'Ogohlantirishlar' })).toBeNull();
+    // Sayt (API qoidasi): yashirin yoki yo'q kategoriyaga olib boradigan banner chiqmaydi — xaridor 404 ga tushmaydi
+    expect(siteHome(fake, 'uz').banners.map((banner) => banner.id)).toEqual([4]);
+
+    // «Boshqa havola»: formada ham aytiladi, saqlangach xabarda ham
+    await user.click(within(rowOf('Havola banneri')).getByRole('link', { name: 'Tahrirlash: Havola banneri' }));
+    let form = await panel();
+    expect(
+      await within(form).findByText(
+        'Havoladagi kategoriya saytda yashirin — banner saytda chiqmaydi. Kategoriya koʻrsatilsa, banner qaytadi',
+      ),
+    ).toBeInTheDocument();
+    expect(within(form).getByText('Kategoriya saytda yashirin — banner saytda chiqmaydi')).toBeInTheDocument();
+    await user.type(within(form).getByLabelText('Sarlavha (UZ)'), '!');
+    await user.click(within(form).getByRole('button', { name: 'Saqlash' }));
+    expect(
+      await screen.findByText('Banner saqlandi. Kategoriya saytda yashirin — banner saytda chiqmaydi'),
+    ).toBeInTheDocument();
+
+    // «Kategoriya»: tanlovdagi izoh va holat ostida
+    await user.click(within(rowOf('Kategoriya banneri')).getByRole('link', { name: 'Tahrirlash: Kategoriya banneri' }));
+    form = await screen.findByRole('region', { name: 'Tahrirlash · Kategoriya banneri' }, FIRST_LOAD);
+    expect(
+      await within(form).findByText(
+        'Kategoriya saytda yashirin — banner saytda chiqmaydi. Kategoriya koʻrsatilsa, banner qaytadi',
+      ),
+    ).toBeInTheDocument();
+    expect(within(form).getByText('Kategoriya saytda yashirin — banner saytda chiqmaydi')).toBeInTheDocument();
+
+    // Kategoriya qayta ko'rsatildi — bannerlar saytga qaytadi
+    fake.categories.find((category) => category.id === 2)!.isVisible = true;
+    expect(siteHome(fake, 'uz').banners.map((banner) => banner.id)).toEqual([1, 2, 4]);
+  });
+
+  it('a3-rv-R2: faol bannerlar faqat yashirin yoki yo‘q kategoriyaga olib borsa — «faol banner yoʻq», saytdagidek', async () => {
+    const rows = [
+      makeRow(1, { titleUz: 'Kategoriya banneri', targetType: 'CATEGORY', promotionId: null, categoryId: 2 }),
+      makeRow(2, { titleUz: 'Yoʻq kategoriya', targetType: 'URL', promotionId: null, url: '/catalog/bunday-yoq' }),
+      makeRow(3, { titleUz: 'Oʻchirilgan', isActive: false }),
+    ];
+    const { fake, user } = setup('/banners', { rows });
+    await openList();
+    // Sayt: slayder chiqmaydi — admin ham shuni aytadi (ikkala ogohlantirish)
+    expect(siteHome(fake, 'uz').banners).toEqual([]);
+    const notices = [
+      'Hozir saytda faol banner yoʻq — slayder chiqmaydi, bosh sahifa keyingi blokdan boshlanadi',
+      'Hozir faol banner yoʻq — slayder saytda chiqmaydi, bosh sahifa keyingi blokdan boshlanadi',
+    ];
+    for (const notice of notices) expect(await screen.findByText(notice)).toBeInTheDocument();
+
+    // Formada: holat satri ostida — saytda chiqmaydi, havola ostida — nima qilish kerak
+    await user.click(within(rowOf('Yoʻq kategoriya')).getByRole('link', { name: 'Tahrirlash: Yoʻq kategoriya' }));
+    const form = await panel();
+    expect(within(form).getByText('Saytda muddatsiz koʻrinadi')).toBeInTheDocument();
+    expect(within(form).getByText('Kategoriya topilmadi — banner saytda chiqmaydi')).toBeInTheDocument();
+    expect(
+      within(form).getByText('Havoladagi kategoriya topilmadi — banner saytda chiqmaydi. Havolani toʻgʻrilang'),
+    ).toBeInTheDocument();
+
+    // Havola to'g'rilandi — banner saytga chiqadi, ogohlantirishlar yo'qoladi
+    const link = within(form).getByLabelText('Havola');
+    await user.clear(link);
+    await user.type(link, '/catalog/futbolkalar');
+    expect(within(form).queryByText('Kategoriya topilmadi — banner saytda chiqmaydi')).toBeNull();
+    await user.click(within(form).getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByText('Banner saqlandi. Saytda 1 daqiqa ichida koʻrinadi')).toBeInTheDocument();
+    expect(siteHome(fake, 'uz').banners.map((banner) => banner.id)).toEqual([2]);
+    await waitFor(() => {
+      for (const notice of notices) expect(screen.queryByText(notice)).toBeNull();
+    });
   });
 
   it('o‘chirish: tasdiqdan keyin ro‘yxatdan va saytdan yo‘qoladi', async () => {

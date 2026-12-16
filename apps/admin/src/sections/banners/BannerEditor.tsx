@@ -33,7 +33,7 @@ import { StateBadge } from './StateBadge';
 import { ColorField } from './ColorField';
 import { parseColor } from './color';
 import { DateTimeField } from './DateTimeField';
-import { linkProblem } from './link';
+import { deadCategoryTarget, linkProblem } from './link';
 import { BANNERS_PATH, bannerEditPath, leavesEditor, type EditorTarget } from './paths';
 import { TARGET_NOTE_HINT, TargetSelect } from './TargetSelect';
 import { bannerStateOf, formatDateTime, isLocalDateTime, tashkentToMs } from './time';
@@ -56,15 +56,23 @@ const TARGET_FIELD = { PROMOTION: 'promotionId', CATEGORY: 'categoryId', PRODUCT
 const typedDateRule = (_: unknown, value: string | null) =>
   value && !isLocalDateTime(value) ? Promise.reject(new Error(DATE_TIME_FORMAT_ERROR)) : Promise.resolve();
 
+/** Yashirin yoki yo'q kategoriyaga olib boradigan banner saytda chiqmaydi (API `/site/home`, a3-rv-R2) */
+const DEAD_TARGET_NOTE = {
+  HIDDEN: 'Kategoriya saytda yashirin — banner saytda chiqmaydi',
+  MISSING: 'Kategoriya topilmadi — banner saytda chiqmaydi',
+} as const;
+
 /** Saqlangan banner saytda qachon ko'rinadi — xabar uchun */
 function siteNote(saved: Banner, sliderHidden: boolean): string {
   const state = bannerStateOf(
     { isActive: saved.isActive, startsAt: saved.startsAtLocal, endsAt: saved.endsAtLocal },
     Date.now(),
   );
-  if (state === 'SCHEDULED' && saved.startsAtLocal) return `Saytda ${formatDateTime(saved.startsAtLocal)} dan chiqadi`;
   if (state === 'DISABLED') return 'Oʻchirilgan — saytda koʻrinmaydi';
   if (state === 'ENDED') return 'Muddati tugagan — saytda koʻrinmaydi';
+  const dead = deadCategoryTarget(saved);
+  if (dead) return DEAD_TARGET_NOTE[dead];
+  if (state === 'SCHEDULED' && saved.startsAtLocal) return `Saytda ${formatDateTime(saved.startsAtLocal)} dan chiqadi`;
   return sliderHidden ? 'Slayder bloki yashirin — saytda chiqmaydi' : 'Saytda 1 daqiqa ichida koʻrinadi';
 }
 
@@ -160,6 +168,17 @@ export function BannerEditor({ target, banner, mobile, onSaved, onDeleted, slide
     current.productId === initial.productId &&
     current.url === initial.url;
   const targetMissing = targetUnchanged && banner?.warnings.some((warning) => warning.code === 'TARGET_MISSING');
+  // Yashirin kategoriyaga olib boradi — banner saytda chiqmaydi, kategoriya ko'rsatilsa qaytadi (a3-rv-R2). «Kategoriya» —
+  // tanlangan variant izohidan (yangi tanlansa ham), «Boshqa havola» /catalog/… — saqlangan bannerning API ogohlantirishidan
+  const targetHidden =
+    targetType === 'CATEGORY'
+      ? Boolean(targetOption?.note)
+      : targetType === 'URL' &&
+        targetUnchanged &&
+        Boolean(banner?.warnings.some((warning) => warning.code === 'TARGET_HIDDEN'));
+  // Saqlangan «Kategoriya» yoki «Boshqa havola» /catalog/… dagi kategoriya yo'q — banner saytda umuman chiqmaydi
+  // (aksiya va mahsulot bannerida esa chiqadi, faqat bosilmaydi)
+  const categoryMissing = targetUnchanged && banner !== null && deadCategoryTarget(banner) === 'MISSING';
   // Sayt (API bannerPath): nashr etilmagan mahsulot yoki o'chirilgan manzil — banner bosilmaydi, tugma chiqmaydi
   const productUnpublished = targetType === 'PRODUCT' && Boolean(targetOption?.note);
   const hasLink =
@@ -367,6 +386,9 @@ export function BannerEditor({ target, banner, mobile, onSaved, onDeleted, slide
                     ? 'Tugash vaqti tushunilmadi — maydondagi xatoni toʻgʻrilang'
                     : 'Saytda muddatsiz koʻrinadi'}
         </p>
+        {(targetHidden || categoryMissing) && (state === 'ACTIVE' || state === 'SCHEDULED') ? (
+          <p className="adm-bnr-hint adm-bnr-warn-text">{DEAD_TARGET_NOTE[targetHidden ? 'HIDDEN' : 'MISSING']}</p>
+        ) : null}
         {sliderHidden && (state === 'ACTIVE' || state === 'SCHEDULED') ? (
           <p className="adm-bnr-hint adm-bnr-warn-text">
             Slayder bloki bosh sahifada yashirin — banner saytda chiqmaydi («Bosh sahifa bloklari»da yoqing)
@@ -443,7 +465,22 @@ export function BannerEditor({ target, banner, mobile, onSaved, onDeleted, slide
             role="status"
             showIcon
             className="adm-bnr-alert"
-            title="Banner hozir hech qayerga olib bormaydi: manzil oʻchirilgan yoki saytda yoʻq. Boshqasini tanlang"
+            title={
+              !categoryMissing
+                ? 'Banner hozir hech qayerga olib bormaydi: manzil oʻchirilgan yoki saytda yoʻq. Boshqasini tanlang'
+                : targetType === 'URL'
+                  ? 'Havoladagi kategoriya topilmadi — banner saytda chiqmaydi. Havolani toʻgʻrilang'
+                  : 'Kategoriya topilmadi — banner saytda chiqmaydi. Boshqasini tanlang'
+            }
+          />
+        ) : null}
+        {targetType === 'URL' && targetHidden ? (
+          <Alert
+            type="warning"
+            role="status"
+            showIcon
+            className="adm-bnr-alert"
+            title="Havoladagi kategoriya saytda yashirin — banner saytda chiqmaydi. Kategoriya koʻrsatilsa, banner qaytadi"
           />
         ) : null}
         {hasLink && !buttonUz ? (

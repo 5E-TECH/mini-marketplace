@@ -494,6 +494,25 @@ describe('nusxa va tahrirlash', () => {
     await waitFor(() => expect(location()).toBe('/promotions'));
   });
 
+  it('a3-rv-R1: tugash sanasi matni o‘chirilsa (Ctrl+A, Backspace) — maydon bo‘sh, «Tugash vaqtini tanlang», eski sana saqlanmaydi', async () => {
+    const user = userEvent.setup();
+    const { promotions } = setup({ promotions: existing() });
+    renderApp('/promotions/1');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Kuzgi aksiya' })).toBeInTheDocument();
+    const end = screen.getByLabelText(/^Tugashi/, { selector: 'input' });
+    expect(end).toHaveValue(display(promotions.promotions[0]!.endsAtLocal));
+
+    await user.click(end);
+    await user.keyboard('{Control>}a{/Control}{Backspace}');
+    await user.tab();
+    expect(end).toHaveValue('');
+    // Forma ham bo'sh — majburiy maydon xatosi (eski sana jimgina qolib, saqlanib ketmaydi)
+    expect(await screen.findByText('Tugash vaqtini tanlang')).toBeInTheDocument();
+    await user.click(saveButton());
+    await waitFor(() => expect(end).toHaveAttribute('aria-invalid', 'true'));
+    expect(promotions.calls.filter((call) => call.startsWith('PATCH'))).toEqual([]);
+  });
+
   it('o‘zgarishsiz saqlash — so‘rov yo‘q; topilmagan aksiya — «Aksiya topilmadi»', async () => {
     const user = userEvent.setup();
     const { promotions } = setup({ promotions: existing() });

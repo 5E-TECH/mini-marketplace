@@ -21,7 +21,8 @@ const PLACEHOLDER: Record<ListType, string> = {
 export const TARGET_NOTE_HINT: Record<ListType, (note: string) => string> = {
   PROMOTION: (note) =>
     `Aksiya holati: ${note.toLowerCase()} — banner aksiya sahifasiga olib boradi, lekin unda chegirma yoʻq`,
-  CATEGORY: () => 'Kategoriya saytda yashirin — havola ochilmaydi',
+  // Yashirin kategoriyaga olib boradigan banner saytda chiqmaydi (API `/site/home`), ko'rsatilsa — qaytadi (a3-rv-R2)
+  CATEGORY: () => 'Kategoriya saytda yashirin — banner saytda chiqmaydi. Kategoriya koʻrsatilsa, banner qaytadi',
   PRODUCT: (note) => `Mahsulot ${note.toLowerCase()} — saytda yoʻq, banner hech qayerga olib bormaydi`,
 };
 

@@ -85,7 +85,9 @@ export function TashkentDateTime({
       onChange={(date) => onChange?.(date ? date.format(VALUE_FORMAT) : '')}
       preserveInvalidOnBlur
       onBlur={(event: FocusEvent<HTMLElement>) => {
-        const typed = typedDateTime((event.target as HTMLInputElement).value ?? '', value);
+        // Faqat maydonning o'zidan: kalendardagi «OK» tugmasi ham `blur` beradi — uning bo'sh `value` si «o'chirildi» emas
+        if (!(event.target instanceof HTMLInputElement)) return;
+        const typed = typedDateTime(event.target.value, value);
         if (typed) onChange?.(typed.value ?? '');
       }}
       // «Hozir» brauzer vaqtini olardi — o'rniga maydon yonidagi «Hozirdan» (Toshkent vaqti)

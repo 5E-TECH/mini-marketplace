@@ -261,6 +261,16 @@ export function installFakeBanners(
         code: 'TARGET_MISSING',
         message: "Banner hech qayerga olib bormaydi (manzil o'chirilgan yoki saytda yo'q)",
       });
+    const dead = deadCategoryTargetOf(state, row);
+    if (dead === 'HIDDEN') {
+      warnings.push({
+        code: 'TARGET_HIDDEN',
+        message: 'Kategoriya saytda yashirin — banner saytda chiqmaydi. Kategoriya koʻrsatilsa, banner qaytadi',
+      });
+    }
+    if (dead === 'MISSING' && row.targetType === 'URL') {
+      warnings.push({ code: 'TARGET_MISSING', message: 'Havoladagi kategoriya topilmadi — banner saytda chiqmaydi' });
+    }
     const bannerState = bannerStateOf({ isActive: row.isActive, startsAt: row.startsAt, endsAt: row.endsAt });
     return {
       ...row,
@@ -531,6 +541,24 @@ function bannerPathOf(state: FakeBannersState, row: FakeBannerRow): string | nul
   }
 }
 
+/**
+ * Yashirin (otasi bilan ham) yoki yo'q kategoriyaga olib boradigan banner (API `deadCategoryTarget`, a3-rv-R2):
+ * «Kategoriya» va «Boshqa havola» `/catalog/<havola>` (tilli, filtrli ham)
+ */
+function deadCategoryTargetOf(state: FakeBannersState, row: FakeBannerRow): 'HIDDEN' | 'MISSING' | null {
+  const slug =
+    row.targetType === 'URL'
+      ? /^(?:\/(?:uz|ru))?\/catalog\/([^/?#]+)\/?(?:[?#]|$)/i.exec(row.url ?? '')?.[1]
+      : undefined;
+  if (row.targetType !== 'CATEGORY' && slug === undefined) return null;
+  const category = state.categories.find((item) =>
+    row.targetType === 'CATEGORY' ? item.id === row.categoryId : item.slug === slug?.toLowerCase(),
+  );
+  if (!category) return 'MISSING';
+  const parent = state.categories.find((item) => item.id === category.parentId);
+  return category.isVisible && (parent?.isVisible ?? true) ? null : 'HIDDEN';
+}
+
 /** Sayt `GET /site/home?lang=` — ko'rinadigan bloklar va hozir faol bannerlar (API `visible()` qoidasi) */
 export function siteHome(state: FakeBannersState, lang: 'uz' | 'ru', now = Date.now()) {
   const localized = (uz: string, ru: string | null) => (lang === 'ru' && ru ? ru : uz);
@@ -540,7 +568,9 @@ export function siteHome(state: FakeBannersState, lang: 'uz' | 'ru', now = Date.
   const banners = [...state.rows]
     .sort((a, b) => a.position - b.position || a.id - b.id)
     .filter(
-      (row) => bannerStateOf({ isActive: row.isActive, startsAt: row.startsAt, endsAt: row.endsAt }, now) === 'ACTIVE',
+      (row) =>
+        bannerStateOf({ isActive: row.isActive, startsAt: row.startsAt, endsAt: row.endsAt }, now) === 'ACTIVE' &&
+        deadCategoryTargetOf(state, row) === null,
     )
     .map((row) => {
       const path = bannerPathOf(state, row);

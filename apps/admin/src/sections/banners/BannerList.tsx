@@ -16,6 +16,7 @@ const WARNING_SHORT: Record<string, string> = {
   NO_MOBILE_IMAGE: 'Mobil rasm yoʻq',
   RU_MISSING: 'Ruscha yoʻq',
   TARGET_MISSING: 'Manzil yoʻq',
+  TARGET_HIDDEN: 'Kategoriya yashirin',
 };
 
 export interface BannerListProps {

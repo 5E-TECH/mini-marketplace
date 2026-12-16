@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { makeCategories, treeOf } from '@/test/fake-categories';
 import { normalizeSlugInput, slugify, slugProblem } from './slug';
+import type { CategoryBanner } from '@/api/categories';
 import {
   applyPlacement,
+  bannersLeavingSite,
   checkDrop,
   hasChildrenMessage,
   isShownOnSite,
@@ -109,6 +111,36 @@ describe('ko‘rinish va havola', () => {
     items[0] = { ...items[0]!, isVisible: false };
     expect(isShownOnSite(items, items[0]!.children[0]!)).toBe(false);
     expect(isShownOnSite(items, items[1]!.children[0]!)).toBe(true);
+  });
+
+  it('a3-rv-R2: yashirilsa saytdan yo‘qoladigan bannerlar — o‘zi va ko‘rinadigan bolalari, faol va rejalashtirilgan', () => {
+    const banner = (id: number, extra: Partial<CategoryBanner> = {}): CategoryBanner => ({
+      id,
+      title: `Banner ${id}`,
+      targetType: 'CATEGORY',
+      url: null,
+      state: 'ACTIVE',
+      stateLabel: 'Faol',
+      ...extra,
+    });
+    const items = tree();
+    const kiyim = items[0]!;
+    kiyim.banners = [banner(1), banner(2, { targetType: 'URL', url: '/catalog/kiyim', state: 'DISABLED' })];
+    kiyim.children[0]!.banners = [banner(3, { state: 'SCHEDULED', stateLabel: 'Rejalashtirilgan' })];
+    // «Hudilar» allaqachon yashirin — uning banneri saytda yo'q
+    kiyim.children.find((child) => child.nameUz === 'Hudilar')!.banners = [banner(4)];
+    const ids = (list: CategoryBanner[]) => list.map((item) => item.id);
+
+    expect(ids(bannersLeavingSite(items, kiyim, { isVisible: false, parentId: null }))).toEqual([1, 3]);
+    expect(ids(bannersLeavingSite(items, kiyim, { isVisible: true, parentId: null }))).toEqual([]);
+    // Bola: o'zi yashirilsa yoki yashirin otaga ko'chirilsa
+    const futbolka = kiyim.children[0]!;
+    expect(ids(bannersLeavingSite(items, futbolka, { isVisible: false, parentId: 1 }))).toEqual([3]);
+    items[1] = { ...items[1]!, isVisible: false };
+    expect(ids(bannersLeavingSite(items, futbolka, { isVisible: true, parentId: items[1]!.id }))).toEqual([3]);
+    expect(ids(bannersLeavingSite(items, futbolka, { isVisible: true, parentId: null }))).toEqual([]);
+    // Allaqachon saytda yo'q (otasi yashirin) — hech narsa o'zgarmaydi
+    expect(bannersLeavingSite(items, items[1]!.children[0]!, { isVisible: false, parentId: items[1]!.id })).toEqual([]);
   });
 
   it('band havola: boshqa kategoriyaning havolasi yoki eski havolasi; o‘ziniki — band emas', () => {

@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { PromotionEngine } from '../promotions/promotion-engine.js';
 import { StorageService } from '../storage/storage.service.js';
 import type { CreateCategoryBody, ReorderBody, UpdateCategoryBody } from './category.schemas.js';
+import { linksToCategory } from './category-link.js';
 import { buildMenuTree } from './category-tree.js';
 
 type Tx = Prisma.TransactionClient;
@@ -39,32 +40,6 @@ export interface CategoryBanner {
   url: string | null;
   state: BannerState;
   stateLabel: string;
-}
-
-const CATALOG_LINK = /^(?:\/(?:uz|ru))?\/catalog\/([^/?#]+)\/?(?:[?#]|$)/i;
-
-const bareHost = (host: string) => host.toLowerCase().replace(/^www\./, '');
-
-/** Saytning o'z to'liq manzili («https://nafis.uz/uz/catalog/…», www bilan ham) → yo'l; boshqa sayt — null */
-function sitePath(url: string, siteUrl: string | undefined): string | null {
-  if (url.startsWith('/')) return url;
-  if (!siteUrl) return null;
-  try {
-    const link = new URL(url);
-    return bareHost(link.host) === bareHost(new URL(siteUrl).host) ? `${link.pathname}${link.search}${link.hash}` : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * «Boshqa havola» kategoriya sahifasiga olib boradimi: `/catalog/<havola>` (tilli, filtrli `?…` yoki `#…` bilan ham,
- * saytning to'liq manzili bilan ham — `siteUrl`)
- */
-export function linksToCategory(url: string | null, slugs: readonly string[], siteUrl?: string): boolean {
-  const path = url ? sitePath(url, siteUrl) : null;
-  const slug = path ? CATALOG_LINK.exec(path)?.[1]?.toLowerCase() : undefined;
-  return slug !== undefined && slugs.includes(slug);
 }
 
 const bannerSelect = { id: true, titleUz: true, targetType: true, categoryId: true, url: true, isActive: true, startsAt: true, endsAt: true } as const;
