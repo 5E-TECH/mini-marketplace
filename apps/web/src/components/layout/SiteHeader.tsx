@@ -57,13 +57,16 @@ export function SiteHeader({ locale, t, categories, promo, pages, shop }: Props)
 
       {/*
         Bitta qator har qanday enda (maket): sig'magan kategoriyalar «Yana» ga o'tadi (`HeaderNav`), qidiruv 200 px
-        gacha qisqaradi. Oraliq (24 px) va qidiruvning eng kichik eni har qanday enda bir xil: 192 px li logotip bilan
-        1280 px da (konteyner shu enda to'xtaydi) seed'dagi 5 kategoriya va «Aksiyalar» qatorga sig'adi — uz ~49 px,
-        ru ~41 px zaxira, savat soni nishoni (~28 px) bilan ham (QA a3-rv-R3: 32 px va 240 px da 3 tasi sig'ardi).
-        Bo'sh joy qidiruvga qoladi (5 kategoriyada ~240 px). Qidiruvning boshlang'ich eni = eng kichik eni: kattaroq
-        bo'lsa, qator to'lganda kategoriyalar ham qisqarib, «Yana» hisobidagidan kam sig'ardi.
+        gacha qisqaradi. Oraliq (20 px — logotip atrofidagi bo'sh joy talabi 12 px dan katta) va qidiruvning eng kichik
+        eni har qanday enda bir xil: 192 px li logotip bilan 1280 px da (konteyner shu enda to'xtaydi) seed'dagi 5
+        kategoriya va «Aksiyalar» qatorga sig'adi — klassik aylantirish chizig'i (Windows, ~17 px) va savat soni
+        nishoni bilan ham: 1263 px da ru zaxirasi 36 px, «2» (28 px) va «12» (32 px) sig'adi, «99+» (40 px) bilan
+        bittasi «Ещё» ga o'tadi (QA a3-rv-R3: 32 px va 240 px da 3 tasi sig'ardi). Bo'sh joy qidiruvga qoladi
+        (5 kategoriyada ~205–260 px), shuning uchun unda qisqa matn (`searchPlaceholderShort`). Qidiruvning
+        boshlang'ich eni = eng kichik eni: kattaroq bo'lsa, qator to'lganda kategoriyalar ham qisqarib, «Yana»
+        hisobidagidan kam sig'ardi.
       */}
-      <div className="mx-auto hidden max-w-[1280px] items-center gap-x-6 px-8 py-3.5 md:flex">
+      <div className="mx-auto hidden max-w-[1280px] items-center gap-x-5 px-8 py-3.5 md:flex">
         <Logo locale={locale} className="shrink-0" logoClassName="h-6" />
         {(links.length > 0 || promo) && (
           <HeaderNav
@@ -73,7 +76,11 @@ export function SiteHeader({ locale, t, categories, promo, pages, shop }: Props)
             more={{ href: localePath(locale, '/catalog'), label: t('header.more') }}
           />
         )}
-        <SearchForm locale={locale} label={t('header.searchPlaceholder')} className="min-w-[200px] flex-[1_1_200px]" />
+        <SearchForm
+          locale={locale}
+          label={t('header.searchPlaceholderShort')}
+          className="min-w-[200px] flex-[1_1_200px]"
+        />
         <div className="flex shrink-0 items-center gap-2">
           <LanguageSwitcher variant="compact" />
           <CartLink variant="button" />

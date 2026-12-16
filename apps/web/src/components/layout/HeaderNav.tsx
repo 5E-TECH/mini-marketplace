@@ -105,7 +105,8 @@ interface Props {
  * ham qator bitta: sig'magan kategoriyalar ikkinchi qatorga o'tadi va kesiladi (`overflow-hidden`), birinchisi ham
  * sig'masa — u ham (yarmi kesilib ko'rinmaydi). JS o'chiq bo'lsa sarlavha baribir to'liq: «Yana» — katalogga havola
  * (`<noscript>`, sig'magan kategoriyalar o'sha yerda), qatordagi kategoriyalar bo'sh joyga yoyiladi (kesilganidan
- * keyin teshik qolmaydi).
+ * keyin teshik qolmaydi), birinchisi sig'masa — «Kiy…» bo'lib qisqaradi (tor oynada ham «Yana» oldida bo'sh joy
+ * qolmaydi).
  */
 export function HeaderNav({ label, links, promo, more }: Props) {
   const pathname = usePathname();
@@ -185,10 +186,11 @@ export function HeaderNav({ label, links, promo, more }: Props) {
           className="relative -m-1 flex h-[52px] min-w-0 flex-wrap gap-x-[22px] gap-y-2 overflow-hidden p-1 noscript:gap-x-[18px]"
         >
           {/*
-            Eni 0 li tirgak (oralig'i ham qaytarilgan — joy olmaydi): birinchi kategoriya ham sig'masa, u ham ikkinchi
-            qatorga o'tadi (o'lchanmaguncha yoki JS'siz tor qatorda «Kiy…» bo'lib kesilib qolmaydi)
+            Eni 0 li tirgak (oralig'i ham qaytarilgan — joy olmaydi): o'lchanmaguncha birinchi kategoriya ham sig'masa,
+            u ham ikkinchi qatorga o'tadi (yarmi kesilib qolmaydi). JS'siz tirgak yo'q: birinchi kategoriya doim qatorda
+            va sig'masa «…» bilan qisqaradi — aks holda ro'yxat bo'sh qolib, «Yana» oldida teshik bo'lardi
           */}
-          <span aria-hidden="true" className="-mr-[22px] h-11 w-0 shrink-0 noscript:-mr-[18px]" />
+          <span aria-hidden="true" className="-mr-[22px] h-11 w-0 shrink-0 noscript:hidden" />
           {links.map((link, index) => (
             <Link
               key={link.href}
@@ -197,10 +199,12 @@ export function HeaderNav({ label, links, promo, more }: Props) {
                 itemClass,
                 // JS'siz: qatordagilar bo'sh joyga yoyiladi — kesilgan kategoriya o'rnida teshik qolmaydi
                 'text-ink hover:text-brand noscript:grow noscript:justify-center',
+                // JS'siz birinchisi sig'masa — qisqaradi («Kiy…»); JS bilan sig'magani «Yana» da, qisqarmaydi
+                index === 0 && 'noscript:min-w-0 noscript:shrink',
                 index >= shown && 'invisible absolute',
               )}
             >
-              {link.label}
+              {index === 0 ? <span className="noscript:truncate">{link.label}</span> : link.label}
             </Link>
           ))}
         </div>

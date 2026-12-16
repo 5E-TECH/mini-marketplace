@@ -67,6 +67,7 @@ export const ru: PartialMessages = {
     allCategories: 'Все категории',
     more: 'Ещё',
     searchPlaceholder: 'Поиск по названию или артикулу',
+    searchPlaceholderShort: 'Товар или артикул',
     cartCount: {
       one: 'Корзина, {count} товар',
       few: 'Корзина, {count} товара',

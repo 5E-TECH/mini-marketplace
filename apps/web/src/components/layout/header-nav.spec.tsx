@@ -96,7 +96,12 @@ describe('fitHeaderNav', () => {
 interface Layout {
   /** Oyna eni: qator eni — `max-w-[1280px]` bilan, oraliq va qidiruv eni — shu endagi klassdan */
   viewport: number;
-  /** Til va savat: uz 190, ru 210 px; savat soni nishoni bilan +28 px */
+  /**
+   * Klassik aylantirish chizig'i (Windows, Linux Chrome, sichqonchali macOS; uzun sahifada ~17 px): sahifa eni
+   * shuncha tor, media-so'rovlar (`lg:` va h.k.) esa oyna enidan
+   */
+  scrollbar?: number;
+  /** Til va savat: uz 190, ru 210 px; savat soni nishoni bilan «2» +28, «12» +32, «99+» +40 px */
   actions: number;
 }
 
@@ -135,8 +140,8 @@ function twPx(element: Element, utility: string, viewport: number): number {
 }
 
 /**
- * Brauzerdagi haqiqiy enlar (Chrome, Inter 15 px; QA a3-rv-R3 o'lchovi, test stend): seed kategoriyalari, «Aksiyalar»
- * va «Yana» tugmasi (chevron bilan). Boshqa matn — 10 px × harflar soni
+ * Brauzerdagi haqiqiy enlar (Chrome, Inter 15 px; QA a3-rv-R3 o'lchovi, test stend): seed kategoriyalari, «Aksiyalar»,
+ * «Yana» tugmasi (chevron bilan) va qidiruv matnlari. Boshqa matn — 10 px × harflar soni
  */
 const TEXT_WIDTH: Record<string, number> = {
   Kiyim: 41,
@@ -153,6 +158,10 @@ const TEXT_WIDTH: Record<string, number> = {
   Акции: 49,
   Yana: 56,
   Ещё: 51,
+  'Mahsulot yoki artikul qidirish': 191,
+  'Поиск по названию или артикулу': 234,
+  'Mahsulot yoki artikul': 139,
+  'Товар или артикул': 132,
 };
 const textWidth = (text: string | null | undefined) => TEXT_WIDTH[text ?? ''] ?? (text ?? '').length * 10;
 
@@ -173,7 +182,7 @@ function stubLayout(layout: Layout) {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     let width = 0;
     const vp = layout.viewport;
-    if (this === row()) width = Math.min(vp, twPx(row(), 'max-w', vp));
+    if (this === row()) width = Math.min(vp - (layout.scrollbar ?? 0), twPx(row(), 'max-w', vp));
     // Logotip — qatordagi birinchi element (nomi brendga bog'liq emas)
     else if (this === row().firstElementChild) width = logoWidth(this, vp);
     else if (this.parentElement === row() && this.querySelector('a[href$="/cart"]')) width = layout.actions;
@@ -249,8 +258,8 @@ describe('SiteHeader — bitta qator', () => {
     const row = categoriesNav().parentElement!;
     expect(row).not.toHaveClass('flex-wrap');
     expect(row).toHaveClass('md:flex');
-    // 1280 − 64 − 191.6 (logo) − 200 (qidiruv) − 190 − 3 × 24 = 562.4 < 572 + 93 → «Yana» bilan 562.4 − 93 − 78 =
-    // 391.4: Kiyim, Poyabzal, Aksessuarlar, Uy uchun (336)
+    // 1280 − 64 − 191.6 (logo) − 200 (qidiruv) − 190 − 3 × 20 = 574.4 < 572 + 93 → «Yana» bilan 574.4 − 93 − 78 =
+    // 403.4: Kiyim, Poyabzal, Aksessuarlar, Uy uchun (336; «Goʻzallik» bilan 420)
     expect(visibleLinks()).toEqual(['Kiyim', 'Poyabzal', 'Aksessuarlar', 'Uy uchun', 'Aksiyalar']);
 
     const more = within(categoriesNav()).getByRole('button', { name: 'Yana' });
@@ -296,7 +305,7 @@ describe('SiteHeader — bitta qator', () => {
   it('s1-home-nav-04: 1024 px, 5 kategoriya — qator bitta, sig‘maganlari «Yana» da; keng ekranda hammasi qatorda', () => {
     stubLayout({ viewport: 1024, actions: 190 });
     renderHeader(SEED);
-    // 1024 − 64 − 191.6 − 200 − 190 − 72 = 306.4 → 306.4 − 93 − 78 = 135.4: «Kiyim» + «Poyabzal» (129)
+    // 1024 − 64 − 191.6 − 200 − 190 − 60 = 318.4 → 318.4 − 93 − 78 = 147.4: «Kiyim» + «Poyabzal» (129)
     expect(visibleLinks()).toEqual(['Kiyim', 'Poyabzal', 'Aksiyalar']);
     expect(within(categoriesNav()).getByRole('button', { name: 'Yana' })).toBeInTheDocument();
   });
@@ -315,7 +324,8 @@ describe('SiteHeader — bitta qator', () => {
       expect(logoWidth(logo, 1440)).toBeCloseTo(191.6, 1);
       const search = within(row).getByRole('search');
       for (const viewport of [900, 1024, 1185, 1280, 1440, 1920]) {
-        expect(twPx(row, 'gap-x', viewport)).toBe(24);
+        // 20 px: logotip atrofidagi bo'sh joy talabidan (balandligining yarmi — 12 px) katta, maketdagi 32 px emas
+        expect(twPx(row, 'gap-x', viewport)).toBe(20);
         expect(twPx(search, 'min-w', viewport)).toBe(200);
         // Boshlang'ich eni = eng kichik eni: qator to'lganda kategoriyalar qisqarmaydi (qidiruv o'z eniga qadar o'sadi)
         expect(twValue(search, 'flex', viewport)).toBe('[1_1_200px]');
@@ -325,7 +335,7 @@ describe('SiteHeader — bitta qator', () => {
     it.each([1280, 1366, 1440, 1920])('%i px — uz va ru: hammasi qatorda, «Yana» yo‘q', (viewport) => {
       stubLayout({ viewport, actions: 190 });
       const uz = renderHeader(SEED);
-      // 1280 − 64 − 191.6 − 200 − 190 − 3 × 24 = 562.4 ≥ 420 + 93 (zaxira 49). Oldin (32 px, 240 px): 498.4 — 3 tasi
+      // 1280 − 64 − 191.6 − 200 − 190 − 3 × 20 = 574.4 ≥ 420 + 93 (zaxira 61). Oldin (32 px, 240 px): 498.4 — 3 tasi
       expect(visibleLinks()).toEqual(SEED_ROW);
       expect(within(categoriesNav()).queryByRole('button')).toBeNull();
       uz.unmount();
@@ -333,7 +343,7 @@ describe('SiteHeader — bitta qator', () => {
 
       stubLayout({ viewport, actions: 210 });
       renderHeader(SEED_RU, 'ru');
-      // 1280 − 64 − 191.6 − 200 − 210 − 72 = 542.4 ≥ 430 + 71 (zaxira 41). Oldin: 478.4 — 3 tasi
+      // 1280 − 64 − 191.6 − 200 − 210 − 60 = 554.4 ≥ 430 + 71 (zaxira 53). Oldin: 478.4 — 3 tasi
       expect(visibleLinks()).toEqual(SEED_ROW_RU);
       expect(within(categoriesNav()).queryByRole('button')).toBeNull();
     });
@@ -347,9 +357,81 @@ describe('SiteHeader — bitta qator', () => {
 
       stubLayout({ viewport: 1280, actions: 210 + 28 });
       renderHeader(SEED_RU, 'ru');
-      // 542.4 − 28 = 514.4 ≥ 501
+      // 554.4 − 28 = 526.4 ≥ 501
       expect(visibleLinks()).toEqual(SEED_ROW_RU);
     });
+
+    it.each([
+      ['2', 28],
+      ['12', 32],
+    ])(
+      '1280 px oynada klassik aylantirish chizig‘i (sahifa 1263 px) va savatda «%s» — uz va ru da ham hammasi qatorda',
+      (_badge, badge) => {
+        stubLayout({ viewport: 1280, scrollbar: 17, actions: 190 + badge });
+        const uz = renderHeader(SEED);
+        // 1263 − 64 − 191.6 − 200 − 190 − 60 = 557.4 ≥ 513 (zaxira 44 — «12» bilan ham 12)
+        expect(visibleLinks()).toEqual(SEED_ROW);
+        uz.unmount();
+        vi.restoreAllMocks();
+
+        stubLayout({ viewport: 1280, scrollbar: 17, actions: 210 + badge });
+        renderHeader(SEED_RU, 'ru');
+        // 1263 − 64 − 191.6 − 200 − 210 − 60 = 537.4 ≥ 501 (zaxira 36; «12» bilan 4). 24 px oraliqda 525.4 − 28 < 501 —
+        // «Красота» «Ещё» ga tushardi (ko'rib chiqish)
+        expect(visibleLinks()).toEqual(SEED_ROW_RU);
+        expect(within(categoriesNav()).queryByRole('button')).toBeNull();
+      },
+    );
+
+    it('C: savatda «99+» (+40 px) — 1280 px da hammasi qatorda; aylantirish chizig‘i bilan ru da bittasi «Ещё» da', () => {
+      stubLayout({ viewport: 1280, actions: 210 + 40 });
+      const ru = renderHeader(SEED_RU, 'ru');
+      // 554.4 − 40 = 514.4 ≥ 501
+      expect(visibleLinks()).toEqual(SEED_ROW_RU);
+      ru.unmount();
+      vi.restoreAllMocks();
+
+      // 537.4 − 40 = 497.4 < 501: qator baribir bitta, «Красота» — «Ещё» ichida
+      stubLayout({ viewport: 1280, scrollbar: 17, actions: 210 + 40 });
+      renderHeader(SEED_RU, 'ru');
+      expect(visibleLinks()).toEqual(['Одежда', 'Обувь', 'Аксессуары', 'Для дома', 'Акции']);
+      expect(within(categoriesNav()).getByRole('button', { name: 'Ещё' })).toBeInTheDocument();
+    });
+
+    it.each([
+      ['uz', 190, 'Mahsulot yoki artikul', 'Mahsulot yoki artikul qidirish'],
+      ['ru', 210, 'Товар или артикул', 'Поиск по названию или артикулу'],
+    ] as const)(
+      '%s: qidiruvda qisqa matn — 5 kategoriya, aylantirish chizig‘i va savatda «12» bilan ham to‘liq ko‘rinadi',
+      (locale, actions, short, full) => {
+        const layout = { viewport: 1280, scrollbar: 17, actions: actions + 32 };
+        stubLayout(layout);
+        renderHeader(locale === 'uz' ? SEED : SEED_RU, locale);
+        const row = categoriesNav().parentElement!;
+        const input = within(within(row).getByRole('search')).getByRole('combobox');
+        // Ko'rinadigan matn va maydon nomi bir xil (ovozli boshqaruv ko'rinib turgan so'z bilan topadi)
+        expect(input).toHaveAttribute('placeholder', short);
+        expect(input).toHaveAccessibleName(short);
+
+        // Qidiruv eni — qatorning qolgani: 5 kategoriya va «Aksiyalar» qatorda (oraliqlari bilan)
+        const links = within(categoriesNav()).getAllByRole('link');
+        expect(visibleLinks()).toHaveLength(6);
+        const nav = links.reduce((sum, link) => sum + link.getBoundingClientRect().width, 0) + 5 * 22;
+        const others = [row.firstElementChild!, row.lastElementChild!].reduce(
+          (sum, element) => sum + element.getBoundingClientRect().width,
+          0,
+        );
+        const padding = 2 * twPx(row, 'px', layout.viewport);
+        const search =
+          row.getBoundingClientRect().width - padding - others - nav - 3 * twPx(row, 'gap-x', layout.viewport);
+        // Maydon ichida matnga qoladigani: − chap 14, o'ng 6, ikonka 18 va oraliq 10 px (brauzerda o'lchangan: 48)
+        const inner = search - 48;
+        // uz: 1263 − 64 − 191.6 − 222 − 513 − 60 = 212.4 → 164.4 ≥ 139; ru: 204.4 → 156.4 ≥ 132.
+        // To'liq matn (191 / 234 px) bu yerda kesilib «…» bo'lardi (ko'rib chiqish)
+        expect(textWidth(short)).toBeLessThanOrEqual(inner);
+        expect(textWidth(full)).toBeGreaterThan(inner);
+      },
+    );
 
     it.each([
       [900, [], []],
@@ -425,14 +507,14 @@ describe('SiteHeader — bitta qator', () => {
         disconnect() {}
       },
     );
-    // Savatda mahsulot bor: 562.4 − 28 = 534.4 ≥ 513
-    stubLayout({ viewport: 1440, actions: 190 + 28 });
+    // Aylantirish chizig'i va savatda «12»: 1263 − 64 − 191.6 − 200 − 222 − 60 = 525.4 ≥ 513
+    stubLayout({ viewport: 1280, scrollbar: 17, actions: 190 + 32 });
     renderHeader(SEED);
     // Qidiruv `Suspense` i oqimda kelsa, qatorda vaqtincha `<template id="B:0">` turadi (display: none)
     const row = categoriesNav().parentElement!;
     row.insertBefore(document.createElement('template'), row.querySelector('form'));
     act(() => observers.forEach((callback) => callback([], {} as ResizeObserver)));
-    // Ortiqcha 24 px oraliq hisoblansa, «Goʻzallik» «Yana» ga tushib qolardi (534.4 − 24 < 513)
+    // Ortiqcha 20 px oraliq hisoblansa, «Goʻzallik» «Yana» ga tushib qolardi (525.4 − 20 < 513)
     expect(visibleLinks()).toEqual(['Kiyim', 'Poyabzal', 'Aksessuarlar', 'Uy uchun', 'Goʻzallik', 'Aksiyalar']);
     vi.unstubAllGlobals();
   });
@@ -476,22 +558,37 @@ describe('SiteHeader — JavaScript o‘chiq (server HTML)', () => {
     expect(within(categoriesNav()).queryByRole('link', { name: 'Yana' })).toBeNull();
   });
 
-  it('qatordagi kategoriyalar bo‘sh joyga yoyiladi (teshik qolmaydi), birinchisi ham sig‘masa — yarim kesilmaydi', () => {
+  it('qatordagi kategoriyalar bo‘sh joyga yoyiladi (teshik qolmaydi), birinchisi sig‘masa — «…» bilan qisqaradi', () => {
     const nav = serverHtml(SIX);
     const list = /<div class="([^"]*flex-wrap[^"]*)">([\s\S]*?)<\/div>/.exec(nav);
     expect(list).not.toBeNull();
     const [, listClass = '', items = ''] = list!;
     expect(listClass).toContain('overflow-hidden');
-    // Ro'yxat boshida eni 0 li tirgak: oralig'ini o'zi qaytaradi, birinchi kategoriyadan oldin turadi
+    // Ro'yxat boshida eni 0 li tirgak (JS bilan, o'lchanmaguncha): oralig'ini o'zi qaytaradi, birinchi kategoriya ham
+    // sig'masa uni ikkinchi qatorga o'tkazadi. JS'siz yo'q — birinchi kategoriya doim qatorda
     expect(items).toMatch(/^<span aria-hidden="true" class="[^"]*\bw-0\b[^"]*"><\/span><a /);
-    expect(items).toMatch(/^<span [^>]*class="[^"]*-mr-\[22px\]/);
-    // JS'siz oraliq qisqaroq (18 px — «Yana» havolasi bilan ham 1280 px da 5 kategoriya sig'adi), tirgak unga mos
+    const anchor = /^<span [^>]*class="([^"]*)"/.exec(items)![1]!.split(' ');
+    expect(anchor).toEqual(expect.arrayContaining(['-mr-[22px]', 'noscript:hidden']));
+    // JS'siz oraliq qisqaroq (18 px — «Yana» havolasi bilan ham 1280 px da 5 kategoriya sig'adi)
     expect(listClass.split(' ')).toEqual(expect.arrayContaining(['gap-x-[22px]', 'noscript:gap-x-[18px]']));
-    expect(items).toMatch(/^<span [^>]*class="[^"]*noscript:-mr-\[18px\]/);
-    // 1280 − 64 − 191.6 − 200 − 190 − 72 = 562.4 ≥ 332 + 4 × 18 + (18 + 36 «Yana») + (18 + 71 «Aksiyalar») = 547
-    const links = [...items.matchAll(/<a [^>]*class="([^"]*)"[^>]*>([^<]*)<\/a>/g)];
-    expect(links.map((link) => link[2])).toEqual(SIX.map((item) => item.name));
-    for (const link of links) expect(link[1]!.split(' ')).toEqual(expect.arrayContaining(['noscript:grow']));
+    // 1280 − 64 − 191.6 − 200 − 190 − 60 = 574.4 ≥ 332 + 4 × 18 + (18 + 36 «Yana») + (18 + 71 «Aksiyalar») = 547
+    const links = [...items.matchAll(/<a [^>]*class="([^"]*)"[^>]*>(.*?)<\/a>/g)].map(
+      ([, classes = '', inner = '']) => ({
+        classes: classes.split(' '),
+        inner,
+      }),
+    );
+    expect(links.map((link) => link.inner.replace(/<[^>]+>/g, ''))).toEqual(SIX.map((item) => item.name));
+    for (const link of links) expect(link.classes).toEqual(expect.arrayContaining(['shrink-0', 'noscript:grow']));
+    // Birinchisi sig'masa «Одеж…» bo'lib qisqaradi: tor oynada ro'yxat bo'sh qolib, «Yana» oldida teshik bo'lmaydi
+    // (ko'rib chiqish: ru 900–916 px da edi). Qolganlari qisqarmaydi — sig'masa ikkinchi qatorga o'tadi
+    const [first, ...rest] = links;
+    expect(first!.classes).toEqual(expect.arrayContaining(['noscript:min-w-0', 'noscript:shrink']));
+    expect(first!.inner).toBe('<span class="noscript:truncate">Kiyim</span>');
+    for (const link of rest) {
+      expect(link.classes).not.toContain('noscript:shrink');
+      expect(link.inner).not.toContain('<');
+    }
   });
 });
 

@@ -72,6 +72,11 @@ export const uz = {
     /** Desktop sarlavhaga sig'magan kategoriyalar ro'yxati tugmasi */
     more: 'Yana',
     searchPlaceholder: 'Mahsulot yoki artikul qidirish',
+    /**
+     * Desktop sarlavhadagi qidiruv (placeholder va maydon nomi bir xil): 5 kategoriya qatorda bo'lganda matnga
+     * 156–213 px qoladi — to'liq matn (uz 191, ru 234 px) savat soni bilan, ruschasi doim «…» bo'lib kesilardi
+     */
+    searchPlaceholderShort: 'Mahsulot yoki artikul',
     /** Savat tugmasining ekran o'quvchi uchun nomi; shakl soniga qarab tanlanadi (ruschada 3 xil) */
     cartCount: {
       one: 'Savat, {count} ta mahsulot',
