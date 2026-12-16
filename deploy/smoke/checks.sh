@@ -354,7 +354,8 @@ staging_checks() {
   check "admin /healthz (parolsiz) — kalit berilmaydi" bash -c '[[ $1 == 200 ]] && ! grep -qi "^set-cookie:" "$2"' _ "$code" "$WORK/h"
   code=$(req "$(M /orders/123)" --netrc-file "$netrc" -c "$jar")
   gate=$(grep -i '^set-cookie: tarvuz_staging=' "$WORK/h" | tr -d '\r')
-  domain=$(dc exec -T proxy sh -c 'grep -o "Domain=[^;]*" /etc/nginx/conf.d/00-maps.conf | head -n 1' | tr -d '\r')
+  # Kutilgan Domain — proksi sozlamasidagi cookie qatoridan (izohlarda ham «Domain=» bor)
+  domain=$(dc exec -T proxy sh -c 'sed -n "s/.*tarvuz_staging=[^;]*; *\(Domain=[^;]*\);.*/\1/p" /etc/nginx/conf.d/00-maps.conf | head -n 1' | tr -d '\r')
   check "admin parol bilan → kalit: HttpOnly; Secure; SameSite=Lax; $domain" bash -c '
     c=${1,,}; [[ $c == *"; secure"* && $c == *"; httponly"* && $c == *"samesite=lax"* && $c == *"${2,,}"* && -n $2 ]]' _ "$gate" "$domain"
   code=$(req "$(A /admin/auth/me)" -b "$jar" -H "Origin: https://$ADMIN_HOST")

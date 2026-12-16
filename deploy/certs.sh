@@ -106,6 +106,12 @@ cmd_issue() {
   dc run --rm --no-deps --entrypoint rm certbot -f "$RENEWED_MARKER" >/dev/null 2>&1 || true
   cmd_reload
   cmd_status
+  # certbot sertifikatni boshqa nom bilan saqlagan boʻlsa (masalan, live/ qoʻlda oʻchirilib «-0001» yaratilgan) nginx
+  # vaqtinchalik self-signed da qolib ketadi — jim muvaffaqiyat emas, aniq xato
+  local used
+  used=$(dc exec -T proxy readlink /etc/nginx/tls | tr -d '\r')
+  [[ $used == "/etc/letsencrypt/live/$SITE_HOST" ]] ||
+    die "Sertifikat olindi, lekin nginx uni ishlatmayapti ($used). Koʻring: deploy/dc.sh run --rm --entrypoint certbot certbot certificates"
   if ((!staging)) && [[ -z $server ]]; then
     verify_public_chain "${names[@]}"
   fi
@@ -120,8 +126,10 @@ dns_check() {
   dc run --rm --no-deps --entrypoint sh certbot -c \
     'mkdir -p /var/www/acme/.well-known/acme-challenge && printf %s "$1" >"/var/www/acme/.well-known/acme-challenge/$1"' _ "$token" >/dev/null
   for name in "$@"; do
-    ips=$(getent ahostsv4 "$name" | awk '{print $1}' | sort -u | tr '\n' ' ')
-    body=$(curl -fsS -m 10 "http://$name/.well-known/acme-challenge/$token" 2>/dev/null || true)
+    # Domen hali umuman topilmasa getent 2 qaytaradi — set -e/pipefail skriptni jim toʻxtatmasin
+    ips=$({ getent ahostsv4 "$name" || true; } | awk '{print $1}' | sort -u | tr '\n' ' ')
+    body=""
+    [[ -z $ips ]] || body=$(curl -fsS -m 10 "http://$name/.well-known/acme-challenge/$token" 2>/dev/null || true)
     if [[ $body == "$token" ]]; then
       ok "$name → shu server (${ips% })"
     else

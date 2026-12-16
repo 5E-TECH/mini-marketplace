@@ -208,7 +208,8 @@ stage_apply() {
 infra_digests() {
   local svc image digest out=()
   for svc in postgres redis minio certbot; do
-    image=$(dc config --format json | jq -r --arg s "$svc" '.services[$s].image')
+    # certbot «tools» profilida — profilsiz config uni koʻrsatmaydi
+    image=$(dc --profile tools config --format json | jq -r --arg s "$svc" '.services[$s].image')
     digest=$(docker image inspect -f '{{if .RepoDigests}}{{index .RepoDigests 0}}{{end}}' "$image" 2>/dev/null) || digest=""
     out+=("$svc=${digest#*@}")
   done
