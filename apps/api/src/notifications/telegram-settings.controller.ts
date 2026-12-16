@@ -121,7 +121,7 @@ export class TelegramSettingsController {
     example: errorExample(HttpStatus.TOO_MANY_REQUESTS, `${PATH}/test`, undefined, ErrorCode.TooManyRequests, "So'rovlar juda ko'p, birozdan keyin urinib ko'ring", { retryAfterSeconds: 42 }),
   })
   @ApiBadGatewayResponse({
-    example: errorExample(HttpStatus.BAD_GATEWAY, `${PATH}/test`, undefined, TelegramSettingsErrorCode.Unavailable, "Telegram bilan aloqa yo'q (javob kelmadi) — keyinroq qayta yuboriladi", {
+    example: errorExample(HttpStatus.BAD_GATEWAY, `${PATH}/test`, undefined, TelegramSettingsErrorCode.Unavailable, "Telegram bilan aloqa yoʻq (javob kelmadi)", {
       kind: 'NETWORK',
     }),
   })

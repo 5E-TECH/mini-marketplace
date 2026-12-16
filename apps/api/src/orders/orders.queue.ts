@@ -11,8 +11,8 @@ import { maskPhone } from './phone.js';
 
 /**
  * Yangi buyurtma — do'kon Telegram guruhiga. Telegram vaqtincha ishlamasa qayta uriniladi (orders.constants.ts);
- * token noto'g'ri yoki bot guruhdan chiqarilgan bo'lsa — qayta urinilmaydi, admin ogohlantirish ko'radi va tuzatgach
- * yuborilmay qolganlar qayta yuboriladi. Buyurtma har holda saqlangan.
+ * token noto'g'ri yoki bot guruhdan chiqarilgan bo'lsa — qayta urinilmaydi, admin ogohlantirish ko'radi va tuzatilgach
+ * yuborilmay qolganlar o'zi qayta yuboriladi (undelivered.service.ts). Buyurtma har holda saqlangan.
  * Guruh yoki bot ulanmagan, yoki bildirishnoma o'chirilgan bo'lsa — yuborilmaydi.
  */
 @Processor(ORDERS_QUEUE, { settings: { backoffStrategy: telegramBackoff } })

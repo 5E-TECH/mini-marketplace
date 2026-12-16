@@ -22,7 +22,13 @@ describe('Telegram xatolari admin tilida', () => {
   it('429 → kutish vaqti bilan, vaqtinchalik', () => {
     const error = telegramError(429, { description: 'Too Many Requests: retry after 17', parameters: { retry_after: 17 } });
     expect(error).toMatchObject({ kind: TelegramErrorKind.RateLimited, retryAfterSeconds: 17, temporary: true });
-    expect(error.message).toContain('17 soniyadan keyin');
+    expect(error.message).toBe('Telegram soʻrovlarni vaqtincha chekladi (17 soniya kutishni soʻradi)');
+    // m4-rv-01: «N soniyadan keyin qayta yuboriladi» va'dasi yo'q — test xabar qayta yuborilmaydi, navbat esa siyraklashadi
+    expect(error.message).not.toContain('qayta yuboriladi');
+  });
+
+  it('m4-rv-01: 5xx — «keyinroq qayta yuboriladi» va’dasisiz (test xabar qayta yuborilmaydi; navbatdagilar taqdirini ogohlantirish aytadi)', () => {
+    expect(telegramError(502, { description: 'Bad Gateway' }).message).toBe('Telegram vaqtincha ishlamayapti (xato 502)');
   });
 
   it('guruh supergroup’ga aylangan → yangi chat ID', () => {

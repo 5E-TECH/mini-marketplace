@@ -457,7 +457,11 @@ describe('Sozlamalar (ADM-13)', () => {
       const meta = card('Meta · Instagram va Facebook');
       await waitFor(() => expect(meta).toHaveTextContent('46 ta'));
 
-      await user.click(within(meta).getByRole('button', { name: '2 tasi tushmadi' }));
+      const excludedButton = within(meta).getByRole('button', { name: '2 tasi tushmadi' });
+      // m13-r1: tagi chizilgan havola koʻrinishi shu qoidadan (settings.css.spec.ts) — tugma oʻsha joyda turibdi
+      expect(excludedButton).toHaveClass('ant-btn-link');
+      expect(excludedButton.closest('.adm-st-facts dd')).not.toBeNull();
+      await user.click(excludedButton);
       const dialog = await screen.findByRole('dialog', { name: 'Feedga tushmagan mahsulotlar · 2' });
       expect(dialog).toHaveTextContent('Rasm yoʻq — 2 ta · Kategoriya yashirilgan — 1 ta');
       const items = within(dialog).getAllByRole('listitem');

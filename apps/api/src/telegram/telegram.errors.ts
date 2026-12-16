@@ -28,6 +28,9 @@ export type TelegramErrorKind = (typeof TelegramErrorKind)[keyof typeof Telegram
 /** Bular vaqtinchalik — kutib qayta yuboriladi. Qolganlari admin aralashmaguncha tuzalmaydi. */
 const TEMPORARY = new Set<TelegramErrorKind>([TelegramErrorKind.RateLimited, TelegramErrorKind.Server, TelegramErrorKind.Network]);
 
+/** Vaqtinchalik xato turi (holatda saqlangan `errorKind` uchun) */
+export const isTemporaryKind = (kind: TelegramErrorKind | null | undefined): boolean => (kind ? TEMPORARY.has(kind) : false);
+
 export class TelegramError extends Error {
   constructor(
     readonly kind: TelegramErrorKind,
@@ -61,7 +64,8 @@ export function telegramError(status: number, body: TelegramErrorResponse | null
 
   if (status === 429) {
     const retryAfterSeconds = Math.max(1, body?.parameters?.retry_after ?? 5);
-    return new TelegramError(TelegramErrorKind.RateLimited, `Telegram so'rovlarni vaqtincha chekladi — ${retryAfterSeconds} soniyadan keyin qayta yuboriladi`, {
+    // Qayta yuborish va'da qilinmaydi: test xabar qayta yuborilmaydi, navbatdagi xabar esa keyinroq (telegram.backoff.ts)
+    return new TelegramError(TelegramErrorKind.RateLimited, `Telegram soʻrovlarni vaqtincha chekladi (${retryAfterSeconds} soniya kutishni soʻradi)`, {
       ...details,
       retryAfterSeconds,
     });
@@ -87,7 +91,8 @@ export function telegramError(status: number, body: TelegramErrorResponse | null
     return new TelegramError(TelegramErrorKind.ChatNotFound, "Guruh topilmadi: chat ID noto'g'ri yoki bot guruhga qo'shilmagan", details);
   }
   if (status >= 500) {
-    return new TelegramError(TelegramErrorKind.Server, 'Telegram vaqtincha ishlamayapti — keyinroq qayta yuboriladi', details);
+    // Qayta yuborish va'da qilinmaydi (test xabar qayta yuborilmaydi) — navbatdagilar haqida ogohlantirish aytadi
+    return new TelegramError(TelegramErrorKind.Server, `Telegram vaqtincha ishlamayapti (xato ${status})`, details);
   }
   return new TelegramError(TelegramErrorKind.BadRequest, `Telegram xabarni qabul qilmadi: ${description || `xato ${status}`}`, details);
 }

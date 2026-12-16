@@ -496,6 +496,71 @@ describe('QA: dashboard tushumi, sahifa nomi va fbclid', () => {
     await waitFor(() => expect(document.title).toBe(`Buyurtmalar · ${APP_TITLE}`));
   });
 
+  it('a1-04 (telefon 390 px): yoʻq buyurtma — tab nomi kompyuterdagidek «Buyurtmalar · …», umumiy nom emas', async () => {
+    setViewportWidth(390);
+    setup(makeOrders(3));
+    document.title = APP_TITLE;
+    renderApp('/orders/9999');
+    expect(await screen.findByText('Buyurtma topilmadi')).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe(`Buyurtmalar · ${APP_TITLE}`));
+  });
+
+  it('a1-04 (telefon 390 px): ochilgan buyurtma — oʻz nomi «Buyurtma #N · …» (sahifa nomi ustidan)', async () => {
+    setViewportWidth(390);
+    setup(makeOrders(3));
+    document.title = APP_TITLE;
+    renderApp('/orders/1002');
+    await loadedPanel(1002, 'region');
+    await waitFor(() => expect(document.title).toBe(`Buyurtma #1002 · ${APP_TITLE}`));
+  });
+
+  it('m4: sarlavha izohi Telegram holatiga qarab — qizil ogohlantirish ostida «xabar boradi» demaydi; tuzalgach qaytadi', async () => {
+    const { api } = setup(makeOrders(1));
+    api.telegram = 'FAILING';
+    api.alerts = [
+      {
+        code: 'TELEGRAM_BOT_REMOVED',
+        level: 'error',
+        title: 'Telegram xabarlari yuborilmayapti',
+        message: "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing",
+        since: '2026-12-12T13:26:27.000Z',
+        section: 'settings.telegram',
+      },
+    ];
+    renderApp('/orders');
+    await waitRows(1);
+    expect(
+      await screen.findByText(
+        'Telegram guruhga xabarlar hozir yetib bormayapti — yangi buyurtmalarni shu yerda kuzating',
+      ),
+    ).toHaveClass('adm-page-desc');
+    expect(screen.getByRole('region', { name: 'Tizim ogohlantirishlari' })).toHaveTextContent(
+      'Telegram xabarlari yuborilmayapti',
+    );
+    expect(screen.queryByText(/Telegram guruhga ham xabar boradi/)).not.toBeInTheDocument();
+
+    // Telegram tuzaldi — keyingi tekshiruvda (oyna qaytganda ham) izoh yangilanadi
+    api.telegram = 'ON';
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(await screen.findByText('Yangi buyurtma kelganda Telegram guruhga ham xabar boradi')).toHaveClass(
+      'adm-page-desc',
+    );
+  });
+
+  it.each([
+    ['NOT_CONFIGURED', 'Telegram ulanmagan — yangi buyurtmalar faqat shu yerda koʻrinadi'],
+    ['OFF', 'Telegram guruhga yangi buyurtma xabari oʻchirilgan — buyurtmalar faqat shu yerda koʻrinadi'],
+  ] as const)('m4: Telegram %s — sarlavha izohi xabar boradi deb va’da qilmaydi', async (telegram, text) => {
+    const { api } = setup(makeOrders(1));
+    api.telegram = telegram;
+    renderApp('/orders');
+    await waitRows(1);
+    expect(await screen.findByText(text)).toHaveClass('adm-page-desc');
+    expect(screen.queryByText(/Telegram guruhga ham xabar boradi/)).not.toBeInTheDocument();
+  });
+
   it('a4-01: fbclid tafsilotdagi reklama blokida (kompyuter va telefon); fbclid yoʻq buyurtmada qator yoʻq', async () => {
     const ad = makeOrder(1060, {
       source: 'ORDER_PAGE',

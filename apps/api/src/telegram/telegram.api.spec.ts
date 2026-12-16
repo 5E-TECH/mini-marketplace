@@ -79,7 +79,7 @@ describe('TelegramApi (haqiqiy HTTP)', () => {
     reply = () => ({ status: 200, json: { ok: true, result: {} }, delayMs: 2_000 });
     const error = await failure(api().call(TOKEN, 'sendMessage', {}, 200));
     expect(error).toMatchObject({ kind: TelegramErrorKind.Network, temporary: true });
-    expect(error.message).toContain('javob kelmadi');
+    expect(error.message).toBe('Telegram bilan aloqa yoʻq (javob kelmadi)');
     expect(error.message).not.toContain(TOKEN);
   });
 

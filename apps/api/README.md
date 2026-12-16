@@ -223,15 +223,15 @@ Muhit o'zgaruvchilari noto'g'ri yoki yetishmaydi (.env.example ga qarang):
 
 **Telegram ishlamasa xabar yo'qolmaydi:**
 
-- **Vaqtinchalik xato (tarmoq, 5xx):** qayta uriniladi — oraliq 5 soniyadan oshib boradi, 10 daqiqadan oshmaydi, ~4 soat davomida (`src/telegram/telegram.backoff.ts`).
-- **429:** Telegram aytgan vaqt kutiladi.
+- **Vaqtinchalik xato (tarmoq, 5xx, 429):** qayta uriniladi — oraliq 5 soniyadan oshib boradi, 10 daqiqadan oshmaydi, ~4 soat davomida (`src/telegram/telegram.backoff.ts`). 429 da Telegram aytgan vaqtdan oldin urinilmaydi.
 - **Guruh supergroup'ga aylansa:** yangi chat ID o'zi saqlanadi.
 - **Doimiy xato (token bekor qilingan, bot guruhdan chiqarilgan):** qayta urinilmaydi.
-  - Natija `settings.telegramStatus` ga yoziladi.
-  - `GET /admin/alerts` (Administrator va Menejer) admin panel tepasida ogohlantirish beradi.
-  - Admin tuzatgach (test xabar yoki navbatdagi muvaffaqiyatli xabar), oxirgi 24 soatda yuborilmay qolgan buyurtma va «qoldiq kam» xabarlari guruhga qayta yuboriladi.
+- Natija `settings.telegramStatus` ga yoziladi. `GET /admin/alerts` (Administrator va Menejer) admin panel tepasida ogohlantirish beradi: doimiy xatoda darhol, vaqtinchalikda 5 daqiqadan keyin. Matn guruhga yetmagan xabarlar sonini va ular qachon yuborilishini aytadi; `GET /admin/alerts/telegram` — Buyurtmalar sahifasi sarlavhasi uchun (`ON`, `OFF`, `NOT_CONFIGURED`, `FAILING`).
+- **Tiklanish o'zi tekshiriladi** (`src/notifications/undelivered.service.ts`): har `TELEGRAM_RECOVERY_SECONDS` (30) soniyada, guruhga yuborish ishlamay turganda (yoki token/guruh almashtirilgach) guruhga yetmagan eng eski xabar bitta urinish bilan yuboriladi.
+  - Telegram'ga so'rov siyrak: oxirgi xatodan beri uzilish davomiyligining choragi (1–10 daqiqa, 429 da Telegram aytgan vaqtdan kam emas) o'tmaguncha va boshqa xabar yuborilayotgan paytda tekshirilmaydi; yetmagan xabar bo'lmasa — so'rov yo'q.
+  - Guruhga yuborish yana ishlay boshlaganda (shu tekshiruv, test xabar yoki navbatdagi xabar) oxirgi 24 soatda yaratilgan, yuborilmay qolgan buyurtma va «qoldiq kam» xabarlari darhol qayta yuboriladi va ogohlantirish yo'qoladi — «Test xabar» bosish shart emas. Xabar ikki marta ketmaydi.
 
-`TELEGRAM_API_URL` — Bot API manzili (odatda o'zgartirilmaydi; testlarda soxta server).
+`TELEGRAM_API_URL` — Bot API manzili (odatda o'zgartirilmaydi; testlarda soxta server). `TELEGRAM_RECOVERY_SECONDS` — tiklanishni tekshirish oralig'i (0 — o'chiq; e2e testlar uni o'zi chaqiradi).
 
 ## Bannerlar, sahifalar va sozlamalar (BE-12)
 

@@ -101,6 +101,8 @@ describe('TelegramService: guruhga yuborish va holat', () => {
     const { service, sendMessage } = setup({ settings: { chatId: GROUP }, envToken: ENV_TOKEN });
     const listener = vi.fn((_since: Date) => Promise.resolve());
     service.onRecovered(listener);
+    await service.sendToGroup('birinchi');
+    listener.mockClear();
     await service.sendToGroup('ok');
     expect(listener).not.toHaveBeenCalled();
 
@@ -111,5 +113,27 @@ describe('TelegramService: guruhga yuborish va holat', () => {
     await service.sendToGroup('yana');
     expect(listener).toHaveBeenCalledTimes(1);
     expect(listener.mock.calls[0]![0].getTime()).toBeGreaterThanOrEqual(before - 1);
+  });
+
+  it('m4-rv-01: token yoki guruh tuzatilib holat «nomaʼlum» ga qaytgan boʻlsa ham — birinchi muvaffaqiyatda yiqilganlar qayta yuboriladi', async () => {
+    const { service, sendMessage } = setup({ settings: { chatId: GROUP }, envToken: ENV_TOKEN });
+    const listener = vi.fn((_since: Date) => Promise.resolve());
+    service.onRecovered(listener);
+    sendMessage.mockRejectedValueOnce(telegramError(401, { description: 'Unauthorized' }));
+    await service.sendToGroup('x').catch(() => undefined);
+    // Sozlamalarda yangi token kiritildi — eski xato endi tegishli emas
+    await service.resetStatus();
+    await service.sendToGroup('test');
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('m4-rv-01: 429 — Telegram soʻragan kutish vaqti holatda saqlanadi (tiklanish tekshiruvi undan oldin soʻramaydi)', async () => {
+    const { service, sendMessage, status } = setup({ settings: { chatId: GROUP }, envToken: ENV_TOKEN });
+    sendMessage.mockRejectedValueOnce(telegramError(429, { parameters: { retry_after: 42 } }));
+    await service.sendToGroup('x').catch(() => undefined);
+    expect(status()).toMatchObject({ state: 'FAILING', errorKind: TelegramErrorKind.RateLimited, retryAfterSeconds: 42 });
+    sendMessage.mockRejectedValueOnce(new TelegramError(TelegramErrorKind.Network, "aloqa yo'q"));
+    await service.sendToGroup('x').catch(() => undefined);
+    expect(status()).toMatchObject({ errorKind: TelegramErrorKind.Network, retryAfterSeconds: null });
   });
 });

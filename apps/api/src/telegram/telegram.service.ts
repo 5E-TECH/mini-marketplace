@@ -46,9 +46,19 @@ export interface TelegramStatus {
   failingSince: string | null;
   lastSuccessAt: string | null;
   lastFailureAt: string | null;
+  /** 429 da Telegram shuncha soniya kutishni so'ragan — tiklanishni tekshirish undan oldin so'ramaydi */
+  retryAfterSeconds: number | null;
 }
 
-const UNKNOWN_STATUS: TelegramStatus = { state: 'UNKNOWN', errorKind: null, errorMessage: null, failingSince: null, lastSuccessAt: null, lastFailureAt: null };
+const UNKNOWN_STATUS: TelegramStatus = {
+  state: 'UNKNOWN',
+  errorKind: null,
+  errorMessage: null,
+  failingSince: null,
+  lastSuccessAt: null,
+  lastFailureAt: null,
+  retryAfterSeconds: null,
+};
 
 /**
  * Telegram bot: token va guruh sozlamalardan (Sozlamalar › Telegram), bo'lmasa token `TELEGRAM_BOT_TOKEN` dan.
@@ -182,7 +192,11 @@ export class TelegramService {
     return { ...UNKNOWN_STATUS, ...((row?.value ?? {}) as Partial<TelegramStatus>) };
   }
 
-  /** Guruhga yuborish xatodan keyin yana ishlay boshlaganda (masalan, yuborilmay qolgan xabarlarni qayta yuborish) */
+  /**
+   * Guruhga yuborish xatodan keyin yana ishlay boshlaganda (masalan, yuborilmay qolgan xabarlarni qayta yuborish).
+   * Sozlama almashtirilgandan keyingi birinchi muvaffaqiyat ham shunday: token yoki guruh tuzatilganda holat
+   * «noma'lum» ga qaytadi (resetStatus), lekin yiqilgan xabarlar o'sha xato tufayli qolgan.
+   */
   onRecovered(listener: (failingSince: Date) => Promise<unknown>): void {
     this.recoveryListeners.push(listener);
   }
@@ -190,7 +204,7 @@ export class TelegramService {
   async recordSuccess(): Promise<void> {
     const before = await this.status();
     await this.writeStatus({ ...UNKNOWN_STATUS, state: 'OK', lastSuccessAt: new Date().toISOString() });
-    if (before.state !== 'FAILING') return;
+    if (before.state === 'OK') return;
     const since = new Date(before.failingSince ?? Date.now());
     for (const listener of this.recoveryListeners) {
       await listener(since).catch((error: Error) => this.logger.error(`Telegram tiklangandan keyingi ish bajarilmadi: ${error.message}`));
@@ -207,6 +221,7 @@ export class TelegramService {
       failingSince: before.state === 'FAILING' ? (before.failingSince ?? now) : now,
       lastSuccessAt: before.lastSuccessAt,
       lastFailureAt: now,
+      retryAfterSeconds: error.retryAfterSeconds ?? null,
     });
   }
 
