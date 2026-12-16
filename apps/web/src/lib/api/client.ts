@@ -29,6 +29,15 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Manzildagi slug yoki token bo'yicha so'rov javobi «bunday sahifa yo'q»mi: topilmadi (404) yoki API bunday ko'rinishni
+ * qabul qilmaydi (400 — 200 belgidan uzun slug, noto'g'ri token). Ikkalasi ham manzil xatosi — sahifa 404 beradi;
+ * «Sayt vaqtincha javob bermayapti» (xato sahifasi) faqat API ishlamaganda (5xx, tarmoq, vaqt tugadi).
+ */
+export function isMissingError(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 404 || error.status === 400);
+}
+
 export type QueryValue = string | number | boolean | null | undefined | readonly (string | number)[];
 
 export interface ApiRequestOptions extends Omit<RequestInit, 'body'> {

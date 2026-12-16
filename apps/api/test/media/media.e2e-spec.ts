@@ -97,7 +97,7 @@ describe('Rollar va noto‘g‘ri kiritma', () => {
     expect((await admin.post(PATH).send({}).expect(400)).body).toMatchObject({ code: 'NO_FILES', fields: [{ field: 'files' }] });
     const wrongField = await admin.post(PATH).attach('file', await solid(10, 10), 'a.jpg').expect(400);
     expect(wrongField.body.fields).toEqual([{ field: 'file', message: 'Fayllar «files» maydonida yuborilishi kerak' }]);
-    expect((await admin.get(`${PATH}/abc`).expect(400)).body.fields).toEqual([{ field: 'id', message: 'Fayl raqami noto‘g‘ri' }]);
+    expect((await admin.get(`${PATH}/abc`).expect(400)).body.fields).toEqual([{ field: 'id', message: 'Fayl raqami notoʻgʻri' }]);
     await admin.get(`${PATH}/999999`).expect(404);
   });
 });
@@ -169,7 +169,7 @@ describe('Yuklash va siqish (TC1–TC7)', () => {
     const before = await t.prisma.media.count();
     const eleven = [...files, { buffer: await solid(30, 30), name: 'rasm-11.jpg' }];
     const rejected = await upload(eleven).expect(400);
-    expect(rejected.body).toMatchObject({ code: 'TOO_MANY_FILES', message: "Bir martada ko'pi bilan 10 ta fayl yuklash mumkin" });
+    expect(rejected.body).toMatchObject({ code: 'TOO_MANY_FILES', message: 'Bir martada koʻpi bilan 10 ta fayl yuklash mumkin' });
     expect(await t.prisma.media.count()).toBe(before);
   });
 
@@ -241,7 +241,7 @@ describe('Chekka holatlar', () => {
     const jpeg = await solid(300, 300);
     const broken = Buffer.concat([jpeg.subarray(0, 400), Buffer.alloc(300, 0x41)]);
     const res = await upload([{ buffer: broken, name: 'buzuq.jpg' }]).expect(400);
-    expect(res.body).toMatchObject({ code: 'BROKEN_IMAGE', message: "«buzuq.jpg»: rasm buzilgan yoki o'qib bo'lmaydi. Boshqa faylni tanlang" });
+    expect(res.body).toMatchObject({ code: 'BROKEN_IMAGE', message: '«buzuq.jpg»: rasm buzilgan yoki oʻqib boʻlmaydi. Boshqa faylni tanlang' });
     // Keyingi yuklash odatdagidek ishlaydi
     const [next] = (await upload([{ buffer: await solid(90, 90), name: 'keyingi.jpg' }]).expect(201)).body as MediaBody[];
     expect((await waitStatus(next!.id)).status).toBe('READY');
@@ -251,11 +251,11 @@ describe('Chekka holatlar', () => {
     const jpegHead = (await solid(10, 10)).subarray(0, 600);
     const bigImage = Buffer.concat([jpegHead, Buffer.alloc(16 * 1024 * 1024)]);
     const image = await upload([{ buffer: bigImage, name: 'ulkan.jpg' }]).expect(413);
-    expect(image.body).toMatchObject({ code: 'FILE_TOO_LARGE', message: "«ulkan.jpg» — 16 MB. Rasm ko'pi bilan 15 MB bo'lishi mumkin" });
+    expect(image.body).toMatchObject({ code: 'FILE_TOO_LARGE', message: '«ulkan.jpg» — 16 MB. Rasm koʻpi bilan 15 MB boʻlishi mumkin' });
 
     const bigVideo = Buffer.concat([Buffer.from('000000186674797069736f6d0000020069736f6d69736f32', 'hex'), Buffer.alloc(51 * 1024 * 1024)]);
     const video = await upload([{ buffer: bigVideo, name: 'uzun.mp4' }]).expect(413);
-    expect(video.body).toMatchObject({ code: 'FILE_TOO_LARGE', message: "Fayl juda katta: video ko'pi bilan 50 MB, rasm — 15 MB" });
+    expect(video.body).toMatchObject({ code: 'FILE_TOO_LARGE', message: 'Fayl juda katta: video koʻpi bilan 50 MB, rasm — 15 MB' });
   }, 60_000);
 
   it('siqish yiqilsa → qayta uriniladi; doim yiqilsa → FAILED, asl rasm ko‘rinib turadi, boshqalari siqiladi', async () => {
@@ -273,7 +273,7 @@ describe('Chekka holatlar', () => {
     expect((await waitStatus(normal!.id)).status).toBe('READY');
 
     const failed = await waitStatus(always!.id, (status) => status === 'FAILED');
-    expect(failed).toMatchObject({ status: 'FAILED', error: "Siqib bo'lmadi: sinov: siqish yiqildi", variants: [] });
+    expect(failed).toMatchObject({ status: 'FAILED', error: 'Siqib boʻlmadi: sinov: siqish yiqildi', variants: [] });
     expect(flaky.calls.get(212)).toBe(4);
     expect((await download(failed.url)).status).toBe(200);
   }, 60_000);
@@ -298,7 +298,7 @@ describe('Mahsulot va tozalash', () => {
       .post('/admin/products')
       .send({ nameUz: 'Rasmli futbolka', price: 150_000, categoryId, stock: 5, status: 'PUBLISHED', images: [{ mediaId: video!.id }] })
       .expect(400);
-    expect(created.body.fields).toEqual([{ field: 'images.0.mediaId', message: 'Bu rasm emas (video mahsulot rasmlariga qo‘yilmaydi)' }]);
+    expect(created.body.fields).toEqual([{ field: 'images.0.mediaId', message: 'Bu rasm emas (video mahsulot rasmlariga qoʻyilmaydi)' }]);
 
     const product = (await admin.post('/admin/products').send({ nameUz: 'Rasmli futbolka', price: 150_000, categoryId, stock: 5, status: 'PUBLISHED', images: [{ mediaId: main.id }] }).expect(201)).body;
     const detail = (await request(t.server).get(`/catalog/products/${product.slug}`).expect(200)).body;

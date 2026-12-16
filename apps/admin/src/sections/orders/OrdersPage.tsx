@@ -1,10 +1,12 @@
 import { Alert, Button, Drawer, Empty, Result } from 'antd';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import type { NewOrdersDelivery } from '@/api/alerts';
 import { errorMessage } from '@/api/client';
 import type { OrderDetails } from '@/api/orders';
 import { CountBadge } from '@/components/CountBadge';
 import { PageHeader } from '@/components/PageHeader';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { ExportButton, FilterControls, SearchBox, StatusTabs } from './controls';
 import { formatMoney, formatNumber, ordersCount } from './format';
@@ -23,6 +25,7 @@ import {
 import { OrderPanel, type PanelDraft } from './OrderPanel';
 import { OrdersList } from './OrdersList';
 import { useOrderList, type ListData } from './useOrderList';
+import { useTelegramDelivery } from './useTelegramDelivery';
 import { useToday } from './useToday';
 import './orders.css';
 
@@ -32,6 +35,27 @@ const ARRIVED_HIGHLIGHT_MS = 8_000;
 interface UpdateOptions {
   /** Tarixga yangi yozuv qo'shmasin (qidiruv yozilayotganda) */
   replace?: boolean;
+}
+
+/**
+ * Sarlavha ostidagi izoh (maket: «Yangi buyurtma kelganda Telegram guruhga ham xabar boradi») — faqat haqiqatan
+ * borayotgan bo'lsa. Holat nomaʼlum paytda bo'sh joy (sarlavha balandligi o'zgarmasin).
+ */
+const DELIVERY_NOTE: Readonly<Record<NewOrdersDelivery, string>> = {
+  ON: 'Yangi buyurtma kelganda Telegram guruhga ham xabar boradi',
+  FAILING: 'Telegram guruhga xabarlar hozir yetib bormayapti — yangi buyurtmalarni shu yerda kuzating',
+  NOT_CONFIGURED: 'Telegram ulanmagan — yangi buyurtmalar faqat shu yerda koʻrinadi',
+  OFF: 'Telegram guruhga yangi buyurtma xabari oʻchirilgan — buyurtmalar faqat shu yerda koʻrinadi',
+};
+
+/**
+ * Telefonda tafsilot ochiq bo'lganda sahifa sarlavhasi (PageHeader) chizilmaydi — tab nomi baribir «Buyurtmalar»
+ * (kompyuterdagidek, masalan «Buyurtma topilmadi» ekranida). Ochilgan buyurtma ustidan o'z nomini qo'yadi
+ * (`useNestedDocumentTitle`): bu komponent undan oldin chiziladi, effekti ham oldin ishlaydi.
+ */
+function OrdersDocumentTitle() {
+  useDocumentTitle('Buyurtmalar');
+  return null;
 }
 
 /** `/orders/1048` → 1048; `/orders` → null; `/orders/abc` → 0 (topilmadi) */
@@ -117,6 +141,8 @@ export default function OrdersPage() {
   const list = useOrderList(state);
   const listId = useId();
   const today = useToday();
+  // Telefonda sarlavha izohi yo'q — so'ralmaydi
+  const delivery = useTelegramDelivery(!mobile);
 
   const update = useCallback(
     (patch: Partial<ListState>, options: UpdateOptions = {}) => {
@@ -357,6 +383,7 @@ export default function OrdersPage() {
     const detail = orderId !== null;
     return (
       <div className="adm-od adm-od--mobile">
+        <OrdersDocumentTitle />
         {detail ? (
           <OrderPanel
             key={orderId}
@@ -396,7 +423,7 @@ export default function OrdersPage() {
     <div className="adm-od">
       <PageHeader
         title="Buyurtmalar"
-        description="Yangi buyurtma kelganda Telegram guruhga ham xabar boradi"
+        description={delivery ? DELIVERY_NOTE[delivery] : '\u00a0'}
         actions={
           <>
             <SearchBox value={state.q} onSearch={(q) => update({ q }, { replace: true })} mobile={false} />

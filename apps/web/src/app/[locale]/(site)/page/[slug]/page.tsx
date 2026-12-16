@@ -2,24 +2,24 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { StaticPageView } from '@/components/static-page/StaticPageView';
 import { getT, isLocale, type Locale } from '@/i18n';
-import { ApiError } from '@/lib/api/client';
+import { isMissingError } from '@/lib/api/client';
 import { getSiteConfig, getSitePage, isPageSlug } from '@/lib/api/site';
 import type { SitePage } from '@/lib/api/types';
-import { notFoundMetadata, pageMetadata } from '@/lib/seo/metadata';
+import { errorMetadata, notFoundMetadata, pageMetadata } from '@/lib/seo/metadata';
 import { staticPageLanguages } from '@/lib/seo/static-page';
 
 type Params = Promise<{ locale: string; slug: string }>;
 
 /**
- * Nashr etilgan sahifa; qoralama, o'chirilgan yoki noto'g'ri manzil — null (sahifa 404 beradi).
- * API o'chgan bo'lsa xato yuqoriga ketadi — `[locale]/error.tsx` «Sahifani ochib bo'lmadi» ko'rsatadi.
+ * Nashr etilgan sahifa; qoralama, o'chirilgan yoki noto'g'ri manzil (API 404 yoki 400) — null (sahifa 404 beradi).
+ * API o'chgan bo'lsa xato yuqoriga ketadi — `(site)/error.tsx` «Sahifani ochib bo'lmadi» ko'rsatadi.
  */
 async function loadPage(locale: Locale, slug: string): Promise<SitePage | null> {
   if (!isPageSlug(slug)) return null;
   try {
     return await getSitePage(locale, slug);
   } catch (error) {
-    if (error instanceof ApiError && error.isNotFound) return null;
+    if (isMissingError(error)) return null;
     throw error;
   }
 }
@@ -29,9 +29,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   if (!isLocale(locale)) return {};
   // Til tekshiruvi (ruscha nusxa bormi) sahifa so'rovi bilan bir vaqtda — javobni ketma-ket kutmaydi
   const [page, languages] = await Promise.all([
-    loadPage(locale, slug).catch(() => null),
+    loadPage(locale, slug).catch(() => undefined),
     staticPageLanguages(slug, locale),
   ]);
+  // API xatosi — sahifa xato sahifasini ko'rsatadi: sarlavha ham shuniki («topilmadi» emas)
+  if (page === undefined) return errorMetadata(locale);
   // Sahifa 404 beradi: sarlavha ham shunga mos, kanonik/hreflang yo'q (robots noindex — Next o'zi qo'yadi)
   if (!page) return notFoundMetadata(locale);
   const t = getT(locale);

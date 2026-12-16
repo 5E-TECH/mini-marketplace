@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { PromotionEngine } from '../promotions/promotion-engine.js';
 import { StorageService } from '../storage/storage.service.js';
 import type { CreateCategoryBody, ReorderBody, UpdateCategoryBody } from './category.schemas.js';
+import { linksToCategory } from './category-link.js';
 import { buildMenuTree } from './category-tree.js';
 
 type Tx = Prisma.TransactionClient;
@@ -25,7 +26,7 @@ export const CategoryErrorCode = {
 } as const;
 
 const validation = (field: string, message: string) =>
-  new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan", [{ field, message }]);
+  new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan', [{ field, message }]);
 const notFound = () => new AppException(HttpStatus.NOT_FOUND, ErrorCode.NotFound, 'Kategoriya topilmadi');
 
 const AUDITED = ['nameUz', 'nameRu', 'slug', 'parentId', 'iconId', 'isVisible', 'showOnHome'] as const;
@@ -39,32 +40,6 @@ export interface CategoryBanner {
   url: string | null;
   state: BannerState;
   stateLabel: string;
-}
-
-const CATALOG_LINK = /^(?:\/(?:uz|ru))?\/catalog\/([^/?#]+)\/?(?:[?#]|$)/i;
-
-const bareHost = (host: string) => host.toLowerCase().replace(/^www\./, '');
-
-/** Saytning o'z to'liq manzili («https://nafis.uz/uz/catalog/…», www bilan ham) → yo'l; boshqa sayt — null */
-function sitePath(url: string, siteUrl: string | undefined): string | null {
-  if (url.startsWith('/')) return url;
-  if (!siteUrl) return null;
-  try {
-    const link = new URL(url);
-    return bareHost(link.host) === bareHost(new URL(siteUrl).host) ? `${link.pathname}${link.search}${link.hash}` : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * «Boshqa havola» kategoriya sahifasiga olib boradimi: `/catalog/<havola>` (tilli, filtrli `?…` yoki `#…` bilan ham,
- * saytning to'liq manzili bilan ham — `siteUrl`)
- */
-export function linksToCategory(url: string | null, slugs: readonly string[], siteUrl?: string): boolean {
-  const path = url ? sitePath(url, siteUrl) : null;
-  const slug = path ? CATALOG_LINK.exec(path)?.[1]?.toLowerCase() : undefined;
-  return slug !== undefined && slugs.includes(slug);
 }
 
 const bannerSelect = { id: true, titleUz: true, targetType: true, categoryId: true, url: true, isActive: true, startsAt: true, endsAt: true } as const;
@@ -224,13 +199,13 @@ export class CategoriesService {
       // Boshqa otaga ko'chirish: oxiriga qo'yiladi
       if (body.parentId !== undefined && body.parentId !== before.parentId) {
         if (body.parentId !== null) {
-          if (body.parentId === id) throw validation('parentId', "Kategoriya o'ziga ota bo'la olmaydi");
+          if (body.parentId === id) throw validation('parentId', 'Kategoriya oʻziga ota boʻla olmaydi');
           if (before._count.children > 0) {
             throw new AppException(
               HttpStatus.BAD_REQUEST,
               CategoryErrorCode.HasChildren,
-              "Ichida kategoriyasi bor kategoriyani boshqasiga bola qilib bo'lmaydi (faqat 2 daraja)",
-              [{ field: 'parentId', message: 'Faqat 2 daraja: avval ichidagi kategoriyalarni ko‘chiring' }],
+              'Ichida kategoriyasi bor kategoriyani boshqasiga bola qilib boʻlmaydi (faqat 2 daraja)',
+              [{ field: 'parentId', message: 'Faqat 2 daraja: avval ichidagi kategoriyalarni koʻchiring' }],
             );
           }
           await this.assertParent(tx, body.parentId);
@@ -268,7 +243,7 @@ export class CategoriesService {
       });
       const expected = new Set(siblings.map((sibling) => sibling.id));
       if (ids.length !== expected.size || new Set(ids).size !== ids.length || ids.some((id) => !expected.has(id))) {
-        throw validation('ids', "Shu darajadagi hamma kategoriyalar bir martadan ko'rsatilishi kerak");
+        throw validation('ids', 'Shu darajadagi hamma kategoriyalar bir martadan koʻrsatilishi kerak');
       }
       for (const [position, id] of ids.entries()) {
         await tx.category.update({ where: { id }, data: { position } });
@@ -305,7 +280,7 @@ export class CategoriesService {
         throw new AppException(
           HttpStatus.CONFLICT,
           CategoryErrorCode.HasChildren,
-          "Ichida kategoriyalar bor. Avval ularni o'chiring yoki boshqa otaga ko'chiring",
+          'Ichida kategoriyalar bor. Avval ularni oʻchiring yoki boshqa otaga koʻchiring',
           undefined,
           { childCount: category._count.children },
         );
@@ -319,7 +294,7 @@ export class CategoriesService {
           HttpStatus.CONFLICT,
           CategoryErrorCode.HasBanners,
           `Bu kategoriyaga ${banners.length} ta banner olib boradi: ${banners.map((banner) => `«${banner.title}»`).join(', ')}. ` +
-            "Avval bannerni boshqa sahifaga yo'naltiring yoki o'chiring",
+            'Avval bannerni boshqa sahifaga yoʻnaltiring yoki oʻchiring',
           undefined,
           { banners },
         );
@@ -331,7 +306,7 @@ export class CategoriesService {
           throw new AppException(
             HttpStatus.CONFLICT,
             CategoryErrorCode.NotEmpty,
-            `Kategoriyada ${productCount} ta mahsulot bor. O'chirishdan oldin ularni boshqa kategoriyaga ko'chiring`,
+            `Kategoriyada ${productCount} ta mahsulot bor. Oʻchirishdan oldin ularni boshqa kategoriyaga koʻchiring`,
             undefined,
             { productCount },
           );
@@ -349,7 +324,7 @@ export class CategoriesService {
               section: 'product',
               entityId: product.id,
               entityLabel: product.nameUz,
-              changes: { categoryId: { old: id, new: target.id }, reason: `«${category.nameUz}» kategoriyasi o'chirildi` },
+              changes: { categoryId: { old: id, new: target.id }, reason: `«${category.nameUz}» kategoriyasi oʻchirildi` },
             },
             tx,
           );
@@ -458,8 +433,8 @@ export class CategoriesService {
     const parent = await tx.category.findUnique({ where: { id: parentId }, select: { parentId: true } });
     if (!parent) throw validation('parentId', 'Ota kategoriya topilmadi');
     if (parent.parentId !== null) {
-      throw new AppException(HttpStatus.BAD_REQUEST, CategoryErrorCode.InvalidParent, "Kategoriya faqat 2 darajali: ichki kategoriyaga bola qo'shib bo'lmaydi", [
-        { field: 'parentId', message: 'Faqat asosiy kategoriya ota bo‘la oladi' },
+      throw new AppException(HttpStatus.BAD_REQUEST, CategoryErrorCode.InvalidParent, 'Kategoriya faqat 2 darajali: ichki kategoriyaga bola qoʻshib boʻlmaydi', [
+        { field: 'parentId', message: 'Faqat asosiy kategoriya ota boʻla oladi' },
       ]);
     }
   }

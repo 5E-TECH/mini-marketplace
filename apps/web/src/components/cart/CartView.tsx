@@ -204,7 +204,15 @@ function PlacedState({ href }: { href: string }) {
 }
 
 type FieldName = 'name' | 'phone' | 'address' | 'comment';
-type FieldErrors = Partial<Record<FieldName, string>>;
+/**
+ * Maydon xatosi: `message` — maydon ostidagi matn; `kind` — forma tepasidagi umumiy xabar uchun: `missing` — bo'sh
+ * yoki chala («toʻldiring»), `invalid` — to'ldirilgan, lekin noto'g'ri («tekshiring»: «89 012 34 56», uzun izoh)
+ */
+interface FieldError {
+  message: string;
+  kind: 'missing' | 'invalid';
+}
+type FieldErrors = Partial<Record<FieldName, FieldError>>;
 const FIELD_ORDER: readonly FieldName[] = ['name', 'phone', 'address', 'comment'];
 const FIELD_ID: Record<FieldName, string> = {
   name: 'cart-name',
@@ -218,17 +226,20 @@ type SubmitError =
   | { kind: 'rateLimited'; seconds: number | null }
   | { kind: 'items'; message: string };
 
+const missingError = (message: string): FieldError => ({ message, kind: 'missing' });
+const invalidError = (message: string): FieldError => ({ message, kind: 'invalid' });
+
 /**
  * Forma tekshiruvi (TC5): ism (≥ 2 belgi), telefon (9 raqam; bunday raqam bo'lmasa — «09 012 34 56» — «noto'g'ri»),
- * kuryerda — manzil
+ * kuryerda — manzil, izoh 1000 belgigacha
  */
 export function validateCheckout(draft: CheckoutDraft, t: Translate): FieldErrors {
   const errors: FieldErrors = {};
-  if (draft.name.trim().length < 2) errors.name = t('form.nameRequired');
-  if (draft.phone.length !== UZ_PHONE_DIGITS) errors.phone = t('form.phoneIncomplete');
-  else if (!isUzPhone(draft.phone)) errors.phone = t('cart.errors.phoneInvalid');
-  if (draft.method === 'COURIER' && !draft.address.trim()) errors.address = t('cart.errors.address');
-  if (draft.comment.length > COMMENT_MAX) errors.comment = t('cart.errors.comment');
+  if (draft.name.trim().length < 2) errors.name = missingError(t('form.nameRequired'));
+  if (draft.phone.length !== UZ_PHONE_DIGITS) errors.phone = missingError(t('form.phoneIncomplete'));
+  else if (!isUzPhone(draft.phone)) errors.phone = invalidError(t('cart.errors.phoneInvalid'));
+  if (draft.method === 'COURIER' && !draft.address.trim()) errors.address = missingError(t('cart.errors.address'));
+  if (draft.comment.length > COMMENT_MAX) errors.comment = invalidError(t('cart.errors.comment'));
   return errors;
 }
 
@@ -446,10 +457,11 @@ function CartCheckout({ items, delivery, shop, offerPath, onPlaced, onAnnounce }
       switch (failure.kind) {
         case 'fields': {
           const fieldErrors: FieldErrors = {};
-          if (failure.fields.customerName) fieldErrors.name = t('form.nameRequired');
-          if (failure.fields.phone) fieldErrors.phone = t('cart.errors.phoneInvalid');
-          if (failure.fields.address) fieldErrors.address = t('cart.errors.address');
-          if (failure.fields.comment) fieldErrors.comment = t('cart.errors.comment');
+          // API ism va manzilni faqat bo'sh/qisqa bo'lsa rad etadi; telefon va izoh — to'ldirilgan, lekin noto'g'ri
+          if (failure.fields.customerName) fieldErrors.name = missingError(t('form.nameRequired'));
+          if (failure.fields.phone) fieldErrors.phone = invalidError(t('cart.errors.phoneInvalid'));
+          if (failure.fields.address) fieldErrors.address = missingError(t('cart.errors.address'));
+          if (failure.fields.comment) fieldErrors.comment = invalidError(t('cart.errors.comment'));
           const first = FIELD_ORDER.find((field) => fieldErrors[field]);
           setErrors(fieldErrors);
           if (first) focusField(first);
@@ -499,7 +511,14 @@ function CartCheckout({ items, delivery, shop, offerPath, onPlaced, onAnnounce }
     window.setTimeout(() => focusRow(neighbour?.productId), 0);
   };
 
-  const fieldErrors = FIELD_ORDER.filter((field) => errors[field]);
+  // Umumiy xabar maydon xatosi bilan bir xil gapiradi: bo'shlari — «toʻldiring», noto'g'rilari — «tekshiring»
+  const missingFields = FIELD_ORDER.filter((field) => errors[field]?.kind === 'missing');
+  const invalidFields = FIELD_ORDER.filter((field) => errors[field]?.kind === 'invalid');
+  const fieldList = (fields: FieldName[]) =>
+    joinList(
+      fields.map((field) => t(`cart.errors.fields.${field}`)),
+      t('cart.errors.and'),
+    );
   const telegram = telegramUrl(shop.telegram);
   const offerHref = localePath(locale, offerPath);
   // «… {link} …»: havola gap ichida (tilga qarab boshida, o'rtasida yoki oxirida)
@@ -559,16 +578,29 @@ function CartCheckout({ items, delivery, shop, offerPath, onPlaced, onAnnounce }
             <h2 id="checkout-title" className="font-display text-h2 font-extrabold md:text-[22px] md:leading-7">
               {t('cart.checkout')}
             </h2>
-            {fieldErrors.length > 0 && (
+            {(missingFields.length > 0 || invalidFields.length > 0) && (
               <FormAlert>
-                <b>
-                  {t(`cart.errors.summary.${pluralForm(locale, fieldErrors.length)}`, { count: fieldErrors.length })}
-                </b>{' '}
-                {joinList(
-                  fieldErrors.map((field) => t(`cart.errors.fields.${field}`)),
-                  t('cart.errors.and'),
+                {missingFields.length > 0 && (
+                  <>
+                    <b>
+                      {t(`cart.errors.summary.${pluralForm(locale, missingFields.length)}`, {
+                        count: missingFields.length,
+                      })}
+                    </b>{' '}
+                    {fieldList(missingFields)}.
+                  </>
                 )}
-                .
+                {missingFields.length > 0 && invalidFields.length > 0 && ' '}
+                {invalidFields.length > 0 && (
+                  <>
+                    <b>
+                      {t(`cart.errors.invalidSummary.${pluralForm(locale, invalidFields.length)}`, {
+                        count: invalidFields.length,
+                      })}
+                    </b>{' '}
+                    {fieldList(invalidFields)}.
+                  </>
+                )}
               </FormAlert>
             )}
             <div className="flex flex-col gap-3.5 md:grid md:grid-cols-[repeat(auto-fit,minmax(240px,1fr))] md:gap-4">
@@ -588,7 +620,7 @@ function CartCheckout({ items, delivery, shop, offerPath, onPlaced, onAnnounce }
                 maxLength={NAME_MAX}
                 aria-required="true"
                 value={draft.name}
-                error={errors.name}
+                error={errors.name?.message}
                 onChange={(event) => update('name', event.target.value)}
               />
               <PhoneField
@@ -597,7 +629,7 @@ function CartCheckout({ items, delivery, shop, offerPath, onPlaced, onAnnounce }
                 label={t('form.phone')}
                 required
                 value={draft.phone}
-                error={errors.phone}
+                error={errors.phone?.message}
                 onChange={(digits) => update('phone', digits)}
               />
             </div>
@@ -608,13 +640,17 @@ function CartCheckout({ items, delivery, shop, offerPath, onPlaced, onAnnounce }
               subtotal={totals.subtotal}
               delivery={delivery}
               shop={shop}
-              addressError={errors.address}
+              addressError={errors.address?.message}
               addressId={FIELD_ID.address}
               onMethod={(method: DeliveryMethod) => update('method', method)}
               onZone={(zone: DeliveryZone) => update('zone', zone)}
               onAddress={(address) => update('address', address)}
             />
-            <CommentField value={draft.comment} error={errors.comment} onChange={(value) => update('comment', value)} />
+            <CommentField
+              value={draft.comment}
+              error={errors.comment?.message}
+              onChange={(value) => update('comment', value)}
+            />
           </section>
 
           <PaymentNote className="mx-4 mt-[18px] md:hidden" />

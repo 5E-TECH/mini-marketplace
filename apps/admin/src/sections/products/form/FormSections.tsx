@@ -567,7 +567,7 @@ export function SeoSection({ lang, priceSource, savedSlug }: SeoProps) {
           </figcaption>
         </figure>
       ) : null}
-      <p className="adm-pf-hint">Instagram, Telegram va Google’da shu koʻrinishda chiqadi</p>
+      <p className="adm-pf-hint">Instagram, Telegram va Googleʼda shu koʻrinishda chiqadi</p>
       {preview ? (
         <p className="adm-pf-hint adm-pf-search-title">
           Qidiruvdagi sarlavha: <span lang={lang}>{preview.searchTitle}</span>

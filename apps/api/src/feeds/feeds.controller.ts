@@ -42,14 +42,14 @@ export class FeedsController {
   @ApiOperation({
     summary: 'Meta katalog (RSS 2.0, g: maydonlari)',
     description:
-      "Nashr etilgan va saytda ko'rinadigan mahsulotlar: `g:id` (= Pixel `content_ids`), nom, tavsif (oddiy matn), mavjudlik, narx, chegirmali narx " +
+      'Nashr etilgan va saytda koʻrinadigan mahsulotlar: `g:id` (= Pixel `content_ids`), nom, tavsif (oddiy matn), mavjudlik, narx, chegirmali narx ' +
       "va muddati (+05:00), havola, rasmlar (JPEG/PNG, kamida 500 px yoki OG 1200×630), brend, kategoriya. `?lang=ru` — ruscha nom, tavsif va /ru/ havola. " +
-      'Keshlanadi (10 daqiqa), `ETag` bilan (304). Yangisini yasab bo‘lmasa — oxirgi tayyor nusxa (`X-Feed-Stale: 1`), admin panelda ogohlantirish.',
+      'Keshlanadi (10 daqiqa), `ETag` bilan (304). Yangisini yasab boʻlmasa — oxirgi tayyor nusxa (`X-Feed-Stale: 1`), admin panelda ogohlantirish.',
   })
   @ApiOkResponse({ description: 'XML', content: { 'application/xml': { example: sample } } })
-  @ApiResponse({ status: HttpStatus.NOT_MODIFIED, description: '`If-None-Match` mos — o‘zgarmagan' })
+  @ApiResponse({ status: HttpStatus.NOT_MODIFIED, description: '`If-None-Match` mos — oʻzgarmagan' })
   @ApiServiceUnavailableResponse({
-    example: errorExample(HttpStatus.SERVICE_UNAVAILABLE, '/feeds/meta.xml', undefined, 'FEED_UNAVAILABLE', "Katalog vaqtincha tayyorlanmadi — keyinroq qayta urinib ko'ring"),
+    example: errorExample(HttpStatus.SERVICE_UNAVAILABLE, '/feeds/meta.xml', undefined, 'FEED_UNAVAILABLE', 'Katalog vaqtincha tayyorlanmadi — keyinroq qayta urinib koʻring'),
   })
   async meta(@Query({ schema: feedQuerySchema }) query: FeedQuery, @Req() req: Request, @Res() res: Response) {
     const { feed, stale } = await this.feeds.feed(query.lang);

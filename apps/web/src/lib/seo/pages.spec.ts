@@ -5,10 +5,11 @@ import { generateMetadata as layoutMetadata } from '@/app/[locale]/layout';
 import OrderPage, { generateMetadata as orderMetadata } from '@/app/[locale]/order/[slug]/page';
 import { generateMetadata as orderSuccessMetadata } from '@/app/[locale]/order/[slug]/success/page';
 import { generateMetadata as cartMetadata } from '@/app/[locale]/(site)/cart/page';
-import { generateMetadata as categoryMetadata } from '@/app/[locale]/(site)/catalog/[slug]/page';
+import { generateMetadata as thankYouMetadata } from '@/app/[locale]/(site)/cart/thank-you/[token]/page';
+import CategoryCatalogPage, { generateMetadata as categoryMetadata } from '@/app/[locale]/(site)/catalog/[slug]/page';
 import { generateMetadata as catalogMetadata } from '@/app/[locale]/(site)/catalog/page';
 import { generateMetadata as siteNotFoundMetadata } from '@/app/[locale]/(site)/not-found';
-import { generateMetadata as staticPageMetadata } from '@/app/[locale]/(site)/page/[slug]/page';
+import StaticPage, { generateMetadata as staticPageMetadata } from '@/app/[locale]/(site)/page/[slug]/page';
 import { generateMetadata as homeMetadata } from '@/app/[locale]/(site)/page';
 import ProductPage, { generateMetadata as productMetadata } from '@/app/[locale]/(site)/product/[slug]/page';
 import { generateMetadata as promotionsMetadata } from '@/app/[locale]/(site)/promotions/page';
@@ -20,6 +21,7 @@ import { ProductOgMeta } from '@/components/seo/ProductOgMeta';
 import { ProductShare } from '@/components/share/ProductShare';
 import { GET as sitemapIndex } from '@/app/sitemap.xml/route';
 import { GET as sitemapFile } from '@/app/sitemap/[file]/route';
+import { getT } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { ApiError } from '@/lib/api/client';
 import { clearProbeMisses, PROBE_MISS_TTL_MS, unlessMissing } from '@/lib/seo/probe-misses';
@@ -363,6 +365,89 @@ describe('har sahifada title, description, canonical, hreflang, og:url (Q, TC3)'
   it('sahifa notFound() chaqirsa — 404 chegarasi ham «topilmadi» sarlavhasi (bosh sahifaniki emas)', async () => {
     // Next 404 javobining head'ini not-found chegarasi metadata'sidan oladi (sahifaning generateMetadata emas)
     expect(await siteNotFoundMetadata()).toEqual({ title: 'Bu sahifa topilmadi' });
+  });
+});
+
+/*
+ * brand-01: sahifa ma'lumotini olib bo'lmadi (API 5xx, javob bermadi) — sahifa xato sahifasini ko'rsatadi. Metadata xato
+ * tashlasa Next butun head'ni (sarlavha shabloni, favicon, tavsif, og) tashlab yuborardi — tab'da xom manzil.
+ */
+describe('brand-01: API xatosi — metadata yiqilmaydi, sarlavha xato sahifasiniki', () => {
+  const errorMeta = (locale: Locale) => ({
+    title: getT(locale)('error.title'),
+    alternates: {},
+    robots: { index: false, follow: true },
+  });
+
+  it.each(['category', 'product', 'page'] as const)(
+    '%s: API o‘chgan — «Sahifani ochib boʻlmadi» (uz, ru)',
+    async (name) => {
+      seedContent();
+      api.down = true;
+      for (const locale of ['uz', 'ru'] as const) {
+        expect(await pageMeta(name, locale), `${name} ${locale}`).toEqual(errorMeta(locale));
+      }
+    },
+  );
+
+  it('API 500 javob bersa ham (vaqt tugadi — 503 bilan bir xil): kategoriya, mahsulot, sahifa, buyurtma sahifasi', async () => {
+    seedContent();
+    fetchMock.mockImplementation(async () => json({ statusCode: 500, code: 'INTERNAL', message: 'x' }, 500));
+    expect(await categoryMetadata(params({ locale: 'ru', slug: 'kiyim' }))).toEqual(errorMeta('ru'));
+    expect(await productMetadata(params({ locale: 'uz', slug: 'kuzgi-kurtka-qora' }))).toEqual(errorMeta('uz'));
+    expect(await staticPageMetadata(params({ locale: 'uz', slug: 'biz-haqimizda' }))).toEqual(errorMeta('uz'));
+    expect(await orderMetadata(params({ locale: 'ru', slug: 'kuzgi-kurtka-qora' }))).toEqual(errorMeta('ru'));
+    // Sarlavha layout shabloni bilan: «Sahifani ochib boʻlmadi — Tarvuz market»
+    const layout = await layoutMetadata(params({ locale: 'uz' }));
+    expect(layout.title).toMatchObject({ template: '%s — Tarvuz market' });
+  });
+
+  it('rahmat sahifasi: API xatosi — xato sarlavhasi (sayt umumiy sarlavhasi emas)', async () => {
+    api.down = true;
+    const meta = await thankYouMetadata(params({ locale: 'uz', token: '0b9f6a3e-5a6d-4c1b-9e8f-1a2b3c4d5e6f' }));
+    expect(meta).toMatchObject({ title: 'Sahifani ochib boʻlmadi', alternates: {} });
+  });
+});
+
+/*
+ * brand-02: API 200 belgidan uzun slug'ni 400 (VALIDATION_ERROR) bilan qaytaradi — bu manzil xatosi, sayt ishlamayapti
+ * degani emas: hamma slug'li sahifa 404 beradi («Sayt vaqtincha javob bermayapti» emas).
+ */
+describe('brand-02: API 400 (noto‘g‘ri yoki 200 belgidan uzun slug) — 404, xato sahifasi emas', () => {
+  const long = 'x'.repeat(240);
+  const notFoundMeta = (locale: Locale) => ({ title: getT(locale)('notFound.title'), alternates: {} });
+
+  beforeEach(() => {
+    const original = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (input, init) => {
+      const slug = decodeURIComponent(new URL(String(input)).pathname.split('/').at(-1) ?? '');
+      if (slug.length > 200 || slug === 'api-qabul-qilmaydi') {
+        return json({ statusCode: 400, code: 'VALIDATION_ERROR', message: 'slug <=200 belgi' }, 400);
+      }
+      return original!(input, init);
+    });
+  });
+
+  it.each(['uz', 'ru'] as const)(
+    'kategoriya, mahsulot, buyurtma sahifasi (%s): notFound() va «topilmadi» sarlavhasi',
+    async (locale) => {
+      const page = { ...params({ locale, slug: long }), ...search() };
+      await expect(CategoryCatalogPage(page)).rejects.toThrow('NEXT_NOT_FOUND');
+      await expect(ProductPage(page)).rejects.toThrow('NEXT_NOT_FOUND');
+      await expect(OrderPage(page)).rejects.toThrow('NEXT_NOT_FOUND');
+      expect(await categoryMetadata(params({ locale, slug: long }))).toEqual(notFoundMeta(locale));
+      expect(await productMetadata(params({ locale, slug: long }))).toEqual(notFoundMeta(locale));
+      await expect(orderMetadata(params({ locale, slug: long }))).rejects.toThrow('NEXT_NOT_FOUND');
+      // Javob API dan keldi (400), sahifa uni o'zi taxmin qilmadi
+      expect(calls(`/catalog/categories/${long}`).length).toBeGreaterThan(0);
+    },
+  );
+
+  it('statik sahifa: API 400 — 404 va «topilmadi» sarlavhasi', async () => {
+    seedContent();
+    await expect(StaticPage(params({ locale: 'uz', slug: 'api-qabul-qilmaydi' }))).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(await staticPageMetadata(params({ locale: 'ru', slug: 'api-qabul-qilmaydi' }))).toEqual(notFoundMeta('ru'));
+    expect(calls('/site/pages/api-qabul-qilmaydi').length).toBeGreaterThan(0);
   });
 });
 

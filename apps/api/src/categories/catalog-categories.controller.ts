@@ -16,8 +16,8 @@ export class CatalogCategoriesController {
 
   @Get()
   @ApiOperation({
-    summary: 'Menyu daraxti: ko‘rinadigan kategoriyalar, tartib bo‘yicha, mahsulotlar soni bilan',
-    description: "Soni — nashr etilgan mahsulotlar (ota — o'zi va bolalari). Bo'sh kategoriya menyuda ko'rinmaydi (`includeEmpty=true` — hammasi). `showOnHome` — bosh sahifadagi qator uchun.",
+    summary: 'Menyu daraxti: koʻrinadigan kategoriyalar, tartib boʻyicha, mahsulotlar soni bilan',
+    description: 'Soni — nashr etilgan mahsulotlar (ota — oʻzi va bolalari). Boʻsh kategoriya menyuda koʻrinmaydi (`includeEmpty=true` — hammasi). `showOnHome` — bosh sahifadagi qator uchun.',
   })
   @ApiOkResponse({
     example: {

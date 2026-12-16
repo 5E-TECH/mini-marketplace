@@ -54,7 +54,7 @@ export class HealthService {
       return 'ok';
     } catch (error) {
       const e = error as { message?: string; code?: string; name?: string };
-      this.logger.warn(`${name} tekshiruvi o'tmadi: ${e?.message || e?.code || e?.name || String(error)}`);
+      this.logger.warn(`${name} tekshiruvi oʻtmadi: ${e?.message || e?.code || e?.name || String(error)}`);
       return 'error';
     }
   }

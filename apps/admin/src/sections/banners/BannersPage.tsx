@@ -9,6 +9,7 @@ import { useIsMobile } from '@/hooks/useMediaQuery';
 import { AnnouncementCard } from './AnnouncementCard';
 import { BannerList } from './BannerList';
 import { HomeBlocksCard } from './HomeBlocksCard';
+import { deadCategoryTarget } from './link';
 import { BANNERS_PATH, editorKey, NEW_BANNER_PATH, parseEditor } from './paths';
 import { bannerStateOf } from './time';
 import './banners.css';
@@ -155,13 +156,15 @@ export default function BannersPage() {
   };
 
   const editing = target?.mode === 'edit' ? (banners?.find((banner) => banner.id === target.id) ?? null) : null;
+  // Hozir saytda chiqadiganlari: faol va yashirin (yoki yo'q) kategoriyaga olib bormaydigan — API `/site/home` qoidasi,
+  // aks holda «faol banner yoʻq» ogohlantirishlari saytdagidan farq qilardi (a3-rv-R2)
   const activeCount = banners
     ? banners.filter(
         (banner) =>
           bannerStateOf(
             { isActive: banner.isActive, startsAt: banner.startsAtLocal, endsAt: banner.endsAtLocal },
             now,
-          ) === 'ACTIVE',
+          ) === 'ACTIVE' && deadCategoryTarget(banner) === null,
       ).length
     : null;
 

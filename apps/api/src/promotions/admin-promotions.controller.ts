@@ -53,19 +53,19 @@ const promotion = {
   appliedCount: 16,
 };
 const warnings = [
-  { code: 'SALE_BELOW_COST', message: "1 ta mahsulotda chegirmali narx tannarxdan past bo'ladi", products: analysis.belowCost },
-  { code: 'OVERLAP', message: "12 ta mahsulot «Yangi yil» aksiyasida ham bor — eng katta chegirma qo'llanadi", promotion: analysis.overlaps[0] },
+  { code: 'SALE_BELOW_COST', message: '1 ta mahsulotda chegirmali narx tannarxdan past boʻladi', products: analysis.belowCost },
+  { code: 'OVERLAP', message: '12 ta mahsulot «Yangi yil» aksiyasida ham bor — eng katta chegirma qoʻllanadi', promotion: analysis.overlaps[0] },
 ];
 const notFound = errorExample(HttpStatus.NOT_FOUND, '/admin/promotions/99', undefined, ErrorCode.NotFound, 'Aksiya topilmadi');
 const validation = errorExample(
   HttpStatus.BAD_REQUEST,
   '/admin/promotions',
   [
-    { field: 'value', message: "Foiz 1 dan 99 gacha bo'lishi kerak" },
-    { field: 'endsAt', message: "Tugash vaqti boshlanishdan keyin bo'lishi kerak" },
+    { field: 'value', message: 'Foiz 1 dan 99 gacha boʻlishi kerak' },
+    { field: 'endsAt', message: 'Tugash vaqti boshlanishdan keyin boʻlishi kerak' },
   ],
   ErrorCode.Validation,
-  "Ma'lumotlar noto'g'ri to'ldirilgan",
+  'Maʼlumotlar notoʻgʻri toʻldirilgan',
 );
 
 /**
@@ -82,7 +82,7 @@ export class AdminPromotionsController {
   constructor(private readonly promotions: PromotionsService) {}
 
   @Get()
-  @ApiOperation({ summary: "Ro'yxat: holat tablari soni, faol va rejalashtirilganlar uchun tannarx ogohlantirishi" })
+  @ApiOperation({ summary: 'Roʻyxat: holat tablari soni, faol va rejalashtirilganlar uchun tannarx ogohlantirishi' })
   @ApiOkResponse({ example: { items: [{ ...promotion, belowCostCount: 1, belowCost: analysis.belowCost }], statusCounts: { all: 5, SCHEDULED: 2, ACTIVE: 1, ENDED: 1, DISABLED: 1 } } })
   list(@Query({ schema: promotionListSchema }) query: PromotionListQuery) {
     return this.promotions.list(query);
@@ -91,8 +91,8 @@ export class AdminPromotionsController {
   @Post('preview')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: "Oldindan ko'rish (saqlamasdan): nechta mahsulotga, saytda qanday, tannarxdan past, to'qnashuv",
-    description: 'Tahrirlashda `excludePromotionId` — aksiya o‘zi bilan to‘qnashmaydi.',
+    summary: 'Oldindan koʻrish (saqlamasdan): nechta mahsulotga, saytda qanday, tannarxdan past, toʻqnashuv',
+    description: 'Tahrirlashda `excludePromotionId` — aksiya oʻzi bilan toʻqnashmaydi.',
   })
   @ApiOkResponse({ example: analysis })
   @ApiBadRequestResponse({ example: validation })
@@ -112,7 +112,7 @@ export class AdminPromotionsController {
   @ApiOperation({
     summary: 'Aksiya yaratish',
     description:
-      "Boshlanish vaqti kelgan bo'lsa darhol «Faol», aks holda «Rejalashtirilgan» — vaqtida o'zi yoqiladi va o'chadi. Narxlar darhol qayta hisoblanadi. `warnings` — tannarx va to'qnashuv.",
+      'Boshlanish vaqti kelgan boʻlsa darhol «Faol», aks holda «Rejalashtirilgan» — vaqtida oʻzi yoqiladi va oʻchadi. Narxlar darhol qayta hisoblanadi. `warnings` — tannarx va toʻqnashuv.',
   })
   @ApiCreatedResponse({ example: { ...promotion, analysis, warnings } })
   @ApiBadRequestResponse({ example: validation })
@@ -121,7 +121,7 @@ export class AdminPromotionsController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Tahrirlash (faol aksiya o‘zgarishi saytda darhol ko‘rinadi)' })
+  @ApiOperation({ summary: 'Tahrirlash (faol aksiya oʻzgarishi saytda darhol koʻrinadi)' })
   @ApiOkResponse({ example: { ...promotion, analysis, warnings } })
   @ApiBadRequestResponse({ example: validation })
   @ApiNotFoundResponse({ example: notFound })
@@ -131,8 +131,8 @@ export class AdminPromotionsController {
 
   @Post(':id/disable')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: '«Saytda» o‘chirish: muddatidan qat‘i nazar to‘xtaydi, narxlar darhol qaytadi' })
-  @ApiOkResponse({ example: { ...promotion, status: 'DISABLED', statusLabel: "O'chirilgan", enabled: false, appliedCount: 0 } })
+  @ApiOperation({ summary: '«Saytda» oʻchirish: muddatidan qatʼi nazar toʻxtaydi, narxlar darhol qaytadi' })
+  @ApiOkResponse({ example: { ...promotion, status: 'DISABLED', statusLabel: 'Oʻchirilgan', enabled: false, appliedCount: 0 } })
   @ApiNotFoundResponse({ example: notFound })
   disable(@Param('id', { schema: promotionIdSchema }) id: number) {
     return this.promotions.setEnabled(id, false);
@@ -140,7 +140,7 @@ export class AdminPromotionsController {
 
   @Post(':id/enable')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: '«Saytda» yoqish: holat vaqt bo‘yicha (faol, rejalashtirilgan yoki tugagan)' })
+  @ApiOperation({ summary: '«Saytda» yoqish: holat vaqt boʻyicha (faol, rejalashtirilgan yoki tugagan)' })
   @ApiOkResponse({ example: promotion })
   @ApiNotFoundResponse({ example: notFound })
   enable(@Param('id', { schema: promotionIdSchema }) id: number) {
@@ -149,7 +149,7 @@ export class AdminPromotionsController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: "O'chirish (narxlar darhol qayta hisoblanadi; buyurtmalar tarixi qoladi)" })
+  @ApiOperation({ summary: 'Oʻchirish (narxlar darhol qayta hisoblanadi; buyurtmalar tarixi qoladi)' })
   @ApiNoContentResponse()
   @ApiNotFoundResponse({ example: notFound })
   async remove(@Param('id', { schema: promotionIdSchema }) id: number) {

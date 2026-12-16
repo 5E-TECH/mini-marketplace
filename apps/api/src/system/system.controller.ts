@@ -17,14 +17,14 @@ export class SystemController {
   constructor(@InjectQueue(SYSTEM_QUEUE) private readonly queue: Queue<PingJobData>) {}
 
   @Post()
-  @ApiOperation({ summary: "Sinov vazifasini navbatga qo'yish (failTimes — necha marta ataylab yiqilsin)" })
+  @ApiOperation({ summary: 'Sinov vazifasini navbatga qoʻyish (failTimes — necha marta ataylab yiqilsin)' })
   @ApiCreatedResponse({ example: { id: '1' } })
   @ApiBadRequestResponse({
-    description: "Ma'lumot noto'g'ri — har bir maydon alohida",
+    description: 'Maʼlumot notoʻgʻri — har bir maydon alohida',
     example: errorExample(HttpStatus.BAD_REQUEST, '/system/test-jobs', [
-      { field: 'message', message: "Juda kichik: kutilgan string >=1 belgi bo'lishi kerak" },
-      { field: 'extra', message: "Bunday maydon yo'q" },
-    ], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
+      { field: 'message', message: 'Juda kichik: kutilgan string >=1 belgi boʻlishi kerak' },
+      { field: 'extra', message: 'Bunday maydon yoʻq' },
+    ], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan'),
   })
   async create(@Body({ schema: createTestJobSchema }) body: CreateTestJob) {
     const job = await this.queue.add(SystemJob.Ping, body, {

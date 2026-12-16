@@ -14,16 +14,27 @@ const TELEGRAM: AdminAlert = {
   level: 'error',
   title: 'Telegram xabarlari yuborilmayapti',
   message:
-    "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing. Buyurtmalar saqlanmoqda — tuzatilgach guruhga qayta yuboriladi",
+    'Bot guruhdan chiqarilgan. Botni guruhga qayta qoʻshing. Buyurtmalar saqlanmoqda, guruhga yetmagan 1 ta xabar tuzatilgach oʻzi yuboriladi (24 soatdan eskilari yuborilmaydi)',
   since: '2026-12-10T09:15:00.000Z',
   section: 'settings.telegram',
+};
+/** Telegram 5 daqiqadan ko'p cheklab turibdi (429) — tizim o'zi kutib yuboradi */
+const TELEGRAM_429: AdminAlert = {
+  code: 'TELEGRAM_RATE_LIMITED',
+  level: 'error',
+  title: 'Telegram xabarlari yuborilmayapti',
+  message:
+    'Telegram guruhga yuborishni vaqtincha cheklayapti (juda koʻp soʻrov). Buyurtmalar saqlanmoqda, guruhga yetmagan 1 ta xabar Telegram yana qabul qila boshlagach oʻzi yuboriladi (24 soatdan eskilari yuborilmaydi)',
+  since: '2026-12-12T13:26:27.000Z',
+  section: 'settings.telegram',
+  selfHealing: true,
 };
 const CAPI: AdminAlert = {
   code: 'META_CAPI_FAILED',
   level: 'error',
   title: 'Meta Conversions API: hodisalar yuborilmayapti',
   message:
-    "Conversions API tokeni noto'g'ri yoki muddati o'tgan — Sozlamalar › Meta'da yangi token kiriting. Buyurtmalar qabul qilinmoqda. Xato: Meta 400 (kod 190)",
+    'Conversions API tokeni notoʻgʻri yoki muddati oʻtgan — Sozlamalar › Metaʼda yangi token kiriting. Buyurtmalar qabul qilinmoqda. Xato: Meta 400 (kod 190)',
   since: '2026-12-10T10:00:00.000Z',
   section: 'settings.meta',
 };
@@ -31,7 +42,7 @@ const FEED: AdminAlert = {
   code: 'META_FEED_FAILED',
   level: 'error',
   title: 'Meta katalog (feed) yangilanmayapti',
-  message: "Commerce Manager eski narx va mavjudlikni ko'rsatishi mumkin. Xato: connection terminated",
+  message: 'Commerce Manager eski narx va mavjudlikni koʻrsatishi mumkin. Xato: connection terminated',
   since: '2026-12-10T11:00:00.000Z',
   section: 'feeds.meta',
 };
@@ -87,6 +98,27 @@ describe('tizim ogohlantirishlari (BE-11 C, META-03 TC7, META-04 C)', () => {
     expect(region).toHaveTextContent('Meta Conversions API: hodisalar yuborilmayapti');
     expect(within(region).getAllByText('Administratorga xabar bering')).toHaveLength(2);
     expect(within(region).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('m4-rv-01: Menejer, vaqtinchalik uzilish (429) — tizim nima qilayotgani aytiladi, «Administratorga xabar bering» yo‘q (tuzatadigan narsa yo‘q)', async () => {
+    installFakeApi({ me: MANAGER, alerts: [TELEGRAM_429, CAPI] });
+    renderApp('/orders');
+    const region = await findBanner();
+    const [telegram, capi] = within(region).getAllByRole('alert') as [HTMLElement, HTMLElement];
+    expect(telegram).toHaveTextContent(
+      'guruhga yetmagan 1 ta xabar Telegram yana qabul qila boshlagach oʻzi yuboriladi (24 soatdan eskilari yuborilmaydi)',
+    );
+    expect(telegram).not.toHaveTextContent('soniyadan keyin');
+    expect(telegram).not.toHaveTextContent('Administratorga xabar bering');
+    // Doimiy muammoda (token, guruh) — Administrator tuzatishi kerak
+    expect(capi).toHaveTextContent('Administratorga xabar bering');
+  });
+
+  it('Administrator, vaqtinchalik uzilish — holatni ko‘rish uchun Telegram sozlamalariga havola qoladi', async () => {
+    installFakeApi({ me: ADMIN, alerts: [TELEGRAM_429] });
+    renderApp('/');
+    const region = await findBanner();
+    expect(within(region).getByRole('link', { name: 'Telegram sozlamalarini ochish' })).toBeInTheDocument();
   });
 
   it('telefonda (390 px) bitta ixcham qator — to‘liq matn «Batafsil» bilan: «Javob kutayotgan» birinchi ekranda qoladi (ADM-03 S)', async () => {

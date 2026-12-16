@@ -104,7 +104,7 @@ export function TelegramCard({ saved, replacingToken, onReplacingToken, onTested
       } else if (error instanceof ApiError && error.code === TELEGRAM_REJECTED) {
         setResult({ type: 'error', title: 'Telegram rad etdi', text: error.message });
       } else if (error instanceof ApiError && error.code === ErrorCode.Validation) {
-        setResult({ type: 'error', title: 'Bot tokeni va guruh chat ID’sini kiriting' });
+        setResult({ type: 'error', title: 'Bot tokeni va guruh chat IDʼsini kiriting' });
       } else {
         setResult({ type: 'error', title: 'Test xabar yuborilmadi', text: errorMessage(error) });
       }
@@ -160,10 +160,12 @@ export function TelegramCard({ saved, replacingToken, onReplacingToken, onTested
           showIcon
           title="Xabarlar yuborilmayapti"
           description={
+            // Server matni — tepadagi ogohlantirish bilan bir xil (m4-rv-01): tizim hozir nima qilayotgani, eskirgan
+            // «3 soniya» yoki hech kim tuzatmaydigan narsaga «tuzatilgach»siz
             <>
-              {saved.status.error.message}
-              {saved.status.error.since ? ` (${fullTime(saved.status.error.since)} dan beri)` : ''}. Buyurtmalar
-              saqlanmoqda — tuzatilgach guruhga qayta yuboriladi.
+              {saved.status.error.message ?? 'Telegram xatosi'}
+              {saved.status.error.since ? ` (${fullTime(saved.status.error.since)} dan beri)` : ''}.{' '}
+              {saved.status.error.note ?? 'Buyurtmalar saqlanmoqda'}.
             </>
           }
         />

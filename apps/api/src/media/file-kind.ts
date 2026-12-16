@@ -18,8 +18,8 @@ const VIDEO: Record<string, VideoMime> = { mp4: 'video/mp4', m4v: 'video/mp4', w
 const HINTS: Record<string, string> = {
   heic: "HEIC (iPhone) formati qabul qilinmaydi — telefonda «Eng mos» (Most Compatible) formatini tanlang yoki JPG qilib yuklang",
   heif: 'HEIF formati qabul qilinmaydi — JPG yoki PNG qilib yuklang',
-  gif: 'GIF qabul qilinmaydi — JPG, PNG yoki WebP yuklang (harakatli rasm o‘rniga MP4 video)',
-  mov: 'MOV video qabul qilinmaydi — MP4 ga o‘tkazib yuklang',
+  gif: 'GIF qabul qilinmaydi — JPG, PNG yoki WebP yuklang (harakatli rasm oʻrniga MP4 video)',
+  mov: 'MOV video qabul qilinmaydi — MP4 ga oʻtkazib yuklang',
   tif: 'TIFF qabul qilinmaydi — JPG yoki PNG qilib yuklang',
   bmp: 'BMP qabul qilinmaydi — JPG yoki PNG qilib yuklang',
 };
@@ -38,7 +38,7 @@ export async function detectFileKind(path: string): Promise<FileKind> {
   } finally {
     await handle.close();
   }
-  if (!head.length) return { kind: 'rejected', reason: "Fayl bo'sh" };
+  if (!head.length) return { kind: 'rejected', reason: 'Fayl boʻsh' };
 
   const type = await fileTypeFromBuffer(head);
   // SVG — matn: `<?xml …>` sarlavhasi bilan kelsa file-type uni «xml» deydi

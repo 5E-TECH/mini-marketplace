@@ -37,13 +37,13 @@ const link = {
   utm: { source: 'instagram', medium: 'paid_social', campaign: 'kuzgi_aksiya', content: '{{ad.name}}' },
   createdAt: '2026-12-07T06:00:00.000Z',
 };
-const validation = errorExample(HttpStatus.BAD_REQUEST, PATH, [{ field: 'target.productId', message: 'Mahsulot topilmadi' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan");
+const validation = errorExample(HttpStatus.BAD_REQUEST, PATH, [{ field: 'target.productId', message: 'Mahsulot topilmadi' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan');
 
 /** Reklama havolalari (TZ 7.4). `@Roles` yo'q — faqat Administrator (Menejerga 403) */
 @ApiTags('Admin · Reklama havolalari')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ example: errorExample(HttpStatus.UNAUTHORIZED, PATH, undefined, ErrorCode.Unauthorized, 'Avval tizimga kiring') })
-@ApiForbiddenResponse({ description: 'Menejer', example: errorExample(HttpStatus.FORBIDDEN, PATH, undefined, ErrorCode.Forbidden, "Bu bo'lim uchun ruxsat yo'q") })
+@ApiForbiddenResponse({ description: 'Menejer', example: errorExample(HttpStatus.FORBIDDEN, PATH, undefined, ErrorCode.Forbidden, 'Bu boʻlim uchun ruxsat yoʻq') })
 @Controller('admin/ad-links')
 export class AdminAdLinksController {
   constructor(private readonly links: AdLinksService) {}
@@ -63,7 +63,7 @@ export class AdminAdLinksController {
       totals: { clicks: 1240, orders: 41, revenue: 4_080_000, conversion: 3.3 },
     },
   })
-  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, PATH, [{ field: 'period', message: 'Davr: today, 7d yoki 30d' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan") })
+  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, PATH, [{ field: 'period', message: 'Davr: today, 7d yoki 30d' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan') })
   list(@Query({ schema: adLinkListSchema }) query: AdLinkListQuery) {
     return this.links.list(query);
   }
@@ -73,9 +73,9 @@ export class AdminAdLinksController {
   @ApiOperation({
     summary: 'Tayyor havola va reklamaga tayyorlik (saqlamaydi)',
     description:
-      "Kampaniya nomi xavfsiz ko'rinishga o'tadi (kichik lotin, «_»). Instagram/Facebook → `utm_medium=paid_social`, Telegram → `social` va `utm_content` yo'q. " +
-      '`adName: true` — `utm_content={{ad.name}}` aynan shunday (kodlanmagan): Meta e’lon nomini o‘zi qo‘yadi. ' +
-      '`readiness.checks` PIXEL — Pixel ID, token (o‘qiladimi) va Conversions API holati: Meta tokenni rad etgan bo‘lsa — `ok: false`.',
+      'Kampaniya nomi xavfsiz koʻrinishga oʻtadi (kichik lotin, «_»). Instagram/Facebook → `utm_medium=paid_social`, Telegram → `social` va `utm_content` yoʻq. ' +
+      '`adName: true` — `utm_content={{ad.name}}` aynan shunday (kodlanmagan): Meta eʼlon nomini oʻzi qoʻyadi. ' +
+      '`readiness.checks` PIXEL — Pixel ID, token (oʻqiladimi) va Conversions API holati: Meta tokenni rad etgan boʻlsa — `ok: false`.',
   })
   @ApiBody({ schema: { type: 'object' }, examples: { order: { summary: 'Buyurtma sahifasi', value: body }, telegram: { summary: 'Telegram', value: { target: { type: 'PRODUCT_PAGE', productId: 12 }, source: 'telegram', campaign: 'kanal_post' } } } })
   @ApiOkResponse({ example: { url, target: link.target, locale: 'uz', utm: link.utm, readiness } })
@@ -88,7 +88,7 @@ export class AdminAdLinksController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Havolani saqlash («Nusxalash va saqlash»)',
-    description: "Bir xil havola (sahifa, til, manba, kampaniya, e'lon nomi) ikkinchi marta yaratilmaydi — o'sha qaytadi (`created: false`).",
+    description: 'Bir xil havola (sahifa, til, manba, kampaniya, eʼlon nomi) ikkinchi marta yaratilmaydi — oʻsha qaytadi (`created: false`).',
   })
   @ApiBody({ schema: { type: 'object' }, examples: { order: { summary: 'Buyurtma sahifasi', value: body } } })
   @ApiOkResponse({ example: { ...link, created: true, readiness } })
@@ -99,7 +99,7 @@ export class AdminAdLinksController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: "Havolani o'chirish", description: 'Buyurtmalar va dashboard o‘zgarmaydi (UTM buyurtmada saqlangan).' })
+  @ApiOperation({ summary: 'Havolani oʻchirish', description: 'Buyurtmalar va dashboard oʻzgarmaydi (UTM buyurtmada saqlangan).' })
   @ApiNoContentResponse()
   @ApiNotFoundResponse({ example: errorExample(HttpStatus.NOT_FOUND, `${PATH}/99`, undefined, ErrorCode.NotFound, 'Havola topilmadi') })
   async remove(@Param('id', { schema: adLinkIdSchema }) id: number) {

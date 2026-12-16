@@ -33,12 +33,15 @@ export function settledDateTime(value: string | null | undefined): string | null
  * Kompyuterdagi tanlagichdan chiqilganda (blur): tushunilmagan matn antd'da jimgina o'chib, eski qiymat (masalan,
  * «Muddatsiz») qolardi — banner tugash vaqtisiz saqlanardi. Endi forma qiymati shu matn bo'ladi (maydon tekshiruvi
  * {@link DATE_TIME_FORMAT_ERROR} ni ko'rsatadi, saqlanmaydi). Keyin matn to'g'rilansa yoki o'chirilsa — qiymat ham.
+ * Matn o'chirilsa (Ctrl+A, Backspace — «×» emas) — sana yo'q: antd bo'sh matnda qiymatni o'zgartirmaydi, maydon
+ * bo'sh («Muddatsiz»/«Darhol») ko'rinib, forma esa eski sanani saqlab qolardi (a3-rv-R1).
  * Qaytadi: formaga yoziladigan yangi qiymat yoki `undefined` — o'zgartirish kerak emas (antd o'zi yozadi).
  */
 export function typedDateTime(text: string, value: string | null | undefined): { value: string | null } | undefined {
   const trimmed = text.trim();
   if (unreadableDateTime(trimmed)) return trimmed === value ? undefined : { value: trimmed };
+  if (!trimmed) return value ? { value: null } : undefined;
   if (settledDateTime(value) !== undefined) return undefined;
-  // Oldin tushunilmagan matn turgan edi: endi bo'sh yoki to'g'ri
-  return { value: trimmed ? dayjs(trimmed, DATE_TIME_FORMATS, true).format(VALUE_FORMAT) : null };
+  // Oldin tushunilmagan matn turgan edi: endi to'g'ri
+  return { value: dayjs(trimmed, DATE_TIME_FORMATS, true).format(VALUE_FORMAT) };
 }

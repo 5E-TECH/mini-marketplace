@@ -330,8 +330,8 @@ type MetaReadinessSettings = {
 
 /** Conversions API ishlamayapti (navbat ishchisi yozgan holat) — server Purchase Meta'ga yetmaydi */
 const CAPI_FAILING: Record<NonNullable<MetaCapiStatus['kind']>, string> = {
-  TOKEN: "Conversions API tokeni notoʻgʻri yoki muddati oʻtgan — buyurtmalar (Purchase) Meta'ga yetmayapti. Sozlamalar › Meta'da yangi token kiriting",
-  REQUEST: "Meta server hodisalarini qabul qilmayapti — Sozlamalar › Meta'da Pixel ID va Test Events kodini tekshiring",
+  TOKEN: 'Conversions API tokeni notoʻgʻri yoki muddati oʻtgan — buyurtmalar (Purchase) Metaʼga yetmayapti. Sozlamalar › Metaʼda yangi token kiriting',
+  REQUEST: 'Meta server hodisalarini qabul qilmayapti — Sozlamalar › Metaʼda Pixel ID va Test Events kodini tekshiring',
   TEMPORARY: "Meta Conversions API javob bermayapti — server hodisalari yetmayapti, yuborilmaganlari xato roʻyxatida (Sozlamalar › Meta)",
 };
 
@@ -342,7 +342,7 @@ const CAPI_FAILING: Record<NonNullable<MetaCapiStatus['kind']>, string> = {
 function pixelCheck(meta: MetaReadinessSettings, capi: MetaCapiStatus): { ok: boolean; message: string } {
   if (!meta.pixelId) return { ok: false, message: 'Meta Pixel ID kiritilmagan (Sozlamalar › Meta)' };
   if (meta.capiToken.unreadable) {
-    return { ok: false, message: "Conversions API tokenini oʻqib boʻlmadi (server kaliti almashgan) — Sozlamalar › Meta'da qayta kiriting" };
+    return { ok: false, message: 'Conversions API tokenini oʻqib boʻlmadi (server kaliti almashgan) — Sozlamalar › Metaʼda qayta kiriting' };
   }
   if (!meta.capiToken.set) return { ok: false, message: 'Conversions API tokeni kiritilmagan (Sozlamalar › Meta)' };
   if (capi.state === 'FAILING') return { ok: false, message: CAPI_FAILING[capi.kind ?? 'TEMPORARY'] };

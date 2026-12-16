@@ -285,13 +285,13 @@ export const MESSAGES = {
   instagram: 'Instagram nomi, masalan tarvuz.market',
   httpsUrl: 'Havola https:// bilan boshlanishi kerak',
   phone: 'Telefon raqam notoʻgʻri. Masalan: +998 71 200 00 00',
-  pixelId: 'Pixel ID — 10–20 ta raqam (Events Manager’dan)',
+  pixelId: 'Pixel ID — 10–20 ta raqam (Events Managerʼdan)',
   domainVerification: 'Domen tasdiqlash kodi — 20–40 ta kichik harf va raqam',
   testEventCode: 'Test Events kodi — 4–30 ta lotin harf va raqam (masalan, TEST12345)',
   capiTokenShort: 'Token juda qisqa',
   capiTokenSpace: 'Token ichida boʻsh joy boʻlmaydi',
   botToken: 'Bot tokeni koʻrinishi notoʻgʻri: BotFather bergan toʻliq satrni kiriting (123456789:AA… koʻrinishida)',
-  chatId: 'Chat ID notoʻgʻri: guruh ID’si raqam boʻladi, odatda -100 bilan boshlanadi (masalan, -1001234567890)',
+  chatId: 'Chat ID notoʻgʻri: guruh IDʼsi raqam boʻladi, odatda -100 bilan boshlanadi (masalan, -1001234567890)',
 } as const;
 
 /** https:// havola (API: `z.url({ protocol: /^https$/ })`, 300 belgigacha) */

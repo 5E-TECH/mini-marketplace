@@ -11,7 +11,11 @@ const IP = /^[0-9A-Fa-f:.]{2,45}$/;
  * mijoz o'zi yozishi mumkin. Proksi yo'q (lokal) — sarlavha yuborilmaydi.
  */
 export async function clientIpHeaders(): Promise<Record<string, string> | undefined> {
-  const list = await headers();
+  return forwardedIpHeaders(await headers());
+}
+
+/** `clientIpHeaders` ning o'zi — so'rov sarlavhalaridan (proxy'da `next/headers` yo'q, so'rov obyekti bor) */
+export function forwardedIpHeaders(list: Headers): Record<string, string> | undefined {
   const forwarded = list
     .get('x-forwarded-for')
     ?.split(',')

@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { type Job, UnrecoverableError } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { telegramBackoff } from '../telegram/telegram.backoff.js';
-import { TelegramError } from '../telegram/telegram.errors.js';
+import { TelegramError, TelegramErrorKind } from '../telegram/telegram.errors.js';
 import { TelegramService } from '../telegram/telegram.service.js';
 import { newOrderMessage } from './order-telegram.js';
 import { ORDERS_QUEUE, OrderJob } from './orders.constants.js';
@@ -11,8 +11,8 @@ import { maskPhone } from './phone.js';
 
 /**
  * Yangi buyurtma — do'kon Telegram guruhiga. Telegram vaqtincha ishlamasa qayta uriniladi (orders.constants.ts);
- * token noto'g'ri yoki bot guruhdan chiqarilgan bo'lsa — qayta urinilmaydi, admin ogohlantirish ko'radi va tuzatgach
- * yuborilmay qolganlar qayta yuboriladi. Buyurtma har holda saqlangan.
+ * token noto'g'ri yoki bot guruhdan chiqarilgan bo'lsa — qayta urinilmaydi, admin ogohlantirish ko'radi va tuzatilgach
+ * yuborilmay qolganlar o'zi qayta yuboriladi (undelivered.service.ts). Buyurtma har holda saqlangan.
  * Guruh yoki bot ulanmagan, yoki bildirishnoma o'chirilgan bo'lsa — yuborilmaydi.
  */
 @Processor(ORDERS_QUEUE, { settings: { backoffStrategy: telegramBackoff } })
@@ -28,7 +28,7 @@ export class OrdersProcessor extends WorkerHost {
   }
 
   async process(job: Job<{ orderId: number }>) {
-    if (job.name !== OrderJob.NotifyNew) throw new Error(`Noma'lum vazifa: ${job.name}`);
+    if (job.name !== OrderJob.NotifyNew) throw new Error(`Nomaʼlum vazifa: ${job.name}`);
 
     const settings = await this.telegram.settings();
     if (!settings.chatId || !settings.notifyNewOrder || !settings.tokenSource) return { skipped: true };
@@ -40,6 +40,11 @@ export class OrdersProcessor extends WorkerHost {
     try {
       await this.telegram.sendToGroup(newOrderMessage(order));
     } catch (error) {
+      // Telegram aynan shu xabarni rad etdi — qayta yuborilsa ham o'sha javob; guruh ishlayapti, tiklanish uni kutmaydi
+      if (error instanceof TelegramError && error.kind === TelegramErrorKind.MessageRejected) {
+        this.logger.error(`#${order.id} xabarini Telegram rad etdi: ${error.message}`);
+        return { rejected: true };
+      }
       if (error instanceof TelegramError && !error.temporary) throw new UnrecoverableError(error.message);
       throw error;
     }
@@ -50,7 +55,7 @@ export class OrdersProcessor extends WorkerHost {
   @OnWorkerEvent('failed')
   onFailed(job: Job<{ orderId: number }> | undefined, error: Error) {
     // Telefon raqami logga tushmaydi
-    this.logger.warn(`#${job?.data.orderId} Telegram'ga yuborilmadi (${job?.attemptsMade}-urinish): ${error.message.replace(/\+998\d{9}/g, (phone) => maskPhone(phone))}`);
+    this.logger.warn(`#${job?.data.orderId} Telegramʼga yuborilmadi (${job?.attemptsMade}-urinish): ${error.message.replace(/\+998\d{9}/g, (phone) => maskPhone(phone))}`);
   }
 
   @OnWorkerEvent('error')

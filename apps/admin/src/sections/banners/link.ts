@@ -1,3 +1,5 @@
+import type { Banner } from '@/api/banners';
+
 /**
  * Banner va e'lon satri havolasi — API qoidasi (apps/api/src/common/safe-link.ts) va saytniki
  * (apps/web/src/lib/site-link.ts → `resolveSiteLink`): faqat `https://…` yoki sayt ichidagi yo'l `/…`.
@@ -35,6 +37,22 @@ export function linkProblem(value: string | null | undefined): string | null {
   if (LOCALE_PREFIX.test(trimmed)) {
     const rest = trimmed.replace(LOCALE_PREFIX, '');
     return `Havolani tilsiz yozing — sayt tilni oʻzi qoʻshadi: ${rest.startsWith('/') ? rest : `/${rest}`}`;
+  }
+  return null;
+}
+
+/**
+ * Banner yashirin yoki yo'q kategoriyaga olib boradi (API `deadCategoryTarget`, a3-rv-R2): «Kategoriya» yoki «Boshqa
+ * havola» `/catalog/<havola>`. Bunday banner faol bo'lsa ham `/site/home` da chiqmaydi (bosilsa 404 bo'lardi),
+ * kategoriya ko'rsatilsa — o'zi qaytadi. «Boshqa havola» da havola doim bor (API talab qiladi), shuning uchun undagi
+ * `TARGET_MISSING` — havoladagi kategoriya yo'q. Aksiya va mahsulot bannerida `TARGET_MISSING` — banner chiqadi, faqat
+ * hech qayerga olib bormaydi.
+ */
+export function deadCategoryTarget(banner: Pick<Banner, 'targetType' | 'warnings'>): 'HIDDEN' | 'MISSING' | null {
+  const codes = new Set(banner.warnings.map((warning) => warning.code));
+  if (codes.has('TARGET_HIDDEN')) return 'HIDDEN';
+  if (codes.has('TARGET_MISSING') && (banner.targetType === 'CATEGORY' || banner.targetType === 'URL')) {
+    return 'MISSING';
   }
   return null;
 }

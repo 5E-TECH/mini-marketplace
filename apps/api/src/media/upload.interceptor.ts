@@ -17,21 +17,21 @@ function toHttpError(error: unknown): AppException {
   const code = (error as { code?: string }).code;
   const field = (error as { field?: string }).field;
   if (code === 'LIMIT_FILE_SIZE') {
-    return new AppException(HttpStatus.PAYLOAD_TOO_LARGE, MediaErrorCode.TooLarge, "Fayl juda katta: video ko'pi bilan 50 MB, rasm — 15 MB", [
+    return new AppException(HttpStatus.PAYLOAD_TOO_LARGE, MediaErrorCode.TooLarge, 'Fayl juda katta: video koʻpi bilan 50 MB, rasm — 15 MB', [
       { field: 'files', message: "Fayl juda katta" },
     ]);
   }
   if (code === 'LIMIT_FILE_COUNT' || (code === 'LIMIT_UNEXPECTED_FILE' && field === 'files')) {
-    return new AppException(HttpStatus.BAD_REQUEST, MediaErrorCode.TooManyFiles, `Bir martada ko'pi bilan ${MAX_FILES_PER_UPLOAD} ta fayl yuklash mumkin`, [
-      { field: 'files', message: `Ko'pi bilan ${MAX_FILES_PER_UPLOAD} ta fayl` },
+    return new AppException(HttpStatus.BAD_REQUEST, MediaErrorCode.TooManyFiles, `Bir martada koʻpi bilan ${MAX_FILES_PER_UPLOAD} ta fayl yuklash mumkin`, [
+      { field: 'files', message: `Koʻpi bilan ${MAX_FILES_PER_UPLOAD} ta fayl` },
     ]);
   }
   if (code === 'LIMIT_UNEXPECTED_FILE') {
-    return new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan", [
+    return new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan', [
       { field: field ?? 'files', message: 'Fayllar «files» maydonida yuborilishi kerak' },
     ]);
   }
-  return new AppException(HttpStatus.BAD_REQUEST, ErrorCode.BadRequest, "So'rov noto'g'ri: fayllar multipart/form-data bilan «files» maydonida yuborilishi kerak");
+  return new AppException(HttpStatus.BAD_REQUEST, ErrorCode.BadRequest, 'Soʻrov notoʻgʻri: fayllar multipart/form-data bilan «files» maydonida yuborilishi kerak');
 }
 
 /** `files` maydonidagi 1–10 ta fayl (multipart/form-data). Xatolar — o'zbekcha va maydon nomi bilan */

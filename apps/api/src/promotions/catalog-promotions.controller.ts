@@ -14,7 +14,7 @@ export class CatalogPromotionsController {
   @ApiOperation({
     summary: 'Faol aksiyalar (mahsulotlari bilan) va «Tez orada»',
     description:
-      "Mahsulotlar soni — shu aksiya narxi qo'yilgan nashr etilgan mahsulotlar (mahsulot ikki aksiyada bo'lsa — faqat katta chegirmalisida). Aksiya mahsulotlari: `/catalog/products?promotion=<id>`.",
+      'Mahsulotlar soni — shu aksiya narxi qoʻyilgan nashr etilgan mahsulotlar (mahsulot ikki aksiyada boʻlsa — faqat katta chegirmalisida). Aksiya mahsulotlari: `/catalog/products?promotion=<id>`.',
   })
   @ApiOkResponse({
     example: {

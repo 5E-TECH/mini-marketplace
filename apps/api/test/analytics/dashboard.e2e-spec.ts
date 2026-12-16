@@ -107,7 +107,7 @@ describe('Buyurtmalar va tushum (TC1–TC3)', () => {
     expect(sum).toEqual({ orders: body.orders.count, revenue: body.revenue.amount });
     expect(body.sources.total).toEqual(sum);
     expect(body.sources.items[0]).toMatchObject({ source: 'instagram', campaign: 'kuzgi_aksiya', label: 'instagram / kuzgi_aksiya', orders: 3, revenue: 550_000, share: 60, utmSourceFilter: 'instagram' });
-    expect(body.sources.items.find((item: { key: string }) => item.key === 'direct')).toMatchObject({ label: "To'g'ridan-to'g'ri", orders: 1, revenue: 120_000, utmSourceFilter: 'direct' });
+    expect(body.sources.items.find((item: { key: string }) => item.key === 'direct')).toMatchObject({ label: 'Toʻgʻridan-toʻgʻri', orders: 1, revenue: 120_000, utmSourceFilter: 'direct' });
     // Manba satri ro'yxat filtri bilan bir xil
     expect((await admin.get('/admin/orders').query({ from: body.period.from, to: body.period.to, utmSource: 'direct' }).expect(200)).body.total).toBe(1);
 
@@ -260,7 +260,7 @@ describe('Reklama havolalari (TC5, chekka holatlar)', () => {
       expect(await pixel()).toEqual({
         code: 'PIXEL',
         ok: false,
-        message: "Conversions API tokeni notoʻgʻri yoki muddati oʻtgan — buyurtmalar (Purchase) Meta'ga yetmayapti. Sozlamalar › Meta'da yangi token kiriting",
+        message: 'Conversions API tokeni notoʻgʻri yoki muddati oʻtgan — buyurtmalar (Purchase) Metaʼga yetmayapti. Sozlamalar › Metaʼda yangi token kiriting',
       });
       await capiStatus('FAILING', 'TEMPORARY');
       expect(await pixel()).toMatchObject({ ok: false, message: expect.stringContaining('Meta Conversions API javob bermayapti') });
@@ -276,7 +276,7 @@ describe('Reklama havolalari (TC5, chekka holatlar)', () => {
       expect(await pixel()).toEqual({
         code: 'PIXEL',
         ok: false,
-        message: "Conversions API tokenini oʻqib boʻlmadi (server kaliti almashgan) — Sozlamalar › Meta'da qayta kiriting",
+        message: 'Conversions API tokenini oʻqib boʻlmadi (server kaliti almashgan) — Sozlamalar › Metaʼda qayta kiriting',
       });
     } finally {
       await redis.del(META_CAPI_STATUS_KEY);

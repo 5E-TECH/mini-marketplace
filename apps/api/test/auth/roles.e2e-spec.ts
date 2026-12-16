@@ -82,7 +82,7 @@ describe('TC4: rollar', () => {
     const agent = await loginAgent(t.server, manager.login, manager.password);
     for (const path of ['/admin/__test/settings', '/admin/__test/audit-log', '/admin/admins']) {
       const res = await agent.get(path).expect(403);
-      expect(res.body).toMatchObject({ code: 'FORBIDDEN', message: "Bu bo'lim uchun ruxsat yo'q" });
+      expect(res.body).toMatchObject({ code: 'FORBIDDEN', message: 'Bu boʻlim uchun ruxsat yoʻq' });
     }
     await agent.get('/admin/__test/products').expect(200);
     await agent.post('/admin/__test/products').expect(201);

@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import { getT } from '@/i18n';
 import type { Locale } from '@/i18n/config';
+import { siteUrl } from '@/lib/site-url';
 import { seoAlternates } from './alternates';
 import { robotsFor, type RobotsMode } from './indexing';
 import type { Languages } from './languages';
-import { defaultOgImage } from './open-graph';
+import { defaultOgImage, metaAppId } from './open-graph';
 
 export interface OgImage {
   url: string;
@@ -44,6 +45,35 @@ export interface PageSeo {
 
 export function ogLocale(locale: Locale): string {
   return locale === 'ru' ? 'ru_RU' : 'uz_UZ';
+}
+
+/**
+ * Saytning umumiy metadata'si: ildiz layout (`[locale]/layout.tsx`) va layout'siz chiziladigan mos yo'li yo'q manzil
+ * 404 i (`global-not-found.tsx`) — ikkalasida bir xil tavsif, ulashish rasmi va fb:app_id.
+ *
+ * Kanonik va hreflang bu yerda yo'q: har sahifa o'zinikini beradi (`pageMetadata`). Layout'da bo'lsa, ularni bermagan
+ * sahifa (qidiruv, 404, rahmat) bosh sahifaning kanonik/hreflang'ini meros olardi.
+ */
+export function siteMetadata(locale: Locale): Metadata {
+  const t = getT(locale);
+  const robots = robotsFor();
+  const appId = metaAppId();
+  return {
+    metadataBase: new URL(siteUrl()),
+    title: { default: t('meta.defaultTitle'), template: `%s — ${t('meta.siteName')}` },
+    description: t('meta.description'),
+    // Standart ulashish rasmi (logotip, 1200×630) — o'z openGraph'ini bermagan sahifalar uchun
+    openGraph: {
+      siteName: t('meta.siteName'),
+      locale: ogLocale(locale),
+      type: 'website',
+      images: [defaultOgImage(locale)],
+    },
+    // fb:app_id (META_APP_ID) — sahifalar bermaydi, hammasi shu yerdan meros oladi
+    ...(appId ? { facebook: { appId } } : {}),
+    // Staging va lokal muhit (SITE_INDEXING yoqilmagan) — hamma sahifa, 404 va xato sahifasi ham noindex
+    ...(robots ? { robots } : {}),
+  };
 }
 
 /**
@@ -90,6 +120,16 @@ export function pageMetadata(seo: PageSeo): Metadata {
  */
 export function notFoundMetadata(locale: Locale): Metadata {
   return { title: getT(locale)('notFound.title'), alternates: {} };
+}
+
+/**
+ * Sahifa ma'lumotini olib bo'lmadi (API 5xx, javob bermadi): sahifaning o'zi xato sahifasini ko'rsatadi
+ * (`error.tsx`), metadata esa xato bermaydi — `generateMetadata` xato tashlasa, Next butun head'ni (layout'dagi
+ * sarlavha shabloni, tavsif, og, favicon) tashlab yuboradi va tab'da xom manzil ko'rinadi. Sarlavha xato sahifasidagi
+ * bilan bir xil («Sahifani ochib boʻlmadi — Tarvuz market»), kanonik/hreflang yo'q, indekslanmaydi.
+ */
+export function errorMetadata(locale: Locale): Metadata {
+  return { title: getT(locale)('error.title'), alternates: {}, robots: robotsFor('noindex') };
 }
 
 /**

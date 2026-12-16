@@ -7,6 +7,7 @@ import { resolveAdminOrigins } from './auth/csrf.js';
 import { z } from 'zod';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
 import { requestIdMiddleware } from './common/request-id.js';
+import { uzLocaleError } from './common/uz-text.js';
 import { createValidationPipe } from './common/validation.js';
 import type { Env } from './config/env.js';
 
@@ -22,8 +23,8 @@ export function configureApp(app: NestExpressApplication) {
     ADMIN_ORIGINS: config.get('ADMIN_ORIGINS', { infer: true }),
   });
 
-  // Maydon xatolari o'zbekcha (masalan: «Juda kichik: kutilgan string >=1 belgi bo'lishi kerak»)
-  z.config(z.locales.uz());
+  // Maydon xatolari oʻzbekcha, ʻ va ʼ bilan (masalan: «Juda kichik: kutilgan string >=1 belgi boʻlishi kerak»)
+  z.config({ localeError: uzLocaleError });
 
   app.set('trust proxy', 1);
   app.use(requestIdMiddleware);
@@ -43,9 +44,9 @@ export function configureApp(app: NestExpressApplication) {
   if (config.get('SWAGGER_ENABLED', { infer: true }) ?? !isProduction) {
     const document = new DocumentBuilder()
       .setTitle('Tarvuz market API')
-      .setDescription("Do'kon sayti va admin panel uchun API. Xatolar formati: `{ statusCode, code, message, fields?, path, requestId, timestamp }`.")
+      .setDescription('Doʻkon sayti va admin panel uchun API. Xatolar formati: `{ statusCode, code, message, fields?, path, requestId, timestamp }`.')
       .setVersion('0.1')
-      .addCookieAuth(SESSION_COOKIE, { type: 'apiKey', in: 'cookie', name: SESSION_COOKIE, description: 'POST /admin/auth/login dan keyin brauzer o‘zi yuboradi' })
+      .addCookieAuth(SESSION_COOKIE, { type: 'apiKey', in: 'cookie', name: SESSION_COOKIE, description: 'POST /admin/auth/login dan keyin brauzer oʻzi yuboradi' })
       .build();
     SwaggerModule.setup('docs', app, () => SwaggerModule.createDocument(app, document));
   }

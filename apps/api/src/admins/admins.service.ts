@@ -129,7 +129,7 @@ export class AdminsService {
 
   async remove(id: number, current: AuthAdmin) {
     if (id === current.id) {
-      throw new AppException(HttpStatus.CONFLICT, AdminErrorCode.CannotDeleteSelf, "O'zingizni o'chira olmaysiz");
+      throw new AppException(HttpStatus.CONFLICT, AdminErrorCode.CannotDeleteSelf, 'Oʻzingizni oʻchira olmaysiz');
     }
     await this.prisma.$transaction(async (tx) => {
       await this.lockActiveAdmins(tx);
@@ -162,7 +162,7 @@ export class AdminsService {
       throw new AppException(
         HttpStatus.CONFLICT,
         AdminErrorCode.LastAdmin,
-        "Oxirgi Administratorni o'chirib, bloklab yoki rolini o'zgartirib bo'lmaydi. Avval boshqa Administrator qo'shing",
+        'Oxirgi Administratorni oʻchirib, bloklab yoki rolini oʻzgartirib boʻlmaydi. Avval boshqa Administrator qoʻshing',
       );
     }
   }

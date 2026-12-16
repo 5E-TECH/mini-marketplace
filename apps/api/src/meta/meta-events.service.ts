@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Job, Queue } from 'bullmq';
 import { Redis } from 'ioredis';
+import { uzApostrophes } from '../common/uz-text.js';
 import type { Env } from '../config/env.js';
 import { REDIS } from '../redis/redis.module.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -94,7 +95,9 @@ export class MetaEventsService {
   async status(): Promise<MetaCapiStatus> {
     try {
       const raw = await this.redis.get(META_CAPI_STATUS_KEY);
-      return raw ? { ...OK_STATUS, ...(JSON.parse(raw) as Partial<MetaCapiStatus>) } : OK_STATUS;
+      const status: MetaCapiStatus = raw ? { ...OK_STATUS, ...(JSON.parse(raw) as Partial<MetaCapiStatus>) } : OK_STATUS;
+      // Eski versiya yozgan xato («Meta'ga ulanib bo'lmadi») — ʻ / ʼ bilan
+      return { ...status, message: status.message && uzApostrophes(status.message) };
     } catch {
       return OK_STATUS;
     }
@@ -153,7 +156,7 @@ export class MetaEventsService {
       await job.retry('failed', { resetAttemptsMade: true, resetAttemptsStarted: true });
       retried += 1;
     }
-    if (retried) this.logger.log(`Yuborilmay qolgan ${retried} ta hodisa qayta navbatga qo'yildi`);
+    if (retried) this.logger.log(`Yuborilmay qolgan ${retried} ta hodisa qayta navbatga qoʻyildi`);
     return { retried, expired };
   }
 }
@@ -167,6 +170,6 @@ function failedView(job: Job<MetaJobData>) {
     attempts: job.attemptsMade,
     createdAt: new Date(job.timestamp).toISOString(),
     failedAt: job.finishedOn ? new Date(job.finishedOn).toISOString() : null,
-    error: job.failedReason ? safeMessage(job.failedReason) : null,
+    error: job.failedReason ? uzApostrophes(safeMessage(job.failedReason)) : null,
   };
 }

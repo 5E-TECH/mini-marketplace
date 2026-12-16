@@ -52,8 +52,8 @@ export class SiteController {
   @ApiOperation({
     summary: 'Bosh sahifa: bloklar tartibi va faol bannerlar',
     description:
-      "`blocks` — ko'rinadiganlari admin tartibida. `banners` — hozir muddati ichidagi va yoqilganlari, slayder tartibida (ustma-ust bo'lsa — hammasi); " +
-      "bo'lmasa bo'sh ro'yxat. `path` — til prefiksisiz yo'l (`/promotions?promotion=1`, `/catalog/kiyim`, `/product/…`) yoki https:// havola.",
+      '`blocks` — koʻrinadiganlari admin tartibida. `banners` — hozir muddati ichidagi va yoqilganlari, slayder tartibida (ustma-ust boʻlsa — hammasi); ' +
+      'boʻlmasa boʻsh roʻyxat. `path` — til prefiksisiz yoʻl (`/promotions?promotion=1`, `/catalog/kiyim`, `/product/…`) yoki https:// havola.',
   })
   @ApiOkResponse({
     example: {
@@ -87,7 +87,7 @@ export class SiteController {
   @ApiOperation({
     summary: 'Statik sahifa',
     description:
-      "Faqat nashr etilgani; qoralama — 404. Ruscha matn bo'lmasa — o'zbekcha (`fallback: true`, `locale: 'uz'`). " +
+      "Faqat nashr etilgani; qoralama — 404. Ruscha matn boʻlmasa — oʻzbekcha (`fallback: true`, `locale: 'uz'`). " +
       "«yetkazib-berish-va-tolov» — `delivery` (narxlar jadvali, sozlamalardan), «aloqa» — `contacts` bilan.",
   })
   @ApiOkResponse({

@@ -34,7 +34,7 @@ const example = {
   sources: {
     items: [
       { key: 'instagram|kuzgi_aksiya', source: 'instagram', campaign: 'kuzgi_aksiya', label: 'instagram / kuzgi_aksiya', orders: 41, revenue: 4_080_000, share: 48.2, utmSourceFilter: 'instagram' },
-      { key: 'direct', source: null, campaign: null, label: "To'g'ridan-to'g'ri", orders: 12, revenue: 1_160_000, share: 14.1, utmSourceFilter: 'direct' },
+      { key: 'direct', source: null, campaign: null, label: 'Toʻgʻridan-toʻgʻri', orders: 12, revenue: 1_160_000, share: 14.1, utmSourceFilter: 'direct' },
     ],
     total: { orders: 85, revenue: 8_420_000 },
   },
@@ -47,7 +47,7 @@ const example = {
 @ApiTags('Admin · Dashboard')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ example: errorExample(HttpStatus.UNAUTHORIZED, PATH, undefined, ErrorCode.Unauthorized, 'Avval tizimga kiring') })
-@ApiForbiddenResponse({ description: 'Begona saytdan so‘rov (CSRF)' })
+@ApiForbiddenResponse({ description: 'Begona saytdan soʻrov (CSRF)' })
 @Roles(AdminRole.ADMIN, AdminRole.MANAGER)
 @Controller('admin/dashboard')
 export class AdminDashboardController {
@@ -57,13 +57,13 @@ export class AdminDashboardController {
   @ApiOperation({
     summary: 'Dashboard raqamlari',
     description:
-      "`period`: today | 7d | 30d (Toshkent kunlari, bugun ham ichida). Buyurtmalar soni — davrdagi hamma buyurtmalar (ro'yxatning `from/to` filtri bilan bir xil, " +
-      "bekor qilinganlar ham; `orders.cancelled` — ulardan nechtasi). Tushum — bekor qilinmaganlar yig'indisi (ro'yxatdagi `revenue` bilan bir xil). " +
-      "Konversiya — buyurtmalar / mahsulot ko'rishlari, %. Ko'rish yo'q — null. Manbalar yig'indisi = davr jami. " +
+      '`period`: today | 7d | 30d (Toshkent kunlari, bugun ham ichida). Buyurtmalar soni — davrdagi hamma buyurtmalar (roʻyxatning `from/to` filtri bilan bir xil, ' +
+      'bekor qilinganlar ham; `orders.cancelled` — ulardan nechtasi). Tushum — bekor qilinmaganlar yigʻindisi (roʻyxatdagi `revenue` bilan bir xil). ' +
+      'Konversiya — buyurtmalar / mahsulot koʻrishlari, %. Koʻrish yoʻq — null. Manbalar yigʻindisi = davr jami. ' +
       "`awaiting` — «Yangi» holatdagi hamma buyurtmalar (`/admin/orders?status=NEW`). Grafik: today — soatlar, 7d/30d — kunlar.",
   })
   @ApiOkResponse({ example })
-  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, PATH, [{ field: 'period', message: 'Davr: today, 7d yoki 30d' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan") })
+  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, PATH, [{ field: 'period', message: 'Davr: today, 7d yoki 30d' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan') })
   summary(@Query({ schema: dashboardQuerySchema }) query: DashboardQuery) {
     return this.dashboard.summary(query.period);
   }

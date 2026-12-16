@@ -109,7 +109,8 @@ export function ProductsTable(props: ProductsTableProps) {
       key: 'stock',
       title: 'Qoldiq',
       align: 'right',
-      className: 'adm-pl-nowrap',
+      // `nowrap` emas: «Buyurtma asosida» bir qatorda ustunni 94 → 136 px ga kengaytirib, 1 024–1 280 px da jadvalni
+      // konteynerdan chiqarardi (amallar «…» kesilardi). Son bir qatorda, belgi tor joyda son ostida o'raladi (a2-rv-r1)
       ...sortable('stock'),
       render: (_, item) => <StockCell item={item} />,
     },

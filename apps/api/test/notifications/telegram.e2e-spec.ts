@@ -2,10 +2,13 @@ import { getQueueToken } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import request from 'supertest';
+import type { Prisma } from '../../src/generated/prisma/client.js';
+import { UndeliveredMessagesService } from '../../src/notifications/undelivered.service.js';
 import { ORDERS_QUEUE } from '../../src/orders/orders.constants.js';
 import { truncateAllTables } from '../../src/prisma/seed/seed.js';
 import { telegramError } from '../../src/telegram/telegram.errors.js';
 import { TELEGRAM_QUEUE } from '../../src/telegram/telegram.queue.js';
+import { TELEGRAM_STATUS_SETTING } from '../../src/telegram/telegram.service.js';
 import { clearRateLimits, createAdmin, createTestApp, loginAgent, type TestApp } from '../support/app.js';
 
 /**
@@ -60,13 +63,27 @@ async function waitUntil<T>(read: () => Promise<T>, done: (value: T) => boolean,
     await sleep(100);
   }
 }
-const telegramStatus = async () => (await admin.get(SETTINGS).expect(200)).body.status as { state: string; error: { kind: string } | null };
+const telegramStatus = async () =>
+  (await admin.get(SETTINGS).expect(200)).body.status as { state: string; lastSuccessAt: string | null; error: { kind: string; message: string; note: string } | null };
 /**
  * Soxta Telegram xabarni ishchi uni «yuborildi» deb belgilashidan oldin oladi: holat (recordSuccess) va
  * `telegramSentAt` undan keyin, asinxron yoziladi — shuning uchun ular kutiladi, darhol tekshirilmaydi.
  */
 const telegramSentAt = (id: number) => t.prisma.order.findUniqueOrThrow({ where: { id }, select: { telegramSentAt: true } }).then((row) => row.telegramSentAt);
 const failedJobs = (queue: string) => t.app.get<Queue>(getQueueToken(queue)).getJobs(['failed']);
+/** Oldingi testlardan qolgan yiqilgan vazifalar (qayta yuboriladigan to'plamga aralashmasin) */
+const clearFailed = async () => {
+  for (const name of [ORDERS_QUEUE, TELEGRAM_QUEUE]) await t.app.get<Queue>(getQueueToken(name)).clean(0, 1_000, 'failed');
+};
+type Alert = { code: string; message: string; selfHealing?: boolean };
+const alertsFor = async (agent: ReturnType<typeof request.agent>) => (await agent.get('/admin/alerts').expect(200)).body as Alert[];
+const delivery = async () => ((await manager.get('/admin/alerts/telegram').expect(200)).body as { newOrders: string }).newOrders;
+/** Uzilish shuncha vaqtdan beri davom etayotgandek (vaqtinchalik xato ogohlantirishi 5 daqiqadan keyin chiqadi) */
+async function failingFor(ms: number) {
+  const row = await t.prisma.setting.findUniqueOrThrow({ where: { key: 'telegramStatus' } });
+  const value = { ...(row.value as Record<string, string | number | null>), failingSince: new Date(Date.now() - ms).toISOString() };
+  await t.prisma.setting.update({ where: { key: 'telegramStatus' }, data: { value } });
+}
 
 beforeAll(async () => {
   t = await createTestApp();
@@ -112,14 +129,14 @@ describe('Sozlash va «Test xabar yuborish» (TC5)', () => {
     const chat = await admin.patch(SETTINGS).send({ chatId: 'bizning guruh' }).expect(400);
     expect(chat.body.fields[0]).toMatchObject({ field: 'chatId', message: expect.stringContaining('-100') });
     await admin.patch(SETTINGS).send({}).expect(400);
-    expect((await admin.patch(SETTINGS).send({ webhook: 'x' }).expect(400)).body.fields).toContainEqual({ field: 'webhook', message: "Bunday maydon yo'q" });
+    expect((await admin.patch(SETTINGS).send({ webhook: 'x' }).expect(400)).body.fields).toContainEqual({ field: 'webhook', message: 'Bunday maydon yoʻq' });
     expect((await admin.patch(SETTINGS).send({ notifyNewOrder: 'ha' }).expect(400)).body.fields[0].field).toBe('notifyNewOrder');
   });
 
   it('guruh ulanmagan — ogohlantirish; test xabar uchun guruh so‘raladi', async () => {
     expect((await manager.get('/admin/alerts').expect(200)).body).toEqual([expect.objectContaining({ code: 'TELEGRAM_NOT_CONFIGURED', level: 'warning' })]);
     const res = await admin.post(`${SETTINGS}/test`).send({}).expect(400);
-    expect(res.body.fields).toEqual([{ field: 'chatId', message: "Guruh chat ID'sini kiriting" }]);
+    expect(res.body.fields).toEqual([{ field: 'chatId', message: 'Guruh chat IDʼsini kiriting' }]);
   });
 
   it('token va guruh saqlanadi: token bazada shifrlangan, javobda va jurnalda yo‘q', async () => {
@@ -151,8 +168,8 @@ describe('Sozlash va «Test xabar yuborish» (TC5)', () => {
     const res = await admin.post(`${SETTINGS}/test`).send({ botToken: wrong }).expect(400);
     expect(res.body).toMatchObject({
       code: 'TELEGRAM_REJECTED',
-      message: "Bot tokeni noto'g'ri yoki bekor qilingan. BotFather'dan olingan tokenni tekshiring",
-      fields: [{ field: 'botToken', message: expect.stringContaining("noto'g'ri") }],
+      message: 'Bot tokeni notoʻgʻri yoki bekor qilingan. BotFatherʼdan olingan tokenni tekshiring',
+      fields: [{ field: 'botToken', message: expect.stringContaining('notoʻgʻri') }],
       details: { kind: 'UNAUTHORIZED' },
     });
     expect((await telegramStatus()).state).toBe('OK');
@@ -161,7 +178,7 @@ describe('Sozlash va «Test xabar yuborish» (TC5)', () => {
   it('guruh topilmadi → chatId maydoni; Telegram javob bermasa → 502', async () => {
     t.telegram.missingChats.add('-1000000000001');
     const missing = await admin.post(`${SETTINGS}/test`).send({ chatId: '-1000000000001' }).expect(400);
-    expect(missing.body.fields).toEqual([{ field: 'chatId', message: "Guruh topilmadi: chat ID noto'g'ri yoki bot guruhga qo'shilmagan" }]);
+    expect(missing.body.fields).toEqual([{ field: 'chatId', message: 'Guruh topilmadi: chat ID notoʻgʻri yoki bot guruhga qoʻshilmagan' }]);
 
     t.telegram.failNext = 1;
     const down = await admin.post(`${SETTINGS}/test`).send({}).expect(502);
@@ -233,7 +250,7 @@ describe('«Qoldiq kam» xabari (TC4)', () => {
     await admin.patch(`/admin/products/${item.id}`).send({ version: item.version, stock: 2 }).expect(200);
     const message = await t.telegram.waitFor(GROUP, 5_000, (text) => text.includes('Qoldiq kam') && text.includes('(NF-HAND)'));
     expect(message.text).toContain("(NF-HAND) — 2 dona");
-    expect(message.text).toContain("qoldiq qo'lda o'zgartirildi");
+    expect(message.text).toContain('qoldiq qoʻlda oʻzgartirildi');
 
     const custom = await product({ sku: 'NF-MTO', stock: 3, isMadeToOrder: true });
     const placed = await order({ items: [{ productId: custom.id, quantity: 2 }] });
@@ -288,7 +305,7 @@ describe('Chekka holatlar', () => {
 
     // Aynan shu xato kutiladi — oldingi testdan qolgan boshqa FAILING emas
     const status = await waitUntil(telegramStatus, (value) => value.state === 'FAILING' && value.error?.kind === 'BOT_REMOVED');
-    expect(status.error).toMatchObject({ kind: 'BOT_REMOVED', message: "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing" });
+    expect(status.error).toMatchObject({ kind: 'BOT_REMOVED', message: 'Bot guruhdan chiqarilgan. Botni guruhga qayta qoʻshing' });
     const alerts = (await manager.get('/admin/alerts').expect(200)).body;
     expect(alerts).toEqual([expect.objectContaining({ code: 'TELEGRAM_BOT_REMOVED', level: 'error', title: 'Telegram xabarlari yuborilmayapti', section: 'settings.telegram' })]);
     expect(await t.prisma.order.findUniqueOrThrow({ where: { id: number } })).toMatchObject({ status: 'NEW', telegramSentAt: null });
@@ -332,6 +349,175 @@ describe('Chekka holatlar', () => {
     await admin.patch(SETTINGS).send({ chatId: GROUP }).expect(200);
   });
 
+  it('m4-rv-01: Telegram uzoq cheklasa (429) — ogohlantirish haqiqatni aytadi; Telegram qaytgach buyurtma hech kim bosmasdan yetib boradi', async () => {
+    const recovery = t.app.get(UndeliveredMessagesService);
+    // Telegram bir daqiqa kutishni so'raydi — buyurtma xabari navbatda keyingi urinishni kutib turadi
+    t.telegram.errors.push(telegramError(429, { description: 'Too Many Requests: retry after 60', parameters: { retry_after: 60 } }));
+    const item = await product();
+    const { number } = await order({ items: [{ productId: item.id, quantity: 1 }] });
+    await waitUntil(telegramStatus, (value) => value.state === 'FAILING' && value.error?.kind === 'RATE_LIMITED');
+    // Qisqa uzilish — bezovta qilinmaydi, Buyurtmalar sahifasi sarlavhasi ham o'zgarmaydi
+    expect(await alertsFor(manager)).toEqual([]);
+    expect(await delivery()).toBe('ON');
+
+    await failingFor(6 * 60_000);
+    const [alert] = await alertsFor(manager);
+    expect(alert).toMatchObject({ code: 'TELEGRAM_RATE_LIMITED', title: 'Telegram xabarlari yuborilmayapti', selfHealing: true });
+    expect(alert!.message).toContain('Buyurtmalar saqlanmoqda, guruhga yetmagan 1 ta xabar Telegram yana qabul qila boshlagach');
+    expect(alert!.message).not.toContain('soniyadan keyin');
+    expect(await delivery()).toBe('FAILING');
+    // Sozlamalar › Telegram kartasi ham xuddi shu matn (Administrator Sozlamalarda tepadagi ogohlantirishni ko'rmaydi)
+    const card = (await telegramStatus()).error!;
+    expect(`${card.message}. ${card.note}`).toBe(alert!.message);
+    expect(JSON.stringify(card)).not.toMatch(/soniya|tuzatilgach/);
+
+    // Tekshiruv oxirgi xatodan keyin darhol so'ramaydi (Telegram'ni bezovta qilmaydi)
+    const sentBefore = t.telegram.messages.length;
+    expect(await recovery.probe()).toBe('wait');
+    await sleep(300);
+    expect(t.telegram.messages).toHaveLength(sentBefore);
+
+    // Keyingi tekshiruv: Telegram endi qabul qiladi — kutib turgan xabar navbatdagi oraliqni kutmay ketadi, «Test xabar» shart emas
+    expect(await recovery.probe(Date.now() + 15 * 60_000)).toBe('sent');
+    await t.telegram.waitFor(GROUP, 5_000, (text) => text.includes(`#${number}`));
+    await waitUntil(() => telegramSentAt(number), (value) => value !== null);
+    await waitUntil(telegramStatus, (value) => value.state === 'OK');
+    expect(await alertsFor(manager)).toEqual([]);
+    expect(await delivery()).toBe('ON');
+    await sleep(500);
+    expect(messagesWith(`#${number}`)).toHaveLength(1);
+  });
+
+  it('m4-rv-01: bot guruhdan chiqarilgan (403) — bot qaytarilgach yetmagan xabar hech kim bosmasdan keladi', async () => {
+    const recovery = t.app.get(UndeliveredMessagesService);
+    t.telegram.kickedFrom.add(GROUP);
+    const item = await product();
+    const { number } = await order({ items: [{ productId: item.id, quantity: 1 }] });
+    await waitUntil(
+      async () => (await failedJobs(ORDERS_QUEUE)).some((job) => job?.id === `order-${number}`),
+      (value) => value,
+    );
+    const [alert] = await alertsFor(manager);
+    expect(alert).toMatchObject({ code: 'TELEGRAM_BOT_REMOVED' });
+    expect(alert).not.toHaveProperty('selfHealing');
+    expect(alert!.message).toMatch(/^Bot guruhdan chiqarilgan\. .+\. Buyurtmalar saqlanmoqda, guruhga yetmagan 1 ta xabar tuzatilgach /);
+    expect(await delivery()).toBe('FAILING');
+    expect(await recovery.probe()).toBe('wait');
+
+    t.telegram.kickedFrom.delete(GROUP);
+    expect(await recovery.probe(Date.now() + 15 * 60_000)).toBe('sent');
+    await t.telegram.waitFor(GROUP, 5_000, (text) => text.includes(`#${number}`));
+    await waitUntil(() => telegramSentAt(number), (value) => value !== null);
+    await waitUntil(telegramStatus, (value) => value.state === 'OK');
+    expect(await alertsFor(admin)).toEqual([]);
+  });
+
+  it('m4-rv-01: token bekor qilingan (401) — yangi token saqlangach yetmagan xabar «Test xabar»siz yuboriladi', async () => {
+    const recovery = t.app.get(UndeliveredMessagesService);
+    const revoked = '123123124:AArevokedTokenForTests_0000000000000';
+    t.telegram.invalidTokens.add(revoked);
+    await admin.patch(SETTINGS).send({ botToken: revoked }).expect(200);
+    const item = await product();
+    const { number } = await order({ items: [{ productId: item.id, quantity: 1 }] });
+    await waitUntil(
+      async () => (await failedJobs(ORDERS_QUEUE)).some((job) => job?.id === `order-${number}`),
+      (value) => value,
+    );
+    const [alert] = await alertsFor(manager);
+    expect(alert).toMatchObject({ code: 'TELEGRAM_UNAUTHORIZED' });
+    expect(alert!.message).toContain('guruhga yetmagan 1 ta xabar tuzatilgach');
+
+    // Administrator yangi tokenni saqladi (holat «nomaʼlum») — tekshiruv yetmagan xabarni darhol yuboradi
+    await admin.patch(SETTINGS).send({ botToken: TOKEN }).expect(200);
+    expect(await alertsFor(manager)).toEqual([]);
+    expect(await recovery.probe()).toBe('sent');
+    await t.telegram.waitFor(GROUP, 5_000, (text) => text.includes(`#${number}`));
+    await waitUntil(() => telegramSentAt(number), (value) => value !== null);
+    await waitUntil(telegramStatus, (value) => value.state === 'OK');
+    expect(messagesWith(`#${number}`)).toHaveLength(1);
+  });
+
+  it('Buyurtmalar sahifasi sarlavhasi uchun holat: bildirishnoma o‘chirilsa — OFF (ikkala rolga, tokensiz — 401)', async () => {
+    await request(t.server).get('/admin/alerts/telegram').expect(401);
+    await admin.patch(SETTINGS).send({ notifyNewOrder: false }).expect(200);
+    expect(await delivery()).toBe('OFF');
+    await admin.patch(SETTINGS).send({ notifyNewOrder: true }).expect(200);
+    expect((await admin.get('/admin/alerts/telegram').expect(200)).body).toEqual({ newOrders: 'ON' });
+  });
+
+  it('m4-rv-01: guruhga yetmagan xabar yo‘q (masalan, 24 soatdan eski) — bot qaytarilgach ogohlantirish xabarsiz tekshiruv bilan o‘zi yo‘qoladi', async () => {
+    const recovery = t.app.get(UndeliveredMessagesService);
+    await clearFailed();
+    const { lastSuccessAt } = await telegramStatus();
+    t.telegram.kickedFrom.add(GROUP);
+    await admin.post(`${SETTINGS}/test`).send({}).expect(400);
+    const [alert] = await alertsFor(manager);
+    expect(alert).toMatchObject({ code: 'TELEGRAM_BOT_REMOVED' });
+    expect(alert!.message).toContain('lekin tuzatilmaguncha yangilarining xabari guruhga bormaydi');
+    const sent = t.telegram.messages.length;
+
+    // Bot hali qaytarilmagan — xabarsiz tekshiruv o'sha xatoni topadi (guruhga hech narsa ketmaydi)
+    const checks = t.telegram.memberChecks.length;
+    expect(await recovery.probe(Date.now() + 15 * 60_000)).toBe('failing');
+    expect(t.telegram.memberChecks.slice(checks)).toEqual([GROUP]);
+    expect((await telegramStatus()).error).toMatchObject({ kind: 'BOT_REMOVED' });
+
+    // Bot qaytarildi — «Test xabar»siz ogohlantirish yo'qoladi; «oxirgi xabar yetib bordi» vaqti o'zgarmaydi (xabar ketmadi)
+    t.telegram.kickedFrom.delete(GROUP);
+    expect(await recovery.probe(Date.now() + 30 * 60_000)).toBe('recovered');
+    expect(await alertsFor(manager)).toEqual([]);
+    expect(await delivery()).toBe('ON');
+    expect(await telegramStatus()).toMatchObject({ state: 'OK', lastSuccessAt, error: null });
+    expect(t.telegram.messages).toHaveLength(sent);
+  });
+
+  it('Telegram bitta xabarni rad etsa (juda uzun) — u qayta yuborilmaydi va «xabarlar yuborilmayapti» chiqmaydi: guruh ishlayapti', async () => {
+    const recovery = t.app.get(UndeliveredMessagesService);
+    const orders = t.app.get<Queue>(getQueueToken(ORDERS_QUEUE));
+    t.telegram.errors.push(telegramError(400, { description: 'Bad Request: message is too long' }));
+    const item = await product();
+    const { number } = await order({ items: [{ productId: item.id, quantity: 1 }] });
+    await waitUntil(async () => t.telegram.errors.length, (left) => left === 0);
+    // Vazifa yiqilmaydi — tugaydi (qayta urinish ham, tiklanishda qayta yuborish ham yo'q)
+    await waitUntil(() => orders.getJob(`order-${number}`), (job) => job === undefined);
+    expect((await failedJobs(ORDERS_QUEUE)).some((job) => job?.id === `order-${number}`)).toBe(false);
+    expect(await telegramSentAt(number)).toBeNull();
+    expect(await telegramStatus()).toMatchObject({ state: 'OK', error: null });
+    expect(await alertsFor(manager)).toEqual([]);
+    expect(await delivery()).toBe('ON');
+    expect(await recovery.probe()).toBe('ok');
+
+    const next = await order({ items: [{ productId: item.id, quantity: 1 }] });
+    await t.telegram.waitFor(GROUP, 5_000, (text) => text.includes(`#${next.number}`));
+  });
+
+  it('uzoq uzilishdan keyin to‘planib qolgan xabarlar birdaniga emas — 5 tadan, oraliq bilan (Telegram guruhga daqiqada ~20 ta qabul qiladi)', async () => {
+    const recovery = t.app.get(UndeliveredMessagesService);
+    await clearFailed();
+    t.telegram.kickedFrom.add(GROUP);
+    const item = await product();
+    const numbers: number[] = [];
+    for (let n = 0; n < 7; n++) numbers.push((await order({ items: [{ productId: item.id, quantity: 1 }] })).number);
+    await waitUntil(
+      async () => (await failedJobs(ORDERS_QUEUE)).filter((job) => numbers.some((number) => job?.id === `order-${number}`)).length,
+      (count) => count === numbers.length,
+      10_000,
+    );
+
+    // Bot qaytarildi, «Test xabar» — eng eski 5 tasi darhol, qolgan 2 tasi hali yo'q
+    t.telegram.kickedFrom.delete(GROUP);
+    await admin.post(`${SETTINGS}/test`).send({}).expect(200);
+    for (const number of numbers.slice(0, 5)) await waitUntil(() => telegramSentAt(number), (value) => value !== null);
+    await sleep(500);
+    expect(numbers.slice(5).flatMap((number) => messagesWith(`#${number}`))).toEqual([]);
+
+    // Qolganlari — keyingi tekshiruvda, oldingi to'plamdan kamida 30 soniya o'tgach
+    expect(await recovery.probe()).toBe('wait');
+    await waitUntil(() => recovery.probe(Date.now() + 31_000), (result) => result === 'sent');
+    for (const number of numbers.slice(5)) await waitUntil(() => telegramSentAt(number), (value) => value !== null);
+    for (const number of numbers) expect(messagesWith(`#${number}`)).toHaveLength(1);
+  });
+
   it('tokenni o‘chirish → muhitdagi zaxira token ishlatiladi; test xabarlar daqiqada 10 tadan ko‘p — 429', async () => {
     const res = await admin.patch(SETTINGS).send({ botToken: null }).expect(200);
     expect(res.body.botToken).toMatchObject({ set: true, source: 'env' });
@@ -339,5 +525,22 @@ describe('Chekka holatlar', () => {
     const limited = await admin.post(`${SETTINGS}/test`).send({}).expect(429);
     expect(limited.headers['retry-after']).toBeDefined();
     expect(t.telegram.messages.at(-1)!.token).toBe(process.env.TELEGRAM_BOT_TOKEN);
+  });
+
+  it('QA m2-rv-r1 (review): eski versiya saqlagan xato matni («qo\'shing») — ogohlantirishda va sozlamalarda ʻ bilan', async () => {
+    const before = await t.prisma.setting.findUnique({ where: { key: TELEGRAM_STATUS_SETTING } });
+    const now = new Date().toISOString();
+    const failing = { state: 'FAILING', errorKind: 'BOT_REMOVED', errorMessage: "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing", failingSince: now, lastSuccessAt: null, lastFailureAt: now };
+    await t.prisma.setting.upsert({ where: { key: TELEGRAM_STATUS_SETTING }, create: { key: TELEGRAM_STATUS_SETTING, value: failing }, update: { value: failing } });
+    try {
+      const alerts = (await manager.get('/admin/alerts').expect(200)).body as { code: string; message: string }[];
+      expect(alerts.find((alert) => alert.code === 'TELEGRAM_BOT_REMOVED')?.message).toBe(
+        'Bot guruhdan chiqarilgan. Botni guruhga qayta qoʻshing. Buyurtmalar saqlanmoqda, lekin tuzatilmaguncha yangilarining xabari guruhga bormaydi',
+      );
+      expect((await telegramStatus()).error).toMatchObject({ kind: 'BOT_REMOVED', message: 'Bot guruhdan chiqarilgan. Botni guruhga qayta qoʻshing' });
+    } finally {
+      if (before) await t.prisma.setting.update({ where: { key: TELEGRAM_STATUS_SETTING }, data: { value: before.value as Prisma.InputJsonValue } });
+      else await t.prisma.setting.delete({ where: { key: TELEGRAM_STATUS_SETTING } });
+    }
   });
 });

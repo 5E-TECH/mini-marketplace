@@ -60,12 +60,12 @@ export function publishErrors(product: { nameUz: string; categoryId: number | nu
   const errors: FieldError[] = [];
   if (!product.nameUz.trim()) errors.push({ field: 'nameUz', message: 'Nomini kiriting' });
   if (product.categoryId === null) errors.push({ field: 'categoryId', message: 'Nashr uchun kategoriya tanlang' });
-  if (product.price <= 0) errors.push({ field: 'price', message: "Nashr uchun narx 0 dan katta bo'lishi kerak" });
+  if (product.price <= 0) errors.push({ field: 'price', message: 'Nashr uchun narx 0 dan katta boʻlishi kerak' });
   return errors;
 }
 
 const notPublishable = (fields: FieldError[]) =>
-  new AppException(HttpStatus.BAD_REQUEST, ProductErrorCode.NotPublishable, "Nashr qilish uchun majburiy maydonlar to'ldirilmagan", fields);
+  new AppException(HttpStatus.BAD_REQUEST, ProductErrorCode.NotPublishable, 'Nashr qilish uchun majburiy maydonlar toʻldirilmagan', fields);
 
 /**
  * Admin uchun mahsulotlar: CRUD, holatlar, nusxa, ommaviy amallar, Excel.
@@ -252,7 +252,7 @@ export class ProductsService {
     await this.engine.recalculate([id]);
     // Qo'lda kamaytirilib chegaradan tushsa — guruhga «qoldiq kam»; to'ldirilsa — belgi tozalanadi
     if (updated.stock !== stockBefore) {
-      await this.lowStock.afterStockChange([id], { notify: updated.stock < stockBefore, reason: "qoldiq qo'lda o'zgartirildi" });
+      await this.lowStock.afterStockChange([id], { notify: updated.stock < stockBefore, reason: 'qoldiq qoʻlda oʻzgartirildi' });
     }
     return this.get(id);
   }
@@ -351,7 +351,7 @@ export class ProductsService {
         removed.images.map((image) => image.mediaId),
         folders,
       )
-      .catch((error: Error) => this.logger.warn(`#${id} mahsulot rasmlari tozalanmadi (kunlik tozalash qayta ko'radi): ${error.message}`));
+      .catch((error: Error) => this.logger.warn(`#${id} mahsulot rasmlari tozalanmadi (kunlik tozalash qayta koʻradi): ${error.message}`));
   }
 
   /**
@@ -384,7 +384,7 @@ export class ProductsService {
     const finalWhere: Prisma.ProductWhereInput = { ...where, ...(filter.status ? { status: filter.status } : {}) };
     const total = await this.prisma.product.count({ where: finalWhere });
     if (total > EXPORT_LIMIT) {
-      throw new AppException(HttpStatus.BAD_REQUEST, 'EXPORT_TOO_LARGE', `Juda ko'p qator (${total}). Filtrni toraytiring`, undefined, {
+      throw new AppException(HttpStatus.BAD_REQUEST, 'EXPORT_TOO_LARGE', `Juda koʻp qator (${total}). Filtrni toraytiring`, undefined, {
         total,
         limit: EXPORT_LIMIT,
       });
@@ -440,9 +440,9 @@ export class ProductsService {
         { header: 'Nomi (uz)', key: 'nameUz', width: 40 },
         { header: 'Nomi (ru)', key: 'nameRu', width: 40 },
         { header: 'Kategoriya', key: 'category', width: 28 },
-        { header: "Narx, so'm", key: 'price', width: 14, numFmt: '#,##0' },
-        { header: "Chegirmali narx, so'm", key: 'salePrice', width: 18, numFmt: '#,##0' },
-        ...(withCost ? [{ header: "Tannarx, so'm", key: 'costPrice', width: 14, numFmt: '#,##0' }] : []),
+        { header: 'Narx, soʻm', key: 'price', width: 14, numFmt: '#,##0' },
+        { header: 'Chegirmali narx, soʻm', key: 'salePrice', width: 18, numFmt: '#,##0' },
+        ...(withCost ? [{ header: 'Tannarx, soʻm', key: 'costPrice', width: 14, numFmt: '#,##0' }] : []),
         { header: 'Qoldiq', key: 'stock', width: 10 },
         { header: 'Holat', key: 'status', width: 16 },
         { header: 'Havola (slug)', key: 'slug', width: 36 },
@@ -571,7 +571,7 @@ export class ProductsService {
   private async assertCategory(client: Tx | PrismaService, categoryId: number) {
     const category = await client.category.findUnique({ where: { id: categoryId }, select: { id: true } });
     if (!category) {
-      throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan", [
+      throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan', [
         { field: 'categoryId', message: 'Kategoriya topilmadi' },
       ]);
     }
@@ -582,9 +582,9 @@ export class ProductsService {
     const fields = ids.flatMap((id, index) => {
       const mime = found.get(id);
       if (!mime) return [{ field: `images.${index}.mediaId`, message: 'Rasm topilmadi' }];
-      return mime.startsWith('image/') ? [] : [{ field: `images.${index}.mediaId`, message: 'Bu rasm emas (video mahsulot rasmlariga qo‘yilmaydi)' }];
+      return mime.startsWith('image/') ? [] : [{ field: `images.${index}.mediaId`, message: 'Bu rasm emas (video mahsulot rasmlariga qoʻyilmaydi)' }];
     });
-    if (fields.length) throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan", fields);
+    if (fields.length) throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan', fields);
   }
 
   /** Keyingi bo'sh artikul: NF-1001, NF-1002… */
@@ -633,7 +633,7 @@ export class ProductsService {
     return new AppException(
       HttpStatus.CONFLICT,
       ProductErrorCode.VersionConflict,
-      "Bu mahsulotni siz ochganingizdan keyin boshqa admin o'zgartirdi. Sahifani yangilab, o'zgarishlaringizni qayta kiriting",
+      'Bu mahsulotni siz ochganingizdan keyin boshqa admin oʻzgartirdi. Sahifani yangilab, oʻzgarishlaringizni qayta kiriting',
       undefined,
       { currentVersion: current.version, updatedAt: current.updatedAt.toISOString() },
     );

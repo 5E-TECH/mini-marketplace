@@ -13,8 +13,8 @@ const isRealDay = (value: string) => {
 
 const day = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Sana YYYY-MM-DD ko‘rinishida (Toshkent vaqti)')
-  .refine(isRealDay, "Bunday sana yo'q");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Sana YYYY-MM-DD koʻrinishida (Toshkent vaqti)')
+  .refine(isRealDay, 'Bunday sana yoʻq');
 
 const filterShape = {
   actorId: z.coerce.number().int().positive().optional(),
@@ -29,7 +29,7 @@ const filterShape = {
 };
 
 const periodValid = (filter: { from?: string; to?: string }) => !filter.from || !filter.to || filter.from <= filter.to;
-const periodError = { path: ['to'], message: "«gacha» sanasi «dan» sanasidan oldin bo'lmasligi kerak" };
+const periodError = { path: ['to'], message: '«gacha» sanasi «dan» sanasidan oldin boʻlmasligi kerak' };
 
 /** Jurnal filtri (eksport uchun). Sanalar Toshkent kuni bo'yicha, `to` — shu kun oxirigacha. */
 export const auditFilterSchema = z.strictObject(filterShape).refine(periodValid, periodError);

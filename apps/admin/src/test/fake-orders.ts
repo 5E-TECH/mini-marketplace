@@ -37,7 +37,7 @@ const DEDUCTED: OrderStatus[] = ['CONFIRMED', 'SHIPPED', 'DELIVERED'];
 
 const utmLabel = (order: FakeOrder) =>
   !order.utmSource
-    ? "To'g'ridan-to'g'ri"
+    ? 'Toʻgʻridan-toʻgʻri'
     : order.utmCampaign
       ? `${order.utmSource} / ${order.utmCampaign}`
       : order.utmSource;
@@ -237,12 +237,12 @@ export function installFakeOrders(
 
   const update = (order: FakeOrder, body: UpdateBody): Response => {
     if (typeof body.version !== 'number') {
-      return apiError(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri", {
+      return apiError(400, 'VALIDATION_ERROR', 'Maʼlumotlar notoʻgʻri', {
         fields: [{ field: 'version', message: 'version majburiy' }],
       });
     }
     if (body.version !== order.version) {
-      return apiError(409, 'VERSION_CONFLICT', "Bu buyurtmani boshqa menejer o'zgartirdi. Sahifani yangilang", {
+      return apiError(409, 'VERSION_CONFLICT', 'Bu buyurtmani boshqa menejer oʻzgartirdi. Sahifani yangilang', {
         details: { currentVersion: order.version, status: order.status },
       });
     }
@@ -254,14 +254,14 @@ export function installFakeOrders(
         return apiError(
           400,
           'INVALID_TRANSITION',
-          `«${STATUS_LABELS[before]}» holatidan «${STATUS_LABELS[status]}»ga o'tib bo'lmaydi`,
+          `«${STATUS_LABELS[before]}» holatidan «${STATUS_LABELS[status]}»ga oʻtib boʻlmaydi`,
           {
             details: { allowed: TRANSITIONS[before] },
           },
         );
       }
       if (status === 'CANCELLED' && !(body.cancelReason && body.cancelReason.trim().length >= 3)) {
-        return apiError(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri to'ldirilgan", {
+        return apiError(400, 'VALIDATION_ERROR', 'Maʼlumotlar notoʻgʻri toʻldirilgan', {
           fields: [{ field: 'cancelReason', message: 'Bekor qilish sababini yozing' }],
         });
       }
@@ -307,8 +307,8 @@ export function installFakeOrders(
       // oxlint-disable-next-line no-control-regex -- API `clean()` bilan bir xil
       const note = body.adminNote?.replace(/[\u0000-\u001f\u007f]/g, '').trim() || null;
       if (note && note.length > 2000) {
-        return apiError(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri", {
-          fields: [{ field: 'adminNote', message: "Ko'pi bilan 2000 belgi" }],
+        return apiError(400, 'VALIDATION_ERROR', 'Maʼlumotlar notoʻgʻri', {
+          fields: [{ field: 'adminNote', message: 'Koʻpi bilan 2000 belgi' }],
         });
       }
       if (note !== order.adminNote) changes.push(`Ichki izoh: ${order.adminNote ?? '—'} → ${note ?? '—'}`);
@@ -319,7 +319,7 @@ export function installFakeOrders(
     order.history.push({
       at: order.updatedAt,
       actor: actor(),
-      action: status !== before ? "Buyurtma holati o'zgardi" : "Buyurtma ma'lumotlari o'zgardi",
+      action: status !== before ? 'Buyurtma holati oʻzgardi' : 'Buyurtma maʼlumotlari oʻzgardi',
       summary: changes.join('; '),
     });
     return json(200, detailsView(order, state.orders));
@@ -345,7 +345,7 @@ export function installFakeOrders(
               key: 'direct',
               source: null,
               campaign: null,
-              label: "To'g'ridan-to'g'ri",
+              label: 'Toʻgʻridan-toʻgʻri',
               orders: 1,
               revenue: 1,
               share: 1,
@@ -359,7 +359,7 @@ export function installFakeOrders(
 
     if (path === '/admin/orders' && method === 'GET') {
       const unknown = [...url.searchParams.keys()].filter((key) => !STRICT_LIST.has(key));
-      if (unknown.length) return apiError(400, 'VALIDATION_ERROR', `Noma'lum maydon: ${unknown.join(', ')}`);
+      if (unknown.length) return apiError(400, 'VALIDATION_ERROR', `Nomaʼlum maydon: ${unknown.join(', ')}`);
       const from = url.searchParams.get('from');
       const to = url.searchParams.get('to');
       if (from && to && from > to) return apiError(400, 'VALIDATION_ERROR', '«gacha» sanasi «dan» sanasidan oldin');
@@ -383,10 +383,10 @@ export function installFakeOrders(
 
     if (path === '/admin/orders/export' && method === 'GET') {
       const unknown = [...url.searchParams.keys()].filter((key) => !STRICT_EXPORT.has(key));
-      if (unknown.length) return apiError(400, 'VALIDATION_ERROR', `Noma'lum maydon: ${unknown.join(', ')}`);
+      if (unknown.length) return apiError(400, 'VALIDATION_ERROR', `Nomaʼlum maydon: ${unknown.join(', ')}`);
       const rows = filterOrders(state.orders, url.searchParams, true);
       if (rows.length > 20_000) {
-        return apiError(400, 'EXPORT_TOO_LARGE', `Juda ko'p qator (${rows.length}). Sana oralig'ini toraytiring`);
+        return apiError(400, 'EXPORT_TOO_LARGE', `Juda koʻp qator (${rows.length}). Sana oraligʻini toraytiring`);
       }
       state.exports.push({
         query: new URLSearchParams(url.searchParams),
@@ -403,7 +403,7 @@ export function installFakeOrders(
     if (match) {
       // API `orderIdSchema` — musbat butun son; 0 → 400
       if (Number(match[1]) <= 0) {
-        return apiError(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri", {
+        return apiError(400, 'VALIDATION_ERROR', 'Maʼlumotlar notoʻgʻri', {
           fields: [{ field: 'id', message: 'Musbat son' }],
         });
       }
@@ -431,5 +431,5 @@ export function installFakeOrders(
 /** Boshqa menejer o'zgartirgandek: holat (yoki boshqa maydon) va versiya +1 */
 export function changeByOther(order: FakeOrder, patch: Partial<FakeOrder>) {
   Object.assign(order, patch, { version: order.version + 1, updatedAt: new Date().toISOString() });
-  order.history.push({ at: order.updatedAt, actor: 'Boshqa menejer', action: "Buyurtma holati o'zgardi", summary: '' });
+  order.history.push({ at: order.updatedAt, actor: 'Boshqa menejer', action: 'Buyurtma holati oʻzgardi', summary: '' });
 }

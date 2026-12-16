@@ -148,7 +148,7 @@ export function treeOf(rows: FakeCategory[]): {
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const validation = (field: string, message: string) =>
-  apiError(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri to'ldirilgan", [{ field, message }]);
+  apiError(400, 'VALIDATION_ERROR', 'Maʼlumotlar notoʻgʻri toʻldirilgan', [{ field, message }]);
 const slugTaken = () =>
   apiError(409, 'SLUG_TAKEN', 'Bu havola band', [{ field: 'slug', message: 'Bu havola boshqa kategoriyada bor' }]);
 
@@ -171,8 +171,8 @@ export function installFakeCategories(api: FakeApiState, rows: FakeCategory[] = 
     const parent = byId(parentId);
     if (!parent) return validation('parentId', 'Ota kategoriya topilmadi');
     if (parent.parentId !== null) {
-      return apiError(400, 'INVALID_PARENT', "Kategoriya faqat 2 darajali: ichki kategoriyaga bola qo'shib bo'lmaydi", [
-        { field: 'parentId', message: 'Faqat asosiy kategoriya ota bo‘la oladi' },
+      return apiError(400, 'INVALID_PARENT', 'Kategoriya faqat 2 darajali: ichki kategoriyaga bola qoʻshib boʻlmaydi', [
+        { field: 'parentId', message: 'Faqat asosiy kategoriya ota boʻla oladi' },
       ]);
     }
     return null;
@@ -188,7 +188,7 @@ export function installFakeCategories(api: FakeApiState, rows: FakeCategory[] = 
     if (path === '/admin/categories' && method === 'GET') return json(200, treeOf(state.rows));
 
     if (api.me && typeof api.me === 'object' && api.me.role !== 'ADMIN') {
-      return apiError(403, 'FORBIDDEN', "Bu bo'lim uchun ruxsat yo'q");
+      return apiError(403, 'FORBIDDEN', 'Bu boʻlim uchun ruxsat yoʻq');
     }
 
     if (path === '/admin/categories' && method === 'POST') {
@@ -234,7 +234,7 @@ export function installFakeCategories(api: FakeApiState, rows: FakeCategory[] = 
       const siblings = state.rows.filter((row) => row.parentId === parentId);
       const expected = new Set(siblings.map((row) => row.id));
       if (ids.length !== expected.size || new Set(ids).size !== ids.length || ids.some((id) => !expected.has(id))) {
-        return validation('ids', "Shu darajadagi hamma kategoriyalar bir martadan ko'rsatilishi kerak");
+        return validation('ids', 'Shu darajadagi hamma kategoriyalar bir martadan koʻrsatilishi kerak');
       }
       ids.forEach((id, position) => (byId(id)!.position = position));
       return json(200, { parentId, ids });
@@ -249,13 +249,13 @@ export function installFakeCategories(api: FakeApiState, rows: FakeCategory[] = 
       if (input.parentId !== undefined && input.parentId !== row.parentId) {
         const parentId = input.parentId as number | null;
         if (parentId !== null) {
-          if (parentId === row.id) return validation('parentId', "Kategoriya o'ziga ota bo'la olmaydi");
+          if (parentId === row.id) return validation('parentId', 'Kategoriya oʻziga ota boʻla olmaydi');
           if (state.rows.some((other) => other.parentId === row.id)) {
             return apiError(
               400,
               'CATEGORY_HAS_CHILDREN',
-              "Ichida kategoriyasi bor kategoriyani boshqasiga bola qilib bo'lmaydi (faqat 2 daraja)",
-              [{ field: 'parentId', message: 'Faqat 2 daraja: avval ichidagi kategoriyalarni ko‘chiring' }],
+              'Ichida kategoriyasi bor kategoriyani boshqasiga bola qilib boʻlmaydi (faqat 2 daraja)',
+              [{ field: 'parentId', message: 'Faqat 2 daraja: avval ichidagi kategoriyalarni koʻchiring' }],
             );
           }
           const problem = parentProblem(parentId);
@@ -287,7 +287,7 @@ export function installFakeCategories(api: FakeApiState, rows: FakeCategory[] = 
         return apiError(
           409,
           'CATEGORY_HAS_CHILDREN',
-          "Ichida kategoriyalar bor. Avval ularni o'chiring yoki boshqa otaga ko'chiring",
+          'Ichida kategoriyalar bor. Avval ularni oʻchiring yoki boshqa otaga koʻchiring',
           undefined,
           {
             childCount,
@@ -299,7 +299,7 @@ export function installFakeCategories(api: FakeApiState, rows: FakeCategory[] = 
           409,
           'CATEGORY_HAS_BANNERS',
           `Bu kategoriyaga ${row.banners.length} ta banner olib boradi: ${row.banners.map((banner) => `«${banner.title}»`).join(', ')}. ` +
-            "Avval bannerni boshqa sahifaga yo'naltiring yoki o'chiring",
+            'Avval bannerni boshqa sahifaga yoʻnaltiring yoki oʻchiring',
           undefined,
           { banners: row.banners },
         );
@@ -310,7 +310,7 @@ export function installFakeCategories(api: FakeApiState, rows: FakeCategory[] = 
           return apiError(
             409,
             'CATEGORY_NOT_EMPTY',
-            `Kategoriyada ${row.own.all} ta mahsulot bor. O'chirishdan oldin ularni boshqa kategoriyaga ko'chiring`,
+            `Kategoriyada ${row.own.all} ta mahsulot bor. Oʻchirishdan oldin ularni boshqa kategoriyaga koʻchiring`,
             undefined,
             { productCount: row.own.all },
           );

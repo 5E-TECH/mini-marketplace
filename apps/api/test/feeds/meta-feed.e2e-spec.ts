@@ -1,7 +1,7 @@
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import request from 'supertest';
 import { vi } from 'vitest';
-import { MetaFeedService } from '../../src/feeds/meta-feed.service.js';
+import { FEED_ERROR_KEY, MetaFeedService } from '../../src/feeds/meta-feed.service.js';
 import type { Prisma } from '../../src/generated/prisma/client.js';
 import { PromotionEngine } from '../../src/promotions/promotion-engine.js';
 import { truncateAllTables } from '../../src/prisma/seed/seed.js';
@@ -275,10 +275,10 @@ describe('Feed xato bersa — monitoring', () => {
     // Admin panelda bor joy: menyu «Sozlamalar», karta «Meta» (oldin — yo'q «Reklama › Katalog feed»)
     expect(feedAlert?.message).toContain('Sozlamalar › Meta');
     // Nusxa haqiqatan berildi — ogohlantirish shuni aytadi (nusxasiz holat — keyingi testda)
-    expect(feedAlert?.message).toContain("Meta'ga oxirgi tayyor nusxa berilmoqda");
+    expect(feedAlert?.message).toContain('Metaʼga oxirgi tayyor nusxa berilmoqda');
     const message = await t.telegram.waitFor(GROUP, 5_000, (text) => text.includes('Meta katalog'));
     expect(message?.text).toContain('connection terminated');
-    expect(message?.text).toContain("Meta'ga oxirgi tayyor nusxa berilmoqda");
+    expect(message?.text).toContain('Metaʼga oxirgi tayyor nusxa berilmoqda');
     expect(message?.text).toContain('Admin panel › Sozlamalar › Meta (Katalogdagi mahsulotlar)');
     expect(message?.text).not.toContain('Reklama ›');
     expect((await manager.get('/admin/feeds/meta').expect(200)).body.error).toBeNull(); // shu so'rovda qayta yasaldi va tuzaldi
@@ -297,14 +297,29 @@ describe('Feed xato bersa — monitoring', () => {
 
     const alerts = (await manager.get('/admin/alerts').expect(200)).body as { code: string; message: string }[];
     const feedAlert = alerts.find((alert) => alert.code === 'META_FEED_FAILED');
-    expect(feedAlert?.message).toContain("Meta katalogni ololmayapti (tayyor nusxa yo'q — feed 503 qaytarmoqda)");
+    expect(feedAlert?.message).toContain('Meta katalogni ololmayapti (tayyor nusxa yoʻq — feed 503 qaytarmoqda)');
     expect(feedAlert?.message).not.toContain('nusxa berilmoqda');
     expect(feedAlert?.message).toContain('Xato: db down');
     const message = await t.telegram.waitFor(GROUP, 5_000, (text) => text.includes('db down'));
-    expect(message?.text).toContain("tayyor nusxa yo'q");
+    expect(message?.text).toContain('tayyor nusxa yoʻq');
     expect(message?.text).not.toContain('nusxa berilmoqda');
 
     await request(t.server).get('/feeds/meta.xml').expect(200);
     expect((await manager.get('/admin/alerts').expect(200)).body.some((alert: { code: string }) => alert.code === 'META_FEED_FAILED')).toBe(false);
+  });
+
+  it('QA m2-rv-r1 (review): eski versiya Redis’da qoldirgan xato matni — ogohlantirishda va Meta kartasida ʻ / ʼ bilan', async () => {
+    const redis = t.app.get(REDIS);
+    await redis.set(FEED_ERROR_KEY, JSON.stringify({ message: "Kategoriya ma'lumotlari o'qilmadi", since: new Date().toISOString(), stale: true }));
+    try {
+      const alerts = (await manager.get('/admin/alerts').expect(200)).body as { code: string; message: string }[];
+      const feedAlert = alerts.find((alert) => alert.code === 'META_FEED_FAILED');
+      expect(feedAlert?.message).toContain('Xato: Kategoriya maʼlumotlari oʻqilmadi');
+      expect(feedAlert?.message).not.toContain("'");
+      // Karta xatoni shu yerdan oladi (/admin/feeds/meta testda har safar qayta yasaydi va xatoni tozalaydi)
+      expect(await t.app.get(MetaFeedService).lastError()).toMatchObject({ message: 'Kategoriya maʼlumotlari oʻqilmadi', stale: true });
+    } finally {
+      await redis.del(FEED_ERROR_KEY);
+    }
   });
 });

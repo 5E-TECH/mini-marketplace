@@ -119,6 +119,30 @@ describe('ro‘yxat, qidiruv, tablar', () => {
     },
   );
 
+  it.each([1024, 1280])(
+    'a2-rv-r1: «Buyurtma asosida» ustunni kengaytirmaydi (%i px) — son bir qatorda, belgi uning ostida o‘raladi',
+    async (width) => {
+      setViewportWidth(width);
+      setup([
+        makeProduct(1, { nameUz: 'Zigʻir koʻylak, yashil', stock: 0, isMadeToOrder: true }),
+        makeProduct(2, { nameUz: 'Kuzgi kurtka' }),
+      ]);
+      renderApp('/products');
+      await waitRows(2);
+      const stockColumn = columnTitles().indexOf('Qoldiq') + 1;
+      const cells = [
+        document.querySelectorAll('.adm-pl-table thead th')[stockColumn]!,
+        ...tableRows().map((row) => row.querySelectorAll('td')[stockColumn]!),
+      ];
+      // `adm-pl-nowrap` «0 Buyurtma asosida» ni bir qatorda ushlab, ustunni 94 → 136 px ga kengaytirardi
+      for (const cell of cells) expect(cell).not.toHaveClass('adm-pl-nowrap');
+      const madeToOrder = tableRows().find((row) => row.textContent?.includes('Zigʻir koʻylak'))!;
+      const stockCell = madeToOrder.querySelectorAll('td')[stockColumn]!;
+      expect(stockCell.querySelector('.adm-pl-stock')).toHaveTextContent(/^0$/);
+      expect(stockCell.querySelector('.adm-pl-stock-note')).toHaveTextContent('Buyurtma asosida');
+    },
+  );
+
   it('a2-03: 1 280 px dan — hamma ustun', async () => {
     setViewportWidth(1280);
     setup([makeProduct(1, { nameUz: 'Paxta futbolka', price: 239_000 })]);
@@ -978,15 +1002,15 @@ describe('telefon (390 px)', () => {
     expect(within(sheet).getByText('Qoldiq 3 dona. Saytda «Kam qoldi» deb chiqadi')).toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: 'Nashr etilgan' }));
     await user.click(within(sheet).getByRole('button', { name: 'Saqlash' }));
-    expect(await within(sheet).findByText("Nashr uchun narx 0 dan katta bo'lishi kerak")).toBeInTheDocument();
+    expect(await within(sheet).findByText('Nashr uchun narx 0 dan katta boʻlishi kerak')).toBeInTheDocument();
     // Xato eshitilsin: fokus xato maydonga (nomi — faqat yorliq, xato — tavsifda); tugma o'chirilmaydi
     const price = within(sheet).getByRole('spinbutton', { name: 'Narx, soʻm' });
     await waitFor(() => expect(price).toHaveFocus());
-    expect(price).toHaveAccessibleDescription("Nashr uchun narx 0 dan katta bo'lishi kerak");
+    expect(price).toHaveAccessibleDescription('Nashr uchun narx 0 dan katta boʻlishi kerak');
     expect(within(sheet).getByRole('button', { name: /Saqlash/ })).toBeEnabled();
 
     await user.click(within(sheet).getByRole('button', { name: 'Qoralama' }));
-    expect(within(sheet).queryByText("Nashr uchun narx 0 dan katta bo'lishi kerak")).not.toBeInTheDocument();
+    expect(within(sheet).queryByText('Nashr uchun narx 0 dan katta boʻlishi kerak')).not.toBeInTheDocument();
     const stock = within(sheet).getByRole('spinbutton', { name: 'Qoldiq, dona' });
     await user.clear(stock);
     expect(stock).toHaveAttribute('aria-invalid', 'true');

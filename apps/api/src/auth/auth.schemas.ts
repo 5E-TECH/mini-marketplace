@@ -12,10 +12,10 @@ const passwordInput = z.string().min(1, 'Parolni kiriting').max(256, 'Parol juda
  */
 export const newPassword = z
   .string()
-  .min(8, "Kamida 8 belgi bo'lishi kerak")
-  .max(128, "Ko'pi bilan 128 belgi")
-  .regex(/\p{L}/u, "Kamida bitta harf bo'lishi kerak")
-  .regex(/\d/, "Kamida bitta raqam bo'lishi kerak");
+  .min(8, 'Kamida 8 belgi boʻlishi kerak')
+  .max(128, 'Koʻpi bilan 128 belgi')
+  .regex(/\p{L}/u, 'Kamida bitta harf boʻlishi kerak')
+  .regex(/\d/, 'Kamida bitta raqam boʻlishi kerak');
 
 export const loginSchema = z.strictObject({
   login: loginInput,

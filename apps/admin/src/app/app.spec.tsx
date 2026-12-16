@@ -263,7 +263,7 @@ describe('menyu va rollar', () => {
       const held = holdNextRequest((url) => url.pathname === '/admin/banners');
       const pending = request('/admin/banners').catch((error: unknown) => error);
       await waitFor(() => expect(held.isHeld()).toBe(true));
-      held.respond(apiError(403, 'FORBIDDEN', "Bu bo'lim uchun ruxsat yo'q"));
+      held.respond(apiError(403, 'FORBIDDEN', 'Bu boʻlim uchun ruxsat yoʻq'));
       return pending;
     };
 

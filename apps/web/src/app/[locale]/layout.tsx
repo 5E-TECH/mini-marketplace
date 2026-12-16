@@ -5,12 +5,9 @@ import { FeedbackLayer } from '@/components/feedback/FeedbackLayer';
 import { AttributionCapture } from '@/components/layout/AttributionCapture';
 import { SiteHistory } from '@/components/layout/SiteHistory';
 import { MetaPixel } from '@/components/meta/MetaPixel';
-import { getMessages, getT, isLocale } from '@/i18n';
+import { getMessages, isLocale } from '@/i18n';
 import { I18nProvider } from '@/i18n/provider';
-import { robotsFor } from '@/lib/seo/indexing';
-import { ogLocale } from '@/lib/seo/metadata';
-import { defaultOgImage, metaAppId } from '@/lib/seo/open-graph';
-import { siteUrl } from '@/lib/site-url';
+import { siteMetadata } from '@/lib/seo/metadata';
 import { inter, manrope } from '../fonts';
 import { siteViewport } from '../viewport';
 import '../globals.css';
@@ -25,27 +22,8 @@ type Params = Promise<{ locale: string }>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
-  const t = getT(locale);
-  const robots = robotsFor();
-  const appId = metaAppId();
-  // Kanonik va hreflang bu yerda yo'q: har sahifa o'zinikini beradi (`lib/seo` → `pageMetadata`). Layout'da bo'lsa,
-  // ularni bermagan sahifa (qidiruv, 404, rahmat) bosh sahifaning kanonik/hreflang'ini meros olardi.
-  return {
-    metadataBase: new URL(siteUrl()),
-    title: { default: t('meta.defaultTitle'), template: `%s — ${t('meta.siteName')}` },
-    description: t('meta.description'),
-    // Standart ulashish rasmi (logotip, 1200×630) — o'z openGraph'ini bermagan sahifalar uchun
-    openGraph: {
-      siteName: t('meta.siteName'),
-      locale: ogLocale(locale),
-      type: 'website',
-      images: [defaultOgImage(locale)],
-    },
-    // fb:app_id (META_APP_ID) — sahifalar bermaydi, hammasi shu yerdan meros oladi
-    ...(appId ? { facebook: { appId } } : {}),
-    // Staging va lokal muhit (SITE_INDEXING yoqilmagan) — hamma sahifa, 404 va xato sahifasi ham noindex
-    ...(robots ? { robots } : {}),
-  };
+  // Sarlavha shabloni, tavsif, standart ulashish rasmi, fb:app_id, staging'da noindex (kanonik/hreflang — sahifalarda)
+  return siteMetadata(locale);
 }
 
 export const viewport: Viewport = siteViewport;

@@ -224,9 +224,9 @@ describe('Shablonlar va umumiy bloklar (TC5, chekka holatlar)', () => {
     const taken = await manager.post('/admin/editor/templates').send({ name: 'kafolat', contentUz: doc(p('x')) }).expect(409);
     expect(taken.body).toMatchObject({ code: 'TEMPLATE_NAME_TAKEN', fields: [{ field: 'name', message: 'Bu nom band' }] });
     const empty = await manager.post('/admin/editor/templates').send({ name: 'Boʻsh', contentUz: '<p> </p><script>x</script>' }).expect(400);
-    expect(empty.body.fields).toEqual([{ field: 'contentUz', message: "Shablon matni bo'sh — matn, rasm yoki boshqa blok qo'shing" }]);
+    expect(empty.body.fields).toEqual([{ field: 'contentUz', message: 'Shablon matni boʻsh — matn, rasm yoki boshqa blok qoʻshing' }]);
     const shared = list.find((item) => item.name === 'Kafolat') as unknown as { id: number };
-    expect((await manager.patch(`/admin/editor/templates/${shared.id}`).send({ isShared: false }).expect(400)).body.fields[0]).toEqual({ field: 'isShared', message: "Bunday maydon yo'q" });
+    expect((await manager.patch(`/admin/editor/templates/${shared.id}`).send({ isShared: false }).expect(400)).body.fields[0]).toEqual({ field: 'isShared', message: 'Bunday maydon yoʻq' });
     expect((await manager.delete(`/admin/editor/templates/${shared.id}`).query({ content: 'hammasi' }).expect(400)).body.fields[0].field).toBe('content');
     await manager.get('/admin/editor/templates/999999').expect(404);
     expect((await manager.post('/admin/editor/templates').send({ name: 'X', contentUz: { type: 'paragraph' } }).expect(400)).body.fields[0].field).toBe('contentUz');
@@ -317,7 +317,7 @@ describe('Katta kontent, sahifalar, rollar, xatolar', () => {
     let deep: unknown = text('chuqur');
     for (let i = 0; i < 200; i++) deep = { type: 'blockquote', content: [deep] };
     const tooDeep = await patch(created.id, { descriptionUz: doc(deep) }, 400);
-    expect(tooDeep.body.fields[0]).toEqual({ field: 'descriptionUz', message: "Matn juda chuqur joylashgan: ichma-ich 40 qavatdan ko'p" });
+    expect(tooDeep.body.fields[0]).toEqual({ field: 'descriptionUz', message: 'Matn juda chuqur joylashgan: ichma-ich 40 qavatdan koʻp' });
 
     const draft = await admin.put(`/admin/products/${created.id}/draft`).send({ data: { descriptionRu: doc(deep) } }).expect(400);
     expect(draft.body.fields[0].field).toBe('data.descriptionRu');

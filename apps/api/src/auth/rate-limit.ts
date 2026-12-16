@@ -34,7 +34,7 @@ export class RateLimitGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<Request>();
     const wait = await this.throttle.hit(options.scope, req.ip ?? 'unknown', options.limit, options.windowSeconds);
     if (wait) {
-      throw new AppException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TooManyRequests, "So'rovlar juda ko'p, birozdan keyin urinib ko'ring", undefined, {
+      throw new AppException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TooManyRequests, 'Soʻrovlar juda koʻp, birozdan keyin urinib koʻring', undefined, {
         retryAfterSeconds: wait,
       });
     }

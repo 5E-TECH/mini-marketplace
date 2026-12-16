@@ -1,6 +1,6 @@
 import { cache } from 'react';
 import type { Locale } from '@/i18n/config';
-import { ApiError, apiFetch } from './client';
+import { apiFetch, isMissingError } from './client';
 import type { ProductCardData, ProductDetail } from './types';
 
 /** O'xshash mahsulotlar soni (API: 1–20) */
@@ -20,7 +20,7 @@ export const getProduct = cache(async (locale: Locale, slug: string): Promise<Pr
       cache: 'no-store',
     });
   } catch (error) {
-    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
+    if (isMissingError(error)) return null;
     throw error;
   }
 });

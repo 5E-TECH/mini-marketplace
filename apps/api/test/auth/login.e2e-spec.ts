@@ -77,7 +77,7 @@ describe('TC2: noto‘g‘ri parol', () => {
     expect(pick(wrongPassword.body)).toEqual({
       statusCode: 401,
       code: 'INVALID_CREDENTIALS',
-      message: "Login yoki parol noto'g'ri",
+      message: 'Login yoki parol notoʻgʻri',
       details: { remainingAttempts: 4 },
     });
     expect(pick(unknownLogin.body)).toEqual(pick(wrongPassword.body));
@@ -89,7 +89,7 @@ describe('TC2: noto‘g‘ri parol', () => {
     await t.prisma.adminUser.update({ where: { id: admin.id }, data: { isActive: false } });
     // Parolsiz blok holati oshkor bo'lmaydi: xato parol — mavjud bo'lmagan login bilan bir xil javob
     const wrong = await login({ login: admin.login, password: 'Noto-gri-1' }).expect(401);
-    expect(wrong.body).toMatchObject({ code: 'INVALID_CREDENTIALS', message: "Login yoki parol noto'g'ri", details: { remainingAttempts: 4 } });
+    expect(wrong.body).toMatchObject({ code: 'INVALID_CREDENTIALS', message: 'Login yoki parol notoʻgʻri', details: { remainingAttempts: 4 } });
 
     // To'g'ri parol 5 marta ham — blokka olib kelmaydi, sessiya ochilmaydi
     for (let attempt = 1; attempt <= 5; attempt++) {
@@ -102,9 +102,9 @@ describe('TC2: noto‘g‘ri parol', () => {
     // Jurnalda — muvaffaqiyatsiz kirish, sababi bilan
     const failed = await t.prisma.auditLog.findMany({ where: { action: 'auth.login_failed', entityLabel: admin.login }, orderBy: { id: 'asc' } });
     expect(failed.map((log) => (log.changes as { reason: string }).reason)).toEqual([
-      "Admin bloklangan yoki o'chirilgan",
-      ...Array<string>(5).fill("Bloklangan admin: parol to'g'ri"),
-      "Admin bloklangan yoki o'chirilgan",
+      'Admin bloklangan yoki oʻchirilgan',
+      ...Array<string>(5).fill('Bloklangan admin: parol toʻgʻri'),
+      'Admin bloklangan yoki oʻchirilgan',
     ]);
   });
 
@@ -229,7 +229,7 @@ describe('O‘z parolini almashtirish', () => {
     const other = await loginAgent(t.server, admin.login, admin.password);
 
     const wrong = await current.post('/admin/auth/change-password').send({ currentPassword: 'xato', newPassword: 'Yangi-parol-1' }).expect(400);
-    expect(wrong.body.fields).toEqual([{ field: 'currentPassword', message: "Joriy parol noto'g'ri" }]);
+    expect(wrong.body.fields).toEqual([{ field: 'currentPassword', message: 'Joriy parol notoʻgʻri' }]);
 
     const weak = await current.post('/admin/auth/change-password').send({ currentPassword: admin.password, newPassword: 'qisqa' }).expect(400);
     expect(weak.body.fields.map((field: { field: string }) => field.field)).toContain('newPassword');

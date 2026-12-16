@@ -101,7 +101,7 @@ export const apiError = (
   });
 
 const invalid = (fields: { field: string; message: string }[]) =>
-  apiError(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri to'ldirilgan", fields);
+  apiError(400, 'VALIDATION_ERROR', 'Maʼlumotlar notoʻgʻri toʻldirilgan', fields);
 
 export const media = (id: number, width = 1440, height = 560): FakeMedia => ({
   id,
@@ -249,18 +249,28 @@ export function installFakeBanners(
     if (desktop.width! < 1440 || desktop.height! < 560) {
       warnings.push({
         code: 'DESKTOP_IMAGE_SMALL',
-        message: "Desktop rasm 1440×560 dan kichik — katta ekranda xira ko'rinishi mumkin",
+        message: 'Desktop rasm 1440×560 dan kichik — katta ekranda xira koʻrinishi mumkin',
       });
     }
     if (!mobile)
-      warnings.push({ code: 'NO_MOBILE_IMAGE', message: 'Mobil rasm yo‘q — telefonda desktop rasm kesilib ko‘rinadi' });
+      warnings.push({ code: 'NO_MOBILE_IMAGE', message: 'Mobil rasm yoʻq — telefonda desktop rasm kesilib koʻrinadi' });
     if (!row.titleRu)
-      warnings.push({ code: 'RU_MISSING', message: "Ruscha sarlavha yo'q — rus tilidagi saytda o'zbekcha chiqadi" });
+      warnings.push({ code: 'RU_MISSING', message: 'Ruscha sarlavha yoʻq — rus tilidagi saytda oʻzbekcha chiqadi' });
     if (!pathOf(row))
       warnings.push({
         code: 'TARGET_MISSING',
-        message: "Banner hech qayerga olib bormaydi (manzil o'chirilgan yoki saytda yo'q)",
+        message: 'Banner hech qayerga olib bormaydi (manzil oʻchirilgan yoki saytda yoʻq)',
       });
+    const dead = deadCategoryTargetOf(state, row);
+    if (dead === 'HIDDEN') {
+      warnings.push({
+        code: 'TARGET_HIDDEN',
+        message: 'Kategoriya saytda yashirin — banner saytda chiqmaydi. Kategoriya koʻrsatilsa, banner qaytadi',
+      });
+    }
+    if (dead === 'MISSING' && row.targetType === 'URL') {
+      warnings.push({ code: 'TARGET_MISSING', message: 'Havoladagi kategoriya topilmadi — banner saytda chiqmaydi' });
+    }
     const bannerState = bannerStateOf({ isActive: row.isActive, startsAt: row.startsAt, endsAt: row.endsAt });
     return {
       ...row,
@@ -309,10 +319,10 @@ export function installFakeBanners(
     if (merged.mobileImageId && !findMedia(merged.mobileImageId))
       errors.push({ field: 'mobileImageId', message: 'Rasm topilmadi' });
     if (merged.backgroundColor && !/^#[0-9A-F]{6}$/i.test(merged.backgroundColor)) {
-      errors.push({ field: 'backgroundColor', message: 'Rang #RRGGBB ko‘rinishida, masalan #1F3A2E' });
+      errors.push({ field: 'backgroundColor', message: 'Rang #RRGGBB koʻrinishida, masalan #1F3A2E' });
     }
     if (merged.startsAt && merged.endsAt && tashkentToMs(merged.endsAt) <= tashkentToMs(merged.startsAt)) {
-      errors.push({ field: 'endsAt', message: 'Tugash vaqti boshlanishdan keyin bo‘lishi kerak' });
+      errors.push({ field: 'endsAt', message: 'Tugash vaqti boshlanishdan keyin boʻlishi kerak' });
     }
     return errors;
   }
@@ -395,7 +405,7 @@ export function installFakeBanners(
       const sent = [...new Set(ids)].sort((a, b) => a - b);
       if (sent.length !== ids.length || sent.join() !== existing.join()) {
         return invalid([
-          { field: 'ids', message: `Hamma bannerlar bir martadan bo'lishi kerak (${existing.length} ta)` },
+          { field: 'ids', message: `Hamma bannerlar bir martadan boʻlishi kerak (${existing.length} ta)` },
         ]);
       }
       ids.forEach((id, position) => {
@@ -414,7 +424,7 @@ export function installFakeBanners(
         return new Response(null, { status: 204 });
       }
       if (method === 'PATCH') {
-        if (!Object.keys(body).length) return invalid([{ field: '', message: "Kamida bitta maydonni o'zgartiring" }]);
+        if (!Object.keys(body).length) return invalid([{ field: '', message: 'Kamida bitta maydonni oʻzgartiring' }]);
         const next = applyBody(row, body);
         const errors = validate(body, next);
         if (errors.length) return invalid(errors);
@@ -442,7 +452,7 @@ export function installFakeBanners(
       if (method === 'PUT') {
         const blocks = body.blocks as FakeBannersState['blocks'];
         if (!Array.isArray(blocks) || blocks.length !== 5 || new Set(blocks.map((block) => block.type)).size !== 5) {
-          return invalid([{ field: 'blocks', message: "Hamma 5 ta blok bo'lishi kerak" }]);
+          return invalid([{ field: 'blocks', message: 'Hamma 5 ta blok boʻlishi kerak' }]);
         }
         state.blocks = blocks.map((block) => ({
           type: block.type,
@@ -466,7 +476,7 @@ export function installFakeBanners(
         if (typeof body.path === 'string' && !isSafeLink(body.path.trim()))
           errors.push({ field: 'path', message: LINK_MESSAGE });
         if (errors.length) return invalid(errors);
-        if (!Object.keys(body).length) return apiError(400, 'NOTHING_TO_UPDATE', "Kamida bitta maydonni o'zgartiring");
+        if (!Object.keys(body).length) return apiError(400, 'NOTHING_TO_UPDATE', 'Kamida bitta maydonni oʻzgartiring');
         state.announcement = {
           ...state.announcement,
           ...('enabled' in body ? { enabled: body.enabled as boolean } : {}),
@@ -531,6 +541,24 @@ function bannerPathOf(state: FakeBannersState, row: FakeBannerRow): string | nul
   }
 }
 
+/**
+ * Yashirin (otasi bilan ham) yoki yo'q kategoriyaga olib boradigan banner (API `deadCategoryTarget`, a3-rv-R2):
+ * «Kategoriya» va «Boshqa havola» `/catalog/<havola>` (tilli, filtrli ham)
+ */
+function deadCategoryTargetOf(state: FakeBannersState, row: FakeBannerRow): 'HIDDEN' | 'MISSING' | null {
+  const slug =
+    row.targetType === 'URL'
+      ? /^(?:\/(?:uz|ru))?\/catalog\/([^/?#]+)\/?(?:[?#]|$)/i.exec(row.url ?? '')?.[1]
+      : undefined;
+  if (row.targetType !== 'CATEGORY' && slug === undefined) return null;
+  const category = state.categories.find((item) =>
+    row.targetType === 'CATEGORY' ? item.id === row.categoryId : item.slug === slug?.toLowerCase(),
+  );
+  if (!category) return 'MISSING';
+  const parent = state.categories.find((item) => item.id === category.parentId);
+  return category.isVisible && (parent?.isVisible ?? true) ? null : 'HIDDEN';
+}
+
 /** Sayt `GET /site/home?lang=` — ko'rinadigan bloklar va hozir faol bannerlar (API `visible()` qoidasi) */
 export function siteHome(state: FakeBannersState, lang: 'uz' | 'ru', now = Date.now()) {
   const localized = (uz: string, ru: string | null) => (lang === 'ru' && ru ? ru : uz);
@@ -540,7 +568,9 @@ export function siteHome(state: FakeBannersState, lang: 'uz' | 'ru', now = Date.
   const banners = [...state.rows]
     .sort((a, b) => a.position - b.position || a.id - b.id)
     .filter(
-      (row) => bannerStateOf({ isActive: row.isActive, startsAt: row.startsAt, endsAt: row.endsAt }, now) === 'ACTIVE',
+      (row) =>
+        bannerStateOf({ isActive: row.isActive, startsAt: row.startsAt, endsAt: row.endsAt }, now) === 'ACTIVE' &&
+        deadCategoryTargetOf(state, row) === null,
     )
     .map((row) => {
       const path = bannerPathOf(state, row);

@@ -8,16 +8,16 @@ const text = (max: number) =>
   z
     .string()
     .trim()
-    .max(max, `Ko'pi bilan ${max} belgi`)
+    .max(max, `Koʻpi bilan ${max} belgi`)
     .transform((value) => (value === '' ? null : value))
     .nullable()
     .optional();
 
 /** uz majburiy, ru ixtiyoriy (bo'sh bo'lsa saytda o'zbekcha chiqadi) */
 const localized = (max: number, label: string) =>
-  z.strictObject({ uz: z.string({ error: `${label}ni kiriting` }).trim().min(1, `${label}ni kiriting`).max(max, `Ko'pi bilan ${max} belgi`), ru: text(max) });
+  z.strictObject({ uz: z.string({ error: `${label}ni kiriting` }).trim().min(1, `${label}ni kiriting`).max(max, `Koʻpi bilan ${max} belgi`), ru: text(max) });
 
-const price = z.number({ error: 'Narx soʻmda, butun son' }).int('Butun son').min(0, "Manfiy bo'lmaydi").max(100_000_000).nullable();
+const price = z.number({ error: 'Narx soʻmda, butun son' }).int('Butun son').min(0, 'Manfiy boʻlmaydi').max(100_000_000).nullable();
 const httpsUrl = z
   .url({ protocol: /^https$/, error: 'Havola https:// bilan boshlanishi kerak' })
   .max(300)
@@ -31,7 +31,7 @@ const phone = z
   .transform((value, ctx) => {
     const normalized = normalizeUzPhone(value);
     if (!normalized) {
-      ctx.addIssue({ code: 'custom', message: "Telefon raqam noto'g'ri. Masalan: +998 71 200 00 00" });
+      ctx.addIssue({ code: 'custom', message: 'Telefon raqam notoʻgʻri. Masalan: +998 71 200 00 00' });
       return z.NEVER;
     }
     return normalized;
@@ -82,7 +82,7 @@ export const deliveryTermsSchema = z.strictObject({ uz: editorContent.nullable()
 export const announcementSchema = z
   .strictObject({
     enabled: z.boolean(),
-    textUz: z.string().trim().min(1, 'Eʼlon matnini kiriting').max(200, "Ko'pi bilan 200 belgi"),
+    textUz: z.string().trim().min(1, 'Eʼlon matnini kiriting').max(200, 'Koʻpi bilan 200 belgi'),
     textRu: text(200),
     /** Bosilganda qayerga — /promotions yoki https://… */
     path: safeLink,
@@ -94,10 +94,10 @@ export const metaSchema = z
     pixelId: z
       .string()
       .trim()
-      .regex(/^\d{10,20}$/, 'Pixel ID — 10–20 ta raqam (Events Manager’dan)')
+      .regex(/^\d{10,20}$/, 'Pixel ID — 10–20 ta raqam (Events Managerʼdan)')
       .nullable(),
     /** Conversions API tokeni — faqat yoziladi, javobda qaytmaydi; null — o'chirish */
-    capiToken: z.string().trim().min(20, 'Token juda qisqa').max(500).regex(/^\S+$/, "Token ichida bo'sh joy bo'lmaydi").nullable(),
+    capiToken: z.string().trim().min(20, 'Token juda qisqa').max(500).regex(/^\S+$/, 'Token ichida boʻsh joy boʻlmaydi').nullable(),
     /** <meta name="facebook-domain-verification"> qiymati */
     domainVerification: z
       .string()
@@ -133,7 +133,7 @@ const faq = z.strictObject({
   answerRu: z.string().trim().max(1000).optional(),
 });
 export const orderPageSchema = z
-  .strictObject({ benefits: z.array(benefit).max(6, "Ko'pi bilan 6 ta"), faq: z.array(faq).max(20, "Ko'pi bilan 20 ta") })
+  .strictObject({ benefits: z.array(benefit).max(6, 'Koʻpi bilan 6 ta'), faq: z.array(faq).max(20, 'Koʻpi bilan 20 ta') })
   .partial();
 
 /** Sozlamalar bo'limlari: kalit — bazadagi `settings.key` */
@@ -150,5 +150,5 @@ export const SETTING_SECTIONS = {
 export type SettingSection = keyof typeof SETTING_SECTIONS;
 
 export const sectionParamSchema = z.enum(Object.keys(SETTING_SECTIONS) as [SettingSection, ...SettingSection[]], {
-  error: `Bo'lim: ${Object.keys(SETTING_SECTIONS).join(', ')} (Telegram — /admin/settings/telegram)`,
+  error: `Boʻlim: ${Object.keys(SETTING_SECTIONS).join(', ')} (Telegram — /admin/settings/telegram)`,
 });

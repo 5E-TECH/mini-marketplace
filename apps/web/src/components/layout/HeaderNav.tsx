@@ -51,7 +51,8 @@ const widthOf = (element: Element) => element.getBoundingClientRect().width;
 /**
  * Sarlavha qatoridan o'lchamlar. Qator qo'shnilari (logotip, qidiruv, til va savat) — hozirgi eni bilan; o'sadigan
  * qo'shni (qidiruv) — eng kichik eni bilan: kategoriyalar sig'maguncha u shu engacha qisqaradi.
- * Yashirilgan kategoriyalar ham o'lchanadi (`absolute` — qatordan chiqarilgan, eni o'zgarmaydi).
+ * Yashirilgan kategoriyalar ham o'lchanadi (`absolute` — qatordan chiqarilgan, eni o'zgarmaydi). Ro'yxatdan faqat
+ * havolalar: boshidagi eni 0 li tirgak hisobga kirmaydi.
  */
 function readMetrics(nav: HTMLElement, list: HTMLElement, more: HTMLElement, promo: HTMLElement | null) {
   const row = nav.parentElement;
@@ -73,7 +74,9 @@ function readMetrics(nav: HTMLElement, list: HTMLElement, more: HTMLElement, pro
       px(rowStyle.paddingRight) -
       fixed -
       px(rowStyle.columnGap) * siblings.length,
-    items: Array.from(list.children, widthOf),
+    items: Array.from(list.children)
+      .filter((child) => child.tagName === 'A')
+      .map(widthOf),
     gap: px(getComputedStyle(list).columnGap),
     promo: promo ? widthOf(promo) + navGap : 0,
     more: widthOf(more) + navGap,
@@ -89,8 +92,8 @@ interface Props {
   links: HeaderNavLink[];
   /** «Aksiyalar» — doim qatorda */
   promo: HeaderNavLink | null;
-  /** «Yana» */
-  moreLabel: string;
+  /** «Yana»: JS bilan — ochiladigan ro'yxat tugmasi, JS o'chiq bo'lsa — shu havola (katalog, hamma kategoriyalar) */
+  more: HeaderNavLink;
 }
 
 /**
@@ -98,10 +101,14 @@ interface Props {
  * «Yana» ochiladigan ro'yxatiga o'tadi, «Aksiyalar» doim ko'rinadi. Tab tartibi: kategoriyalar → «Yana» (ochiq bo'lsa
  * — ichidagi havolalar) → «Aksiyalar» → qidiruv. Esc, tashqarini bosish yoki fokus chiqib ketishi ro'yxatni yopadi.
  *
- * O'lchash JavaScript bilan (`ResizeObserver`: oyna eni, shrift yuklanishi, savat soni). Undan oldin (server HTML,
- * JS o'chiq) ham qator bitta: sig'magan kategoriyalar ikkinchi qatorga o'tadi va kesiladi (`overflow-hidden`).
+ * O'lchash JavaScript bilan (`ResizeObserver`: oyna eni, shrift yuklanishi, savat soni). Undan oldin (server HTML)
+ * ham qator bitta: sig'magan kategoriyalar ikkinchi qatorga o'tadi va kesiladi (`overflow-hidden`), birinchisi ham
+ * sig'masa — u ham (yarmi kesilib ko'rinmaydi). JS o'chiq bo'lsa sarlavha baribir to'liq: «Yana» — katalogga havola
+ * (`<noscript>`, sig'magan kategoriyalar o'sha yerda), qatordagi kategoriyalar bo'sh joyga yoyiladi (kesilganidan
+ * keyin teshik qolmaydi), birinchisi sig'masa — «Kiy…» bo'lib qisqaradi (tor oynada ham «Yana» oldida bo'sh joy
+ * qolmaydi).
  */
-export function HeaderNav({ label, links, promo, moreLabel }: Props) {
+export function HeaderNav({ label, links, promo, more }: Props) {
   const pathname = usePathname();
   const panelId = useId();
   const navRef = useRef<HTMLElement>(null);
@@ -166,24 +173,38 @@ export function HeaderNav({ label, links, promo, moreLabel }: Props) {
   };
 
   return (
+    // JS'siz oraliq 18 px: «Yana» havolasi (~36 px) qo'shilsa ham 1280 px da seed'dagi 5 kategoriya qatorda qoladi
     <nav
       ref={navRef}
       aria-label={label}
-      className="relative flex min-w-0 items-center gap-x-[22px] text-[15px] font-medium"
+      className="relative flex min-w-0 items-center gap-x-[22px] text-[15px] font-medium noscript:gap-x-[18px]"
     >
       {/* -m-1/p-1: fokus chizig'i kesilmaydi; sig'magan havola ikkinchi qatorga o'tib, ko'rinmay qoladi */}
       {links.length > 0 && (
         <div
           ref={listRef}
-          className="relative -m-1 flex h-[52px] min-w-0 flex-wrap gap-x-[22px] gap-y-2 overflow-hidden p-1"
+          className="relative -m-1 flex h-[52px] min-w-0 flex-wrap gap-x-[22px] gap-y-2 overflow-hidden p-1 noscript:gap-x-[18px]"
         >
+          {/*
+            Eni 0 li tirgak (oralig'i ham qaytarilgan — joy olmaydi): o'lchanmaguncha birinchi kategoriya ham sig'masa,
+            u ham ikkinchi qatorga o'tadi (yarmi kesilib qolmaydi). JS'siz tirgak yo'q: birinchi kategoriya doim qatorda
+            va sig'masa «…» bilan qisqaradi — aks holda ro'yxat bo'sh qolib, «Yana» oldida teshik bo'lardi
+          */}
+          <span aria-hidden="true" className="-mr-[22px] h-11 w-0 shrink-0 noscript:hidden" />
           {links.map((link, index) => (
             <Link
               key={link.href}
               href={link.href}
-              className={cn(itemClass, 'text-ink hover:text-brand', index >= shown && 'invisible absolute')}
+              className={cn(
+                itemClass,
+                // JS'siz: qatordagilar bo'sh joyga yoyiladi — kesilgan kategoriya o'rnida teshik qolmaydi
+                'text-ink hover:text-brand noscript:grow noscript:justify-center',
+                // JS'siz birinchisi sig'masa — qisqaradi («Kiy…»); JS bilan sig'magani «Yana» da, qisqarmaydi
+                index === 0 && 'noscript:min-w-0 noscript:shrink',
+                index >= shown && 'invisible absolute',
+              )}
             >
-              {link.label}
+              {index === 0 ? <span className="noscript:truncate">{link.label}</span> : link.label}
             </Link>
           ))}
         </div>
@@ -200,7 +221,7 @@ export function HeaderNav({ label, links, promo, moreLabel }: Props) {
           onClick={() => setOpenAt(open ? null : pathname)}
           className={cn(itemClass, 'gap-1 text-ink hover:text-brand', open && 'text-brand')}
         >
-          {moreLabel}
+          {more.label}
           <ChevronDownIcon
             size={16}
             strokeWidth={2}
@@ -229,6 +250,17 @@ export function HeaderNav({ label, links, promo, moreLabel }: Props) {
           </div>
         )}
       </div>
+      {/*
+        JS o'chiq: «Yana» tugmasi ishlamaydi va qaysi kategoriya sig'maganini o'lchab bo'lmaydi — o'rnida katalogga
+        havola (hamma kategoriyalar o'sha yerda). JS bilan `<noscript>` chizilmaydi va joy olmaydi.
+      */}
+      {links.length > 0 && (
+        <noscript className="shrink-0">
+          <Link href={more.href} className={cn(itemClass, 'text-ink hover:text-brand')}>
+            {more.label}
+          </Link>
+        </noscript>
+      )}
       {promo && (
         <Link ref={promoRef} href={promo.href} className={cn(itemClass, 'font-semibold text-sale hover:text-sale-ink')}>
           {promo.label}

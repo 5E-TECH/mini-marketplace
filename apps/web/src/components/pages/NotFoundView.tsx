@@ -1,10 +1,13 @@
+import type { ReactNode } from 'react';
 import { SimpleHeader } from '@/components/layout/SimpleHeader';
+import { SiteShell } from '@/components/layout/SiteShell';
 import { SearchBox } from '@/components/search/SearchBox';
 import { ButtonLink } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { InlineWhenReady } from '@/components/ui/InlineWhenReady';
 import { localePath, type Locale } from '@/i18n/config';
 import type { Translate } from '@/i18n/translator';
+import { getCachedSiteConfig } from '@/lib/api/site';
 import { NotFoundPromotions } from './NotFoundPromotions';
 
 /**
@@ -68,9 +71,8 @@ export function NotFoundContent({ locale, t }: { locale: Locale; t: Translate })
 }
 
 /**
- * Sayt qobig'isiz 404: `[locale]/not-found.tsx` (sayt guruhidan tashqaridagi sahifa — reklama buyurtma sahifasi) va
- * `global-not-found.tsx` sozlamalarni ololmaganda (API ishlamayapti). `(site)` ichidagi `notFound()` va mos yo'li yo'q
- * manzil — to'liq sarlavha va footer bilan (`SiteShell`). I18nProvider ichida chiziladi (til tanlagich uchun).
+ * Sayt qobig'isiz 404 (logotip va til): 404 sahifasi sozlamalarni ololmaganda (API ishlamayapti) — `notFoundPage`.
+ * I18nProvider ichida chiziladi (til tanlagich uchun).
  */
 export function NotFoundView({ locale, t }: { locale: Locale; t: Translate }) {
   return (
@@ -78,5 +80,34 @@ export function NotFoundView({ locale, t }: { locale: Locale; t: Translate }) {
       <SimpleHeader locale={locale} />
       <NotFoundContent locale={locale} t={t} />
     </>
+  );
+}
+
+/**
+ * Sayt guruhidan tashqaridagi 404 sahifasi — mos yo'li yo'q manzil (`global-not-found.tsx`) va yo'q reklama buyurtma
+ * sahifasi (`[locale]/not-found.tsx`): sayt qobig'i bilan (Desktop404 — kategoriyalar, qidiruv, savat, footer), xuddi
+ * `(site)` ichidagi `notFound()` dagidek. Eskirgan reklama havolasidan kelgan mijoz boshi berk yo'lga kirmaydi (FE-11,
+ * FE-02): buyurtma sahifasidagi «menyu, qidiruv va savat yo'q» qoidasi (FE-08) — sotiladigan mahsulot bor sahifa uchun.
+ * Bitta ko'rinish: proxy hujjat so'rovini global 404 ga yuboradimi yoki sayt ichida `notFound()` chiziladimi — farqi yo'q.
+ *
+ * Qobiq ma'lumoti 60 s keshdan (`cached`): bot tekshiruvlari (/wp-login.php, /.env) API ga `no-store` so'rov
+ * yubormaydi. Sozlamalarni olib bo'lmasa (API ishlamayapti) ham 404 chiqadi — logotip va til bilan (`NotFoundView`).
+ * Komponent emas, funksiya: chaqiruvchi tayyor elementni oladi (qobiq yoki qobiqsiz).
+ */
+export async function notFoundPage(locale: Locale, t: Translate): Promise<ReactNode> {
+  // So'rov qobiq va Pixel bilan umumiy (React `cache`) — ikkinchi marta API ga bormaydi
+  const withShell = await getCachedSiteConfig(locale).then(
+    () => true,
+    (error: unknown) => {
+      console.error('[404] Sozlamalar olinmadi — oddiy sarlavha bilan:', error);
+      return false;
+    },
+  );
+  return withShell ? (
+    <SiteShell locale={locale} cached>
+      <NotFoundContent locale={locale} t={t} />
+    </SiteShell>
+  ) : (
+    <NotFoundView locale={locale} t={t} />
   );
 }

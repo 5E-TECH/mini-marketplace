@@ -2,8 +2,8 @@ import { TelegramErrorKind, telegramError } from './telegram.errors.js';
 
 describe('Telegram xatolari admin tilida', () => {
   it.each([
-    [401, 'Unauthorized', TelegramErrorKind.Unauthorized, "Bot tokeni noto'g'ri"],
-    [404, 'Not Found', TelegramErrorKind.Unauthorized, "Bot tokeni noto'g'ri"],
+    [401, 'Unauthorized', TelegramErrorKind.Unauthorized, 'Bot tokeni notoʻgʻri'],
+    [404, 'Not Found', TelegramErrorKind.Unauthorized, 'Bot tokeni notoʻgʻri'],
     [400, 'Bad Request: chat not found', TelegramErrorKind.ChatNotFound, 'Guruh topilmadi'],
     [403, 'Forbidden: bot was kicked from the supergroup chat', TelegramErrorKind.BotRemoved, 'Bot guruhdan chiqarilgan'],
     [403, 'Forbidden: bot is not a member of the group chat', TelegramErrorKind.BotRemoved, 'Bot guruhdan chiqarilgan'],
@@ -11,7 +11,9 @@ describe('Telegram xatolari admin tilida', () => {
     [403, 'Forbidden: bot was blocked by the user', TelegramErrorKind.UserBlocked, '/start'],
     [403, 'Forbidden: not enough rights to send text messages to the chat', TelegramErrorKind.Forbidden, 'huquqi'],
     [502, 'Bad Gateway', TelegramErrorKind.Server, 'vaqtincha'],
-    [400, 'Bad Request: message is too long', TelegramErrorKind.BadRequest, 'message is too long'],
+    [400, 'Bad Request: message is too long', TelegramErrorKind.MessageRejected, 'message is too long'],
+    [400, 'Bad Request: message text is empty', TelegramErrorKind.MessageRejected, 'bu xabarni'],
+    [400, 'Bad Request: TOPIC_CLOSED', TelegramErrorKind.BadRequest, 'TOPIC_CLOSED'],
   ])('%i «%s» → %s', (status, description, kind, text) => {
     const error = telegramError(status, { description });
     expect(error.kind).toBe(kind);
@@ -22,7 +24,13 @@ describe('Telegram xatolari admin tilida', () => {
   it('429 → kutish vaqti bilan, vaqtinchalik', () => {
     const error = telegramError(429, { description: 'Too Many Requests: retry after 17', parameters: { retry_after: 17 } });
     expect(error).toMatchObject({ kind: TelegramErrorKind.RateLimited, retryAfterSeconds: 17, temporary: true });
-    expect(error.message).toContain('17 soniyadan keyin');
+    expect(error.message).toBe('Telegram soʻrovlarni vaqtincha chekladi (17 soniya kutishni soʻradi)');
+    // m4-rv-01: «N soniyadan keyin qayta yuboriladi» va'dasi yo'q — test xabar qayta yuborilmaydi, navbat esa siyraklashadi
+    expect(error.message).not.toContain('qayta yuboriladi');
+  });
+
+  it('m4-rv-01: 5xx — «keyinroq qayta yuboriladi» va’dasisiz (test xabar qayta yuborilmaydi; navbatdagilar taqdirini ogohlantirish aytadi)', () => {
+    expect(telegramError(502, { description: 'Bad Gateway' }).message).toBe('Telegram vaqtincha ishlamayapti (xato 502)');
   });
 
   it('guruh supergroup’ga aylangan → yangi chat ID', () => {

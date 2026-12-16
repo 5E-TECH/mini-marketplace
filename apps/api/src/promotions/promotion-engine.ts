@@ -105,7 +105,7 @@ export class PromotionEngine {
       { maxWait: 10_000, timeout: 60_000 },
     );
     const ms = Math.round(performance.now() - started);
-    if (result.changed) this.logger.log(`Narxlar qayta hisoblandi: ${result.changed} ta mahsulot o'zgardi (${result.checked} tekshirildi, ${ms} ms)`);
+    if (result.changed) this.logger.log(`Narxlar qayta hisoblandi: ${result.changed} ta mahsulot oʻzgardi (${result.checked} tekshirildi, ${ms} ms)`);
     return { ...result, ms };
   }
 

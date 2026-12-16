@@ -80,7 +80,7 @@ export class PagesService {
     const body = this.editor.cleanFields(input, PAGE_DOC_FIELDS);
     const page = await this.write(async (tx) => {
       const slug = body.slug ?? slugify(body.titleUz);
-      if (!slug) throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan", [{ field: 'slug', message: 'Manzilni kiriting' }]);
+      if (!slug) throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan', [{ field: 'slug', message: 'Manzilni kiriting' }]);
       if (await tx.page.findUnique({ where: { slug }, select: { id: true } })) throw slugTaken();
       const last = await tx.page.aggregate({ _max: { position: true } });
       const status = body.status ?? PageStatus.DRAFT;
@@ -107,12 +107,12 @@ export class PagesService {
       const before = await tx.page.findUnique({ where: { id } });
       if (!before) throw notFound();
       if (before.version !== body.version) {
-        throw new AppException(HttpStatus.CONFLICT, PageErrorCode.VersionConflict, "Bu sahifani boshqa admin o'zgartirdi. Sahifani yangilang", undefined, { currentVersion: before.version });
+        throw new AppException(HttpStatus.CONFLICT, PageErrorCode.VersionConflict, 'Bu sahifani boshqa admin oʻzgartirdi. Sahifani yangilang', undefined, { currentVersion: before.version });
       }
       if (body.slug !== undefined && body.slug !== before.slug) {
         if (SYSTEM_SLUGS.has(before.slug)) {
-          throw new AppException(HttpStatus.BAD_REQUEST, PageErrorCode.SystemPage, "Bu doimiy sahifa — manzilini o'zgartirib bo'lmaydi (sayt va buyurtma formasi unga havola qiladi)", [
-            { field: 'slug', message: "Doimiy sahifa manzili o'zgarmaydi" },
+          throw new AppException(HttpStatus.BAD_REQUEST, PageErrorCode.SystemPage, 'Bu doimiy sahifa — manzilini oʻzgartirib boʻlmaydi (sayt va buyurtma formasi unga havola qiladi)', [
+            { field: 'slug', message: 'Doimiy sahifa manzili oʻzgarmaydi' },
           ]);
         }
         if (await tx.page.findUnique({ where: { slug: body.slug }, select: { id: true } })) throw slugTaken();
@@ -136,7 +136,7 @@ export class PagesService {
         })
         .catch((error: unknown) => {
           if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
-            throw new AppException(HttpStatus.CONFLICT, PageErrorCode.VersionConflict, "Bu sahifani boshqa admin o'zgartirdi. Sahifani yangilang");
+            throw new AppException(HttpStatus.CONFLICT, PageErrorCode.VersionConflict, 'Bu sahifani boshqa admin oʻzgartirdi. Sahifani yangilang');
           }
           throw error;
         });
@@ -160,7 +160,7 @@ export class PagesService {
       const found = await tx.page.findUnique({ where: { id } });
       if (!found) throw notFound();
       if (SYSTEM_SLUGS.has(found.slug)) {
-        throw new AppException(HttpStatus.CONFLICT, PageErrorCode.SystemPage, "Bu doimiy sahifa — o'chirib bo'lmaydi. Saytda ko'rinmasin desangiz, qoralama qiling");
+        throw new AppException(HttpStatus.CONFLICT, PageErrorCode.SystemPage, 'Bu doimiy sahifa — oʻchirib boʻlmaydi. Saytda koʻrinmasin desangiz, qoralama qiling');
       }
       await tx.page.delete({ where: { id } });
       await this.audit.record({ action: 'page.delete', section: 'page', entityId: id, entityLabel: found.titleUz, changes: { slug: found.slug } }, tx);
@@ -243,9 +243,9 @@ export class PagesService {
       warnings.push({ code: 'RU_MISSING', message: `«${page.titleUz}» sahifasining ruscha matni yoʻq — rus tilidagi saytda oʻzbekcha matn chiqadi` });
     }
     if (LEGAL_SLUGS.has(page.slug) && page.status !== PageStatus.PUBLISHED) {
-      warnings.push({ code: 'LEGAL_PAGE_HIDDEN', message: "Sahifa qoralamada — buyurtma formasidagi va footerdagi havola ko'rinmaydi" });
+      warnings.push({ code: 'LEGAL_PAGE_HIDDEN', message: 'Sahifa qoralamada — buyurtma formasidagi va footerdagi havola koʻrinmaydi' });
     }
-    if (!docHasContent(page.contentUz)) warnings.push({ code: 'EMPTY', message: "O'zbekcha matn bo'sh" });
+    if (!docHasContent(page.contentUz)) warnings.push({ code: 'EMPTY', message: 'Oʻzbekcha matn boʻsh' });
     const { contentUz, contentRu, draft, ...fields } = page;
     return {
       ...fields,

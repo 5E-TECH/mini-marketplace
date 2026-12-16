@@ -6,7 +6,7 @@ const RULES: [RegExp, string][] = [
   [/<script[\s/>]/i, 'skript'],
   [/\son[a-z]+\s*=/i, 'hodisa ishlovchisi (onload, onclick…)'],
   [/javascript\s*:/i, 'javascript: havola'],
-  [/<foreignObject[\s/>]/i, 'foreignObject (HTML qo‘shimchasi)'],
+  [/<foreignObject[\s/>]/i, 'foreignObject (HTML qoʻshimchasi)'],
   [/<(?:iframe|embed|object)[\s/>]/i, 'ichki sahifa'],
   [/<!ENTITY/i, 'XML ENTITY'],
   [/(?:href|src)\s*=\s*["']\s*(?:https?:|file:|ftp:|\/\/|data:(?!image\/(?:png|jpe?g|webp|gif)))/i, 'tashqi havola'],
