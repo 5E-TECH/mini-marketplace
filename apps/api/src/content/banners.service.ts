@@ -1,8 +1,11 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AuditService } from '../audit/audit.service.js';
+import { catalogSlugOf } from '../categories/category-link.js';
 import { AppException, ErrorCode, type FieldError } from '../common/errors.js';
 import { type Locale, localized } from '../common/locale.js';
 import { fromTashkentTime, toTashkentInput } from '../common/time.js';
+import type { Env } from '../config/env.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { ProductStatus } from '../generated/prisma/enums.js';
 import { MediaCleanupService } from '../media/media-cleanup.service.js';
@@ -17,7 +20,7 @@ type Tx = Prisma.TransactionClient;
 const mediaSelect = { select: { id: true, storageKey: true, width: true, height: true, status: true, variants: true, mimeType: true } } as const;
 const include = {
   promotion: { select: { id: true, nameUz: true, nameRu: true } },
-  category: { select: { id: true, slug: true, nameUz: true, nameRu: true } },
+  category: { select: { id: true, slug: true, nameUz: true, nameRu: true, isVisible: true, parent: { select: { isVisible: true } } } },
   product: { select: { id: true, slug: true, nameUz: true, nameRu: true, status: true } },
   desktopImage: mediaSelect,
   mobileImage: mediaSelect,
@@ -68,6 +71,25 @@ function bannerPath(banner: BannerRow): string | null {
   }
 }
 
+/** Kategoriya saytda ko'rinadi: o'zi va (bola bo'lsa) otasi ham (category-visibility.ts) — aks holda sahifasi 404 */
+const categoryShown = (category: { isVisible: boolean; parent: { isVisible: boolean } | null }) => category.isVisible && (category.parent?.isVisible ?? true);
+
+/** «Boshqa havola» bannerlaridagi `/catalog/<havola>`: havola (eski havola ham, 301) → kategoriya saytda ko'rinadimi */
+type CatalogLinks = ReadonlyMap<string, boolean>;
+
+/**
+ * Banner olib boradigan kategoriya saytda yo'q (a3-rv-R2): «Kategoriya» — o'chirilgan yoki yashirin (otasi bilan ham),
+ * «Boshqa havola» `/catalog/<havola>` — bunday kategoriya yo'q yoki yashirin. Bunday banner saytda chiqmaydi (xaridor
+ * 404 ga tushmasin), adminda ogohlantirish bilan; kategoriya qayta ko'rsatilsa — banner o'zi qaytadi.
+ */
+function deadCategoryTarget(banner: BannerRow, links: CatalogLinks, siteUrl: string): 'HIDDEN' | 'MISSING' | null {
+  if (banner.targetType === 'CATEGORY') return !banner.category ? 'MISSING' : categoryShown(banner.category) ? null : 'HIDDEN';
+  const slug = banner.targetType === 'URL' ? catalogSlugOf(banner.url, siteUrl) : null;
+  if (slug === null) return null;
+  const shown = links.get(slug);
+  return shown === undefined ? 'MISSING' : shown ? null : 'HIDDEN';
+}
+
 /** Bosh sahifa slayderi bannerlari */
 @Injectable()
 export class BannersService {
@@ -78,17 +100,24 @@ export class BannersService {
     private readonly audit: AuditService,
     private readonly storage: StorageService,
     private readonly mediaCleanup: MediaCleanupService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
+
+  /** Saytning to'liq manzili — «Boshqa havola» bannerida shu domen bilan yozilgan kategoriya havolasi ham tanilsin */
+  private get siteUrl() {
+    return this.config.get('SITE_URL', { infer: true });
+  }
 
   async list(now = new Date()) {
     const banners = await this.prisma.banner.findMany({ include, orderBy: [{ position: 'asc' }, { id: 'asc' }] });
-    return { items: banners.map((banner) => this.adminView(banner, now)) };
+    const links = await this.catalogLinks(banners);
+    return { items: banners.map((banner) => this.adminView(banner, links, now)) };
   }
 
   async get(id: number) {
     const banner = await this.prisma.banner.findUnique({ where: { id }, include });
     if (!banner) throw notFound();
-    return this.adminView(banner);
+    return this.adminView(banner, await this.catalogLinks([banner]));
   }
 
   async create(body: CreateBannerBody) {
@@ -99,7 +128,7 @@ export class BannersService {
       await this.audit.record({ action: 'banner.create', section: 'banner', entityId: banner.id, entityLabel: banner.titleUz }, tx);
       return banner;
     });
-    return this.adminView(created);
+    return this.adminView(created, await this.catalogLinks([created]));
   }
 
   async update(id: number, body: UpdateBannerBody) {
@@ -134,7 +163,7 @@ export class BannersService {
       return after;
     });
     await this.cleanupImages(replacedImages);
-    return this.adminView(updated);
+    return this.adminView(updated, await this.catalogLinks([updated]));
   }
 
   async remove(id: number) {
@@ -162,9 +191,14 @@ export class BannersService {
     return this.list();
   }
 
-  /** Sayt: hozir ko'rinadiganlari, tartib bo'yicha (muddati ustma-ust bo'lsa — hammasi) */
+  /**
+   * Sayt: hozir ko'rinadiganlari, tartib bo'yicha (muddati ustma-ust bo'lsa — hammasi). Yashirin yoki yo'q
+   * kategoriyaga olib boradigani (ikkala turda ham) chiqmaydi — bosilsa 404 bo'lardi (a3-rv-R2)
+   */
   async visible(locale: Locale, now = new Date()) {
-    const banners = await this.prisma.banner.findMany({ where: visibleBannerWhere(now), include, orderBy: [{ position: 'asc' }, { id: 'asc' }] });
+    const found = await this.prisma.banner.findMany({ where: visibleBannerWhere(now), include, orderBy: [{ position: 'asc' }, { id: 'asc' }] });
+    const links = await this.catalogLinks(found);
+    const banners = found.filter((banner) => deadCategoryTarget(banner, links, this.siteUrl) === null);
     return banners.map((banner) => {
       const title = localized(banner.titleUz, banner.titleRu, locale);
       return {
@@ -236,7 +270,18 @@ export class BannersService {
     };
   }
 
-  private adminView(banner: BannerRow, now = new Date()) {
+  /** «Boshqa havola» bannerlaridagi kategoriya havolalari: bor-yo'qligi va saytda ko'rinishi (bitta so'rov) */
+  private async catalogLinks(banners: BannerRow[]): Promise<CatalogLinks> {
+    const slugs = [...new Set(banners.map((banner) => (banner.targetType === 'URL' ? catalogSlugOf(banner.url, this.siteUrl) : null)).filter((slug) => slug !== null))];
+    if (slugs.length === 0) return new Map();
+    const categories = await this.prisma.category.findMany({
+      where: { OR: [{ slug: { in: slugs } }, { slugRedirects: { some: { slug: { in: slugs } } } }] },
+      select: { slug: true, isVisible: true, parent: { select: { isVisible: true } }, slugRedirects: { select: { slug: true } } },
+    });
+    return new Map(categories.flatMap((category) => [category.slug, ...category.slugRedirects.map((redirect) => redirect.slug)].map((slug) => [slug, categoryShown(category)] as const)));
+  }
+
+  private adminView(banner: BannerRow, links: CatalogLinks, now = new Date()) {
     const state = bannerState(banner, now);
     const image = (media: BannerRow['desktopImage'] | null) =>
       media && { mediaId: media.id, url: this.storage.publicUrl(media.storageKey), thumbnailUrl: thumbnailUrl(media, this.storage), width: media.width, height: media.height, status: media.status };
@@ -250,6 +295,10 @@ export class BannersService {
     if (!banner.titleRu) warnings.push({ code: 'RU_MISSING', message: "Ruscha sarlavha yo'q — rus tilidagi saytda o'zbekcha chiqadi" });
     if (!bannerPath(banner)) warnings.push({ code: 'TARGET_MISSING', message: "Banner hech qayerga olib bormaydi (manzil o'chirilgan yoki saytda yo'q)" });
 
+    // a3-rv-R2: yashirin yoki yo'q kategoriyaga olib boradigan banner saytda chiqmaydi — ikkala turda ham ko'rsatiladi
+    const dead = deadCategoryTarget(banner, links, this.siteUrl);
+    if (dead === 'HIDDEN') warnings.push({ code: 'TARGET_HIDDEN', message: 'Kategoriya saytda yashirin — banner saytda chiqmaydi. Kategoriya koʻrsatilsa, banner qaytadi' });
+    if (dead === 'MISSING' && banner.targetType === 'URL') warnings.push({ code: 'TARGET_MISSING', message: 'Havoladagi kategoriya topilmadi — banner saytda chiqmaydi' });
     return {
       id: banner.id,
       titleUz: banner.titleUz,

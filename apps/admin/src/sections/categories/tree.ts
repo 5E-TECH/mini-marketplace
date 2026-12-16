@@ -1,4 +1,4 @@
-import type { AdminCategory } from '@/api/categories';
+import type { AdminCategory, CategoryBanner } from '@/api/categories';
 
 /**
  * Kategoriyalar daraxti ustidagi amallar (sahifadan alohida — testlanadi). Daraxt 2 darajali:
@@ -188,6 +188,25 @@ export function isShownOnSite(tree: readonly AdminCategory[], node: AdminCategor
   if (!node.isVisible) return false;
   if (node.parentId === null) return true;
   return tree.find((root) => root.id === node.parentId)?.isVisible ?? true;
+}
+
+/**
+ * Saqlansa saytdan yo'qoladigan bosh sahifa bannerlari (a3-rv-R2): kategoriya hozir saytda ko'rinadi, saqlangach — yo'q
+ * (o'zi yashirildi yoki yashirin otaga ko'chirildi). O'ziga va ko'rinib turgan bolalariga olib boradigan, saytda
+ * chiqadigan (faol, rejalashtirilgan) bannerlar — ikkala turda («Kategoriya» va «Boshqa havola» /catalog/…).
+ * Yashirin kategoriya sahifasi 404, shuning uchun API bunday bannerni saytga bermaydi; ko'rsatilsa — qaytadi.
+ */
+export function bannersLeavingSite(
+  tree: readonly AdminCategory[],
+  node: AdminCategory,
+  next: { isVisible: boolean; parentId: number | null },
+): CategoryBanner[] {
+  if (!isShownOnSite(tree, node)) return [];
+  const parentShown = next.parentId === null || (tree.find((root) => root.id === next.parentId)?.isVisible ?? true);
+  if (next.isVisible && parentShown) return [];
+  return [node, ...node.children.filter((child) => child.isVisible)]
+    .flatMap((item) => item.banners)
+    .filter((banner) => banner.state === 'ACTIVE' || banner.state === 'SCHEDULED');
 }
 
 /** Havola boshqa kategoriyada (yoki uning eski havolalarida) bormi — bor bo'lsa o'sha kategoriya */

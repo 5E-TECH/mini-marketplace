@@ -72,7 +72,9 @@ export function DateTimeField({ value, onChange, id, native, placeholder, defaul
       needConfirm={false}
       preserveInvalidOnBlur
       onBlur={(event: FocusEvent<HTMLElement>) => {
-        const typed = typedDateTime((event.target as HTMLInputElement).value ?? '', value);
+        // Faqat maydonning o'zidan: kalendardagi tugma (OK) ham `blur` beradi — uning bo'sh `value` si «o'chirildi» emas
+        if (!(event.target instanceof HTMLInputElement)) return;
+        const typed = typedDateTime(event.target.value, value);
         if (typed) onChange?.(typed.value);
       }}
       onKeyDown={keepFormOnEnter}

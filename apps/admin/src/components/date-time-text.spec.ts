@@ -17,10 +17,18 @@ describe('a3-05: yozib kiritilgan sana-vaqt (aksiya va banner bir xil)', () => {
     expect(typedDateTime('31/12/2026 23:59', '31/12/2026 23:59')).toBeUndefined();
     // To'g'ri matn — antd o'zi yozadi
     expect(typedDateTime('31.12.2026, 23:59', null)).toBeUndefined();
-    expect(typedDateTime('', '2026-11-30T23:59')).toBeUndefined();
+    expect(typedDateTime('31.12.2026, 23:59', '2026-11-30T23:59')).toBeUndefined();
     // Oldin tushunilmagan matn turgan bo'lsa
     expect(typedDateTime('31.12.2026 23:59', '31/12/2026')).toEqual({ value: '2026-12-31T23:59' });
     expect(typedDateTime('', '31/12/2026')).toEqual({ value: null });
+  });
+
+  it('a3-rv-R1: matn o‘chirilsa (Ctrl+A, Backspace) — sana yo‘q («Darhol» / «Muddatsiz»), eski sana qolmaydi', () => {
+    expect(typedDateTime('', '2026-11-30T23:59')).toEqual({ value: null });
+    expect(typedDateTime('   ', '2026-11-30T23:59')).toEqual({ value: null });
+    // Allaqachon bo'sh (banner — `null`, aksiya — `''`): o'zgartirish kerak emas
+    expect(typedDateTime('', null)).toBeUndefined();
+    expect(typedDateTime('', '')).toBeUndefined();
   });
 
   it('forma qiymati: sana, bo‘sh yoki tushunilmagan matn', () => {

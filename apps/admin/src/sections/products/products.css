@@ -208,6 +208,26 @@
   padding-block: 10px;
 }
 
+/*
+ * Ustunlar orasi maketdagidek (AdminProducts): katakchada yonlarga 8 px, jadval chetlarida 16 px. antd'ning 16 px lik
+ * chekkalari bilan 1 024–1 280 px da katta narx, «Kategoriyasiz» va «Buyurtma asosida» qatorlari jadvalni
+ * konteynerdan chiqarib, amallar «…» kesilardi (a2-rv-r1)
+ */
+.adm-pl-table .ant-table-thead > tr > th,
+.adm-pl-table .ant-table-tbody > tr > td {
+  padding-inline: 8px;
+}
+
+.adm-pl-table .ant-table-thead > tr > th.ant-table-selection-column,
+.adm-pl-table .ant-table-tbody > tr > td.ant-table-selection-column {
+  padding-inline-start: 16px;
+}
+
+.adm-pl-table .ant-table-thead > tr > th.adm-pl-actions,
+.adm-pl-table .ant-table-tbody > tr > td.adm-pl-actions {
+  padding-inline-end: 16px;
+}
+
 .adm-pl-panel {
   transition: opacity 0.15s;
 }
@@ -364,11 +384,14 @@
 .adm-pl-stock {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
+/* Belgi («Buyurtma asosida», «Kam qoldi») ustunni kengaytirmaydi: tor oynada son ostida ikki qatorga o'raladi */
 .adm-pl-stock-note {
   font-size: 12px;
   font-weight: 600;
+  white-space: normal;
 }
 
 .adm-pl-stock-note--out {
