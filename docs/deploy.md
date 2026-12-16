@@ -283,8 +283,8 @@ Tartib (OPS-01 TC8, OPS-02 TC4):
 
 Sayt toʻxtamaydi: lokal sinovda yangilash paytida sayt, admin va API ga har ~0,2 soniyada soʻrov yuborilib, xato
 javob olinmadi ([Lokal sinov](#lokal-sinov)). Faqat proksi sozlamasi yoki image'i (`deploy/nginx`, `.env` dagi domen,
-`DEPLOY_ENV` yoki staging paroli, `--refresh-images`) oʻzgargan yangilashda proksi qayta yaratiladi — PROXY_DOWNTIME
-(TC8 chegarasi — 10 soniya). Eski nginx sekin mijozni (masalan, katta video yuklash) koʻpi bilan 3 soniya kutadi —
+`DEPLOY_ENV` yoki staging paroli, `--refresh-images`) oʻzgargan yangilashda proksi qayta yaratiladi — bir necha
+soniya uzilish (lokal sinovda ~4 soniya; TC8 chegarasi — 10 soniya). Eski nginx sekin mijozni (masalan, katta video yuklash) koʻpi bilan 3 soniya kutadi —
 bunday yuklash uzilsa, admin uni qayta yuklaydi.
 
 Migratsiyalar **orqaga mos** yoziladi (ustun avval qoʻshiladi, eski kod ishlatmay qolgach keyingi relizda
@@ -305,7 +305,8 @@ git bundle create tarvuz.bundle origin/main ^$(ssh deploy@SERVER git -C /opt/tar
 scp tarvuz.bundle deploy@SERVER:/tmp/
 ```
 
-Serverda: `git -C /opt/tarvuz fetch /tmp/tarvuz.bundle main:refs/remotes/origin/main && deploy/update.sh --no-fetch`.
+Serverda (bundle ichida ref `refs/remotes/origin/main` nomi bilan saqlanadi):
+`git -C /opt/tarvuz fetch /tmp/tarvuz.bundle refs/remotes/origin/main:refs/remotes/origin/main && deploy/update.sh --no-fetch`.
 
 **Staging avtomatik** (OPS-02 TC2). Staging serverida bir marta, root bilan:
 `ssh root@STAGING_IP /opt/tarvuz/deploy/install-timers.sh --auto-deploy` — har 5 daqiqada `DEPLOY_BRANCH` (staging'da
@@ -388,7 +389,9 @@ HSTS 2 yil: SSL Labs'da A yoki A+ (OPS-01 TC7, [tekshiruv](#deploydan-keyingi-te
 | Tekshiruv | Har faylning SHA256 si, boshqa joyga nusxadan keyin `rclone check`, manifestda mahsulot/buyurtma soni |
 | Xabar | Yiqilsa yoki joy yetmasa — Telegram (kunlik: `journalctl -u nafis-backup`). Deploydan oldingi nusxa boshqa joyga ketmasa — ogohlantirish, deploy davom etadi |
 
-Zaxira past ustuvorlik bilan ishlaydi (sayt sekinlashmaydi), joy oldindan tekshiriladi. Boshqa joy javob bermasa rclone
+Kunlik zaxira tunda ishlaydi. Uning systemd xizmati past ustuvorlikda, lekin konteyner ichidagi ogʻir ish (`pg_dump`,
+rasmlar arxivi, shifrlash) oddiy ustuvorlikda — katta rasm/video arxivida sayt shu daqiqalarda biroz sekinlashishi
+mumkin. Joy oldindan tekshiriladi. Boshqa joy javob bermasa rclone
 chaqiruvi umumiy vaqt bilan cheklangan: deploydan oldingi zaxirada 2 daqiqa (deploy kutib turadi), kunlikda 2 soat
 (katta rasm/video arxivi uchun) — keyin kunlik zaxira «❌» xabari bilan tugaydi, serverdagi nusxa qoladi.
 
@@ -515,7 +518,7 @@ kechasi, ~10 daqiqa):
    ```
 
    Hozirgi versiya yangi asoslar bilan qayta yigʻiladi va toʻxtovsiz almashtiriladi; PostgreSQL, Redis, MinIO yangi
-   image bilan qayta yaratiladi (API bir necha soniya 503), proksi qayta yaratiladi (PROXY_DOWNTIME). Olingan aniq
+   image bilan qayta yaratiladi (API bir necha soniya 503), proksi qayta yaratiladi (bir necha soniya uzilish). Olingan aniq
    versiyalar (digest) `deploy/.state/history.log` dagi `refresh-images` qatorida. Yangi versiya muammo qilsa — `.env`
    da oldingi digest bilan mahkamlash (`MINIO_IMAGE=cgr.dev/chainguard/minio@sha256:…`, `POSTGRES_IMAGE=…`) va
    `deploy/update.sh --force --with-infra`.
@@ -535,7 +538,9 @@ kechasi, ~10 daqiqa):
 | `deploy/notify.sh "matn"` | Telegram'ni sinash |
 | `journalctl -u nafis-backup -n 50` | Kunlik zaxira logi (`nafis-certs` — SSL) |
 
-Konteynerlar `restart: unless-stopped`: yiqilsa yoki server qayta yoqilsa oʻzi turadi (OPS-01 TC4, C2). Loglar
+Konteynerlar `restart: unless-stopped`: jarayon yiqilsa yoki server qayta yoqilsa oʻzi turadi (OPS-01 TC4, C2).
+Jarayon ishlab turib osilib qolsa, Docker uni oʻzi qayta ishga tushirmaydi: `deploy/dc.sh ps` da `unhealthy`
+koʻrinadi, `deploy/dc.sh restart api` (yoki `web`, `admin`) bilan qayta ishga tushiriladi. Loglar
 aylantiriladi (har xizmat 50 MB gacha).
 
 ## Parolni almashtirish
@@ -558,7 +563,7 @@ aylantiriladi (har xizmat 50 MB gacha).
 | 502/504 | `deploy/dc.sh ps` — qaysi xizmat `unhealthy`; `deploy/dc.sh logs --tail 200 api` |
 | Deploy yiqildi | Xabardagi sabab; `deploy/.state/history.log`; sayt eski versiyada ishlab turibdi |
 | Migratsiya yiqildi (`P3018`, keyingi deploylarda `P3009`) | [Migratsiya yiqilsa](#migratsiya-yiqilsa) |
-| «Zaxira boshqa joyga nusxalanmadi» | Provayder/kalit: `rclone --config ~/.config/rclone/rclone.conf lsd offsite:` (yoki `deploy/restore.sh --list`). Deploy va orqaga qaytarish bunga bogʻliq emas; serverdagi nusxa bor |
+| «Zaxira boshqa joyga nusxalanmadi» | Provayder/kalit: `deploy/restore.sh --list` (boshqa joydagi nusxalar roʻyxati; ulanish yoki kalit xatosi shu yerda koʻrinadi). Deploy va orqaga qaytarish bunga bogʻliq emas; serverdagi nusxa bor |
 | Deploydan oldingi zaxira **serverda** olinmadi (disk toʻlgan) | Joy boʻshatish (`docker system prune`, eski zaxiralar); shoshilinch tuzatish boʻlsa — `deploy/update.sh --skip-backup` (oxirgi kunlik zaxira bor boʻlsa) |
 | `certs.sh issue`/`renew` yiqildi | DNS (`dig +short`), provayder firewall'ida 80-port, `deploy/dc.sh logs proxy`, certbot logi: `deploy/dc.sh run --rm --entrypoint tail certbot -n 100 /var/log/letsencrypt/letsencrypt.log` |
 | Disk toʻldi | `docker system df`, `deploy/dc.sh logs` hajmi; eski image'lar har deployda tozalanadi |
@@ -622,7 +627,11 @@ boʻyicha tozalaydi — `latest` kabi qoʻlda qoʻyilgan teglar qoladi.
 optimizatori shaxsiy IP dan rasm olmaydi), sinov CA si (Let's Encrypt oʻrniga), `offsite` MinIO (zaxira uchun
 boshqa joy) va Pebble (sinov ACME serveri). Production fayllari oʻzgarmaydi.
 
-Oxirgi lokal sinov natijalari (2026-12-16, dasturchi kompyuterida Docker bilan):
+Oxirgi lokal sinov natijalari (2026-12-16, dasturchi kompyuterida Docker bilan). Jadval review tuzatishlaridan
+**oldingi** versiyada (94e1c37) olingan; tuzatishlardan keyin smoke toʻliq qayta oʻtkazilmagan. Keyin oʻzgarganlar:
+staging'da `/health` endi faqat ichki tarmoqdan ochiladi (tashqi tekshiruv — `/health/live`), staging API paroli
+faqat sayt sahifalari uchun Origin bilan yoki admin cookie'si bilan oʻtadi, proksi toʻxtash vaqti 3 soniyaga
+qisqardi, `checks.sh` ga yangi tekshiruvlar qoʻshildi (shuning uchun OK soni endi boshqacha boʻladi).
 
 | Nima | Natija |
 | --- | --- |
@@ -635,7 +644,7 @@ Oxirgi lokal sinov natijalari (2026-12-16, dasturchi kompyuterida Docker bilan):
 | Qayta ishga tushish | API jarayoni oʻldirilganda 6 soniyada qayta turdi; `docker restart` (hamma konteyner) — 8 soniyada sayt 200; Redis 20 soniya toʻxtaganda API ishlab turdi |
 | Zaxira | Kunlik nusxa (seed bilan ~0,5 MB): age bilan shifrlangan, SHA256 va `rclone check` — 0 farq; saqlash: boshqa joyda 17 nusxadan 14 tasi qoldi, serverda 3 ta; boshqa joy ishlamasa — Telegram xabari, serverdagi nusxa qoladi |
 | Tiklash (TC2, TC3) | «Server yoʻqoldi»: konteynerlar, baza va MinIO hajmlari, serverdagi zaxiralar oʻchirildi → `.env` boshqa joydan yuqoridagi buyruqlar bilan olindi (asl bilan bir xil) → `update.sh` boʻsh bazada 33 soniya → `restore.sh latest` 15 soniya (yuklab olish bilan 18): mahsulot 50, buyurtma 20, rasm 2, admin 2 — oldingidek; eski rasm manzili 200, fayl bir xil |
-| SSL (Pebble — sinov ACME serveri) | Sertifikatsiz proksi self-signed bilan turdi; `certs.sh issue` — 4 domen uchun bitta sertifikat; muddati kelmaganda `renew` reload qilmaydi; majburiy yangilashdan keyin `certs.sh renew` nginx ni reload qildi (yangi seriya raqami). `renew --dry-run` lokal `.test` domenlar bilan sinab boʻlmaydi (Let's Encrypt sinov CA siga boradi) — serverda TC6 |
+| SSL (Pebble — sinov ACME serveri) | Sertifikatsiz proksi self-signed bilan turdi; `certs.sh issue` — 4 domen uchun bitta sertifikat; muddati kelmaganda `renew` reload qilmaydi; majburiy yangilashdan keyin `certs.sh renew` nginx ni reload qildi (yangi seriya raqami). `renew --dry-run` lokal sinab boʻlmaydi (u doim Let's Encrypt sinov CA siga boradi) — serverda TC6 |
 | `create-admin.sh` | Yangi login (stdin), kirish 200; parol tiklanganda eski seans va eski parol 401, yangisi 200, rol va ism oʻzgarmadi |
 | `server-setup.sh`, `install-timers.sh` | `ubuntu:24.04` konteynerida (tizim buyruqlari soxta): kalitsiz parol bilan kirish oʻchmaydi, yaroqsiz kalit rad etiladi, qayta ishga tushirish xavfsiz; `systemd-analyze verify` — xatosiz |
 | `S3_SECRET_KEY` almashtirish | `.env` + `update.sh --force --with-infra`: rasm yuklash va zaxira ishladi |

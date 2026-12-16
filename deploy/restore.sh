@@ -38,7 +38,8 @@ main() {
     esac
     shift
   done
-  [[ -n $source ]] || die "Qaysi nusxa? Masalan: deploy/restore.sh latest -i ~/zaxira-kaliti.txt"
+  # --list nusxa nomisiz ham ishlaydi (deploy/restore.sh --list)
+  [[ -n $source ]] || ((list)) || die "Qaysi nusxa? Masalan: deploy/restore.sh latest -i ~/zaxira-kaliti.txt"
 
   check_env_file
   load_env
