@@ -14,6 +14,11 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * Sayt sahifasi `notFound()` chaqirsa (yashirilgan mahsulot, qoralama statik sahifa, …): 404 kodi, sayt sarlavhasi
  * va footeri bilan (Desktop404) — mijoz menyu, qidiruv va savatga shu yerdan o'tadi.
+ *
+ * Next bu chegarani faqat brauzerda chizadi (server HTML i bo'sh `__next_error__`). Shuning uchun hujjat so'rovida
+ * (birinchi ochilish, JavaScript'siz brauzer, bot) yo'q slug'ni proxy oldindan tekshirib, to'liq server render
+ * qilinadigan global 404 ga yuboradi (`lib/not-found-route.ts`); bu yer — sayt ichidagi o'tishlar va proxy tekshira
+ * olmagan holatlar (mahsulot endigina yashirildi, API javob bermadi) uchun.
  */
 export default async function SiteNotFound() {
   const locale = await requestLocale();

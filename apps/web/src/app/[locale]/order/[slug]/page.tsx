@@ -14,7 +14,7 @@ import { isSaleActive } from '@/lib/sale';
 import { canonicalLocale } from '@/lib/seo/alternates';
 import { robotsFor } from '@/lib/seo/indexing';
 import { productJsonLd } from '@/lib/seo/json-ld';
-import { ogLocale, pageMetadata } from '@/lib/seo/metadata';
+import { errorMetadata, ogLocale, pageMetadata } from '@/lib/seo/metadata';
 import { defaultOgImage } from '@/lib/seo/open-graph';
 import { productOgImage, productPageLanguages, productShareTitle } from '@/lib/seo/product';
 
@@ -29,13 +29,13 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
-  // API xatosi — sahifaning o'zi xato sahifasini ko'rsatadi (404 emas). Til tekshiruvi buyurtma sahifasi so'rovi
-  // bilan bir vaqtda (faqat slug kerak) — reklama sahifasi javobni ketma-ket kutmaydi
+  // API xatosi — sahifaning o'zi xato sahifasini ko'rsatadi (404 emas), sarlavha ham shuniki. Til tekshiruvi buyurtma
+  // sahifasi so'rovi bilan bir vaqtda (faqat slug kerak) — reklama sahifasi javobni ketma-ket kutmaydi
   const [data, languages] = await Promise.all([
     getOrderPage(locale, slug).catch(() => undefined),
     productPageLanguages(slug, locale),
   ]);
-  if (data === undefined) return {};
+  if (data === undefined) return errorMetadata(locale);
   // Bunday mahsulot yo'q — metadata'ning o'zi ham 404: Next `[locale]/not-found` metadata'sini («Bu sahifa
   // topilmadi — Tarvuz market», kanoniksiz) RSC payload'ga ham qo'yadi. `{}` qaytarilsa gidratsiyadan keyin head bosh
   // sahifaniki bo'lib qolardi (sarlavha, kanonik, hreflang) — faqat SSR HTML to'g'ri bo'lardi.
