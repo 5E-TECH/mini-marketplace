@@ -95,6 +95,8 @@ cmd_issue() {
   [[ -z $server ]] || ca=$server
   log "Sertifikat soʻralmoqda ($ca): ${names[*]}"
   dc run --rm --no-deps certbot "${args[@]}"
+  # deploy-hook birinchi olishda ham belgi qoʻyadi — reload hozir qilinadi, keyingi renew keraksiz reload qilmasin
+  dc run --rm --no-deps --entrypoint rm certbot -f "$RENEWED_MARKER" >/dev/null 2>&1 || true
   cmd_reload
   cmd_status
   if ((!staging)) && [[ -z $server ]]; then
