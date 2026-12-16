@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import request from 'supertest';
+import { NUL } from '../src/common/nul-byte.js';
 import { truncateAllTables } from '../src/prisma/seed/seed.js';
 import { clearRateLimits, createAdmin, createTestApp, loginAgent, type TestApp } from './support/app.js';
 
@@ -107,6 +108,18 @@ describe('JSON body dagi \\u0000', () => {
     const res = await order({ comment: 'Kechqurun\u0000 olib keting', utm: { source: 'face\u0000book' } }).expect(201);
     const saved = await t.prisma.order.findUniqueOrThrow({ where: { id: res.body.number } });
     expect(saved).toMatchObject({ comment: 'Kechqurun olib keting', utmSource: 'facebook' });
+  });
+
+  it('buyurtma: Meta maydonlarida NUL (%00 li _fbc cookie) — maydon tashlanadi, buyurtma qabul qilinadi', async () => {
+    await order({ meta: { fbp: 'fb.1.1764000000000.1111111111', fbc: `fb.1.1764000000000.a${NUL}`, pageUrl: `http://localhost:3000/uz/checkout${NUL}` } }).expect(201);
+  });
+
+  it('/track/meta: fbclid va _fbc da NUL — maydon tashlanadi, hodisa 400 emas', async () => {
+    await request(t.server)
+      .post('/track/meta')
+      .set('X-Forwarded-For', '10.77.1.1')
+      .send({ event: 'PageView', eventId: 'nulbyte-track-1', sourceUrl: 'http://localhost:3000/uz', fbc: `fb.1.1764000000000.a${NUL}`, fbclid: `IwAR${NUL}x` })
+      .expect(202);
   });
 
   it('admin mahsulot: nomda NUL → 400 «nameUz»; muharrir matnidagi NUL esa avvalgidek tozalanadi', async () => {
