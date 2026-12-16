@@ -95,6 +95,10 @@ services:
     image: ${IMAGE_PREFIX:-nafis}/api:${APP_VERSION:?deploy/dc.sh orqali ishga tushiring}
     build:
       context: ../apps/api
+    # Migratsiya konteyner ishga tushganda EMAS, faqat deploy/update.sh da (zaxiradan keyin) va deploy/restore.sh da.
+    # Image'ning oʻz CMD si (avval migrate deploy) ishlatilmaydi: migratsiya yiqilib baza «yarim» qolsa, eski API qayta
+    # ishga tushganda (server qayta yoqilsa, yiqilsa) yiqilgan migratsiya tufayli toʻxtab qolmasin.
+    command: ["node", "dist/main.js"]
     restart: unless-stopped
     depends_on:
       postgres:
@@ -113,7 +117,9 @@ services:
       ADMIN_ORIGINS: https://${ADMIN_HOST:?deploy/.env da ADMIN_HOST kerak}
       SITE_URL: https://${SITE_HOST}
       MEDIA_PUBLIC_URL: https://${SITE_HOST}/media
-      DATABASE_URL: postgresql://${POSTGRES_USER:-nafis}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-nafis}
+      # Ilova superuser emas: bazaning egasi boʻlgan alohida rol (deploy/lib.sh ensure_app_db_role yaratadi).
+      # Superuser (POSTGRES_USER) faqat zaxira, tiklash va konsol uchun.
+      DATABASE_URL: postgresql://${POSTGRES_APP_USER:-nafis_app}:${POSTGRES_APP_PASSWORD:?deploy/.env da POSTGRES_APP_PASSWORD kerak}@postgres:5432/${POSTGRES_DB:-nafis}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       S3_ENDPOINT: http://minio:9000
       S3_REGION: us-east-1
@@ -210,7 +216,10 @@ services:
       - letsencrypt:/etc/letsencrypt:ro
       - acme-webroot:/var/www/acme:ro
       - proxy-cache:/var/cache/nginx
-    stop_grace_period: 15s
+    # Proksi qayta yaratilganda (sozlamasi yoki image'i oʻzgarsa) eski nginx yangi ulanish qabul qilmaydi, lekin sekin
+    # mijoz (katta fayl yuklash) uni uzoq ushlab turishi mumkin — 3 soniyadan keyin majburan toʻxtaydi, yangisi 80/443
+    # ni darhol oladi (OPS-01 TC8: uzilish 10 soniyadan kam). Oddiy reload (yangilashda) bunga tegmaydi — muloyim.
+    stop_grace_period: 3s
     mem_limit: ${PROXY_MEM_LIMIT:-256m}
     logging: *logging
 
@@ -222,6 +231,8 @@ services:
       - letsencrypt:/etc/letsencrypt
       - acme-webroot:/var/www/acme
       - certbot-lib:/var/lib/letsencrypt
+      # Batafsil log (certs.sh yiqilsa): deploy/dc.sh run --rm --entrypoint tail certbot -n 100 /var/log/letsencrypt/letsencrypt.log
+      - certbot-log:/var/log/letsencrypt
     logging: *logging
 
   # Zaxira vositalari (deploy/backup.sh, deploy/restore.sh). Doimiy ishlamaydi — faqat `run` bilan.
@@ -244,4 +255,5 @@ volumes:
   letsencrypt:
   acme-webroot:
   certbot-lib:
+  certbot-log:
   proxy-cache:

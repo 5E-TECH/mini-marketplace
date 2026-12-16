@@ -27,9 +27,16 @@ server {
     proxy_pass http://api_backend;
   }
 
+  # Toʻliq tekshiruv (baza, Redis, fayl xotirasi har soʻrovda) — faqat serverning oʻzidan (Docker tarmogʻi orqali)
+  # va ichki tarmoqdan. Tashqi kuzatuv uchun — /health/live (ilova tirikmi, tashqi xizmatlarga tegmaydi).
   location = /health {
     auth_basic off;
     access_log off;
+    allow 127.0.0.1;
+    allow 10.0.0.0/8;
+    allow 172.16.0.0/12;
+    allow 192.168.0.0/16;
+    deny all;
     proxy_pass http://api_backend;
   }
 

@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Kunlik zaxira va SSL yangilash taymerlarini oʻrnatadi (systemd). Bir marta, root bilan (qayta ishga tushirsa
-# ham xavfsiz). Repo serverga clone qilingandan va deploy/.env yozilgandan keyin:
+# ham xavfsiz). deploy/server-setup.sh repo clone qilingach buni oʻzi chaqiradi. Qoʻlda (deploy foydalanuvchisi sudo
+# emas — root bilan, toʻliq yoʻl bilan):
 #
-#   sudo deploy/install-timers.sh            (foydalanuvchi — repo papkasi egasi, odatda deploy)
-#   sudo deploy/install-timers.sh --user deploy
+#   ssh root@SERVER /opt/tarvuz/deploy/install-timers.sh                 (foydalanuvchi — repo papkasi egasi, deploy)
+#   ssh ubuntu@SERVER sudo /opt/tarvuz/deploy/install-timers.sh          (AWS/Lightsail)
+#   ssh root@SERVER /opt/tarvuz/deploy/install-timers.sh --user deploy
 #
 #   nafis-backup.timer  har kuni 03:15 (Toshkent) — deploy/backup.sh daily
 #   nafis-certs.timer   kuniga 2 marta — deploy/certs.sh renew (30 kundan kam qolganda yangilanadi, keyin nginx reload)
@@ -36,7 +38,7 @@ main() {
     esac
     shift
   done
-  [[ $EUID -eq 0 ]] || die "root bilan ishga tushiring: sudo $0"
+  [[ $EUID -eq 0 ]] || die "root bilan ishga tushiring: ssh root@SERVER $DEPLOY_DIR/install-timers.sh (AWS: ssh ubuntu@SERVER sudo …)"
   [[ -n $user ]] || user=$(stat -c '%U' "$APP_DIR")
   [[ $user != root ]] || die "Vazifalar root emas, deploy foydalanuvchisi bilan ishlashi kerak: --user deploy"
   id "$user" >/dev/null 2>&1 || die "Foydalanuvchi yoʻq: $user"

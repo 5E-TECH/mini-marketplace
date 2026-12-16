@@ -9,9 +9,9 @@
 # Parametrlar: -i/--identity FAYL — age yopiq kaliti (AGE-SECRET-KEY-…; ishdan keyin serverdan oʻchiring),
 #   --db-only / --media-only, --env-out FAYL — nusxadagi .env ni shu faylga yozish (yangi server uchun),
 #   --yes — tasdiq soʻramaslik.
-# Tartib: nusxa olinadi va SHA256 tekshiriladi → sayt va API toʻxtatiladi → baza qayta yaratiladi va tiklanadi →
-# MinIO hajmi tozalanib tiklanadi → API (migratsiya bilan) va sayt ishga tushadi → mahsulot/buyurtma soni manifest
-# bilan solishtiriladi.
+# Tartib: nusxa olinadi va SHA256 tekshiriladi → sayt va API toʻxtatiladi → baza qayta yaratiladi va tiklanadi
+# (obyektlar ilova roliga — POSTGRES_APP_USER — oʻtkaziladi) → MinIO hajmi tozalanib tiklanadi → migratsiya (joriy
+# versiya kodi bilan) → API va sayt ishga tushadi → mahsulot/buyurtma soni manifest bilan solishtiriladi.
 set -Eeuo pipefail
 
 # shellcheck source=deploy/lib.sh
@@ -30,7 +30,7 @@ main() {
       --yes) yes=1 ;;
       --list) list=1 ;;
       -h | --help)
-        sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
         exit 0
         ;;
       -*) die "Nomaʼlum parametr: $1" ;;
@@ -98,6 +98,7 @@ main() {
       -c "CREATE DATABASE \"$POSTGRES_DB\" OWNER \"$POSTGRES_USER\""
     tools_age_decrypt "$identity" <"$dir/db.dump.age" |
       dc exec -T postgres pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges --exit-on-error
+    ensure_app_db_role || die "Ilovaning baza rolini sozlab boʻlmadi"
     ok "Baza tiklandi"
   fi
 
@@ -113,7 +114,13 @@ main() {
     ok "Rasmlar tiklandi"
   fi
 
-  log "API (migratsiya bilan) va sayt ishga tushirilmoqda…"
+  if ((db)); then
+    # Konteyner ishga tushganda migratsiya qilmaydi (compose: command) — nusxa eskiroq versiyadan boʻlsa, shu yerda
+    log "Migratsiya (prisma migrate deploy, joriy versiya)…"
+    dc run --rm --no-deps -T api npx prisma migrate deploy >&2 ||
+      die "Migratsiya yiqildi — docs/deploy.md «Migratsiya yiqilsa». API va sayt toʻxtatilgan: deploy/dc.sh up -d api web"
+  fi
+  log "API va sayt ishga tushirilmoqda…"
   dc up -d --no-deps api >/dev/null
   wait_service_healthy api 300 || die "API ishga tushmadi: deploy/dc.sh logs api"
   dc up -d --no-deps web admin >/dev/null
@@ -135,14 +142,10 @@ tools_age_decrypt() {
   docker run --rm -i --network none -v "$key:/run/age-key:ro" "$IMAGE_PREFIX/backup:$TOOLS_TAG" age -d -i /run/age-key
 }
 
-rclone_run() {
-  dc run --rm --no-deps -T --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$RCLONE_CONF:/config/rclone.conf:ro" backup "$@"
-}
-
 list_sets() {
   if [[ -n $REMOTE ]]; then
     log "Boshqa joyda ($REMOTE):"
-    rclone_run bash -c 'for k in daily manual predeploy; do rclone lsf --dirs-only "$1/$k/" 2>/dev/null | sed "s:^:  $k/:; s:/\$::"; done' _ "$REMOTE"
+    rclone_run "$RCLONE_CONF" bash -c 'for k in daily manual predeploy; do rclone lsf --dirs-only "$1/$k/" 2>/dev/null | sed "s:^:  $k/:; s:/\$::"; done' _ "$REMOTE"
   fi
   log "Serverda ($BACKUP_DIR):"
   find "$BACKUP_DIR" -mindepth 2 -maxdepth 2 -type d -regextype posix-extended -regex ".*/$SET_RE" -printf '  %P\n' 2>/dev/null | sort
@@ -157,7 +160,7 @@ fetch_set() {
   fi
   if [[ $src == latest ]]; then
     if [[ -n $REMOTE ]]; then
-      name=$(rclone_run rclone lsf --dirs-only "$REMOTE/daily/" | sed 's:/$::' | grep -E "^$SET_RE$" | sort | tail -n 1)
+      name=$(rclone_run "$RCLONE_CONF" rclone lsf --dirs-only "$REMOTE/daily/" | sed 's:/$::' | grep -E "^$SET_RE$" | sort | tail -n 1)
       [[ -n $name ]] || die "Boshqa joyda kunlik nusxa topilmadi ($REMOTE/daily)"
       src=daily/$name
     else
@@ -176,7 +179,7 @@ fetch_set() {
   mkdir -p "$target"
   chmod 700 "$BACKUP_DIR/.restore"
   log "Boshqa joydan yuklanmoqda: $REMOTE/$src"
-  rclone_run rclone copy "$REMOTE/$src" "/backups/.restore/$src" >&2
+  rclone_run "$RCLONE_CONF" rclone copy "$REMOTE/$src" "/backups/.restore/$src" >&2
   printf '%s\n' "$target"
 }
 

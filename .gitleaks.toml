@@ -1,0 +1,31 @@
+# Maxfiy kalitlar tekshiruvi (OPS-02 TC6): gitleaks standart qoidalari + faqat aniq soxta qiymatlar uchun istisno.
+# CI: .github/workflows/secret-scan.yml (butun git tarixi). Lokal: docs/deploy.md «Deploydan keyingi tekshiruv».
+# Yangi istisno qoʻshishdan oldin qiymat haqiqatan soxta ekaniga ishonch hosil qiling — kalit topilsa, uni
+# provayderda BEKOR QILING (tarixdan oʻchirish yetmaydi).
+
+title = "Tarvuz market — gitleaks"
+
+[extend]
+useDefault = true
+
+# Testlardagi soxta parollar va buyurtma tokenlari (UUID) — faqat test fayllarida
+[[allowlists]]
+description = "Test fayllaridagi soxta parol va UUID tokenlar"
+condition = "AND"
+paths = [
+  '''(^|/)test/.*\.e2e-spec\.ts$''',
+  '''\.spec\.tsx?$''',
+]
+regexTarget = "match"
+regexes = [
+  '''(?i)(new)?password: 'Yangi-parol-[0-9]+'$''',
+  '''(?i)token\s*[:=]\s*'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'$''',
+]
+
+# Swagger javob namunasi (haqiqiy token emas)
+[[allowlists]]
+description = "Swagger namunasi: parol tiklash javobi"
+condition = "AND"
+paths = ['''^apps/api/src/auth/auth\.controller\.ts$''']
+regexTarget = "match"
+regexes = ['''^resetToken: 'Vb2y4R8oQm1n7XkP0sLq9wE3tZ5cH6jA2dF8gK1mN0o'$''']

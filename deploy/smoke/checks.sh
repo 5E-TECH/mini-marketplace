@@ -126,8 +126,11 @@ common_checks() {
   section "Sogʻliq va tashqariga ochiq portlar"
   code=$(req "$(S /healthz)")
   check "sayt /healthz → 200" eq "$code" 200
+  code=$(req "$(A /health/live)")
+  check "API /health/live → 200" eq "$code" 200
   code=$(req "$(A /health)")
-  check "API /health → 200" eq "$code" 200
+  check "API /health (baza, Redis holati) tashqaridan → 403" eq "$code" 403
+  check "API /health ichkaridan (konteynerda) → sogʻlom" api_deep_health
   code=$(req "$(M /healthz)")
   check "admin /healthz → 200" eq "$code" 200
   local ports
@@ -185,14 +188,16 @@ production_checks() {
   check "feed dagi havola https://$SITE_HOST (SITE_URL)" bash -c 'grep -q "<link>https://$1" "$2"' _ "$SITE_HOST" "$WORK/b"
 
   section "API (https://$API_HOST)"
-  code=$(req "$(A /health)")
+  code=$(req "$(A /health/live)")
   check "HSTS bitta marta" eq "$(hdr_count strict-transport-security) $(hdr strict-transport-security)" "1 max-age=63072000; includeSubDomains"
   check "X-Robots-Tag noindex" has_hdr x-robots-tag noindex
   check "X-Powered-By yoʻq" no_hdr x-powered-by
   code=$(req "$(A /catalog/categories)" -H "Origin: https://$SITE_HOST")
   check "CORS: sayt manzili ruxsat etilgan" eq "$code $(hdr access-control-allow-origin)" "200 https://$SITE_HOST"
-  code=$(req "$(A /catalog/categories)" -H 'Origin: https://evil.test')
+  code=$(req "$(A /catalog/categories)" -H 'Origin: https://evil.example')
   check "CORS: begona domen — ruxsat yoʻq" eq "$(hdr access-control-allow-origin)" ""
+  code=$(req "$(A /admin/auth/me)" -X OPTIONS -H 'Origin: https://evil.example' -H 'Access-Control-Request-Method: GET')
+  check "CORS preflight: begona domen — ruxsat yoʻq" eq "$(hdr access-control-allow-origin)" ""
   code=$(req "$(A /admin/auth/me)" -X OPTIONS -H "Origin: https://$ADMIN_HOST" -H 'Access-Control-Request-Method: GET')
   check "CORS preflight: admin manzili, credentials" bash -c '[[ $1 =~ ^20[04]$ && $2 == "https://$4" && $3 == true ]]' _ \
     "$code" "$(hdr access-control-allow-origin)" "$(hdr access-control-allow-credentials)" "$ADMIN_HOST"
@@ -206,6 +211,7 @@ production_checks() {
   section "Admin panel (https://$ADMIN_HOST)"
   code=$(req "$(M /)")
   check "/ → 200 HTML" bash -c '[[ $1 == 200 ]] && grep -qi "<div id=\"root\"" "$2"' _ "$code" "$WORK/b"
+  check "production: staging kaliti (cookie) berilmaydi" no_hdr set-cookie
   check "CSP: skriptlar faqat oʻz domenidan, API ga ulanish" has_hdr content-security-policy "script-src 'self';.*connect-src 'self' https://$API_HOST;.*frame-ancestors 'none'"
   check "HSTS bitta marta" eq "$(hdr_count strict-transport-security)" 1
   check "X-Frame-Options DENY, noindex" bash -c 'grep -qi "^x-frame-options: DENY" "$1" && grep -qi "^x-robots-tag: noindex" "$1"' _ "$WORK/h"
@@ -226,7 +232,7 @@ admin_session_checks() {
   # Parol buyruq qatoriga tushmaydi: JSON stdin orqali
   code=$(P=$password jq -cn '{login: "admin", password: env.P}' |
     curl -sS -m 30 --cacert "$SMOKE_DIR/tls/ca.pem" "${RESOLVE[@]}" -D "$WORK/h" -o "$WORK/b" -w '%{http_code}' \
-      -c "$jar" -H 'Content-Type: application/json' -H "Origin: https://evil.test" --data-binary @- "$(A /admin/auth/login)")
+      -c "$jar" -H 'Content-Type: application/json' -H "Origin: https://evil.example" --data-binary @- "$(A /admin/auth/login)")
   check "Begona Origin bilan kirish → 403 (CSRF)" eq "$code" 403
   code=$(P=$password jq -cn '{login: "admin", password: env.P}' |
     curl -sS -m 30 --cacert "$SMOKE_DIR/tls/ca.pem" "${RESOLVE[@]}" -D "$WORK/h" -o "$WORK/b" -w '%{http_code}' \
@@ -315,14 +321,56 @@ staging_checks() {
   check "admin parolsiz → 401" eq "$code" 401
   code=$(req "$(M /)" --netrc-file "$netrc")
   check "admin parol bilan → 200, noindex" bash -c '[[ $1 == 200 ]] && grep -qi "^x-robots-tag: noindex" "$2"' _ "$code" "$WORK/h"
+  section "Staging: API — parolsiz faqat sayt ishlashi uchun kerak boʻlgan joylar"
   code=$(req "$(A /catalog/categories)")
   check "API toʻgʻridan-toʻgʻri (Origin siz) → 401" eq "$code" 401
   code=$(req "$(A /catalog/categories)" -H "Origin: https://$SITE_HOST")
-  check "API sayt sahifasidan (Origin: sayt) → parolsiz 200" eq "$code" 200
+  check "API doʻkon manzili sayt sahifasidan (Origin: sayt) → parolsiz 200" eq "$code" 200
   code=$(req "$(A /admin/auth/me)" -X OPTIONS -H "Origin: https://$ADMIN_HOST" -H 'Access-Control-Request-Method: GET')
-  check "API preflight (OPTIONS) parolsiz" bash -c '[[ $1 =~ ^20[04]$ ]]' _ "$code"
+  check "API preflight (OPTIONS + Access-Control-Request-Method) parolsiz" bash -c '[[ $1 =~ ^20[04]$ ]]' _ "$code"
+  code=$(req "$(A /admin/auth/me)" -X OPTIONS -H "Origin: https://$ADMIN_HOST")
+  check "OPTIONS preflight sarlavhasisiz → 401" eq "$code" 401
+  local path
+  for path in /admin/auth/me /docs /feeds/meta.xml /system/test-jobs/1; do
+    code=$(req "$(A "$path")" -H "Origin: https://$ADMIN_HOST")
+    check "Origin: admin bilan ham $path → 401 (Origin sarlavhasi parol oʻrnini bosmaydi)" eq "$code" 401
+  done
+  code=$(P=x jq -cn '{login: "admin", password: env.P}' |
+    curl -sS -m 30 --cacert "$SMOKE_DIR/tls/ca.pem" "${RESOLVE[@]}" -o /dev/null -w '%{http_code}' \
+      -H 'Content-Type: application/json' -H "Origin: https://$ADMIN_HOST" --data-binary @- "$(A /admin/auth/login)")
+  check "POST /admin/auth/login (Origin: admin, parolsiz) → 401 nginx da" eq "$code" 401
+  code=$(req "$(A /catalog/../admin/auth/me)" --path-as-is -H "Origin: https://$SITE_HOST")
+  check "/catalog/../admin/… (Origin: sayt) — admin ochilmaydi" bash -c '[[ $1 != 200 ]]' _ "$code"
+  code=$(req "$(A /admin/../catalog/categories)" --path-as-is -H "Origin: https://$SITE_HOST")
+  check "/admin/../catalog/… (Origin: sayt) → 401" eq "$code" 401
   code=$(req "$(A /feeds/meta.xml)")
   check "API feed parolsiz → 401" eq "$code" 401
+
+  section "Staging: admin panel kaliti (cookie) — admin panel API ga parolsiz"
+  local jar=$WORK/gate-jar gate domain
+  code=$(req "$(M /)")
+  check "admin parolsiz → 401, kalit berilmaydi" bash -c '[[ $1 == 401 ]] && ! grep -qi "^set-cookie: tarvuz_staging=" "$2"' _ "$code" "$WORK/h"
+  code=$(req "$(M /healthz)")
+  check "admin /healthz (parolsiz) — kalit berilmaydi" bash -c '[[ $1 == 200 ]] && ! grep -qi "^set-cookie:" "$2"' _ "$code" "$WORK/h"
+  code=$(req "$(M /orders/123)" --netrc-file "$netrc" -c "$jar")
+  gate=$(grep -i '^set-cookie: tarvuz_staging=' "$WORK/h" | tr -d '\r')
+  domain=$(dc exec -T proxy sh -c 'grep -o "Domain=[^;]*" /etc/nginx/conf.d/00-maps.conf | head -n 1' | tr -d '\r')
+  check "admin parol bilan → kalit: HttpOnly; Secure; SameSite=Lax; $domain" bash -c '
+    c=${1,,}; [[ $c == *"; secure"* && $c == *"; httponly"* && $c == *"samesite=lax"* && $c == *"${2,,}"* && -n $2 ]]' _ "$gate" "$domain"
+  code=$(req "$(A /admin/auth/me)" -b "$jar" -H "Origin: https://$ADMIN_HOST")
+  check "kalit bilan /admin/auth/me → API ning oʻz 401 (seans yoʻq), Basic soʻralmaydi" bash -c '
+    [[ $1 == 401 ]] && ! grep -qi "^www-authenticate: basic" "$2"' _ "$code" "$WORK/h"
+  code=$(req "$(A /admin/auth/me)" -b 'tarvuz_staging=notogri' -H "Origin: https://$ADMIN_HOST")
+  check "notoʻgʻri kalit → 401 Basic" bash -c '[[ $1 == 401 ]] && grep -qi "^www-authenticate: basic" "$2"' _ "$code" "$WORK/h"
+  local password session=$WORK/staging-session
+  password=$(env_get SEED_ADMIN_PASSWORD)
+  code=$(P=$password jq -cn '{login: "admin", password: env.P}' |
+    curl -sS -m 30 --cacert "$SMOKE_DIR/tls/ca.pem" "${RESOLVE[@]}" -o /dev/null -w '%{http_code}' -b "$jar" -c "$session" \
+      -H 'Content-Type: application/json' -H "Origin: https://$ADMIN_HOST" --data-binary @- "$(A /admin/auth/login)")
+  check "kalit bilan admin kirishi (brauzerdagidek) → 200" eq "$code" 200
+  # -c session: curl u yerga kalitni ham (jar dan) yozadi — brauzerdagidek ikkala cookie
+  code=$(req "$(A /admin/auth/me)" -b "$session" -H "Origin: https://$ADMIN_HOST")
+  check "kalit + seans bilan /admin/auth/me → 200" eq "$code" 200
 
   section "Staging: parolsiz qoladiganlar"
   code=$(req "http://$SITE_HOST:$PROXY_HTTP_PORT/.well-known/acme-challenge/yoq")
@@ -331,8 +379,8 @@ staging_checks() {
   check "sayt /healthz → 200" eq "$code" 200
   code=$(req "$(M /healthz)")
   check "admin /healthz → 200" eq "$code" 200
-  code=$(req "$(A /health)")
-  check "API /health → 200" eq "$code" 200
+  code=$(req "$(A /health/live)")
+  check "API /health/live → 200" eq "$code" 200
   local key
   key=$(dc exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc \
     "SELECT storage_key FROM media WHERE storage_key LIKE 'media/%' ORDER BY created_at DESC LIMIT 1" 2>/dev/null | tr -d '[:space:]')

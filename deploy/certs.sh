@@ -8,9 +8,11 @@
 #   deploy/certs.sh status             sertifikat, domenlar va tugash sanasi
 #   deploy/certs.sh reload             sertifikatni qayta ulab nginx reload
 #
-# issue parametrlari: --email MANZIL (yoki .env dagi LETSENCRYPT_EMAIL), --skip-dns-check,
+# issue parametrlari: --email MANZIL (yoki .env dagi LETSENCRYPT_EMAIL; ixtiyoriy — Let's Encrypt hisobining aloqa
+#   manzili, 2025-yildan muddat haqida xat yubormaydi), --skip-dns-check,
 #   --server URL va --no-verify-ssl — faqat sinov ACME serveri uchun (masalan, Pebble).
-# Sertifikat olinguncha proksi vaqtinchalik self-signed bilan ishlaydi (brauzer ogohlantiradi).
+# Sertifikat olinguncha proksi vaqtinchalik self-signed bilan ishlaydi (brauzer ogohlantiradi). Muddat ogohlantirishi —
+# renew da: 14 kundan kam qolsa Telegram. Batafsil certbot logi: certbot-log hajmida (docs/deploy.md «Muammo boʻlsa»).
 
 # cmd_* va ularning yordamchilari main ichida "cmd_$cmd" orqali chaqiriladi (shellcheck buni koʻrmaydi)
 # shellcheck disable=SC2329
@@ -27,7 +29,7 @@ main() {
   case $cmd in
     issue | renew | status | reload) ;;
     *)
-      sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
       [[ $cmd == -h || $cmd == --help ]] && exit 0
       exit 2
       ;;
@@ -68,15 +70,19 @@ cmd_issue() {
     shift
   done
   [[ -n $email ]] || email=$(env_get LETSENCRYPT_EMAIL)
-  [[ $email == *@*.* ]] || die "Email kerak (muddati tugashi haqida xabar uchun): .env dagi LETSENCRYPT_EMAIL yoki --email"
+  local contact=(--register-unsafely-without-email)
+  if [[ -n $email ]]; then
+    [[ $email == *@*.* ]] || die "Email notoʻgʻri: $email (.env dagi LETSENCRYPT_EMAIL yoki --email)"
+    contact=(--email "$email" --no-eff-email)
+  fi
 
   local names=() name
   mapfile -t names < <(hosts)
   ensure_proxy
   ((skip_dns)) || dns_check "${names[@]}"
 
-  local args=(certonly --webroot -w /var/www/acme --cert-name "$SITE_HOST" --email "$email"
-    --agree-tos --no-eff-email --non-interactive --expand --deploy-hook "touch $RENEWED_MARKER")
+  local args=(certonly --webroot -w /var/www/acme --cert-name "$SITE_HOST" "${contact[@]}"
+    --agree-tos --non-interactive --expand --deploy-hook "touch $RENEWED_MARKER")
   for name in "${names[@]}"; do args+=(-d "$name"); done
   ((staging)) && args+=(--test-cert)
   [[ -z $server ]] || args+=(--server "$server")
@@ -94,7 +100,8 @@ cmd_issue() {
   ((staging)) && ca="Let's Encrypt staging (sinov)"
   [[ -z $server ]] || ca=$server
   log "Sertifikat soʻralmoqda ($ca): ${names[*]}"
-  dc run --rm --no-deps certbot "${args[@]}"
+  dc run --rm --no-deps certbot "${args[@]}" ||
+    die "certbot yiqildi. Batafsil: deploy/dc.sh run --rm --entrypoint tail certbot -n 100 /var/log/letsencrypt/letsencrypt.log"
   # deploy-hook birinchi olishda ham belgi qoʻyadi — reload hozir qilinadi, keyingi renew keraksiz reload qilmasin
   dc run --rm --no-deps --entrypoint rm certbot -f "$RENEWED_MARKER" >/dev/null 2>&1 || true
   cmd_reload
@@ -141,7 +148,7 @@ cmd_renew() {
   ((dry)) && args+=(--dry-run)
   if ! dc run --rm --no-deps certbot "${args[@]}"; then
     ((dry)) || notify "❌ SSL sertifikatini yangilab boʻlmadi — deploy/certs.sh renew ni qoʻlda ishga tushirib koʻring"
-    die "certbot renew yiqildi"
+    die "certbot renew yiqildi. Batafsil: deploy/dc.sh run --rm --entrypoint tail certbot -n 100 /var/log/letsencrypt/letsencrypt.log"
   fi
   if ((!dry)); then
     if [[ $(dc run --rm --no-deps --entrypoint sh certbot -c "if [ -e $RENEWED_MARKER ]; then rm -f $RENEWED_MARKER; echo yes; fi") == yes ]]; then

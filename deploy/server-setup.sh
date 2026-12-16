@@ -6,7 +6,7 @@
 #
 #   sudo bash server-setup.sh --ssh-key "ssh-ed25519 AAAA… egasi@noutbuk"
 #   sudo bash server-setup.sh --ssh-key-file owner.pub --ssh-key-file dev.pub --repo git@github.com:ORG/REPO.git
-#   sudo bash server-setup.sh --copy-keys-from ubuntu        (AWS: ubuntu foydalanuvchisidagi kalitlar)
+#   sudo bash server-setup.sh --copy-keys-from ubuntu        (AWS/Lightsail: ubuntu foydalanuvchisidagi kalitlar)
 #
 # Parametrlar:
 #   --ssh-key "KALIT"       ochiq SSH kalit (bir necha marta berish mumkin)
@@ -19,10 +19,14 @@
 #   --swap-size HAJM        swap hajmi, faqat RAM < 4 GB boʻlsa (standart: 2G)
 #   --auto-reboot           yadro yangilangach soat 04:30 da avtomatik qayta yoqish (standart: yoʻq)
 #   --no-root-keys          kalitlarni root ga qoʻshmaslik (standart: qoʻshiladi — root faqat kalit bilan kiradi)
+#   --trusted-ip IP         fail2ban bu IP (yoki tarmoq, 1.2.3.0/24) ni hech qachon bloklamaydi — ofis/uy IPʼsi
 #   --keep-password-login   SSH parol bilan kirishni oʻchirmaslik (tavsiya etilmaydi)
 #
-# Qulflanib qolmaslik: deploy foydalanuvchisida yaroqli kalit boʻlmasa, parol bilan kirish OʻCHIRILMAYDI.
-# Diqqat: Docker ochgan portlar ufw dan oʻtib ketadi — shuning uchun compose da faqat proxy (80/443) port ochadi.
+# Qulflanib qolmaslik: deploy foydalanuvchisida yaroqli kalit boʻlmasa, parol bilan kirish OʻCHIRILMAYDI; SSH qaysi
+# portda tinglayotgan boʻlsa (sshd, ssh.socket, hozirgi ulanish) — hammasi ufw da ochiladi; root ga kirish yoʻli
+# qolmasa (--no-root-keys, root da kalit yoʻq, sudo foydalanuvchi yoʻq) — skript toʻxtaydi.
+# Diqqat: Docker ochgan portlar ufw dan oʻtib ketadi — shuning uchun compose da faqat proxy (80/443) port ochadi,
+# Docker esa port manzili yozilmagan boʻlsa uni faqat 127.0.0.1 da ochadi (daemon.json "ip").
 set -euo pipefail
 
 DEPLOY_USER=deploy
@@ -35,6 +39,7 @@ ROOT_KEYS=1
 KEEP_PASSWORD=0
 KEYS=()
 COPY_FROM=()
+TRUSTED_IPS=()
 
 if [[ -t 1 ]]; then B=$'\e[1;34m' G=$'\e[1;32m' Y=$'\e[1;33m' R=$'\e[1;31m' O=$'\e[0m'; else B='' G='' Y='' R='' O=''; fi
 step() { printf '\n%s==> %s%s\n' "$B" "$*" "$O"; }
@@ -46,7 +51,7 @@ die() {
 }
 
 usage() {
-  sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -67,6 +72,11 @@ parse_args() {
       --swap-size) SWAP_SIZE=${2:?}; shift ;;
       --auto-reboot) AUTO_REBOOT=true ;;
       --no-root-keys) ROOT_KEYS=0 ;;
+      --trusted-ip)
+        [[ ${2:?} =~ ^[0-9a-fA-F:.]+(/[0-9]{1,3})?$ ]] || die "IP notoʻgʻri: $2"
+        TRUSTED_IPS+=("$2")
+        shift
+        ;;
       --keep-password-login) KEEP_PASSWORD=1 ;;
       -h | --help) usage ;;
       *) die "Nomaʼlum parametr: $1 (--help)" ;;
@@ -115,10 +125,16 @@ key_count() {
   echo "$n"
 }
 
-ssh_port() {
-  local port
-  port=$(sshd -T 2>/dev/null | awk '$1 == "port" {print $2; exit}')
-  echo "${port:-22}"
+# SSH tinglayotgan hamma portlar (har biri alohida qatorda): sshd sozlamasi, ssh.socket (Ubuntu 24.04 da port
+# provayder tomonidan faqat socket'da oʻzgartirilgan boʻlishi mumkin — sshd -T unda 22 deydi), ishlab turgan sshd
+# va hozirgi SSH ulanishining server porti. Hech biri topilmasa — 22.
+ssh_ports() {
+  {
+    sshd -T 2>/dev/null | awk '$1 == "port" {print $2}'
+    systemctl show -p Listen ssh.socket 2>/dev/null | grep -oE ':[0-9]+ ' | tr -d ': '
+    ss -Htlnp 2>/dev/null | awk '/"sshd"/ {n = split($4, a, ":"); print a[n]}'
+    [[ -z ${SSH_CONNECTION:-} ]] || awk '{print $4}' <<<"$SSH_CONNECTION"
+  } | grep -E '^[0-9]+$' | sort -un | grep . || echo 22
 }
 
 write_if_changed() { # fayl, tarkib stdin dan. Oʻzgargan boʻlsa 0 qaytaradi
@@ -173,13 +189,16 @@ EOF
     apt-get update -q
     apt-get install -y -q docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   fi
-  # Hamma konteyner logi aylanadi (disk toʻlmasin); live-restore — Docker yangilanganda konteynerlar toʻxtamaydi
+  # Hamma konteyner logi aylanadi (disk toʻlmasin); live-restore — Docker yangilanganda konteynerlar toʻxtamaydi;
+  # ip — manzilsiz yozilgan port (masalan, sinash uchun qoʻshilgan "5432:5432") faqat 127.0.0.1 da ochiladi, ufw dan
+  # oʻtib internetga chiqmaydi. Proksi 0.0.0.0 ni oʻzi aniq yozadi.
   install -d -m 0755 /etc/docker
   if write_if_changed /etc/docker/daemon.json <<'EOF'
 {
   "log-driver": "json-file",
   "log-opts": { "max-size": "10m", "max-file": "5" },
-  "live-restore": true
+  "live-restore": true,
+  "ip": "127.0.0.1"
 }
 EOF
   then
@@ -251,6 +270,14 @@ setup_sshd() {
     SSH_HARDENED=0
     return
   fi
+  # deploy sudo emas: root ga kirish yoʻli qolishi kerak (root kaliti yoki sudo foydalanuvchi, masalan AWS da ubuntu)
+  if (($(key_count /root/.ssh/authorized_keys) == 0)); then
+    if [[ -n ${SUDO_USER:-} && $SUDO_USER != root && $SUDO_USER != "$DEPLOY_USER" ]]; then
+      warn "root da SSH kalit yoʻq — root ishlari faqat $SUDO_USER orqali (ssh $SUDO_USER@… sudo …)"
+    else
+      die "root da yaroqli SSH kalit yoʻq (--no-root-keys?) — parol oʻchgach root ga SSH orqali kirib boʻlmaydi ($DEPLOY_USER sudo emas). --no-root-keys siz yoki --ssh-key bilan qayta ishga tushiring"
+    fi
+  fi
   # 00- — Ubuntu sshd_config.d dagi birinchi qiymatni oladi (50-cloud-init.conf dagi «PasswordAuthentication yes» dan ustun)
   write_if_changed "$conf" <<'EOF' || true
 # deploy/server-setup.sh — SSH faqat kalit bilan (OPS-01 TC5)
@@ -259,7 +286,6 @@ KbdInteractiveAuthentication no
 PermitRootLogin prohibit-password
 PubkeyAuthentication yes
 PermitEmptyPasswords no
-MaxAuthTries 4
 LoginGraceTime 30
 X11Forwarding no
 ClientAliveInterval 300
@@ -278,34 +304,37 @@ EOF
 
 setup_firewall() {
   step "Firewall (ufw): faqat SSH, 80, 443"
-  local port
-  port=$(ssh_port)
+  local ports=() port
+  mapfile -t ports < <(ssh_ports)
   ufw default deny incoming >/dev/null
   ufw default allow outgoing >/dev/null
-  ufw limit "$port/tcp" comment 'SSH (rate limited)' >/dev/null
+  for port in "${ports[@]}"; do
+    ufw limit "$port/tcp" comment 'SSH (rate limited)' >/dev/null
+  done
   ufw allow 80/tcp comment 'HTTP (ACME, redirect to HTTPS)' >/dev/null
   ufw allow 443/tcp comment 'HTTPS' >/dev/null
   ufw --force enable >/dev/null
-  ok "ufw yoqildi (SSH porti: $port)"
+  ok "ufw yoqildi (SSH porti: ${ports[*]})"
   ufw status verbose | sed 's/^/    /' || true
 }
 
 setup_fail2ban() {
   step "fail2ban (SSH)"
-  local port changed=0
-  port=$(ssh_port)
+  local ports changed=0
+  ports=$(ssh_ports | paste -sd, -)
   write_if_changed /etc/fail2ban/jail.d/tarvuz.local <<EOF && changed=1
-# deploy/server-setup.sh
+# deploy/server-setup.sh. ignoreip — --trusted-ip (egasi yoki dasturchi IPʼsi hech qachon bloklanmaydi)
 [DEFAULT]
 backend = systemd
 bantime = 1h
 bantime.increment = true
 findtime = 10m
 maxretry = 5
+ignoreip = 127.0.0.1/8 ::1${TRUSTED_IPS[*]:+ ${TRUSTED_IPS[*]}}
 
 [sshd]
 enabled = true
-port = $port
+port = $ports
 EOF
   fail2ban-client -t >/dev/null || die "fail2ban sozlamasida xato: /etc/fail2ban/jail.d/tarvuz.local"
   systemctl enable fail2ban >/dev/null 2>&1 || true
@@ -488,12 +517,16 @@ summary() {
   Firewall:       SSH (cheklangan), 80, 443
   Loyiha:         $APP_DIR      Zaxira: $BACKUP_DIR
 
-Keyingi qadamlar (docs/deploy.md):
-  1. Yangi terminalda: ssh $DEPLOY_USER@<server-IP>
+Keyingi qadamlar (docs/deploy.md «Birinchi oʻrnatish»):
+  1. Yangi terminalda: ssh $DEPLOY_USER@<server-IP>   (bu oynani yopmang)
   2. cd $APP_DIR && cp deploy/.env.production.example deploy/.env && chmod 600 deploy/.env && nano deploy/.env
+     (BACKUP_AGE_RECIPIENT — egasi oʻz kompyuterida yaratgan age1… kalit; docs/deploy.md «Zaxira kaliti»)
   3. deploy/update.sh            (birinchi deploy)
   4. deploy/certs.sh issue       (DNS serverga qaragach)
-  5. sudo $APP_DIR/deploy/install-timers.sh   (kunlik zaxira va SSL yangilash)
+  5. Kunlik zaxira va SSL taymerlari: $( [[ -x $APP_DIR/deploy/install-timers.sh ]] && echo "oʻrnatildi (systemctl list-timers 'nafis-*')" ||
+    echo "repo clone qilingach shu skriptni qayta ishga tushiring (root bilan)")
+     $DEPLOY_USER sudo emas: root ishlari (taymerlar, reboot) — root yoki ${SUDO_USER:-root} bilan, masalan:
+     ssh root@<server-IP> $APP_DIR/deploy/install-timers.sh
 EOF
 }
 

@@ -9,6 +9,9 @@
 # Natija: $BACKUP_DIR/<tur>/<YYYY-MM-DD_HHMMSS>/{db.dump.age, media.tar.age, env.age, manifest.txt, SHA256SUMS}
 # Saqlanadi: boshqa joyda BACKUP_KEEP (14) ta kunlik, serverda BACKUP_KEEP_LOCAL (3) ta (boshqa joy sozlanmagan
 # boʻlsa serverda 14 ta). Shifr kaliti: BACKUP_AGE_RECIPIENT (ochiq kalit). Yopiq kalit serverda SAQLANMAYDI.
+# Boshqa joyda eskilarini oʻchirish: BACKUP_REMOTE_PRUNE=true (sukut); false — provayderning muddat qoidasi
+# (lifecycle) oʻchiradi va kalitga oʻchirish huquqi berilmaydi (docs/deploy.md «Zaxira»).
+# predeploy: boshqa joyga nusxa yiqilsa ham (serverdagi nusxa tayyor) — ogohlantirish, deploy toʻxtamaydi.
 # Tiklash: deploy/restore.sh. Ish paytida sayt sekinlashmasligi uchun past ustuvorlik (nice/ionice) bilan ishlaydi.
 set -Eeuo pipefail
 
@@ -25,7 +28,7 @@ main() {
       daily | manual | predeploy) KIND=$arg ;;
       --db-only) db_only=1 ;;
       -h | --help)
-        sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
         exit 0
         ;;
       *) die "Nomaʼlum parametr: $arg" ;;
@@ -43,11 +46,12 @@ main() {
   export_compose_vars
   [[ $BACKUP_DIR == /* ]] || fail "BACKUP_DIR toʻliq yoʻl boʻlishi kerak (hozir: $BACKUP_DIR)"
 
-  local recipient remote rclone_conf keep keep_local
+  local recipient remote rclone_conf keep keep_local remote_prune
   recipient=$(env_get BACKUP_AGE_RECIPIENT)
   [[ $recipient =~ ^age1[a-z0-9]{50,}$ ]] || fail "BACKUP_AGE_RECIPIENT (age1…) .env da yoʻq yoki notoʻgʻri"
   remote=$(env_get BACKUP_REMOTE)
   rclone_conf=$(env_get BACKUP_RCLONE_CONFIG "$HOME/.config/rclone/rclone.conf")
+  remote_prune=$(env_get BACKUP_REMOTE_PRUNE true)
   if [[ $KIND == predeploy ]]; then
     keep=$(env_get BACKUP_KEEP_PREDEPLOY 10)
   else
@@ -116,21 +120,28 @@ main() {
   (cd "$SET_DIR" && sha256sum -- *.age >SHA256SUMS)
   chmod 600 "$SET_DIR"/*
   LOCAL_DONE=1
+  [[ $KIND != predeploy ]] || state_set backup-last-predeploy "$KIND/$ts"
   ok "Serverda tayyor: $(du -sh "$SET_DIR" | cut -f1) — mahsulot ${products:-?}, buyurtma ${orders:-?}, fayl $media_objects"
 
   # 4) Boshqa joyga nusxa va tekshiruv
   if [[ -n $remote ]]; then
     [[ -f $rclone_conf ]] || fail "rclone sozlamasi topilmadi: $rclone_conf (BACKUP_RCLONE_CONFIG)"
-    STEP="boshqa joyga nusxa ($remote)"
-    rclone_run "$rclone_conf" rclone copy --no-traverse "/backups/$KIND/$ts" "$remote/$KIND/$ts"
-    STEP="boshqa joydagi nusxani tekshirish"
-    rclone_run "$rclone_conf" rclone check --one-way "/backups/$KIND/$ts" "$remote/$KIND/$ts" 2>&1 | tail -n 2 >&2
-    ok "Boshqa joyga nusxalandi: $remote/$KIND/$ts"
-    STEP="boshqa joydagi eski nusxalarni oʻchirish"
-    rclone_run "$rclone_conf" bash -c '
-      mapfile -t sets < <(rclone lsf --dirs-only "$1/" | sed "s:/\$::" | grep -E "$3" | sort)
-      for ((i = 0; i < ${#sets[@]} - $2; i++)); do rclone purge "$1/${sets[i]}" && echo "  oʻchirildi: ${sets[i]}"; done
-    ' _ "$remote/$KIND" "$keep" "$SET_RE" >&2
+    if ! copy_offsite "$rclone_conf" "$remote" "$ts"; then
+      # Deploydan oldingi nusxa serverda bor — deploy (migratsiya) toʻxtatilmaydi, faqat xabar
+      [[ $KIND == predeploy ]] || fail "boshqa joyga ($remote) nusxalab boʻlmadi — serverdagi nusxa qoldi: $SET_DIR"
+      warn "Boshqa joyga nusxalab boʻlmadi — nusxa faqat serverda: $SET_DIR"
+      notify "⚠️ Deploydan oldingi zaxira boshqa joyga ($remote) nusxalanmadi — serverda bor: $KIND/$ts. Deploy davom etdi. Boshqa joyni tekshiring (kunlik zaxira ham yiqiladi)"
+    elif [[ $remote_prune == true ]]; then
+      # Oʻchirish huquqi boʻlmasa (faqat yozish kaliti) yoki xato — zaxira baribir olingan: faqat ogohlantirish
+      STEP="boshqa joydagi eski nusxalarni oʻchirish"
+      if ! rclone_run "$rclone_conf" bash -c '
+        mapfile -t sets < <(rclone lsf --dirs-only "$1/" | sed "s:/\$::" | grep -E "$3" | sort)
+        for ((i = 0; i < ${#sets[@]} - $2; i++)); do rclone purge "$1/${sets[i]}" && echo "  oʻchirildi: ${sets[i]}" || exit 1; done
+      ' _ "$remote/$KIND" "$keep" "$SET_RE" >&2; then
+        warn "Boshqa joydagi eski nusxalarni oʻchirib boʻlmadi"
+        notify "⚠️ Zaxira olindi, lekin boshqa joydagi eski nusxalar oʻchirilmadi ($remote/$KIND). Kalitda oʻchirish huquqi yoʻq boʻlsa — provayderda muddat qoidasi (lifecycle, 14 kun) va .env da BACKUP_REMOTE_PRUNE=false"
+      fi
+    fi
   else
     warn "BACKUP_REMOTE sozlanmagan — zaxira faqat shu serverda (server yoʻqolsa ham yoʻqoladi)"
     [[ $KIND != daily ]] || notify "⚠️ Zaxira faqat serverda: BACKUP_REMOTE sozlanmagan (docs/deploy.md «Zaxira»)"
@@ -149,25 +160,38 @@ fail() {
 }
 
 on_error() {
-  local rc=$1 line=$2
+  local rc=$1 line=$2 where
   trap - ERR
   if ((!LOCAL_DONE)) && [[ -n $SET_DIR && -d $SET_DIR ]]; then
     rm -rf -- "$SET_DIR"
   fi
-  notify "❌ Zaxira olinmadi ($KIND): $STEP (kod $rc, qator $line). Tekshiring: journalctl -u nafis-backup"
+  case $KIND in
+    daily) where="journalctl -u nafis-backup -n 100" ;;
+    predeploy) where="deploy/update.sh chiqishi va deploy/.state/history.log" ;;
+    *) where="deploy/backup.sh $KIND chiqishi" ;;
+  esac
+  notify "❌ Zaxira olinmadi ($KIND): $STEP (kod $rc, qator $line). Tekshiring: $where"
   exit "$rc"
+}
+
+# Boshqa joyga nusxa va tekshiruv (rclone check). Yiqilsa — 1 (ERR trap ishlamaydi: chaqiruvchi hal qiladi)
+copy_offsite() {
+  local conf=$1 remote=$2 ts=$3
+  STEP="boshqa joyga nusxa ($remote)"
+  rclone_run "$conf" rclone copy --no-traverse "/backups/$KIND/$ts" "$remote/$KIND/$ts" || return 1
+  STEP="boshqa joydagi nusxani tekshirish"
+  rclone_run "$conf" rclone check --one-way "/backups/$KIND/$ts" "$remote/$KIND/$ts" 2>"$STATE_DIR/rclone-check.log" || {
+    tail -n 3 "$STATE_DIR/rclone-check.log" >&2
+    return 1
+  }
+  tail -n 1 "$STATE_DIR/rclone-check.log" >&2
+  ok "Boshqa joyga nusxalandi: $remote/$KIND/$ts"
 }
 
 # die() ham ERR trap'ni chaqirmaydi — xabar uchun oʻzimiz
 die() {
   printf '%s %sXATO:%s %s\n' "$(date '+%H:%M:%S')" "$C_RED" "$C_OFF" "$*" >&2
   on_error 1 "${BASH_LINENO[0]}"
-}
-
-rclone_run() {
-  local conf=$1
-  shift
-  dc run --rm --no-deps -T --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$conf:/config/rclone.conf:ro" backup "$@"
 }
 
 # Joy yetadimi (baza hajmi + rasmlar hajmi, 20% zaxira bilan). «Zaxira xotirasi toʻlsa → xabar» (OPS-03)

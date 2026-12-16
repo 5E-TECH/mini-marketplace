@@ -17,6 +17,8 @@ server {
   add_header X-Cache-Status $upstream_cache_status always;
   add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' https://${API_HOST}; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://www.instagram.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" always;
   add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+  # Staging: parol toʻgʻri boʻlsa brauzerga API uchun kalit (00-maps.conf). Production — boʻsh, sarlavha chiqmaydi
+  add_header Set-Cookie $staging_gate_cookie;
 
   auth_basic $auth_realm;
   auth_basic_user_file /etc/nginx/htpasswd;

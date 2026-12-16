@@ -13,19 +13,44 @@ map "${DEPLOY_ENV}" $robots_tag {
   default "";
 }
 
-# API: staging'da ham sayt va admin panel sahifalaridan kelgan soʻrovlar (CORS, preflight) parolsiz — brauzer
-# boshqa domenga Basic parolni yubormaydi, aks holda sayt ishlamaydi. Toʻgʻridan-toʻgʻri ochilgan API (/docs,
-# feed) parol soʻraydi. Bu himoya faqat begonalar va botlar uchun; API ning oʻz himoyasi (cookie, CSRF) alohida.
+# API (staging): parolsiz faqat sayt va admin panel ishlashi uchun zarur boʻlgan soʻrovlar. Brauzer boshqa domenga
+# (API) Basic parolni oʻzi yubormaydi, shuning uchun:
+#  1) Admin panel: parol bilan ochilgan admin sahifasi brauzerga «staging kaliti» cookie'sini beradi (HttpOnly, Secure,
+#     Domain=${GATE_COOKIE_DOMAIN} — admin va API shu domen ostida). Admin panel API ga cookie bilan murojaat qiladi
+#     (credentials: include) — kalit mos boʻlsa API parolsiz ochiladi. Kalit staging login va parolidan hosil qilinadi
+#     (SHA-256, 40-tarvuz-config.sh): parol almashsa eski kalit ishlamaydi.
+#  2) Sayt: brauzerdan faqat ochiq doʻkon manzillari chaqiriladi (cookie'siz): /catalog, /cart, /orders, /site, /track.
+#     Ular sayt yoki admin Origin'i bilan kelsa — parolsiz. Origin — oddiy sarlavha (curl ham yozadi), shuning uchun bu
+#     himoya emas: bu manzillar productionda ham hammaga ochiq. /admin, /docs, /feeds va qolgani — faqat parol yoki kalit bilan.
+#  3) CORS preflight (OPTIONS, Access-Control-Request-Method bilan, oʻz Origin'imizdan): brauzer unga cookie yoki parol
+#     qoʻshmaydi, API esa faqat CORS sarlavhalari bilan javob beradi (ishlov beruvchi ishlamaydi).
+map $cookie_tarvuz_staging $staging_gate_ok {
+  "${GATE_TOKEN}" 1;
+  default         0;
+}
 map $http_origin $from_own_origin {
   "https://${SITE_HOST}"  1;
   "https://${ADMIN_HOST}" 1;
   default                 0;
 }
-map "$auth_realm:$request_method:$from_own_origin" $api_auth_realm {
-  "~^off:"     off;
-  "~:OPTIONS:" off;
-  "~:1$"       off;
-  default      $auth_realm;
+# Xom soʻrov yoʻli ($request_uri) — API (Express) ham marshrutni shundan tanlaydi (/catalog/../admin → API uchun ham /catalog)
+map $request_uri $api_storefront_path {
+  "~^/(catalog|cart|orders|site|track)(/|\?|$)" 1;
+  default                                        0;
+}
+# Mijoz yozadigan qism (Access-Control-Request-Method) oxirida — undagi «|» oldingi maydonlarni soxtalashtira olmaydi
+map "$auth_realm|$staging_gate_ok|$from_own_origin|$api_storefront_path|$request_method|$http_access_control_request_method" $api_auth_realm {
+  "~^off\|"                         off;
+  "~^[^|]*\|1\|"                    off;
+  "~^[^|]*\|0\|1\|1\|"             off;
+  "~^[^|]*\|0\|1\|[01]\|OPTIONS\|." off;
+  default                           $auth_realm;
+}
+# Staging kaliti admin panel javoblarida (faqat 2xx/3xx — parol toʻgʻri boʻlganda; /healthz parolsiz — unda yoʻq)
+map "$auth_realm|$uri" $staging_gate_cookie {
+  "~^off\|"       "";
+  "~\|/healthz$"  "";
+  default         "tarvuz_staging=${GATE_TOKEN}; Domain=${GATE_COOKIE_DOMAIN}; Path=/; Max-Age=86400; Secure; HttpOnly; SameSite=Lax";
 }
 
 # Staging Basic paroli ilovaga (va MinIO ga) uzatilmaydi

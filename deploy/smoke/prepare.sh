@@ -2,6 +2,8 @@
 # Lokal sinov (smoke) muhitini tayyorlash — faqat dasturchi kompyuterida, serverda EMAS (docs/deploy.md «Lokal sinov»):
 #
 #   deploy/smoke/prepare.sh [PAPKA]      standart: /tmp/claude-$(id -u)/tarvuz-smoke
+#   SMOKE_SITE=tarvuz.test deploy/smoke/prepare.sh   boshqa domen bilan (standart: haqiqiy tarvuzmarket.uz — soʻrovlar
+#                                                    baribir faqat 127.0.0.1 dagi proksiga, curl --resolve bilan)
 #
 # Yaratadi (PAPKA, chmod 700): env (tasodifiy parollar, chmod 600), sinov CA si va hamma domenlar uchun
 # sertifikat (tls/), age kalitlari (age-key.txt — yopiq), rclone.conf («boshqa joy» = offsite MinIO), Pebble
@@ -15,7 +17,7 @@ set -euo pipefail
 SMOKE_DIR=${1:-/tmp/claude-$(id -u)/tarvuz-smoke}
 PROJECT=tarvuz-smoke
 PREFIX=tarvuz-smoke
-SITE=tarvuz.test
+SITE=${SMOKE_SITE:-tarvuzmarket.uz}
 
 say() { printf '==> %s\n' "$*" >&2; }
 die() {
@@ -108,6 +110,8 @@ BASIC_AUTH_PASSWORD=$(rand_hex)
 POSTGRES_USER=nafis
 POSTGRES_DB=nafis
 POSTGRES_PASSWORD=$(rand_hex)
+POSTGRES_APP_USER=nafis_app
+POSTGRES_APP_PASSWORD=$(rand_hex)
 REDIS_PASSWORD=$(rand_hex)
 S3_ACCESS_KEY=nafis
 S3_SECRET_KEY=$(rand_hex)
@@ -127,6 +131,7 @@ ALERT_TELEGRAM_API_URL=http://127.0.0.1:18081
 BACKUP_DIR=$SMOKE_DIR/backups
 BACKUP_AGE_RECIPIENT=$recipient
 BACKUP_REMOTE=offsite:tarvuz-backup
+BACKUP_REMOTE_PRUNE=true
 BACKUP_RCLONE_CONFIG=$SMOKE_DIR/rclone.conf
 BACKUP_KEEP=14
 BACKUP_KEEP_LOCAL=3

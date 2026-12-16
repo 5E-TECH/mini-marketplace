@@ -70,6 +70,7 @@ load_env() {
   PROXY_HTTP_PORT=$(env_get PROXY_HTTP_PORT 80)
   PROXY_HTTPS_PORT=$(env_get PROXY_HTTPS_PORT 443)
   POSTGRES_USER=$(env_get POSTGRES_USER nafis)
+  POSTGRES_APP_USER=$(env_get POSTGRES_APP_USER nafis_app)
   POSTGRES_DB=$(env_get POSTGRES_DB nafis)
   S3_BUCKET=$(env_get S3_BUCKET nafis-media)
   KEEP_RELEASES=$(env_get KEEP_RELEASES 3)
@@ -90,9 +91,11 @@ validate_env() {
   done
   [[ -z $WWW_HOST || $WWW_HOST =~ $HOST_RE ]] || problems+=("WWW_HOST: domen nomi yoki boʻsh boʻlishi kerak")
   [[ $PROJECT =~ ^[a-z0-9][a-z0-9_-]*$ ]] || problems+=("COMPOSE_PROJECT_NAME: kichik harf, raqam, - va _")
+  [[ $POSTGRES_APP_USER =~ ^[a-z_][a-z0-9_]{0,62}$ && $POSTGRES_APP_USER != "$POSTGRES_USER" ]] ||
+    problems+=("POSTGRES_APP_USER: kichik harf, raqam va _ (masalan nafis_app), POSTGRES_USER dan boshqa")
 
   # Parollar URL ichiga yoziladi (DATABASE_URL, REDIS_URL) — faqat xavfsiz belgilar
-  for key in POSTGRES_PASSWORD REDIS_PASSWORD S3_SECRET_KEY; do
+  for key in POSTGRES_PASSWORD POSTGRES_APP_PASSWORD REDIS_PASSWORD S3_SECRET_KEY; do
     value=$(env_get "$key")
     if ((${#value} < 24)); then
       problems+=("$key: kamida 24 belgili tasodifiy qiymat kerak (openssl rand -hex 32)")
@@ -105,10 +108,15 @@ validate_env() {
     problems+=("AUTH_SECRET: kamida 32 belgili yangi tasodifiy qiymat kerak (openssl rand -base64 48)")
   fi
   value=$(env_get BACKUP_AGE_RECIPIENT)
-  [[ $value =~ ^age1[a-z0-9]{50,}$ ]] || problems+=("BACKUP_AGE_RECIPIENT: zaxira shifrlash kaliti (age1…) kerak — docs/deploy.md «Zaxira kaliti»")
+  [[ $value =~ ^age1[a-z0-9]{50,}$ ]] ||
+    problems+=("BACKUP_AGE_RECIPIENT: zaxira shifrlash ochiq kaliti (age1…) kerak. Kalitni egasi oʻz kompyuterida yaratadi (age-keygen) — docs/deploy.md «Zaxira kaliti»")
   if [[ $DEPLOY_ENV == staging ]]; then
-    [[ -n $(env_get BASIC_AUTH_USER) && -n $(env_get BASIC_AUTH_PASSWORD) ]] ||
-      problems+=("BASIC_AUTH_USER va BASIC_AUTH_PASSWORD: staging parol bilan yopiq boʻlishi kerak")
+    [[ $(env_get BASIC_AUTH_USER) =~ ^[A-Za-z0-9._-]+$ ]] ||
+      problems+=("BASIC_AUTH_USER: staging login (harf, raqam, . _ -) kerak — staging parol bilan yopiq boʻladi")
+    value=$(env_get BASIC_AUTH_PASSWORD)
+    if ((${#value} < 16)) || [[ $value =~ [[:space:]:] ]]; then
+      problems+=("BASIC_AUTH_PASSWORD: kamida 16 belgi, boʻshliq va «:» siz (openssl rand -hex 16)")
+    fi
   fi
   if [[ $DEPLOY_ENV == production && ($SITE_HOST == staging.* || $SITE_HOST == *.staging.*) ]]; then
     problems+=("DEPLOY_ENV=production, lekin SITE_HOST staging domeniga oʻxshaydi — tekshiring")
@@ -118,6 +126,49 @@ validate_env() {
     printf '  - %s\n' "${problems[@]}" >&2
     exit 1
   fi
+}
+
+# Ilovaning baza roli (superuser emas, bazaning egasi): yoʻq boʻlsa yaratiladi, paroli .env dagidek qilinadi, public
+# sxemadagi jadval, ketma-ketlik, enum va funksiyalar unga oʻtkaziladi (migratsiyalar shu rol bilan ishlaydi). Har
+# deploy va tiklashda chaqiriladi — qayta ishga tushirsa ham xavfsiz. Parol buyruq qatorida emas — psql stdin orqali.
+ensure_app_db_role() {
+  local password
+  password=$(env_get POSTGRES_APP_PASSWORD)
+  [[ -n $password ]] || die "POSTGRES_APP_PASSWORD .env da yoʻq"
+  dc exec -T postgres psql -X -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
+    -v app_user="$POSTGRES_APP_USER" -v db="$POSTGRES_DB" >/dev/null <<SQL
+\\set app_password '$password'
+SELECT format('CREATE ROLE %I LOGIN', :'app_user') WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'app_user') \\gexec
+ALTER ROLE :"app_user" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'app_password';
+ALTER DATABASE :"db" OWNER TO :"app_user";
+-- Kengaytma (pg_trgm) obyektlari tegilmaydi; ustunga bogʻliq ketma-ketlik jadvali bilan birga oʻtadi
+SELECT format('ALTER TABLE %s OWNER TO %I', c.oid::regclass, :'app_user')
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'f') AND pg_get_userbyid(c.relowner) <> :'app_user'
+    AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e') \\gexec
+SELECT format('ALTER SEQUENCE %s OWNER TO %I', c.oid::regclass, :'app_user')
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public' AND c.relkind = 'S' AND pg_get_userbyid(c.relowner) <> :'app_user'
+    AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype IN ('a', 'i', 'e')) \\gexec
+SELECT format('ALTER TYPE %s OWNER TO %I', t.oid::regtype, :'app_user')
+  FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace
+  WHERE n.nspname = 'public' AND t.typtype = 'e' AND pg_get_userbyid(t.typowner) <> :'app_user'
+    AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.classid = 'pg_type'::regclass AND d.objid = t.oid AND d.deptype = 'e') \\gexec
+SELECT format('ALTER ROUTINE %s OWNER TO %I', p.oid::regprocedure, :'app_user')
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.prokind IN ('f', 'p') AND pg_get_userbyid(p.proowner) <> :'app_user'
+    AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e') \\gexec
+SQL
+}
+
+# Zaxira vositalari konteynerida rclone (boshqa joy). Vaqtlar cheklangan: boshqa joy ishlamasa deploy, orqaga qaytarish
+# va kunlik zaxira 10–30 daqiqa osilib qolmasin (bir urinish ~1 daqiqada tugaydi)
+rclone_run() {
+  local conf=$1
+  shift
+  dc run --rm --no-deps -T --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$conf:/config/rclone.conf:ro" \
+    -e RCLONE_CONTIMEOUT=10s -e RCLONE_TIMEOUT=60s -e RCLONE_RETRIES=2 -e RCLONE_LOW_LEVEL_RETRIES=3 \
+    backup "$@"
 }
 
 # --- versiyalar va docker compose -------------------------------------------------------------------------
@@ -321,10 +372,18 @@ proxy_status() {
     "https://$host:$PROXY_HTTPS_PORT$path" || true
 }
 
+# API ning toʻliq tekshiruvi (baza, Redis, fayl xotirasi) — konteyner ichidan (proksida /health faqat ichki tarmoqqa)
+api_deep_health() {
+  local id
+  id=$(service_containers api | head -n 1)
+  [[ -n $id ]] || return 1
+  docker exec "$id" node -e "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+}
+
 # Sayt, admin va API proksi orqali javob beradimi (deploydan keyin). 90 soniya ichida hammasi 200 boʻlishi kerak
 check_through_proxy() {
   local deadline=$((SECONDS + ${1:-90})) netrc="" failed code item host path
-  local checks=("$SITE_HOST /healthz" "$SITE_HOST /uz" "$API_HOST /health" "$ADMIN_HOST /healthz" "$ADMIN_HOST /")
+  local checks=("$SITE_HOST /healthz" "$SITE_HOST /uz" "$API_HOST /health/live" "$ADMIN_HOST /healthz" "$ADMIN_HOST /")
   if [[ $DEPLOY_ENV == staging ]]; then
     mkdir -p "$STATE_DIR"
     netrc=$(mktemp "$STATE_DIR/netrc.XXXXXX")
@@ -339,6 +398,7 @@ check_through_proxy() {
       code=$(proxy_status "$host" "$path" "$netrc")
       [[ $code == 200 ]] || failed+=("https://$host$path → $code")
     done
+    api_deep_health || failed+=("API /health (baza, Redis, fayl xotirasi) — sogʻlom emas")
     ((${#failed[@]})) || break
     if ((SECONDS >= deadline)); then
       [[ -z $netrc ]] || rm -f "$netrc"
