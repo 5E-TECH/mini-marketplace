@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE, LOCALE_HEADER } from '@/i18n/config';
+import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE, LOCALE_HEADER, type Locale } from '@/i18n/config';
+import { forwardedIpHeaders } from '@/lib/api/client-ip';
 import { isDecodablePath, isMissingSlugPage, NOT_FOUND_ROUTE } from '@/lib/not-found-route';
+import { fetchOrderPage, handOffOrderPage, matchOrderPage, ORDER_PAGE_HEADER } from '@/lib/order-page/handoff';
 
 /**
  * Hujjat so'rovi: birinchi ochilish, yangilash, JavaScript'siz brauzer, bot. Sayt ichidagi o'tish va prefetch —
@@ -22,8 +24,10 @@ function isDocumentRequest(request: NextRequest): boolean {
  * Global 404 ga (to'liq server render, HTTP 404, manzil o'zgarmaydi):
  * - ochib bo'lmaydigan manzil (`/uz/page/%E0%A4%A` — kesilgan havola): aks holda Next sayt qobig'isiz xom
  *   «Internal Server Error» (500) beradi;
- * - hujjat so'rovida yo'q slug (`/uz/product/yoq`) yoki noto'g'ri rahmat tokeni (`/uz/cart/thank-you/abc`): sahifaning
- *   o'z `notFound()` i JavaScript'siz bo'sh oq sahifa bo'lardi (`isMissingSlugPage`).
+ * - hujjat so'rovida yo'q slug (`/uz/product/yoq`, `/uz/catalog/abc%00`) yoki noto'g'ri rahmat tokeni
+ *   (`/uz/cart/thank-you/abc`): sahifaning o'z `notFound()` i JavaScript'siz bo'sh oq sahifa bo'lardi (`isMissingSlugPage`).
+ *
+ * Reklama buyurtma sahifasining hujjat so'rovi — ma'lumotni shu yerda olib sahifaga beradi (`orderPage`).
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -31,11 +35,15 @@ export async function proxy(request: NextRequest) {
   if (isLocale(first)) {
     const headers = new Headers(request.headers);
     headers.set(LOCALE_HEADER, first);
-    if (
-      !isDecodablePath(pathname) ||
-      (isDocumentRequest(request) && (await isMissingSlugPage(pathname, request.headers)))
-    ) {
-      return NextResponse.rewrite(new URL(NOT_FOUND_ROUTE, request.url), { request: { headers } });
+    // Faqat proxy qo'yadi (mijoz yuborgan qiymat sahifaga yetmaydi)
+    headers.delete(ORDER_PAGE_HEADER);
+    const notFound = () => NextResponse.rewrite(new URL(NOT_FOUND_ROUTE, request.url), { request: { headers } });
+    if (!isDecodablePath(pathname)) return notFound();
+    if (isDocumentRequest(request)) {
+      const order = matchOrderPage(pathname);
+      if (order === 'missing') return notFound();
+      if (order) return orderPage(request, order, headers, notFound);
+      if (await isMissingSlugPage(pathname, request.headers)) return notFound();
     }
     return NextResponse.next({ request: { headers } });
   }
@@ -45,6 +53,24 @@ export async function proxy(request: NextRequest) {
   const url = request.nextUrl.clone();
   url.pathname = `/${locale}${pathname === '/' ? '' : pathname}`;
   return NextResponse.redirect(url);
+}
+
+/**
+ * Reklama buyurtma sahifasi (`/uz/order/<slug>`), hujjat so'rovi: ma'lumot shu yerda, mijoz IP si bilan olinadi va
+ * sahifaga beriladi (`handoff.ts` — API ga bitta so'rov). Yo'q slug — global 404 (to'liq HTML). API ishlamadi (5xx,
+ * 429, tarmoq, vaqt tugadi) — HTTP 503: sahifa xato ko'rinishini («Sahifani ochib boʻlmadi», «Qayta urinish») HTML
+ * ning o'zida chizadi, JavaScript'siz ham (werr-new-02); holat kodini faqat proxy qo'ya oladi.
+ */
+async function orderPage(
+  request: NextRequest,
+  { locale, slug }: { locale: Locale; slug: string },
+  headers: Headers,
+  notFound: () => NextResponse,
+) {
+  const outcome = await fetchOrderPage(locale, slug, forwardedIpHeaders(request.headers));
+  if (outcome.kind === 'missing') return notFound();
+  headers.set(ORDER_PAGE_HEADER, handOffOrderPage(locale, slug, outcome));
+  return NextResponse.next({ request: { headers }, ...(outcome.kind === 'failed' ? { status: 503 } : {}) });
 }
 
 export const config = {

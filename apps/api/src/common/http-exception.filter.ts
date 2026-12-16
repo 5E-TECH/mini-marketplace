@@ -2,6 +2,7 @@ import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logge
 import type { Request, Response } from 'express';
 import { Prisma } from '../generated/prisma/client.js';
 import { AppException, defaultsByStatus, ErrorBody, ErrorCode } from './errors.js';
+import { NUL_TEXT_MESSAGE } from './nul-byte.js';
 import { requestIdOf } from './request-id.js';
 
 const INVALID_JSON = 'Soʻrov tanasi toʻgʻri JSON emas';
@@ -30,6 +31,10 @@ function databaseRejection(exception: Prisma.PrismaClientKnownRequestError): Dat
       return { status: HttpStatus.NOT_FOUND, code: ErrorCode.NotFound, message: 'Topilmadi' };
     case 'P2000':
       return { status: HttpStatus.BAD_REQUEST, code: ErrorCode.Validation, message: 'Qiymat juda uzun' };
+  }
+  // Matnda NUL (22021 — matn ustuni, 22P05 — JSONB): kirishda to'xtatilmagan yo'l (`nul-byte.ts`) — 500 emas
+  if (cause?.originalCode === '22021' || cause?.originalCode === '22P05') {
+    return { status: HttpStatus.BAD_REQUEST, code: ErrorCode.Validation, message: NUL_TEXT_MESSAGE };
   }
   if (cause?.originalCode === '23514') {
     return {
