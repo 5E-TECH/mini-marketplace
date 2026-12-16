@@ -251,17 +251,59 @@ rollout() {
       return 1
     fi
   done
-  # nginx yangi konteyner manzilini olsin (resolver valid=1s)
-  sleep 3
+  # nginx yangi soʻrovlarni faqat yangi konteynerga yuborsin (reload: eskisidagi joriy soʻrovlar tugaydi), keyin
+  # eskisi muloyim toʻxtatiladi. DNS ga tayanilmaydi: oʻchgan konteyner manzili nginx da bir-ikki soniya qolib,
+  # soʻrov 504 olardi (lokal sinovda oʻlchangan).
+  proxy_pin "$svc" "${new[@]}" || warn "$svc: proksi sozlamasini yangilab boʻlmadi — DNS orqali davom etiladi"
+  sleep 1
   grace=$(docker inspect -f '{{.Config.StopTimeout}}' "${old[0]}" 2>/dev/null || true)
   [[ $grace =~ ^[0-9]+$ ]] || grace=30
   docker stop --time "$grace" "${old[@]}" >/dev/null
   docker rm "${old[@]}" >/dev/null
-  # nginx eski manzilni DNS yangilanishini kutmasdan unutsin: reload (joriy soʻrovlar uzilmaydi)
-  local proxy
-  proxy=$(service_containers proxy | head -n 1)
-  [[ -z $proxy ]] || docker exec "$proxy" nginx -s reload >/dev/null 2>&1 || true
+  proxy_pin "$svc" || warn "$svc: proksi asl sozlamasi tiklanmadi — deploy/dc.sh restart proxy"
   ok "$svc almashtirildi"
+}
+
+# Ishlab turgan proksida xizmat upstreamʼini berilgan konteynerlarga (IP:port) bogʻlab nginx reload qiladi.
+# Konteyner berilmasa — asl (DNS, resolve) sozlama tiklanadi. Proksi ishlamayotgan boʻlsa — hech narsa.
+proxy_pin() {
+  local svc=$1 proxy port id ip servers=""
+  shift
+  proxy=$(service_containers proxy | head -n 1)
+  [[ -n $proxy ]] || return 0
+  case $svc in
+    web) port=3000 ;;
+    api) port=4000 ;;
+    admin) port=80 ;;
+    *) return 0 ;;
+  esac
+  for id in "$@"; do
+    ip=$(docker inspect -f "{{(index .NetworkSettings.Networks \"${PROJECT}_default\").IPAddress}}" "$id" 2>/dev/null) || return 1
+    [[ -n $ip ]] || return 1
+    servers+="${servers:+,}$ip:$port"
+  done
+  docker exec -i -e UPSTREAM="${svc}_backend" -e SERVERS="$servers" "$proxy" sh -s <<'SH'
+set -e
+f=/etc/nginx/conf.d/05-upstreams.conf
+orig=/tmp/05-upstreams.conf.orig
+[ -f "$orig" ] || cp "$f" "$orig"
+if [ -z "$SERVERS" ]; then
+  cp "$orig" "$f"
+else
+  awk -v name="$UPSTREAM" -v servers="$SERVERS" '
+    $1 == "upstream" && $2 == name { print; inside = 1; next }
+    inside && $1 == "server" { if (!done) { n = split(servers, s, ","); for (i = 1; i <= n; i++) printf "  server %s;\n", s[i]; done = 1 } next }
+    inside && $1 == "}" { inside = 0 }
+    { print }' "$orig" >"$f.new"
+  mv "$f.new" "$f"
+fi
+if ! nginx -t -q 2>/dev/null; then
+  cp "$orig" "$f"
+  exit 1
+fi
+nginx -s reload
+[ -n "$SERVERS" ] || rm -f "$orig"
+SH
 }
 
 # --- proksi orqali tekshiruv ------------------------------------------------------------------------------
