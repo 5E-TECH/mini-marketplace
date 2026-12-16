@@ -338,6 +338,7 @@ notify() {
 
 require_docker() {
   command -v docker >/dev/null || die "docker topilmadi (deploy/server-setup.sh)"
+  command -v jq >/dev/null || die "jq topilmadi: sudo apt-get install -y jq (deploy/server-setup.sh oʻrnatadi)"
   docker compose version >/dev/null 2>&1 || die "docker compose plagini topilmadi (deploy/server-setup.sh)"
   docker info >/dev/null 2>&1 || die "Docker ga ulanib boʻlmadi — foydalanuvchi docker guruhida emasmi? (id: $(id -un))"
 }

@@ -232,9 +232,23 @@ update_proxy() {
     return 0
   fi
   log "Proksi sozlamasi tekshirilmoqda (nginx -t)…"
-  dc run --rm --no-deps -T proxy nginx -t -q || return 1
+  proxy_config_test || return 1
   dc up -d --no-deps proxy >/dev/null || return 1
   wait_service_healthy proxy 60
+}
+
+# Yangi proksi image'i .env qiymatlari bilan, tarmoqsiz alohida konteynerda: sozlama yasaladi va nginx -t
+# (ishlab turgan proksiga tegilmaydi). Qiymatlar (staging paroli ham) buyruq qatorida emas — 600 faylda.
+proxy_config_test() {
+  local envfile rc=0
+  envfile=$(mktemp "$STATE_DIR/proxy-env.XXXXXX")
+  chmod 600 "$envfile"
+  dc config --format json proxy | jq -r '.services.proxy.environment | to_entries[] | "\(.key)=\(.value)"' >"$envfile" || rc=1
+  if ((rc == 0)); then
+    docker run --rm --network none --env-file "$envfile" "$IMAGE_PREFIX/proxy:$PROXY_TAG" nginx -t -q || rc=1
+  fi
+  rm -f "$envfile"
+  return "$rc"
 }
 
 # PostgreSQL/Redis/MinIO ning compose sozlamasi ishlab turganidan farq qilsa — ogohlantirish
