@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
 import { AppException } from '../common/errors.js';
 import { type Locale, localized } from '../common/locale.js';
+import { uzApostrophes } from '../common/uz-text.js';
 import type { Env } from '../config/env.js';
 import { plainText } from '../editor/shared-blocks.js';
 import { ProductStatus } from '../generated/prisma/enums.js';
@@ -139,7 +140,9 @@ export class MetaFeedService {
   async lastError(): Promise<FeedError | null> {
     try {
       const raw = await this.redis.get(FEED_ERROR_KEY);
-      return raw ? (JSON.parse(raw) as FeedError) : null;
+      const error = raw ? (JSON.parse(raw) as FeedError) : null;
+      // Eski versiya yozgan matn oddiy apostrof bilan boʻlishi mumkin — ʻ / ʼ bilan
+      return error && { ...error, message: uzApostrophes(error.message) };
     } catch {
       return null;
     }

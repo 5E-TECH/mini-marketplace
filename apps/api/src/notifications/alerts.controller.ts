@@ -3,6 +3,7 @@ import { ApiCookieAuth, ApiOkResponse, ApiOperation, ApiTags, ApiUnauthorizedRes
 import { Roles } from '../auth/decorators.js';
 import { ErrorCode } from '../common/errors.js';
 import { errorExample } from '../common/swagger.js';
+import { uzApostrophes } from '../common/uz-text.js';
 import { FEED_ADMIN_PLACE, FEED_ERROR_KEY, type FeedError, feedFailureEffect } from '../feeds/meta-feed.service.js';
 import { AdminRole } from '../generated/prisma/enums.js';
 import { META_CAPI_STATUS_KEY, type MetaCapiStatus } from '../meta/meta.constants.js';
@@ -42,7 +43,10 @@ export class AlertsController {
     ],
   })
   async list(): Promise<AdminAlert[]> {
-    return [...(await this.settings.alerts()), ...(await this.feedAlerts()), ...(await this.capiAlerts())];
+    const alerts = [...(await this.settings.alerts()), ...(await this.feedAlerts()), ...(await this.capiAlerts())];
+    // Xato matni saqlangan holatdan (Telegram holati, Redis'dagi feed va CAPI xatosi) — eski versiya uni «qo'shing»,
+    // «Meta'ga» deb yozgan boʻlishi mumkin: panel boʻylab ogohlantirish doim ʻ / ʼ bilan
+    return alerts.map((alert) => ({ ...alert, message: uzApostrophes(alert.message) }));
   }
 
   /** Meta Conversions API'ga hodisalar yetmayapti (META-03) — holatni navbat ishchisi Redis'ga yozadi */

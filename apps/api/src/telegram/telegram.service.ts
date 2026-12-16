@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SecretBox } from '../common/secret-box.js';
+import { uzApostrophes } from '../common/uz-text.js';
 import type { Env } from '../config/env.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -179,7 +180,9 @@ export class TelegramService {
 
   async status(): Promise<TelegramStatus> {
     const row = await this.prisma.setting.findUnique({ where: { key: TELEGRAM_STATUS_SETTING } });
-    return { ...UNKNOWN_STATUS, ...((row?.value ?? {}) as Partial<TelegramStatus>) };
+    const status = { ...UNKNOWN_STATUS, ...((row?.value ?? {}) as Partial<TelegramStatus>) };
+    // Xato matnini eski versiya «qo'shing» deb (oddiy apostrof bilan) saqlagan boʻlishi mumkin — panelga ʻ / ʼ bilan
+    return { ...status, errorMessage: status.errorMessage && uzApostrophes(status.errorMessage) };
   }
 
   /** Guruhga yuborish xatodan keyin yana ishlay boshlaganda (masalan, yuborilmay qolgan xabarlarni qayta yuborish) */

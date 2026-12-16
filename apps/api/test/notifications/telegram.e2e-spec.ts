@@ -2,10 +2,12 @@ import { getQueueToken } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import request from 'supertest';
+import type { Prisma } from '../../src/generated/prisma/client.js';
 import { ORDERS_QUEUE } from '../../src/orders/orders.constants.js';
 import { truncateAllTables } from '../../src/prisma/seed/seed.js';
 import { telegramError } from '../../src/telegram/telegram.errors.js';
 import { TELEGRAM_QUEUE } from '../../src/telegram/telegram.queue.js';
+import { TELEGRAM_STATUS_SETTING } from '../../src/telegram/telegram.service.js';
 import { clearRateLimits, createAdmin, createTestApp, loginAgent, type TestApp } from '../support/app.js';
 
 /**
@@ -339,5 +341,22 @@ describe('Chekka holatlar', () => {
     const limited = await admin.post(`${SETTINGS}/test`).send({}).expect(429);
     expect(limited.headers['retry-after']).toBeDefined();
     expect(t.telegram.messages.at(-1)!.token).toBe(process.env.TELEGRAM_BOT_TOKEN);
+  });
+
+  it('QA m2-rv-r1 (review): eski versiya saqlagan xato matni («qo\'shing») — ogohlantirishda va sozlamalarda ʻ bilan', async () => {
+    const before = await t.prisma.setting.findUnique({ where: { key: TELEGRAM_STATUS_SETTING } });
+    const now = new Date().toISOString();
+    const failing = { state: 'FAILING', errorKind: 'BOT_REMOVED', errorMessage: "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing", failingSince: now, lastSuccessAt: null, lastFailureAt: now };
+    await t.prisma.setting.upsert({ where: { key: TELEGRAM_STATUS_SETTING }, create: { key: TELEGRAM_STATUS_SETTING, value: failing }, update: { value: failing } });
+    try {
+      const alerts = (await manager.get('/admin/alerts').expect(200)).body as { code: string; message: string }[];
+      expect(alerts.find((alert) => alert.code === 'TELEGRAM_BOT_REMOVED')?.message).toBe(
+        'Bot guruhdan chiqarilgan. Botni guruhga qayta qoʻshing. Buyurtmalar saqlanmoqda — tuzatilgach guruhga qayta yuboriladi',
+      );
+      expect((await telegramStatus()).error).toMatchObject({ kind: 'BOT_REMOVED', message: 'Bot guruhdan chiqarilgan. Botni guruhga qayta qoʻshing' });
+    } finally {
+      if (before) await t.prisma.setting.update({ where: { key: TELEGRAM_STATUS_SETTING }, data: { value: before.value as Prisma.InputJsonValue } });
+      else await t.prisma.setting.delete({ where: { key: TELEGRAM_STATUS_SETTING } });
+    }
   });
 });

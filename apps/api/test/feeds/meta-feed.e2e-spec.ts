@@ -1,7 +1,7 @@
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import request from 'supertest';
 import { vi } from 'vitest';
-import { MetaFeedService } from '../../src/feeds/meta-feed.service.js';
+import { FEED_ERROR_KEY, MetaFeedService } from '../../src/feeds/meta-feed.service.js';
 import type { Prisma } from '../../src/generated/prisma/client.js';
 import { PromotionEngine } from '../../src/promotions/promotion-engine.js';
 import { truncateAllTables } from '../../src/prisma/seed/seed.js';
@@ -306,5 +306,20 @@ describe('Feed xato bersa — monitoring', () => {
 
     await request(t.server).get('/feeds/meta.xml').expect(200);
     expect((await manager.get('/admin/alerts').expect(200)).body.some((alert: { code: string }) => alert.code === 'META_FEED_FAILED')).toBe(false);
+  });
+
+  it('QA m2-rv-r1 (review): eski versiya Redis’da qoldirgan xato matni — ogohlantirishda va Meta kartasida ʻ / ʼ bilan', async () => {
+    const redis = t.app.get(REDIS);
+    await redis.set(FEED_ERROR_KEY, JSON.stringify({ message: "Kategoriya ma'lumotlari o'qilmadi", since: new Date().toISOString(), stale: true }));
+    try {
+      const alerts = (await manager.get('/admin/alerts').expect(200)).body as { code: string; message: string }[];
+      const feedAlert = alerts.find((alert) => alert.code === 'META_FEED_FAILED');
+      expect(feedAlert?.message).toContain('Xato: Kategoriya maʼlumotlari oʻqilmadi');
+      expect(feedAlert?.message).not.toContain("'");
+      // Karta xatoni shu yerdan oladi (/admin/feeds/meta testda har safar qayta yasaydi va xatoni tozalaydi)
+      expect(await t.app.get(MetaFeedService).lastError()).toMatchObject({ message: 'Kategoriya maʼlumotlari oʻqilmadi', stale: true });
+    } finally {
+      await redis.del(FEED_ERROR_KEY);
+    }
   });
 });

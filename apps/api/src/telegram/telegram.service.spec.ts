@@ -88,6 +88,16 @@ describe('TelegramService: guruhga yuborish va holat', () => {
     expect(status()!.lastFailureAt).not.toBe(first.lastFailureAt);
   });
 
+  it('eski versiya saqlagan xato matni (oddiy apostrof) — holatda ʻ / ʼ bilan; Telegramʼning inglizcha matni oʻzgarmaydi', async () => {
+    const { service, store } = setup({ settings: { chatId: GROUP }, envToken: ENV_TOKEN });
+    const failing = { state: 'FAILING', errorKind: TelegramErrorKind.BotRemoved, failingSince: '2026-12-10T09:00:00.000Z' };
+    store.set(TELEGRAM_STATUS_SETTING, { ...failing, errorMessage: "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing" });
+    expect(await service.status()).toMatchObject({ ...failing, errorMessage: 'Bot guruhdan chiqarilgan. Botni guruhga qayta qoʻshing' });
+    store.set(TELEGRAM_STATUS_SETTING, { ...failing, errorMessage: "Telegram xabarni qabul qilmadi: Bad Request: can't parse entities" });
+    expect((await service.status()).errorMessage).toBe("Telegram xabarni qabul qilmadi: Bad Request: can't parse entities");
+    expect((await setup().service.status()).errorMessage).toBeNull();
+  });
+
   it('guruh supergroup’ga aylangan — yangi ID saqlanadi va xabar o‘sha yerga ketadi', async () => {
     const { service, sendMessage, store, status } = setup({ settings: { chatId: '-111222333' }, envToken: ENV_TOKEN });
     sendMessage.mockRejectedValueOnce(telegramError(400, { description: 'Bad Request: group chat was upgraded to a supergroup chat', parameters: { migrate_to_chat_id: -1009998887776 } }));
