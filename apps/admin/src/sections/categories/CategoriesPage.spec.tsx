@@ -723,6 +723,95 @@ describe('a3-03: banner olib boradigan kategoriya', () => {
     expect(fake.moved).toEqual([]);
     expect(names()).toContain('Shimlar');
   });
+
+  it('a3-rv-R2: yashirishdan oldin — saytdan olib qoʻyiladigan bannerlar va tasdiq; «Bekor qilish» — soʻrov yoʻq', async () => {
+    const rows = makeCategories();
+    rows.find((row) => row.id === 13)!.banners = [
+      banner(7, 'Yozgi tuflilar'),
+      banner(9, 'Kuzgi chegirma', {
+        targetType: 'URL',
+        url: '/catalog/tuflilar?sort=new',
+        state: 'SCHEDULED',
+        stateLabel: 'Rejalashtirilgan',
+      }),
+      // O'chirilgan banner saytda baribir yo'q — aytilmaydi
+      banner(11, 'Eski banner', { state: 'DISABLED', stateLabel: 'Oʻchirilgan' }),
+    ];
+    const { fake } = setup(rows);
+    const user = userEvent.setup();
+    await openPage('/categories?id=13');
+    await within(panel()).findByLabelText('Havola (URL)');
+    await user.click(within(panel()).getByRole('checkbox', { name: 'Saytda koʻrsatish' }));
+    await user.click(within(panel()).getByRole('button', { name: 'Saqlash' }));
+
+    let dialog = await dialogWith('«Tuflilar» saytda yashirilsinmi?');
+    expect(dialog).toHaveTextContent('Bosh sahifadagi 2 ta banner shu kategoriyaga olib boradi');
+    expect(dialog).toHaveTextContent(
+      'bu bannerlar saytda chiqmaydi. Kategoriya qayta koʻrsatilsa, bannerlar oʻzi qaytadi',
+    );
+    const list = within(dialog).getByRole('list', { name: 'Saytdan olib qoʻyiladigan bannerlar' });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Yozgi tuflilarKategoriya · Faol',
+      'Kuzgi chegirmaBoshqa havola: /catalog/tuflilar?sort=new · Rejalashtirilgan',
+    ]);
+    await user.click(within(dialog).getByRole('button', { name: 'Bekor qilish' }));
+    await waitFor(() => expect(screen.queryByText('«Tuflilar» saytda yashirilsinmi?')).toBeNull());
+    expect(mutations(fake)).toEqual([]);
+    expect(within(panel()).getByRole('checkbox', { name: 'Saytda koʻrsatish' })).not.toBeChecked();
+
+    // Tasdiqlansa — yashiriladi, xabarda ham aytiladi
+    await user.click(within(panel()).getByRole('button', { name: 'Saqlash' }));
+    dialog = await dialogWith('«Tuflilar» saytda yashirilsinmi?');
+    await user.click(within(dialog).getByRole('button', { name: 'Yashirish' }));
+    await waitFor(() => expect(mutations(fake)).toEqual(['PATCH /admin/categories/13 {"isVisible":false}']));
+    expect(
+      await screen.findByText('Saqlandi. 2 ta banner saytda chiqmaydi — kategoriya koʻrsatilsa, qaytadi'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(within(rowOf('Tuflilar')).getByText('Yashirin')).toBeInTheDocument());
+
+    // Qayta ko'rsatish — so'ralmaydi (bannerlar saytga qaytadi)
+    await user.click(within(panel()).getByRole('checkbox', { name: 'Saytda koʻrsatish' }));
+    await user.click(within(panel()).getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() =>
+      expect(mutations(fake)).toEqual([
+        'PATCH /admin/categories/13 {"isVisible":false}',
+        'PATCH /admin/categories/13 {"isVisible":true}',
+      ]),
+    );
+    expect(screen.queryByText('«Tuflilar» saytda yashirilsinmi?')).toBeNull();
+  });
+
+  it('a3-rv-R2: ota yashirilsa — ichki kategoriyalariga olib boradigan bannerlar ham; yashirin otaga ko‘chirilsa — ham', async () => {
+    const rows = makeCategories();
+    rows.find((row) => row.id === 13)!.banners = [banner(7, 'Yozgi tuflilar')];
+    rows.find((row) => row.id === 5)!.isVisible = false;
+    const { fake } = setup(rows);
+    const user = userEvent.setup();
+    await openPage('/categories?id=2');
+    await within(panel()).findByLabelText('Havola (URL)');
+    await user.click(within(panel()).getByRole('checkbox', { name: 'Saytda koʻrsatish' }));
+    await user.click(within(panel()).getByRole('button', { name: 'Saqlash' }));
+    const dialog = await dialogWith('«Poyabzal» saytda yashirilsinmi?');
+    expect(dialog).toHaveTextContent(
+      'Bosh sahifadagi 1 ta banner shu kategoriyaga yoki uning ichki kategoriyalariga olib boradi',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Bekor qilish' }));
+    await waitFor(() => expect(screen.queryByText('«Poyabzal» saytda yashirilsinmi?')).toBeNull());
+    expect(mutations(fake)).toEqual([]);
+
+    // Sudrab yashirin otaga — saqlangach ogohlantirish
+    dragTo('Tuflilar', 'Uy uchun', 'into');
+    await waitFor(() => expect(mutations(fake)).toEqual(['PATCH /admin/categories/13 {"parentId":5}']));
+    expect(
+      await screen.findByText(
+        '«Tuflilar» yashirin kategoriya ichida — unga olib boradigan 1 ta banner saytda chiqmaydi',
+      ),
+    ).toBeInTheDocument();
+  });
 });
 
 describe('S: telefon', () => {

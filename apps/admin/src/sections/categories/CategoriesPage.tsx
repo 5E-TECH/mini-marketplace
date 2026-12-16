@@ -15,7 +15,7 @@ import { useIsMobile, useMediaQuery } from '@/hooks/useMediaQuery';
 import { CategoryEditor, type OpenOptions } from './CategoryEditor';
 import { CategoryTree, type MoveVia } from './CategoryTree';
 import { PlusIcon } from './icons';
-import { applyPlacement, findCategory, locate, saveSteps, type Placement } from './tree';
+import { applyPlacement, bannersLeavingSite, findCategory, locate, saveSteps, type Placement } from './tree';
 import './categories.css';
 
 type Load = { status: 'loading' } | { status: 'error'; error: unknown } | { status: 'ready' };
@@ -216,6 +216,11 @@ export default function CategoriesPage() {
     const after = applyPlacement(before, id, placement);
     const steps = saveSteps(before, after, id);
     if (steps.length === 0) return;
+    // Yashirin otaga sudralgan bola saytdan yo'qoladi — unga olib boradigan bannerlar ham chiqmaydi (a3-rv-R2)
+    const movedNode = findCategory(before, id);
+    const leaving = movedNode
+      ? bannersLeavingSite(before, movedNode, { isVisible: movedNode.isVisible, parentId: placement.parentId })
+      : [];
     setTree(after);
 
     const at = locate(after, id)!;
@@ -236,6 +241,13 @@ export default function CategoriesPage() {
         // Navbat ketma-ket: oldingilari saqlangan, demak serverda aynan shu tartib
         confirmed.current = after;
         message.success({ content: 'Tartib saqlandi', key: 'category-order', duration: 1.5 });
+        if (leaving.length > 0) {
+          message.warning({
+            content: `«${name}» yashirin kategoriya ichida — unga olib boradigan ${leaving.length} ta banner saytda chiqmaydi`,
+            key: 'category-hidden-banners',
+            duration: 6,
+          });
+        }
         // Boshqa otaga ko'chdi — otalardagi mahsulot soni serverdan (TC3)
         if (steps.some((item) => item.kind === 'parent')) reloadAfterQueue.current = true;
       } catch (error) {

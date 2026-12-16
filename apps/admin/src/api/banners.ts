@@ -29,8 +29,12 @@ export interface BannerImage {
   status: MediaStatus;
 }
 
+/**
+ * `TARGET_MISSING` — banner hech qayerga olib bormaydi (yoki havoladagi kategoriya yo'q); `TARGET_HIDDEN` — olib boradigan
+ * kategoriya saytda yashirin (ikkala tur: «Kategoriya» va «Boshqa havola» /catalog/…) — banner saytda chiqmaydi
+ */
 export interface BannerWarning {
-  code: 'DESKTOP_IMAGE_SMALL' | 'NO_MOBILE_IMAGE' | 'RU_MISSING' | 'TARGET_MISSING' | (string & {});
+  code: 'DESKTOP_IMAGE_SMALL' | 'NO_MOBILE_IMAGE' | 'RU_MISSING' | 'TARGET_MISSING' | 'TARGET_HIDDEN' | (string & {});
   message: string;
 }
 
