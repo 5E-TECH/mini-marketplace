@@ -243,7 +243,7 @@ describe('Sozlamalar (ADM-13)', () => {
 
     await replaceText(user, field('Pixel ID'), '12ab');
     await user.click(screen.getByRole('button', { name: SAVE }));
-    expect(await screen.findByText('Pixel ID — 10–20 ta raqam (Events Manager’dan)')).toBeInTheDocument();
+    expect(await screen.findByText('Pixel ID — 10–20 ta raqam (Events Managerʼdan)')).toBeInTheDocument();
     expect(patches(fake)).toEqual([]);
     expect(within(card('Meta · Instagram va Facebook')).getByText(/Saqlangan: 123456789012345/)).toBeInTheDocument();
   });
@@ -436,15 +436,15 @@ describe('Sozlamalar (ADM-13)', () => {
         id: 17,
         sku: 'NF-1017',
         name: 'Charm kamar',
-        reasons: [{ code: 'NO_IMAGE', message: "Rasm yo'q — Meta rasmsiz mahsulotni qabul qilmaydi" }],
+        reasons: [{ code: 'NO_IMAGE', message: 'Rasm yoʻq — Meta rasmsiz mahsulotni qabul qilmaydi' }],
       },
       {
         id: 74,
         sku: 'NF-1074',
         name: 'Yashirin kategoriyadagi sumka',
         reasons: [
-          { code: 'CATEGORY_HIDDEN', message: "Kategoriya yashirilgan — saytdagi ro'yxatlarda ham yo'q" },
-          { code: 'NO_IMAGE', message: "Rasm yo'q — Meta rasmsiz mahsulotni qabul qilmaydi" },
+          { code: 'CATEGORY_HIDDEN', message: 'Kategoriya yashirilgan — saytdagi roʻyxatlarda ham yoʻq' },
+          { code: 'NO_IMAGE', message: 'Rasm yoʻq — Meta rasmsiz mahsulotni qabul qilmaydi' },
         ],
       },
     ];
@@ -466,7 +466,7 @@ describe('Sozlamalar (ADM-13)', () => {
       expect(items[0]).toHaveTextContent('NF-1017');
       expect(within(items[0]!).getByText('Rasm yoʻq')).toHaveAttribute(
         'title',
-        "Rasm yo'q — Meta rasmsiz mahsulotni qabul qilmaydi",
+        'Rasm yoʻq — Meta rasmsiz mahsulotni qabul qilmaydi',
       );
       expect(items[1]).toHaveTextContent('Kategoriya yashirilgan');
       expect(items[1]).toHaveTextContent('Rasm yoʻq');

@@ -208,7 +208,7 @@ export function installFakeProducts(api: FakeApiState, products: FakeProduct[]):
 
   const publishErrors = (product: FakeProduct) => [
     ...(product.category ? [] : [{ field: 'categoryId', message: 'Nashr uchun kategoriya tanlang' }]),
-    ...(product.price > 0 ? [] : [{ field: 'price', message: "Nashr uchun narx 0 dan katta bo'lishi kerak" }]),
+    ...(product.price > 0 ? [] : [{ field: 'price', message: 'Nashr uchun narx 0 dan katta boʻlishi kerak' }]),
   ];
 
   const handle = (url: URL, method: string, body: unknown): Response => {
@@ -217,7 +217,7 @@ export function installFakeProducts(api: FakeApiState, products: FakeProduct[]):
 
     if (path === '/admin/products' && method === 'GET') {
       const unknown = [...url.searchParams.keys()].filter((key) => !STRICT_LIST.has(key));
-      if (unknown.length) return apiError(400, 'VALIDATION_ERROR', `Noma'lum maydon: ${unknown.join(', ')}`);
+      if (unknown.length) return apiError(400, 'VALIDATION_ERROR', `Nomaʼlum maydon: ${unknown.join(', ')}`);
       const page = Number(url.searchParams.get('page') ?? 1);
       const pageSize = Number(url.searchParams.get('pageSize') ?? 20);
       if (pageSize > 100) return apiError(400, 'VALIDATION_ERROR', 'pageSize ≤ 100');
@@ -239,7 +239,7 @@ export function installFakeProducts(api: FakeApiState, products: FakeProduct[]):
 
     if (path === '/admin/products/export' && method === 'GET') {
       const unknown = [...url.searchParams.keys()].filter((key) => !STRICT_EXPORT.has(key));
-      if (unknown.length) return apiError(400, 'VALIDATION_ERROR', `Noma'lum maydon: ${unknown.join(', ')}`);
+      if (unknown.length) return apiError(400, 'VALIDATION_ERROR', `Nomaʼlum maydon: ${unknown.join(', ')}`);
       const rows = filterProducts(state.products, url.searchParams, true);
       state.exports.push({ query: url.searchParams, rows: rows.length });
       const csv = ['Artikul;Nomi (uz);Nomi (ru)', ...rows.map((row) => `${row.sku};${row.nameUz};${row.nameRu}`)];
@@ -266,7 +266,7 @@ export function installFakeProducts(api: FakeApiState, products: FakeProduct[]):
           failed.push({
             id,
             code: 'NOT_PUBLISHABLE',
-            message: "Nashr qilish uchun majburiy maydonlar to'ldirilmagan",
+            message: 'Nashr qilish uchun majburiy maydonlar toʻldirilmagan',
             fields: publishErrors(product),
           });
           continue;
@@ -307,7 +307,7 @@ export function installFakeProducts(api: FakeApiState, products: FakeProduct[]):
         });
       }
       if (patch.status === 'PUBLISHED' && publishErrors(product).length) {
-        return apiError(400, 'NOT_PUBLISHABLE', "Nashr qilish uchun majburiy maydonlar to'ldirilmagan", {
+        return apiError(400, 'NOT_PUBLISHABLE', 'Nashr qilish uchun majburiy maydonlar toʻldirilmagan', {
           fields: publishErrors(product),
         });
       }

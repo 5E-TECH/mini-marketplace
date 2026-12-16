@@ -44,8 +44,8 @@ describe('Telegram xabari', () => {
     );
   });
 
-  it('UTMsiz — «To‘g‘ridan-to‘g‘ri»; yetkazish kelishilmagan', () => {
-    expect(utmLabel({ utmSource: null, utmCampaign: null })).toBe("To'g'ridan-to'g'ri");
+  it('UTMsiz — «Toʻgʻridan-toʻgʻri»; yetkazish kelishilmagan', () => {
+    expect(utmLabel({ utmSource: null, utmCampaign: null })).toBe('Toʻgʻridan-toʻgʻri');
     expect(newOrderMessage({ ...order, deliveryMethod: null, deliveryFee: null, utmSource: null })).toContain('Yetkazish: kelishiladi');
   });
 });

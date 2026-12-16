@@ -83,9 +83,9 @@ describe('TC5: kod Telegram\'ga keladi, yangi parol o‘rnatiladi', () => {
     const { body } = await post('verify', { login: admin.login, code }).expect(200);
 
     const short = await post('confirm', { resetToken: body.resetToken, newPassword: 'Abc1234' }).expect(400);
-    expect(short.body.fields).toEqual([{ field: 'newPassword', message: "Kamida 8 belgi bo'lishi kerak" }]);
+    expect(short.body.fields).toEqual([{ field: 'newPassword', message: 'Kamida 8 belgi boʻlishi kerak' }]);
     const noDigit = await post('confirm', { resetToken: body.resetToken, newPassword: 'Faqatharflar' }).expect(400);
-    expect(noDigit.body.fields).toEqual([{ field: 'newPassword', message: "Kamida bitta raqam bo'lishi kerak" }]);
+    expect(noDigit.body.fields).toEqual([{ field: 'newPassword', message: 'Kamida bitta raqam boʻlishi kerak' }]);
     const same = await post('confirm', { resetToken: body.resetToken, newPassword: admin.password }).expect(400);
     expect(same.body.fields).toEqual([{ field: 'newPassword', message: 'Yangi parol eskisidan farq qilishi kerak' }]);
 
@@ -122,7 +122,7 @@ describe('TC6: noto‘g‘ri, muddati o‘tgan yoki ishlatilgan kod', () => {
     for (let attempt = 1; attempt <= 4; attempt++) {
       const res = await post('verify', { login: admin.login, code: wrong }).expect(400);
       expect(res.body).toMatchObject({ code: 'INVALID_RESET_CODE', details: { remainingAttempts: 5 - attempt } });
-      expect(res.body.message).toBe(`Kod noto'g'ri. Yana ${5 - attempt} ta urinish qoldi`);
+      expect(res.body.message).toBe(`Kod notoʻgʻri. Yana ${5 - attempt} ta urinish qoldi`);
     }
     const last = await post('verify', { login: admin.login, code: wrong }).expect(400);
     expect(last.body.message).toContain('Urinishlar tugadi');
@@ -135,7 +135,7 @@ describe('TC6: noto‘g‘ri, muddati o‘tgan yoki ishlatilgan kod', () => {
     await redis.pexpire(resetCodeKey(admin.login), 1);
     await new Promise((resolve) => setTimeout(resolve, 20));
     const res = await post('verify', { login: admin.login, code }).expect(400);
-    expect(res.body.message).toBe("Kod muddati o'tgan yoki so'ralmagan. Yangi kod so'rang");
+    expect(res.body.message).toBe('Kod muddati oʻtgan yoki soʻralmagan. Yangi kod soʻrang');
   });
 
   it('kodni ikkinchi marta ishlatish → rad; tiklash tokenini ikkinchi marta ishlatish → rad', async () => {
@@ -168,7 +168,7 @@ describe('TC7: 45 soniyadan oldin qayta so‘rash', () => {
     expect(res.body.code).toBe('RESET_COOLDOWN');
     expect(res.body.details.retryAfterSeconds).toBeGreaterThan(40);
     expect(res.body.details.retryAfterSeconds).toBeLessThanOrEqual(45);
-    expect(res.body.message).toMatch(/^Kodni qayta so'rash uchun \d+ soniya kuting$/);
+    expect(res.body.message).toMatch(/^Kodni qayta soʻrash uchun \d+ soniya kuting$/);
     expect(Number(res.headers['retry-after'])).toBe(res.body.details.retryAfterSeconds);
   });
 });
@@ -183,14 +183,14 @@ describe('C: login borligi oshkor bo‘lmaydi', () => {
     await post('request', { login: 'bunday-admin-yoq' }).expect(429);
     const wrong = await post('verify', { login: 'bunday-admin-yoq', code: '123456' }).expect(400);
     expect(wrong.body.details).toEqual({ remainingAttempts: 4 });
-    expect(wrong.body.message).toBe("Kod noto'g'ri. Yana 4 ta urinish qoldi");
+    expect(wrong.body.message).toBe('Kod notoʻgʻri. Yana 4 ta urinish qoldi');
   });
 
   it('C: Telegram ulanmagan admin → xuddi shu tushunarli javob (Administratorga murojaat), xabar yuborilmaydi', async () => {
     const admin = await createAdmin(t.prisma, { telegramChatId: null });
     const before = t.telegram.messages.length;
     const res = await post('request', { login: admin.login }).expect(200);
-    expect(res.body.message).toContain("Telegram bog'lanmagan bo'lsa, Administratorga murojaat qiling");
+    expect(res.body.message).toContain('Telegram bogʻlanmagan boʻlsa, Administratorga murojaat qiling');
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(t.telegram.messages.length).toBe(before);
   });

@@ -50,6 +50,6 @@ describe('Fayl turi ichidagi baytlar bo‘yicha', () => {
     expect(await detectFileKind(file(pad(Buffer.from('0000001866747970686569630000000068656963', 'hex'))))).toMatchObject({ kind: 'rejected', reason: expect.stringContaining('HEIC') });
     expect(await detectFileKind(file(pad(Buffer.from('GIF89a'))))).toMatchObject({ kind: 'rejected', reason: expect.stringContaining('GIF') });
     expect(await detectFileKind(file('oddiy matn'))).toMatchObject({ kind: 'rejected', reason: expect.stringContaining('aniqlanmadi') });
-    expect(await detectFileKind(file(''))).toEqual({ kind: 'rejected', reason: "Fayl bo'sh" });
+    expect(await detectFileKind(file(''))).toEqual({ kind: 'rejected', reason: 'Fayl boʻsh' });
   });
 });

@@ -38,7 +38,7 @@ export class FakeTelegram {
   sendMessage(token: string, chatId: string, text: string): Promise<TelegramSentMessage> {
     if (this.failNext > 0) {
       this.failNext--;
-      return Promise.reject(new TelegramError(TelegramErrorKind.Network, "Telegram bilan aloqa yo'q (test)"));
+      return Promise.reject(new TelegramError(TelegramErrorKind.Network, 'Telegram bilan aloqa yoʻq (test)'));
     }
     const error =
       this.errors.shift() ??

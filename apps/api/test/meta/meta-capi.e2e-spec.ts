@@ -249,7 +249,7 @@ describe('Purchase (server)', () => {
     const created = await order().expect(201);
     expect(spy).toHaveBeenCalledTimes(1);
     expect(created.body.number).toBeGreaterThan(0);
-    expect(logs.some((line) => line.includes(`#${created.body.number} Meta Purchase navbatiga qo'yilmadi`))).toBe(true);
+    expect(logs.some((line) => line.includes(`#${created.body.number} Meta Purchase navbatiga qoʻyilmadi`))).toBe(true);
     spy.mockRestore();
   });
 });
@@ -296,7 +296,7 @@ describe('Xatolar va qayta urinish', () => {
       () => admin.get('/admin/alerts').then((res) => (res.body as { code: string; message: string; section: string }[]).find((item) => item.code === 'META_CAPI_FAILED')),
       (item) => item !== undefined,
     );
-    expect(alert).toMatchObject({ section: 'settings.meta', message: expect.stringContaining("tokeni noto'g'ri") });
+    expect(alert).toMatchObject({ section: 'settings.meta', message: expect.stringContaining('tokeni notoʻgʻri') });
     expect((await admin.get('/admin/meta/capi').expect(200)).body.status).toMatchObject({ state: 'FAILING', kind: 'TOKEN' });
     // Navbat qayta urinmoqda
     await graph.waitFor(saved.metaEventId, 2);

@@ -83,7 +83,7 @@ describe('TC1: qoralama → nashr → yashirish (Menejer bilan)', () => {
     expect(res.body.code).toBe('NOT_PUBLISHABLE');
     expect(res.body.fields).toEqual([
       { field: 'categoryId', message: 'Nashr uchun kategoriya tanlang' },
-      { field: 'price', message: "Nashr uchun narx 0 dan katta bo'lishi kerak" },
+      { field: 'price', message: 'Nashr uchun narx 0 dan katta boʻlishi kerak' },
     ]);
   });
 
@@ -177,7 +177,7 @@ describe('TC7: ommaviy amallar', () => {
     const { body } = await agent.post('/admin/products/bulk').send({ ids: [good, noCategory, 999_999], action: 'publish' }).expect(200);
     expect(body.succeeded).toEqual([good]);
     expect(body.failed).toEqual([
-      { id: noCategory, code: 'NOT_PUBLISHABLE', message: "Nashr qilish uchun majburiy maydonlar to'ldirilmagan", fields: [{ field: 'categoryId', message: 'Nashr uchun kategoriya tanlang' }] },
+      { id: noCategory, code: 'NOT_PUBLISHABLE', message: 'Nashr qilish uchun majburiy maydonlar toʻldirilmagan', fields: [{ field: 'categoryId', message: 'Nashr uchun kategoriya tanlang' }] },
       { id: 999_999, code: 'NOT_FOUND', message: 'Mahsulot topilmadi' },
     ]);
   });
@@ -279,7 +279,7 @@ describe('Tahrirlash va jurnal', () => {
     const missing = await agent.patch(`/admin/products/${product.id}`).send({ version: 2, images: [{ mediaId: 999_999 }] }).expect(400);
     expect(missing.body.fields).toEqual([{ field: 'images.0.mediaId', message: 'Rasm topilmadi' }]);
     const tooMany = await agent.patch(`/admin/products/${product.id}`).send({ version: 2, images: Array.from({ length: 11 }, () => ({ mediaId: media[0].id })) }).expect(400);
-    expect(tooMany.body.fields[0]).toEqual({ field: 'images', message: "Ko'pi bilan 10 ta rasm" });
+    expect(tooMany.body.fields[0]).toEqual({ field: 'images', message: 'Koʻpi bilan 10 ta rasm' });
   });
 
   it('noto‘g‘ri ma‘lumot → 400 maydonlar bilan; band artikul → 409', async () => {
@@ -289,7 +289,7 @@ describe('Tahrirlash va jurnal', () => {
       .expect(400);
     expect(new Set(bad.body.fields.map((field: { field: string }) => field.field))).toEqual(new Set(['nameUz', 'price', 'stock', 'shortDescriptionUz', 'videoUrl']));
     const letters = await agent.post('/admin/products').send({ nameUz: 'X', price: '12abc' }).expect(400);
-    expect(letters.body.fields).toEqual([{ field: 'price', message: "Narx son bo'lishi kerak" }]);
+    expect(letters.body.fields).toEqual([{ field: 'price', message: 'Narx son boʻlishi kerak' }]);
 
     await create({ sku: 'nf-9100' }).expect(201);
     const taken = await create({ sku: 'NF-9100' }).expect(409);
@@ -383,7 +383,7 @@ describe('Ro‘yxat, qidiruv va Excel', () => {
     // Menejer fayli ham filtrga mos, faqat «Tannarx» ustunisiz
     const manager = await exportRows(agent, { categoryId: parentId, sort: 'name' });
     expect(manager.rows).toHaveLength(1 + 3);
-    expect(manager.rows[0]).toEqual(['ID', 'Artikul', 'Nomi (uz)', 'Nomi (ru)', 'Kategoriya', "Narx, so'm", "Chegirmali narx, so'm", 'Qoldiq', 'Holat', 'Havola (slug)']);
+    expect(manager.rows[0]).toEqual(['ID', 'Artikul', 'Nomi (uz)', 'Nomi (ru)', 'Kategoriya', 'Narx, soʻm', 'Chegirmali narx, soʻm', 'Qoldiq', 'Holat', 'Havola (slug)']);
   });
 
   it('o‘chirish → 204, saytda 404, jurnalda yozuv', async () => {
@@ -421,10 +421,10 @@ describe('a2-01: tannarx faqat Administratorga (Menejer ko‘rmaydi va o‘zgart
     expect(JSON.stringify(details)).not.toContain('200000');
 
     const manager = await exportRows(agent, { q: 'QA-COST-1' });
-    expect(manager.rows[0]).not.toContain("Tannarx, so'm");
+    expect(manager.rows[0]).not.toContain('Tannarx, soʻm');
     expect(manager.rows[1]).toEqual([product.id, 'QA-COST-1', 'Tannarx tekshiruvi', undefined, 'Kiyim › Kurtkalar', 250_000, undefined, 5, 'Nashr etilgan', 'tannarx-tekshiruvi']);
     const full = await exportRows(adminAgent, { q: 'QA-COST-1' });
-    expect(full.rows[0][7]).toBe("Tannarx, so'm");
+    expect(full.rows[0][7]).toBe('Tannarx, soʻm');
     expect(full.rows[1][7]).toBe(200_000);
   });
 

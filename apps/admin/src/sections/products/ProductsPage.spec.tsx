@@ -978,15 +978,15 @@ describe('telefon (390 px)', () => {
     expect(within(sheet).getByText('Qoldiq 3 dona. Saytda «Kam qoldi» deb chiqadi')).toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: 'Nashr etilgan' }));
     await user.click(within(sheet).getByRole('button', { name: 'Saqlash' }));
-    expect(await within(sheet).findByText("Nashr uchun narx 0 dan katta bo'lishi kerak")).toBeInTheDocument();
+    expect(await within(sheet).findByText('Nashr uchun narx 0 dan katta boʻlishi kerak')).toBeInTheDocument();
     // Xato eshitilsin: fokus xato maydonga (nomi — faqat yorliq, xato — tavsifda); tugma o'chirilmaydi
     const price = within(sheet).getByRole('spinbutton', { name: 'Narx, soʻm' });
     await waitFor(() => expect(price).toHaveFocus());
-    expect(price).toHaveAccessibleDescription("Nashr uchun narx 0 dan katta bo'lishi kerak");
+    expect(price).toHaveAccessibleDescription('Nashr uchun narx 0 dan katta boʻlishi kerak');
     expect(within(sheet).getByRole('button', { name: /Saqlash/ })).toBeEnabled();
 
     await user.click(within(sheet).getByRole('button', { name: 'Qoralama' }));
-    expect(within(sheet).queryByText("Nashr uchun narx 0 dan katta bo'lishi kerak")).not.toBeInTheDocument();
+    expect(within(sheet).queryByText('Nashr uchun narx 0 dan katta boʻlishi kerak')).not.toBeInTheDocument();
     const stock = within(sheet).getByRole('spinbutton', { name: 'Qoldiq, dona' });
     await user.clear(stock);
     expect(stock).toHaveAttribute('aria-invalid', 'true');

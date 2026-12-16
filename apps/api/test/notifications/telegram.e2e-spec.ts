@@ -112,14 +112,14 @@ describe('Sozlash va «Test xabar yuborish» (TC5)', () => {
     const chat = await admin.patch(SETTINGS).send({ chatId: 'bizning guruh' }).expect(400);
     expect(chat.body.fields[0]).toMatchObject({ field: 'chatId', message: expect.stringContaining('-100') });
     await admin.patch(SETTINGS).send({}).expect(400);
-    expect((await admin.patch(SETTINGS).send({ webhook: 'x' }).expect(400)).body.fields).toContainEqual({ field: 'webhook', message: "Bunday maydon yo'q" });
+    expect((await admin.patch(SETTINGS).send({ webhook: 'x' }).expect(400)).body.fields).toContainEqual({ field: 'webhook', message: 'Bunday maydon yoʻq' });
     expect((await admin.patch(SETTINGS).send({ notifyNewOrder: 'ha' }).expect(400)).body.fields[0].field).toBe('notifyNewOrder');
   });
 
   it('guruh ulanmagan — ogohlantirish; test xabar uchun guruh so‘raladi', async () => {
     expect((await manager.get('/admin/alerts').expect(200)).body).toEqual([expect.objectContaining({ code: 'TELEGRAM_NOT_CONFIGURED', level: 'warning' })]);
     const res = await admin.post(`${SETTINGS}/test`).send({}).expect(400);
-    expect(res.body.fields).toEqual([{ field: 'chatId', message: "Guruh chat ID'sini kiriting" }]);
+    expect(res.body.fields).toEqual([{ field: 'chatId', message: 'Guruh chat IDʼsini kiriting' }]);
   });
 
   it('token va guruh saqlanadi: token bazada shifrlangan, javobda va jurnalda yo‘q', async () => {
@@ -151,8 +151,8 @@ describe('Sozlash va «Test xabar yuborish» (TC5)', () => {
     const res = await admin.post(`${SETTINGS}/test`).send({ botToken: wrong }).expect(400);
     expect(res.body).toMatchObject({
       code: 'TELEGRAM_REJECTED',
-      message: "Bot tokeni noto'g'ri yoki bekor qilingan. BotFather'dan olingan tokenni tekshiring",
-      fields: [{ field: 'botToken', message: expect.stringContaining("noto'g'ri") }],
+      message: 'Bot tokeni notoʻgʻri yoki bekor qilingan. BotFatherʼdan olingan tokenni tekshiring',
+      fields: [{ field: 'botToken', message: expect.stringContaining('notoʻgʻri') }],
       details: { kind: 'UNAUTHORIZED' },
     });
     expect((await telegramStatus()).state).toBe('OK');
@@ -161,7 +161,7 @@ describe('Sozlash va «Test xabar yuborish» (TC5)', () => {
   it('guruh topilmadi → chatId maydoni; Telegram javob bermasa → 502', async () => {
     t.telegram.missingChats.add('-1000000000001');
     const missing = await admin.post(`${SETTINGS}/test`).send({ chatId: '-1000000000001' }).expect(400);
-    expect(missing.body.fields).toEqual([{ field: 'chatId', message: "Guruh topilmadi: chat ID noto'g'ri yoki bot guruhga qo'shilmagan" }]);
+    expect(missing.body.fields).toEqual([{ field: 'chatId', message: 'Guruh topilmadi: chat ID notoʻgʻri yoki bot guruhga qoʻshilmagan' }]);
 
     t.telegram.failNext = 1;
     const down = await admin.post(`${SETTINGS}/test`).send({}).expect(502);
@@ -233,7 +233,7 @@ describe('«Qoldiq kam» xabari (TC4)', () => {
     await admin.patch(`/admin/products/${item.id}`).send({ version: item.version, stock: 2 }).expect(200);
     const message = await t.telegram.waitFor(GROUP, 5_000, (text) => text.includes('Qoldiq kam') && text.includes('(NF-HAND)'));
     expect(message.text).toContain("(NF-HAND) — 2 dona");
-    expect(message.text).toContain("qoldiq qo'lda o'zgartirildi");
+    expect(message.text).toContain('qoldiq qoʻlda oʻzgartirildi');
 
     const custom = await product({ sku: 'NF-MTO', stock: 3, isMadeToOrder: true });
     const placed = await order({ items: [{ productId: custom.id, quantity: 2 }] });
@@ -288,7 +288,7 @@ describe('Chekka holatlar', () => {
 
     // Aynan shu xato kutiladi — oldingi testdan qolgan boshqa FAILING emas
     const status = await waitUntil(telegramStatus, (value) => value.state === 'FAILING' && value.error?.kind === 'BOT_REMOVED');
-    expect(status.error).toMatchObject({ kind: 'BOT_REMOVED', message: "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing" });
+    expect(status.error).toMatchObject({ kind: 'BOT_REMOVED', message: 'Bot guruhdan chiqarilgan. Botni guruhga qayta qoʻshing' });
     const alerts = (await manager.get('/admin/alerts').expect(200)).body;
     expect(alerts).toEqual([expect.objectContaining({ code: 'TELEGRAM_BOT_REMOVED', level: 'error', title: 'Telegram xabarlari yuborilmayapti', section: 'settings.telegram' })]);
     expect(await t.prisma.order.findUniqueOrThrow({ where: { id: number } })).toMatchObject({ status: 'NEW', telegramSentAt: null });

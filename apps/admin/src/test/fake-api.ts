@@ -49,7 +49,7 @@ export function installFakeApi(initial: Partial<Omit<FakeApiState, 'calls'>> = {
     if (url.pathname === '/admin/auth/login' && method === 'POST') {
       const body = JSON.parse(String(init.body)) as { login: string; password: string };
       if (body.password !== TEST_PASSWORD) {
-        return error(401, 'INVALID_CREDENTIALS', "Login yoki parol noto'g'ri", { details: { remainingAttempts: 4 } });
+        return error(401, 'INVALID_CREDENTIALS', 'Login yoki parol notoʻgʻri', { details: { remainingAttempts: 4 } });
       }
       state.me = body.login === 'menejer' ? MANAGER : ADMIN;
       state.expired = false;

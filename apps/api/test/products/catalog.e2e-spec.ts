@@ -95,7 +95,7 @@ describe('TC3: filtr', () => {
 
   it('C: narx «dan» > «gacha» → 400, 500 emas; noma‘lum kategoriya → 404', async () => {
     const res = await list({ priceFrom: 200_000, priceTo: 100_000 }).expect(400);
-    expect(res.body.fields).toEqual([{ field: 'priceTo', message: "«gacha» narxi «dan» narxidan kichik bo'lmasligi kerak" }]);
+    expect(res.body.fields).toEqual([{ field: 'priceTo', message: '«gacha» narxi «dan» narxidan kichik boʻlmasligi kerak' }]);
     await list({ category: 'yoq-kategoriya' }).expect(404);
     await list({ sort: 'random' }).expect(400);
   });

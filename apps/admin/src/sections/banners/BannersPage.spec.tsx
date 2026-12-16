@@ -137,7 +137,7 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
     expect(within(third).getByText('Oʻchirilgan')).toBeInTheDocument();
     expect(third).toHaveTextContent('→ Kategoriya: Kiyim');
     expect(third).toHaveTextContent('Muddatsiz · UZ');
-    expect(within(third).getByText("Ruscha sarlavha yo'q — rus tilidagi saytda o'zbekcha chiqadi")).toBeInTheDocument();
+    expect(within(third).getByText('Ruscha sarlavha yoʻq — rus tilidagi saytda oʻzbekcha chiqadi')).toBeInTheDocument();
     expect(
       within(first).getByRole('img', { name: 'Banner koʻrinishi: Tanlangan mahsulotlarga −30% gacha' }),
     ).toBeInTheDocument();
@@ -834,7 +834,7 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
     fake.failNext = {
       match: (method) => method === 'PATCH',
       response: () =>
-        apiError(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri", [{ field: 'url', message: 'Bunday sahifa yoʻq' }]),
+        apiError(400, 'VALIDATION_ERROR', 'Maʼlumotlar notoʻgʻri', [{ field: 'url', message: 'Bunday sahifa yoʻq' }]),
     };
     await user.click(within(form).getByRole('button', { name: 'Saqlash' }));
     await expectMessage(form, 'Bunday sahifa yoʻq');
@@ -948,7 +948,7 @@ describe('Bannerlar sahifasi (maket: AdminBanners)', { timeout: 30_000 }, () => 
     await waitFor(() =>
       expect(
         within(rowOf('Tanlangan mahsulotlarga −30% gacha')).getByText(
-          "Ruscha sarlavha yo'q — rus tilidagi saytda o'zbekcha chiqadi",
+          'Ruscha sarlavha yoʻq — rus tilidagi saytda oʻzbekcha chiqadi',
         ),
       ).toBeInTheDocument(),
     );

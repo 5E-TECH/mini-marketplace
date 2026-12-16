@@ -80,7 +80,7 @@ export const apiError = (
   });
 
 const invalid = (fields: { field: string; message: string }[]) =>
-  apiError(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri to'ldirilgan", fields);
+  apiError(400, 'VALIDATION_ERROR', 'Maʼlumotlar notoʻgʻri toʻldirilgan', fields);
 
 /** Bazadagi `pages.slug VARCHAR(120)`: zod 200 ni o'tkazadi, Postgres rad etadi (P2000 → maydonsiz 400) */
 const SLUG_DB_MAX = 120;
@@ -212,10 +212,10 @@ function adminView(state: FakePagesState, row: FakePageRow): Page {
   if (LEGAL.has(row.slug) && row.status !== 'PUBLISHED') {
     warnings.push({
       code: 'LEGAL_PAGE_HIDDEN',
-      message: "Sahifa qoralamada — buyurtma formasidagi va footerdagi havola ko'rinmaydi",
+      message: 'Sahifa qoralamada — buyurtma formasidagi va footerdagi havola koʻrinmaydi',
     });
   }
-  if (!hasContent(row.contentUz)) warnings.push({ code: 'EMPTY', message: "O'zbekcha matn bo'sh" });
+  if (!hasContent(row.contentUz)) warnings.push({ code: 'EMPTY', message: 'Oʻzbekcha matn boʻsh' });
   return {
     ...structuredClone(row),
     statusLabel: STATUS_LABELS[row.status],
@@ -392,7 +392,7 @@ export function installFakePages(
         return apiError(
           409,
           'VERSION_CONFLICT',
-          "Bu sahifani boshqa admin o'zgartirdi. Sahifani yangilang",
+          'Bu sahifani boshqa admin oʻzgartirdi. Sahifani yangilang',
           undefined,
           {
             currentVersion: row.version,
@@ -405,8 +405,8 @@ export function installFakePages(
           return apiError(
             400,
             'SYSTEM_PAGE',
-            "Bu doimiy sahifa — manzilini o'zgartirib bo'lmaydi (sayt va buyurtma formasi unga havola qiladi)",
-            [{ field: 'slug', message: "Doimiy sahifa manzili o'zgarmaydi" }],
+            'Bu doimiy sahifa — manzilini oʻzgartirib boʻlmaydi (sayt va buyurtma formasi unga havola qiladi)',
+            [{ field: 'slug', message: 'Doimiy sahifa manzili oʻzgarmaydi' }],
           );
         }
         if (state.rows.some((item) => item.slug === slug)) return slugTaken();
@@ -428,7 +428,7 @@ export function installFakePages(
         return apiError(
           409,
           'SYSTEM_PAGE',
-          "Bu doimiy sahifa — o'chirib bo'lmaydi. Saytda ko'rinmasin desangiz, qoralama qiling",
+          'Bu doimiy sahifa — oʻchirib boʻlmaydi. Saytda koʻrinmasin desangiz, qoralama qiling',
         );
       }
       state.rows = state.rows.filter((item) => item !== row);
