@@ -6,6 +6,7 @@ import { SESSION_COOKIE } from './auth/auth.constants.js';
 import { resolveAdminOrigins } from './auth/csrf.js';
 import { z } from 'zod';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
+import { rejectNulInUrl } from './common/nul-byte.js';
 import { requestIdMiddleware } from './common/request-id.js';
 import { uzLocaleError } from './common/uz-text.js';
 import { createValidationPipe } from './common/validation.js';
@@ -36,6 +37,8 @@ export function configureApp(app: NestExpressApplication) {
     origin: allowedOrigins.length ? allowedOrigins : false,
     credentials: true,
   });
+  // Manzildagi `%00` — 400, marshrutga va bazaga yetmasdan (CORS sarlavhalari javobda qoladi)
+  app.use(rejectNulInUrl);
   app.useBodyParser('json', { limit: '2mb' });
   app.useGlobalPipes(createValidationPipe());
   app.useGlobalFilters(new HttpExceptionFilter());
