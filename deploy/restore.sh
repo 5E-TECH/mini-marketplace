@@ -122,6 +122,11 @@ main() {
   compare_counts "$dir/manifest.txt"
   ok "Tiklash tugadi: $((SECONDS - started)) soniya (nusxani olish va tekshirishsiz)"
   history_add "restore $(basename "$dir") db=$db media=$media user=$(id -un)"
+  # Boshqa joydan yuklangan nusxa diskda qolib ketmasin (rasmlar bilan GB lab boʻlishi mumkin)
+  if [[ $dir == "$BACKUP_DIR/.restore/"* ]]; then
+    rm -rf -- "$dir"
+    ok "Yuklab olingan nusxa serverdan oʻchirildi (boshqa joyda turibdi)"
+  fi
   warn "Yopiq kalitni serverdan oʻchiring: shred -u $identity"
 }
 
