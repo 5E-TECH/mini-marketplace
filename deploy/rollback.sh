@@ -15,7 +15,7 @@ main() {
   source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
   case ${1:-} in
     -h | --help)
-      sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
   esac
