@@ -123,7 +123,7 @@ describe('RouteError — bo‘lak yuklanmadi', () => {
 
 describe('RouteError — boshqa xatolar', () => {
   it('sahifa ma’lumoti rolga yopiq (API 403) → «Ruxsat yoʻq»', async () => {
-    renderFailingRoute(new ApiError(403, { code: 'FORBIDDEN', message: "Bu bo'lim uchun ruxsat yo'q" }));
+    renderFailingRoute(new ApiError(403, { code: 'FORBIDDEN', message: 'Bu boʻlim uchun ruxsat yoʻq' }));
     expect(await screen.findByRole('heading', { name: 'Ruxsat yoʻq' })).toBeInTheDocument();
   });
 

@@ -73,7 +73,7 @@ describe('TC1, TC2, TC6: daraxt, tartib, tillar', () => {
     expect(adminTree.map((item: { nameUz: string }) => item.nameUz)).toEqual(['Poyabzal', 'Kiyim']);
 
     const partial = await admin.put('/admin/categories/order').send({ parentId: kiyim, ids: [shim] }).expect(400);
-    expect(partial.body.fields).toEqual([{ field: 'ids', message: "Shu darajadagi hamma kategoriyalar bir martadan ko'rsatilishi kerak" }]);
+    expect(partial.body.fields).toEqual([{ field: 'ids', message: 'Shu darajadagi hamma kategoriyalar bir martadan koʻrsatilishi kerak' }]);
     const log = await t.prisma.auditLog.findFirst({ where: { action: 'category.reorder', entityId: String(kiyim) } });
     expect(log?.changes).toEqual({ order: { old: 'Futbolkalar, Shimlar', new: 'Shimlar, Futbolkalar' } });
   });
@@ -199,7 +199,7 @@ describe('a3-03: bosh sahifa banneri olib boradigan kategoriya o‘chmaydi (o‘
     const res = await admin.delete(`/admin/categories/${id}`).expect(409);
     expect(res.body).toMatchObject({ code: 'CATEGORY_HAS_BANNERS', details: { banners: node.banners } });
     expect(res.body.message).toBe(
-      "Bu kategoriyaga 4 ta banner olib boradi: «Kategoriya banneri», «Havola banneri», «O‘chiq banner», «To‘liq manzil». Avval bannerni boshqa sahifaga yo'naltiring yoki o'chiring",
+      'Bu kategoriyaga 4 ta banner olib boradi: «Kategoriya banneri», «Havola banneri», «O‘chiq banner», «To‘liq manzil». Avval bannerni boshqa sahifaga yoʻnaltiring yoki oʻchiring',
     );
     expect(await t.prisma.category.findUnique({ where: { id } })).not.toBeNull();
     expect((await t.prisma.banner.findUniqueOrThrow({ where: { id: a.id } })).categoryId).toBe(id);
@@ -314,12 +314,12 @@ describe('C: 2 daraja', () => {
     const other = (await createCategory({ nameUz: 'Boshqa ota' }).expect(201)).body.id;
 
     const third = await createCategory({ nameUz: 'Daraja 3', parentId: child }).expect(400);
-    expect(third.body).toMatchObject({ code: 'INVALID_PARENT', fields: [{ field: 'parentId', message: 'Faqat asosiy kategoriya ota bo‘la oladi' }] });
+    expect(third.body).toMatchObject({ code: 'INVALID_PARENT', fields: [{ field: 'parentId', message: 'Faqat asosiy kategoriya ota boʻla oladi' }] });
     await admin.patch(`/admin/categories/${other}`).send({ parentId: child }).expect(400);
     const withChildren = await admin.patch(`/admin/categories/${parent}`).send({ parentId: other }).expect(400);
     expect(withChildren.body.code).toBe('CATEGORY_HAS_CHILDREN');
     const self = await admin.patch(`/admin/categories/${other}`).send({ parentId: other }).expect(400);
-    expect(self.body.fields).toEqual([{ field: 'parentId', message: "Kategoriya o'ziga ota bo'la olmaydi" }]);
+    expect(self.body.fields).toEqual([{ field: 'parentId', message: 'Kategoriya oʻziga ota boʻla olmaydi' }]);
   });
 
   it('noto‘g‘ri ma‘lumot → 400 maydon bilan', async () => {

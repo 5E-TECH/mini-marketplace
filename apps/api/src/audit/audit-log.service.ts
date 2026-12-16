@@ -107,7 +107,7 @@ export class AuditLogService {
       throw new AppException(
         HttpStatus.BAD_REQUEST,
         'EXPORT_TOO_LARGE',
-        `Juda ko'p qator (${total}). Bir faylga ko'pi bilan ${EXPORT_LIMIT} — sana oralig'ini toraytiring`,
+        `Juda koʻp qator (${total}). Bir faylga koʻpi bilan ${EXPORT_LIMIT} — sana oraligʻini toraytiring`,
         undefined,
         { total, limit: EXPORT_LIMIT },
       );
@@ -138,7 +138,7 @@ export class AuditLogService {
         { header: 'Vaqt (Toshkent)', key: 'time', width: 18 },
         { header: 'Kim', key: 'actor', width: 24 },
         { header: 'Harakat', key: 'action', width: 34 },
-        { header: "Bo'lim", key: 'section', width: 16 },
+        { header: 'Boʻlim', key: 'section', width: 16 },
         { header: 'Obyekt', key: 'entity', width: 32 },
         { header: 'Tafsilot', key: 'summary', width: 70 },
         { header: 'IP', key: 'ip', width: 16 },

@@ -80,23 +80,23 @@ export function telegramError(status: number, body: TelegramErrorResponse | null
   }
   // Noto'g'ri ko'rinishdagi token uchun Telegram 404 qaytaradi
   if (status === 401 || status === 404) {
-    return new TelegramError(TelegramErrorKind.Unauthorized, "Bot tokeni noto'g'ri yoki bekor qilingan. BotFather'dan olingan tokenni tekshiring", details);
+    return new TelegramError(TelegramErrorKind.Unauthorized, 'Bot tokeni notoʻgʻri yoki bekor qilingan. BotFatherʼdan olingan tokenni tekshiring', details);
   }
   if (body?.parameters?.migrate_to_chat_id) {
     const migrateToChatId = String(body.parameters.migrate_to_chat_id);
-    return new TelegramError(TelegramErrorKind.ChatMigrated, `Guruh supergroup'ga aylangan, yangi chat ID: ${migrateToChatId}`, { ...details, migrateToChatId });
+    return new TelegramError(TelegramErrorKind.ChatMigrated, `Guruh supergroupʼga aylangan, yangi chat ID: ${migrateToChatId}`, { ...details, migrateToChatId });
   }
   if (status === 403) {
     if (text.includes('kicked') || text.includes('not a member') || text.includes('chat was deleted')) {
-      return new TelegramError(TelegramErrorKind.BotRemoved, "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing", details);
+      return new TelegramError(TelegramErrorKind.BotRemoved, 'Bot guruhdan chiqarilgan. Botni guruhga qayta qoʻshing', details);
     }
     if (text.includes("can't initiate") || text.includes('blocked by the user') || text.includes('user is deactivated')) {
-      return new TelegramError(TelegramErrorKind.UserBlocked, "Bot bu foydalanuvchiga yoza olmaydi: Telegram'da botga /start yuborilishi kerak", details);
+      return new TelegramError(TelegramErrorKind.UserBlocked, 'Bot bu foydalanuvchiga yoza olmaydi: Telegramʼda botga /start yuborilishi kerak', details);
     }
-    return new TelegramError(TelegramErrorKind.Forbidden, "Botda bu guruhga yozish huquqi yo'q. Guruh sozlamalarida botga ruxsat bering", details);
+    return new TelegramError(TelegramErrorKind.Forbidden, 'Botda bu guruhga yozish huquqi yoʻq. Guruh sozlamalarida botga ruxsat bering', details);
   }
   if (status === 400 && text.includes('chat not found')) {
-    return new TelegramError(TelegramErrorKind.ChatNotFound, "Guruh topilmadi: chat ID noto'g'ri yoki bot guruhga qo'shilmagan", details);
+    return new TelegramError(TelegramErrorKind.ChatNotFound, 'Guruh topilmadi: chat ID notoʻgʻri yoki bot guruhga qoʻshilmagan', details);
   }
   if (status >= 500) {
     // Qayta yuborish va'da qilinmaydi (test xabar qayta yuborilmaydi) — navbatdagilar haqida ogohlantirish aytadi

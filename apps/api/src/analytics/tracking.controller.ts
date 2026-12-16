@@ -22,14 +22,14 @@ export class TrackingController {
   @HttpCode(HttpStatus.ACCEPTED)
   @RateLimit({ scope: 'track', limit: 300, windowSeconds: 60 })
   @ApiOperation({
-    summary: 'Mahsulot ko‘rildi',
+    summary: 'Mahsulot koʻrildi',
     description:
-      "Mahsulot sahifasi brauzerda ochilganda (SSR'da emas). Bitta sessiyada bir mahsulot bir kunda (Toshkent) bir marta sanaladi; " +
-      "botlar (Google, Meta, Telegram ko'rinishi va h.k.) sanalmaydi. `counted: false` — sabab bilan, xato emas.",
+      'Mahsulot sahifasi brauzerda ochilganda (SSRʼda emas). Bitta sessiyada bir mahsulot bir kunda (Toshkent) bir marta sanaladi; ' +
+      'botlar (Google, Meta, Telegram koʻrinishi va h.k.) sanalmaydi. `counted: false` — sabab bilan, xato emas.',
   })
   @ApiAcceptedResponse({ example: { counted: true } })
-  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, '/track/product-view', [{ field: 'sessionId', message: 'sessionId: 8–64 belgi (lotin harflari, raqam, - yoki _)' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan") })
-  @ApiTooManyRequestsResponse({ description: 'Bitta IP dan daqiqasiga 300 tadan ko‘p' })
+  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, '/track/product-view', [{ field: 'sessionId', message: 'sessionId: 8–64 belgi (lotin harflari, raqam, - yoki _)' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan') })
+  @ApiTooManyRequestsResponse({ description: 'Bitta IP dan daqiqasiga 300 tadan koʻp' })
   productView(@Body({ schema: productViewSchema }) body: ProductViewBody, @Req() req: Request) {
     return this.tracking.productView(body, userAgent(req));
   }
@@ -41,11 +41,11 @@ export class TrackingController {
     summary: 'Reklama bilan kirish (bosish)',
     description:
       "Sayt UTM bilan ochilganda (birinchi sahifa). Reklama havolalari jadvalidagi «bosishlar» shundan. " +
-      "Bitta sessiyada bir kunda bir xil manba va sahifa uchun bir marta; UTM'siz kirish sanalmaydi (`no_utm`).",
+      'Bitta sessiyada bir kunda bir xil manba va sahifa uchun bir marta; UTMʼsiz kirish sanalmaydi (`no_utm`).',
   })
   @ApiAcceptedResponse({ example: { counted: false, reason: 'duplicate' } })
-  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, '/track/visit', [{ field: 'path', message: 'path — sahifa yo‘li' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan") })
-  @ApiTooManyRequestsResponse({ description: 'Bitta IP dan daqiqasiga 300 tadan ko‘p' })
+  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, '/track/visit', [{ field: 'path', message: 'path — sahifa yoʻli' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan') })
+  @ApiTooManyRequestsResponse({ description: 'Bitta IP dan daqiqasiga 300 tadan koʻp' })
   visit(@Body({ schema: visitSchema }) body: VisitBody, @Req() req: Request) {
     return this.tracking.visit(body, userAgent(req));
   }
@@ -54,14 +54,14 @@ export class TrackingController {
   @HttpCode(HttpStatus.ACCEPTED)
   @RateLimit({ scope: 'track', limit: 300, windowSeconds: 60 })
   @ApiOperation({
-    summary: 'Qidiruv bajarildi (mashhur so‘rovlar)',
+    summary: 'Qidiruv bajarildi (mashhur soʻrovlar)',
     description:
-      "Natijalar sahifasi brauzerda ochilganda (yozish paytida emas). Bitta sessiyada bir kunda bir xil so'rov bir marta, botlar sanalmaydi; " +
-      "2 harfdan qisqa — `too_short`. Natijalar soni serverda hisoblanadi (`results`): natija bermagan so'rov mashhurlar ro'yxatiga chiqmaydi.",
+      'Natijalar sahifasi brauzerda ochilganda (yozish paytida emas). Bitta sessiyada bir kunda bir xil soʻrov bir marta, botlar sanalmaydi; ' +
+      '2 harfdan qisqa — `too_short`. Natijalar soni serverda hisoblanadi (`results`): natija bermagan soʻrov mashhurlar roʻyxatiga chiqmaydi.',
   })
   @ApiAcceptedResponse({ example: { counted: true, results: 6 } })
-  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, '/track/search', [{ field: 'query', message: 'query — qidirilgan matn' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan") })
-  @ApiTooManyRequestsResponse({ description: 'Bitta IP dan daqiqasiga 300 tadan ko‘p' })
+  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, '/track/search', [{ field: 'query', message: 'query — qidirilgan matn' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan') })
+  @ApiTooManyRequestsResponse({ description: 'Bitta IP dan daqiqasiga 300 tadan koʻp' })
   search(@Body({ schema: searchTrackSchema }) body: SearchTrackBody, @Req() req: Request) {
     return this.tracking.searched(body, userAgent(req));
   }

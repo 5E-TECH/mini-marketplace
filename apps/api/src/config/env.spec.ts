@@ -46,7 +46,7 @@ describe('validateEnv', () => {
   it('TELEGRAM_API_URL: bo‘sh — standart (berilmagan), noto‘g‘ri manzil — rad', () => {
     expect(validateEnv({ ...valid, TELEGRAM_API_URL: '' }).TELEGRAM_API_URL).toBeUndefined();
     expect(validateEnv({ ...valid, TELEGRAM_API_URL: 'http://127.0.0.1:4590' }).TELEGRAM_API_URL).toBe('http://127.0.0.1:4590');
-    expect(() => validateEnv({ ...valid, TELEGRAM_API_URL: 'api.telegram' })).toThrow(/TELEGRAM_API_URL: to'liq manzil/);
+    expect(() => validateEnv({ ...valid, TELEGRAM_API_URL: 'api.telegram' })).toThrow(/TELEGRAM_API_URL: toʻliq manzil/);
   });
 
   it("bo'sh majburiy kalit — yetishmayapti deb aytiladi", () => {

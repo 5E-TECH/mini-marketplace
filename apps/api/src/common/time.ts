@@ -47,7 +47,7 @@ function tashkentParts(date: Date): LocalParts {
 export function fromTashkentTime(local: string): Date {
   const match = LOCAL_DATE_TIME.exec(local.trim());
   if (!match) {
-    throw new RangeError(`Sana-vaqt formati noto'g'ri: «${local}». Kutilgan ko'rinish: YYYY-MM-DDTHH:mm`);
+    throw new RangeError(`Sana-vaqt formati notoʻgʻri: «${local}». Kutilgan koʻrinish: YYYY-MM-DDTHH:mm`);
   }
   const [, year, month, day, hour, minute, second = '00'] = match;
   const date = new Date(`${year}-${month}-${day}T${hour}:${minute}:${second}${TASHKENT_OFFSET}`);
@@ -55,7 +55,7 @@ export function fromTashkentTime(local: string): Date {
   // JS 30-fevralni jimgina 2-martga aylantiradi — bunday sanani rad etamiz
   const back = Number.isNaN(date.getTime()) ? undefined : tashkentParts(date);
   if (!back || back.year !== year || back.month !== month || back.day !== day || back.hour !== hour || back.minute !== minute) {
-    throw new RangeError(`Bunday sana-vaqt yo'q: «${local}»`);
+    throw new RangeError(`Bunday sana-vaqt yoʻq: «${local}»`);
   }
   return date;
 }

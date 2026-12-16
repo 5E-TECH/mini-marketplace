@@ -93,7 +93,7 @@ describe('TC1–TC4: buyurtma berish', () => {
   it('TC2: narxni 1 so‘m qilib yuborish → server haqiqiy narxni yozadi, mijozga «narx o‘zgardi»', async () => {
     const item = await product(239_000);
     const res = await order({ items: [{ productId: item.id, quantity: 2, price: 1 }] }).expect(201);
-    expect(res.body).toMatchObject({ subtotal: 478_000, total: 478_000, message: "Ba'zi mahsulotlar narxi o'zgardi — buyurtma yangi narx bilan qabul qilindi" });
+    expect(res.body).toMatchObject({ subtotal: 478_000, total: 478_000, message: 'Baʼzi mahsulotlar narxi oʻzgardi — buyurtma yangi narx bilan qabul qilindi' });
     expect(res.body.priceChanges).toEqual([{ productId: item.id, name: item.nameUz, was: 1, now: 239_000 }]);
     const saved = await t.prisma.orderItem.findFirstOrThrow({ where: { orderId: res.body.number } });
     expect(saved).toMatchObject({ unitPrice: 239_000, lineTotal: 478_000 });
@@ -105,7 +105,7 @@ describe('TC1–TC4: buyurtma berish', () => {
     expect((await t.prisma.order.findUniqueOrThrow({ where: { id: ok.body.number } })).customerPhone).toBe('+998901234567');
     for (const phone of ['12345', '90123456a']) {
       const bad = await order({ phone, items: [{ productId: item.id, quantity: 1 }] }).expect(400);
-      expect(bad.body.fields).toEqual([{ field: 'phone', message: "Telefon raqam noto'g'ri. Masalan: 90 123 45 67" }]);
+      expect(bad.body.fields).toEqual([{ field: 'phone', message: 'Telefon raqam notoʻgʻri. Masalan: 90 123 45 67' }]);
     }
   });
 
@@ -125,7 +125,7 @@ describe('TC1–TC4: buyurtma berish', () => {
 
   it('C: bo‘sh savat → 400; ism yoki izohda skript → matn sifatida saqlanadi', async () => {
     const empty = await order({ items: [] }).expect(400);
-    expect(empty.body.fields).toEqual([{ field: 'items', message: "Savat bo'sh" }]);
+    expect(empty.body.fields).toEqual([{ field: 'items', message: 'Savat boʻsh' }]);
     const item = await product(100_000);
     const res = await order({ customerName: '<script>alert(1)</script>', comment: '<img src=x onerror=alert(1)> 😀 '.repeat(20), items: [{ productId: item.id, quantity: 1 }] }).expect(201);
     const saved = await t.prisma.order.findUniqueOrThrow({ where: { id: res.body.number } });
@@ -147,15 +147,15 @@ describe('TC5, TC6: holatlar va qoldiq', () => {
       version = res.body.version;
     }
     const back = await patch(body.number, { version, status: 'NEW' }).expect(400);
-    expect(back.body).toMatchObject({ code: 'INVALID_TRANSITION', message: "«Yetkazildi» holatidan «Yangi»ga o'tib bo'lmaydi", details: { allowed: [] } });
+    expect(back.body).toMatchObject({ code: 'INVALID_TRANSITION', message: '«Yetkazildi» holatidan «Yangi»ga oʻtib boʻlmaydi', details: { allowed: [] } });
 
     const detail = (await manager.get(`/admin/orders/${body.number}`).expect(200)).body;
     expect(detail).toMatchObject({ confirmedAt: expect.any(String), shippedAt: expect.any(String), deliveredAt: expect.any(String) });
     expect(detail.history.map((entry: { action: string }) => entry.action)).toEqual([
       'Buyurtma qabul qilindi',
-      "Buyurtma holati o'zgardi",
-      "Buyurtma holati o'zgardi",
-      "Buyurtma holati o'zgardi",
+      'Buyurtma holati oʻzgardi',
+      'Buyurtma holati oʻzgardi',
+      'Buyurtma holati oʻzgardi',
     ]);
     const statusLogs = await t.prisma.auditLog.findMany({ where: { action: 'order.status', entityId: String(body.number) } });
     expect(statusLogs.every((log) => log.actorId === managerId)).toBe(true);
@@ -257,7 +257,7 @@ describe('Chekka holatlar', () => {
     expect(res.body).toMatchObject({ code: 'CART_PROBLEMS' });
     expect(res.body.details.problems).toEqual([
       { productId: few.id, code: 'INSUFFICIENT_STOCK', message: `«${few.nameUz}» dan faqat 2 dona bor`, available: 2 },
-      { productId: hidden.id, code: 'UNAVAILABLE', message: 'Mahsulot sotuvda yo‘q' },
+      { productId: hidden.id, code: 'UNAVAILABLE', message: 'Mahsulot sotuvda yoʻq' },
     ]);
     expect(await t.prisma.order.count({ where: { items: { some: { productId: few.id } } } })).toBe(0);
   });
@@ -315,7 +315,7 @@ describe('Chekka holatlar', () => {
     const quote = (await request(t.server).post('/cart/quote').send({ items: [{ productId: item.id, quantity: 1, price: 191_000 }] }).expect(200)).body;
     expect(quote.priceChanges).toEqual([{ productId: item.id, name: item.nameUz, was: 191_000, now: 239_000 }]);
     const res = await order({ items: [{ productId: item.id, quantity: 1, price: 191_000 }] }).expect(201);
-    expect(res.body).toMatchObject({ total: 239_000, message: "Ba'zi mahsulotlar narxi o'zgardi — buyurtma yangi narx bilan qabul qilindi" });
+    expect(res.body).toMatchObject({ total: 239_000, message: 'Baʼzi mahsulotlar narxi oʻzgardi — buyurtma yangi narx bilan qabul qilindi' });
   });
 });
 

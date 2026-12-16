@@ -10,7 +10,7 @@ import { MetaEventsService } from './meta-events.service.js';
 @ApiTags('Admin · Sozlamalar')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ example: errorExample(HttpStatus.UNAUTHORIZED, '/admin/meta/capi', undefined, ErrorCode.Unauthorized, 'Avval tizimga kiring') })
-@ApiForbiddenResponse({ description: 'Menejer yoki begona saytdan so‘rov (CSRF)' })
+@ApiForbiddenResponse({ description: 'Menejer yoki begona saytdan soʻrov (CSRF)' })
 @Roles(AdminRole.ADMIN)
 @Controller('admin/meta/capi')
 export class AdminMetaController {
@@ -20,7 +20,7 @@ export class AdminMetaController {
   @ApiOperation({
     summary: 'Conversions API holati, navbat va yuborilmagan hodisalar',
     description:
-      "`status.state = FAILING` — oxirgi yuborish yiqilgan (`kind`: TOKEN — token noto'g'ri, TEMPORARY — Meta javob bermadi, " +
+      '`status.state = FAILING` — oxirgi yuborish yiqilgan (`kind`: TOKEN — token notoʻgʻri, TEMPORARY — Meta javob bermadi, ' +
       "REQUEST — hodisa rad etildi). `failed` — 5 marta urinib ham yuborilmaganlar (oxirgi 50 ta, 7 kun saqlanadi).",
   })
   @ApiOkResponse({
@@ -29,7 +29,7 @@ export class AdminMetaController {
       testEventCode: null,
       status: { state: 'FAILING', kind: 'TOKEN', message: "Meta 400 (kod 190): Invalid OAuth access token.", since: '2026-12-07T09:15:00.000Z', lastSuccessAt: '2026-12-07T08:40:00.000Z' },
       queue: { waiting: 0, delayed: 2, active: 0, failed: 1 },
-      failed: [{ id: 'purchase-0b8e3d6c-2f1a-4c5e-9d7b-1a2b3c4d5e6f', event: 'Purchase', orderId: 1048, attempts: 6, createdAt: '2026-12-07T09:10:00.000Z', failedAt: '2026-12-07T09:25:00.000Z', error: 'Meta 503: javob yo‘q' }],
+      failed: [{ id: 'purchase-0b8e3d6c-2f1a-4c5e-9d7b-1a2b3c4d5e6f', event: 'Purchase', orderId: 1048, attempts: 6, createdAt: '2026-12-07T09:10:00.000Z', failedAt: '2026-12-07T09:25:00.000Z', error: 'Meta 503: javob yoʻq' }],
     },
   })
   overview() {

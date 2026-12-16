@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { editorContent } from './editor-content.schema.js';
 
-const name = z.string({ error: 'Shablon nomini kiriting' }).trim().min(1, 'Shablon nomini kiriting').max(100, "Ko'pi bilan 100 belgi");
+const name = z.string({ error: 'Shablon nomini kiriting' }).trim().min(1, 'Shablon nomini kiriting').max(100, 'Koʻpi bilan 100 belgi');
 const bool = z.enum(['true', 'false', '1', '0'], { error: 'true yoki false' }).transform((value) => value === 'true' || value === '1');
 
 export const createTemplateSchema = z.strictObject({

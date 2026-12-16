@@ -2,8 +2,8 @@ import { TelegramErrorKind, telegramError } from './telegram.errors.js';
 
 describe('Telegram xatolari admin tilida', () => {
   it.each([
-    [401, 'Unauthorized', TelegramErrorKind.Unauthorized, "Bot tokeni noto'g'ri"],
-    [404, 'Not Found', TelegramErrorKind.Unauthorized, "Bot tokeni noto'g'ri"],
+    [401, 'Unauthorized', TelegramErrorKind.Unauthorized, 'Bot tokeni notoʻgʻri'],
+    [404, 'Not Found', TelegramErrorKind.Unauthorized, 'Bot tokeni notoʻgʻri'],
     [400, 'Bad Request: chat not found', TelegramErrorKind.ChatNotFound, 'Guruh topilmadi'],
     [403, 'Forbidden: bot was kicked from the supergroup chat', TelegramErrorKind.BotRemoved, 'Bot guruhdan chiqarilgan'],
     [403, 'Forbidden: bot is not a member of the group chat', TelegramErrorKind.BotRemoved, 'Bot guruhdan chiqarilgan'],

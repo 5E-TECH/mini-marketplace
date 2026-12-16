@@ -167,7 +167,7 @@ describe('TC4 va C: rahmat sahifasi', () => {
     const item = await product();
     const created = (await order({ items: [{ productId: item.id, quantity: 1 }] }).expect(201)).body;
     const byNumber = await request(t.server).get(`/orders/thank-you/${created.number}`).expect(400);
-    expect(byNumber.body.fields).toEqual([{ field: 'token', message: 'Havola noto‘g‘ri' }]);
+    expect(byNumber.body.fields).toEqual([{ field: 'token', message: 'Havola notoʻgʻri' }]);
     const unknown = await request(t.server).get('/orders/thank-you/7c9e6679-7425-40de-944b-e07fc1f90ae7').expect(404);
     expect(JSON.stringify(unknown.body)).not.toContain(String(created.number));
   });
@@ -230,7 +230,7 @@ describe('TC6 va C: tugagan va sotuvdan olingan mahsulot — 404 emas', () => {
   it('C: yashirilgan mahsulot → «Sotuvda yo‘q», faqat nomi — narx, tavsif va boshqa ma‘lumot chiqmaydi', async () => {
     const hidden = await product({ status: 'HIDDEN', costPrice: 120_000, descriptionUz: { type: 'doc', content: [] } });
     const { body } = await page(hidden.slug).expect(200);
-    expect(body).toMatchObject({ status: 'UNAVAILABLE', statusLabel: "Sotuvda yo'q", product: { slug: hidden.slug, name: hidden.nameUz } });
+    expect(body).toMatchObject({ status: 'UNAVAILABLE', statusLabel: 'Sotuvda yoʻq', product: { slug: hidden.slug, name: hidden.nameUz } });
     expect(Object.keys(body.product).sort()).toEqual(['name', 'slug']);
     expect(body.suggestions.length).toBeGreaterThan(0);
     expect(JSON.stringify(body)).not.toMatch(/120000|cost|"content"/);

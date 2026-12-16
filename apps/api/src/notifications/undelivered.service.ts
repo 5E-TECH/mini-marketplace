@@ -228,7 +228,7 @@ export class UndeliveredMessagesService implements OnModuleInit, OnApplicationBo
         await action(job);
         done.push(job);
       } catch (error) {
-        this.logger.debug(`#${job.id} qayta yuborilmadi (holati o'zgargan): ${(error as Error).message}`);
+        this.logger.debug(`#${job.id} qayta yuborilmadi (holati oʻzgargan): ${(error as Error).message}`);
       }
     }
     return done;

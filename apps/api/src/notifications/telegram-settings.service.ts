@@ -144,9 +144,9 @@ export class TelegramSettingsService {
     const chatId = body.chatId ?? settings.chatId ?? null;
     const missing = [
       ...(token ? [] : [{ field: 'botToken', message: 'Bot tokenini kiriting' }]),
-      ...(chatId ? [] : [{ field: 'chatId', message: "Guruh chat ID'sini kiriting" }]),
+      ...(chatId ? [] : [{ field: 'chatId', message: 'Guruh chat IDʼsini kiriting' }]),
     ];
-    if (missing.length) throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan", missing);
+    if (missing.length) throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan', missing);
     const savedConfig = !body.botToken && (!body.chatId || body.chatId === settings.chatId);
 
     try {
@@ -173,8 +173,8 @@ export class TelegramSettingsService {
       alerts.push({
         code: 'TELEGRAM_TOKEN_UNREADABLE',
         level: 'error',
-        title: 'Telegram bot tokeni o‘qilmadi',
-        message: "AUTH_SECRET almashtirilgan — Sozlamalar › Telegram'da tokenni qayta kiriting",
+        title: 'Telegram bot tokeni oʻqilmadi',
+        message: 'AUTH_SECRET almashtirilgan — Sozlamalar › Telegramʼda tokenni qayta kiriting',
         since: null,
         section,
       });
@@ -183,7 +183,7 @@ export class TelegramSettingsService {
         code: 'TELEGRAM_NOT_CONFIGURED',
         level: 'warning',
         title: 'Telegram ulanmagan',
-        message: "Yangi buyurtmalar guruhga bormaydi. Sozlamalar › Telegram'da bot tokeni va guruh chat ID'sini kiriting",
+        message: 'Yangi buyurtmalar guruhga bormaydi. Sozlamalar › Telegramʼda bot tokeni va guruh chat IDʼsini kiriting',
         since: null,
         section,
       });

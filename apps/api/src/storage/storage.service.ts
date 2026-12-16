@@ -56,14 +56,14 @@ export class StorageService implements OnApplicationBootstrap, OnModuleDestroy {
       await this.ping();
     } catch (error) {
       if (!this.isNotFound(error)) {
-        this.logger.warn(`Fayl xotirasiga ulanib bo'lmadi: ${(error as Error).message}`);
+        this.logger.warn(`Fayl xotirasiga ulanib boʻlmadi: ${(error as Error).message}`);
         return;
       }
       try {
         await this.client.send(new CreateBucketCommand({ Bucket: this.bucket }));
         this.logger.log(`«${this.bucket}» bucket yaratildi`);
       } catch (createError) {
-        this.logger.warn(`«${this.bucket}» bucketni yaratib bo'lmadi: ${(createError as Error).message}`);
+        this.logger.warn(`«${this.bucket}» bucketni yaratib boʻlmadi: ${(createError as Error).message}`);
         return;
       }
     }
@@ -93,7 +93,7 @@ export class StorageService implements OnApplicationBootstrap, OnModuleDestroy {
 
   async get(key: string): Promise<Buffer> {
     const result = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
-    if (!result.Body) throw new Error(`Fayl bo'sh: ${key}`);
+    if (!result.Body) throw new Error(`Fayl boʻsh: ${key}`);
     return Buffer.from(await result.Body.transformToByteArray());
   }
 
@@ -131,7 +131,7 @@ export class StorageService implements OnApplicationBootstrap, OnModuleDestroy {
     try {
       await this.client.send(new PutBucketPolicyCommand({ Bucket: this.bucket, Policy: JSON.stringify(policy) }));
     } catch (error) {
-      this.logger.warn(`Rasmlarni ochiq o'qishga ruxsat berib bo'lmadi: ${(error as Error).message}`);
+      this.logger.warn(`Rasmlarni ochiq oʻqishga ruxsat berib boʻlmadi: ${(error as Error).message}`);
     }
   }
 

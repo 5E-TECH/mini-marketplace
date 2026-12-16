@@ -10,7 +10,7 @@ export function sanitizeContent(input: unknown, options: SanitizeOptions): Sanit
   const log = new RemovedLog();
   if (typeof input === 'string') {
     if (input.length > EDITOR_LIMITS.maxHtmlLength) {
-      throw new EditorContentError(`HTML juda katta: ko'pi bilan ${EDITOR_LIMITS.maxHtmlLength.toLocaleString('ru-RU')} belgi`);
+      throw new EditorContentError(`HTML juda katta: koʻpi bilan ${EDITOR_LIMITS.maxHtmlLength.toLocaleString('ru-RU')} belgi`);
     }
     return sanitizeDoc(htmlToDoc(input, log), options, log);
   }

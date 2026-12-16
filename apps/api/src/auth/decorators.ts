@@ -19,6 +19,6 @@ export const Roles = (...roles: AdminRole[]) => SetMetadata(ROLES, roles);
 /** Kirgan admin (guard biriktiradi). */
 export const CurrentAdmin = createParamDecorator((_data: unknown, context: ExecutionContext): AuthAdmin => {
   const admin = context.switchToHttp().getRequest<AdminRequest>().admin;
-  if (!admin) throw new Error('CurrentAdmin faqat himoyalangan /admin yo‘llarida ishlaydi');
+  if (!admin) throw new Error('CurrentAdmin faqat himoyalangan /admin yoʻllarida ishlaydi');
   return admin;
 });

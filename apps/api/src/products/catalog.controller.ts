@@ -32,10 +32,10 @@ export class CatalogController {
 
   @Get()
   @ApiOperation({
-    summary: 'Katalog: kategoriya (bolalari bilan), narx oralig‘i, mavjud, aksiyada; saralash: ommabop, arzon, qimmat, yangi',
+    summary: 'Katalog: kategoriya (bolalari bilan), narx oraligʻi, mavjud, aksiyada; saralash: ommabop, arzon, qimmat, yangi',
     description:
-      'Arzon/qimmat — chegirmali (saytdagi) narx bo‘yicha. `facets` — filtr oynasi uchun (narx chegaralari va bola kategoriyalar soni). ' +
-      '`exclude=12,5,7` — «Yana yuklash»: saytda ko‘rsatilganlar ro‘yxatdan va `total` dan chiqariladi (tartib o‘zgarsa ham tushib qolgan va takror mahsulot bo‘lmaydi).',
+      'Arzon/qimmat — chegirmali (saytdagi) narx boʻyicha. `facets` — filtr oynasi uchun (narx chegaralari va bola kategoriyalar soni). ' +
+      '`exclude=12,5,7` — «Yana yuklash»: saytda koʻrsatilganlar roʻyxatdan va `total` dan chiqariladi (tartib oʻzgarsa ham tushib qolgan va takror mahsulot boʻlmaydi).',
   })
   @ApiOkResponse({
     example: {
@@ -48,8 +48,8 @@ export class CatalogController {
   })
   @ApiBadRequestResponse({
     example: errorExample(HttpStatus.BAD_REQUEST, '/catalog/products?priceFrom=200000&priceTo=100000', [
-      { field: 'priceTo', message: "«gacha» narxi «dan» narxidan kichik bo'lmasligi kerak" },
-    ], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
+      { field: 'priceTo', message: '«gacha» narxi «dan» narxidan kichik boʻlmasligi kerak' },
+    ], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan'),
   })
   @ApiNotFoundResponse({ description: 'Kategoriya topilmadi' })
   list(@Query({ schema: catalogQuerySchema }) query: CatalogQuery) {
@@ -59,7 +59,7 @@ export class CatalogController {
   @Get(':slug')
   @ApiOperation({
     summary: 'Mahsulot sahifasi',
-    description: "Eski havola → 301, `Location` da yangi havola va so'rovdagi query (utm) o'zgarmaydi; javobda `slug`. Qoralama va yashirilgan → 404.",
+    description: 'Eski havola → 301, `Location` da yangi havola va soʻrovdagi query (utm) oʻzgarmaydi; javobda `slug`. Qoralama va yashirilgan → 404.',
   })
   @ApiOkResponse({
     example: {
@@ -97,7 +97,7 @@ export class CatalogController {
   }
 
   @Get(':slug/similar')
-  @ApiOperation({ summary: "O'xshash mahsulotlar: shu kategoriyadan, o'zi va yashirilganlarsiz" })
+  @ApiOperation({ summary: 'Oʻxshash mahsulotlar: shu kategoriyadan, oʻzi va yashirilganlarsiz' })
   @ApiOkResponse({ example: { items: [card] } })
   @ApiNotFoundResponse({ example: notFound })
   similar(@Param('slug', { schema: slugParamSchema }) slug: string, @Query({ schema: similarQuerySchema }) query: SimilarQuery) {

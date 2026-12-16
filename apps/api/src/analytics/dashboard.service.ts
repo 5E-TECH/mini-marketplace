@@ -13,7 +13,7 @@ interface Totals {
   revenue: number;
 }
 
-const DIRECT_LABEL = "To'g'ridan-to'g'ri";
+const DIRECT_LABEL = 'Toʻgʻridan-toʻgʻri';
 const TOP_PRODUCTS = 5;
 const LATEST_ORDERS = 5;
 

@@ -3,7 +3,7 @@ import { z } from 'zod';
 const lang = z.enum(['uz', 'ru'], { error: 'Til: uz yoki ru' }).default('uz');
 const bool = z.enum(['true', 'false', '1', '0'], { error: 'true yoki false' }).transform((value) => value === 'true' || value === '1');
 /** So'rov matni: bo'sh bo'lishi mumkin (natija bo'sh), 2000 belgidan uzuni — 400. Ichidagi %, _, ', <script> — oddiy matn */
-const q = z.string().max(2000, "Ko'pi bilan 2000 belgi").default('');
+const q = z.string().max(2000, 'Koʻpi bilan 2000 belgi').default('');
 
 export const searchQuerySchema = z.strictObject({
   q,

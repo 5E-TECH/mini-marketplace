@@ -10,11 +10,11 @@ import type { AuthAdmin, ClientInfo } from './auth.types.js';
 import { AuthThrottleService } from './auth-throttle.service.js';
 import { SessionService } from './session.service.js';
 
-const INVALID_CREDENTIALS = "Login yoki parol noto'g'ri";
+const INVALID_CREDENTIALS = 'Login yoki parol notoʻgʻri';
 export const ACCOUNT_BLOCKED = 'Hisobingiz bloklangan — Administratorga murojaat qiling';
 
 export const lockedMessage = (seconds: number) =>
-  `${LOGIN_MAX_FAILURES} marta noto'g'ri urinish. Kirish ${Math.ceil(seconds / 60)} daqiqaga bloklandi`;
+  `${LOGIN_MAX_FAILURES} marta notoʻgʻri urinish. Kirish ${Math.ceil(seconds / 60)} daqiqaga bloklandi`;
 
 export const adminView = (admin: { id: number; login: string; fullName: string; role: string }) => ({
   id: admin.id,
@@ -38,7 +38,7 @@ export class AuthService {
   async login(body: LoginBody, client: ClientInfo) {
     const ipWait = await this.throttle.hit('login-ip', client.ip ?? 'unknown', LOGIN_IP_LIMIT.limit, LOGIN_IP_LIMIT.windowSeconds);
     if (ipWait) {
-      throw new AppException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TooManyRequests, "So'rovlar juda ko'p, birozdan keyin urinib ko'ring", undefined, {
+      throw new AppException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TooManyRequests, 'Soʻrovlar juda koʻp, birozdan keyin urinib koʻring', undefined, {
         retryAfterSeconds: ipWait,
       });
     }
@@ -59,7 +59,7 @@ export class AuthService {
 
     if (!valid || !found) {
       const failure = await this.throttle.registerFailure(body.login);
-      const reason = !admin ? "Bunday login yo'q" : !found || !found.isActive ? "Admin bloklangan yoki o'chirilgan" : "Noto'g'ri parol";
+      const reason = !admin ? 'Bunday login yoʻq' : !found || !found.isActive ? 'Admin bloklangan yoki oʻchirilgan' : 'Notoʻgʻri parol';
       await this.recordFailure(body.login, admin?.id, reason, failure.lockedForSeconds || undefined);
       if (failure.lockedForSeconds) throw this.locked(failure.lockedForSeconds);
       throw new AppException(HttpStatus.UNAUTHORIZED, AuthErrorCode.InvalidCredentials, INVALID_CREDENTIALS, undefined, {
@@ -70,7 +70,7 @@ export class AuthService {
     // Bloklangan admin to'g'ri parol yozdi: aniq xabar (faqat paroldan keyin — login borligi parolsiz oshkor bo'lmaydi),
     // urinish blokka sanalmaydi
     if (!found.isActive) {
-      await this.recordFailure(body.login, found.id, "Bloklangan admin: parol to'g'ri");
+      await this.recordFailure(body.login, found.id, 'Bloklangan admin: parol toʻgʻri');
       throw new AppException(HttpStatus.FORBIDDEN, AuthErrorCode.AccountBlocked, ACCOUNT_BLOCKED);
     }
 
@@ -106,12 +106,12 @@ export class AuthService {
   async changePassword(current: AuthAdmin, body: ChangePasswordBody) {
     const admin = await this.prisma.adminUser.findUniqueOrThrow({ where: { id: current.id } });
     if (!(await verifyPassword(body.currentPassword, admin.passwordHash))) {
-      throw new AppException(HttpStatus.BAD_REQUEST, AuthErrorCode.WrongPassword, "Joriy parol noto'g'ri", [
-        { field: 'currentPassword', message: "Joriy parol noto'g'ri" },
+      throw new AppException(HttpStatus.BAD_REQUEST, AuthErrorCode.WrongPassword, 'Joriy parol notoʻgʻri', [
+        { field: 'currentPassword', message: 'Joriy parol notoʻgʻri' },
       ]);
     }
     if (await verifyPassword(body.newPassword, admin.passwordHash)) {
-      throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan", [
+      throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan', [
         { field: 'newPassword', message: 'Yangi parol eskisidan farq qilishi kerak' },
       ]);
     }

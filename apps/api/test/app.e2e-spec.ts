@@ -55,7 +55,7 @@ describe('API (e2e)', () => {
       .set('content-type', 'application/json')
       .send('{"message":')
       .expect(400);
-    expect(res.body).toMatchObject({ code: 'BAD_REQUEST', message: "So'rov tanasi to'g'ri JSON emas" });
+    expect(res.body).toMatchObject({ code: 'BAD_REQUEST', message: 'Soʻrov tanasi toʻgʻri JSON emas' });
   });
 
   it('BullMQ vazifasi yiqilsa qayta urinadi va bajariladi (TC5)', async () => {

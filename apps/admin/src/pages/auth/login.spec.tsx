@@ -239,14 +239,14 @@ describe('kirish sahifasi (ADM-02)', { timeout: 30_000 }, () => {
       body: {
         statusCode: 429,
         code: 'TOO_MANY_REQUESTS',
-        message: "So'rovlar juda ko'p, birozdan keyin urinib ko'ring",
+        message: 'Soʻrovlar juda koʻp, birozdan keyin urinib koʻring',
         details: { retryAfterSeconds: 125 },
       },
     };
     renderApp('/login');
     await typeCredentials(user, 'admin', TEST_PASSWORD);
     await user.click(submit());
-    expect(await screen.findByRole('alert')).toHaveTextContent("So'rovlar juda ko'p");
+    expect(await screen.findByRole('alert')).toHaveTextContent('Soʻrovlar juda koʻp');
     expect(screen.getByRole('timer')).toHaveTextContent('2:05');
     await user.clear(screen.getByLabelText('Login'));
     await user.type(screen.getByLabelText('Login'), 'menejer');

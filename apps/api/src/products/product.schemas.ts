@@ -7,15 +7,15 @@ const text = (max: number, message?: string) =>
   z
     .string()
     .trim()
-    .max(max, message ?? `Ko'pi bilan ${max} belgi`)
+    .max(max, message ?? `Koʻpi bilan ${max} belgi`)
     .transform((value) => (value === '' ? null : value))
     .nullable()
     .optional();
 
 const money = z
-  .number({ error: "Narx son bo'lishi kerak" })
-  .int("Butun son (soʻm) bo'lishi kerak")
-  .min(0, "Manfiy bo'lmasligi kerak")
+  .number({ error: 'Narx son boʻlishi kerak' })
+  .int('Butun son (soʻm) boʻlishi kerak')
+  .min(0, 'Manfiy boʻlmasligi kerak')
   .max(2_000_000_000, 'Juda katta qiymat');
 
 /** Muharrir (TipTap) hujjati yoki HTML. Saqlashdan oldin tozalanadi (BE-13, docs/editor.md); bo'sh matn — null */
@@ -37,7 +37,7 @@ const image = z.strictObject({
 export const SKU_PATTERN = /^[A-Z0-9][A-Z0-9._/-]{0,63}$/;
 
 const fields = {
-  nameUz: z.string().trim().min(1, 'Nomini kiriting').max(200, "Ko'pi bilan 200 belgi"),
+  nameUz: z.string().trim().min(1, 'Nomini kiriting').max(200, 'Koʻpi bilan 200 belgi'),
   nameRu: text(200),
   /** Bo'sh bo'lsa avtomatik: NF-1001, NF-1002… */
   sku: z
@@ -49,8 +49,8 @@ const fields = {
   /** Bo'sh bo'lsa nomdan yasaladi */
   slug: z.string().trim().toLowerCase().max(200).regex(SLUG_PATTERN, 'Havola: kichik lotin harflari, raqamlar va tire').optional(),
   categoryId: z.number().int().positive().nullable().optional(),
-  shortDescriptionUz: text(160, "Qisqa tavsif ko'pi bilan 160 belgi"),
-  shortDescriptionRu: text(160, "Qisqa tavsif ko'pi bilan 160 belgi"),
+  shortDescriptionUz: text(160, 'Qisqa tavsif koʻpi bilan 160 belgi'),
+  shortDescriptionRu: text(160, 'Qisqa tavsif koʻpi bilan 160 belgi'),
   descriptionUz: editorDoc,
   descriptionRu: editorDoc,
   /** null — sozlamalardagi umumiy matn */
@@ -64,7 +64,7 @@ const fields = {
     .optional(),
   price: money,
   costPrice: money.nullable().optional(),
-  stock: z.number().int('Butun son').min(0, "Qoldiq manfiy bo'lmaydi").max(1_000_000).optional(),
+  stock: z.number().int('Butun son').min(0, 'Qoldiq manfiy boʻlmaydi').max(1_000_000).optional(),
   isMadeToOrder: z.boolean().optional(),
   isNew: z.boolean().optional(),
   isHit: z.boolean().optional(),
@@ -72,9 +72,9 @@ const fields = {
   seoTitleRu: text(200),
   seoDescriptionUz: text(500),
   seoDescriptionRu: text(500),
-  attributes: z.array(attribute).max(50, "Ko'pi bilan 50 ta xususiyat").optional(),
+  attributes: z.array(attribute).max(50, 'Koʻpi bilan 50 ta xususiyat').optional(),
   /** Tartibi — saytdagi tartib, birinchisi asosiy rasm */
-  images: z.array(image).max(10, "Ko'pi bilan 10 ta rasm").optional(),
+  images: z.array(image).max(10, 'Koʻpi bilan 10 ta rasm').optional(),
 };
 
 export const productStatus = z.enum(['DRAFT', 'PUBLISHED', 'HIDDEN'], { error: 'Holat: DRAFT, PUBLISHED yoki HIDDEN' });
@@ -163,14 +163,14 @@ export const catalogQuerySchema = z
     exclude: z
       .string()
       .trim()
-      .regex(/^\d{1,10}(,\d{1,10})*$/, "Mahsulot id'lari vergul bilan: 12,5,7")
+      .regex(/^\d{1,10}(,\d{1,10})*$/, 'Mahsulot idʼlari vergul bilan: 12,5,7')
       .transform((value) => [...new Set(value.split(',').map(Number))])
-      .pipe(z.array(z.number().int().positive().max(2_147_483_647)).max(CATALOG_EXCLUDE_MAX, `Ko'pi bilan ${CATALOG_EXCLUDE_MAX} ta mahsulot`))
+      .pipe(z.array(z.number().int().positive().max(2_147_483_647)).max(CATALOG_EXCLUDE_MAX, `Koʻpi bilan ${CATALOG_EXCLUDE_MAX} ta mahsulot`))
       .optional(),
   })
   .refine((query) => query.priceFrom === undefined || query.priceTo === undefined || query.priceFrom <= query.priceTo, {
     path: ['priceTo'],
-    message: "«gacha» narxi «dan» narxidan kichik bo'lmasligi kerak",
+    message: '«gacha» narxi «dan» narxidan kichik boʻlmasligi kerak',
   });
 export type CatalogQuery = z.infer<typeof catalogQuerySchema>;
 

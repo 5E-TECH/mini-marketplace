@@ -8,11 +8,11 @@ export const CHAT_ID = /^(-?\d{5,20}|@[A-Za-z][A-Za-z0-9_]{4,31})$/;
 const botToken = z
   .string({ error: 'Bot tokenini kiriting' })
   .trim()
-  .regex(BOT_TOKEN, "Bot tokeni ko'rinishi noto'g'ri: BotFather bergan to'liq satrni kiriting (123456789:AA… ko'rinishida)");
+  .regex(BOT_TOKEN, 'Bot tokeni koʻrinishi notoʻgʻri: BotFather bergan toʻliq satrni kiriting (123456789:AA… koʻrinishida)');
 const chatId = z
-  .string({ error: 'Guruh chat ID’sini kiriting' })
+  .string({ error: 'Guruh chat IDʼsini kiriting' })
   .trim()
-  .regex(CHAT_ID, "Chat ID noto'g'ri: guruh ID'si raqam bo'ladi, odatda -100 bilan boshlanadi (masalan, -1001234567890)");
+  .regex(CHAT_ID, 'Chat ID notoʻgʻri: guruh IDʼsi raqam boʻladi, odatda -100 bilan boshlanadi (masalan, -1001234567890)');
 
 export const updateTelegramSchema = z
   .strictObject({
@@ -22,7 +22,7 @@ export const updateTelegramSchema = z
     notifyNewOrder: z.boolean().optional(),
     notifyLowStock: z.boolean().optional(),
   })
-  .refine((body) => Object.keys(body).length > 0, { message: "Kamida bitta maydonni o'zgartiring" });
+  .refine((body) => Object.keys(body).length > 0, { message: 'Kamida bitta maydonni oʻzgartiring' });
 export type UpdateTelegramBody = z.infer<typeof updateTelegramSchema>;
 
 /** Saqlamasdan oldin sinab ko'rish mumkin: berilgan qiymat, bo'lmasa saqlangani */

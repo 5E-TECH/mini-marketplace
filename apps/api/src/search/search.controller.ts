@@ -35,8 +35,8 @@ export class SearchController {
   @ApiOperation({
     summary: 'Qidiruv natijalari',
     description:
-      "Nom (uz/ru), artikul va kategoriya nomi (uz/ru: «kiyim», «одежда» → kategoriya mahsulotlari) bo'yicha; lotin/kirill («футболка» = «futbolka»), oʻ/o‘/o' va chala so'z («futbolk») farq qilmaydi, so'zlar tartibi muhim emas. " +
-      "Artikul aynan mos bo'lsa — birinchi. Aniq topilmasa — xato yozilganga yaqinlari (`fuzzy: true`). Qoralama va yashirilgan mahsulotlar chiqmaydi. " +
+      "Nom (uz/ru), artikul va kategoriya nomi (uz/ru: «kiyim», «одежда» → kategoriya mahsulotlari) boʻyicha; lotin/kirill («футболка» = «futbolka»), oʻ/o‘/o' va chala soʻz («futbolk») farq qilmaydi, soʻzlar tartibi muhim emas. " +
+      'Artikul aynan mos boʻlsa — birinchi. Aniq topilmasa — xato yozilganga yaqinlari (`fuzzy: true`). Qoralama va yashirilgan mahsulotlar chiqmaydi. ' +
       "`facets` — tablar (filtrsiz natijalardagi kategoriyalar va aksiyadagilar soni). Topilmasa — `popularQueries`.",
   })
   @ApiOkResponse({
@@ -51,8 +51,8 @@ export class SearchController {
       popularQueries: null,
     },
   })
-  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, '/catalog/search', [{ field: 'sort', message: 'Saralash: relevance, cheap, expensive yoki new' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan") })
-  @ApiNotFoundResponse({ description: 'Kategoriya yo‘q yoki yashirilgan', example: errorExample(HttpStatus.NOT_FOUND, '/catalog/search', undefined, ErrorCode.NotFound, 'Kategoriya topilmadi') })
+  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, '/catalog/search', [{ field: 'sort', message: 'Saralash: relevance, cheap, expensive yoki new' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan') })
+  @ApiNotFoundResponse({ description: 'Kategoriya yoʻq yoki yashirilgan', example: errorExample(HttpStatus.NOT_FOUND, '/catalog/search', undefined, ErrorCode.NotFound, 'Kategoriya topilmadi') })
   results(@Query({ schema: searchQuerySchema }) query: SearchQuery) {
     return this.search.search(query);
   }
@@ -62,8 +62,8 @@ export class SearchController {
   @ApiOperation({
     summary: 'Yozish paytidagi takliflar',
     description:
-      "Guruhlar: so'rovlar (mashhur), kategoriyalar (ota nomi va mahsulotlar soni), mahsulotlar (rasm, narx, artikul, 6 tagacha). `total` — «Barcha natijalar (N)». " +
-      "`query` — javob qaysi so'rov uchunligi: tez yozilganda eski javobni tashlab yuborish uchun. Bo'sh so'rov — faqat mashhur so'rovlar; 1 harf — mahsulotlarsiz.",
+      'Guruhlar: soʻrovlar (mashhur), kategoriyalar (ota nomi va mahsulotlar soni), mahsulotlar (rasm, narx, artikul, 6 tagacha). `total` — «Barcha natijalar (N)». ' +
+      '`query` — javob qaysi soʻrov uchunligi: tez yozilganda eski javobni tashlab yuborish uchun. Boʻsh soʻrov — faqat mashhur soʻrovlar; 1 harf — mahsulotlarsiz.',
   })
   @ApiOkResponse({
     example: {
@@ -82,9 +82,9 @@ export class SearchController {
   @Get('popular')
   @Header('Cache-Control', CACHE_60)
   @ApiOperation({
-    summary: 'Mashhur so‘rovlar',
+    summary: 'Mashhur soʻrovlar',
     description:
-      "So'nggi 30 kundagi qidiruvlar (shu tilda), natija bergan so'rovlargina. Qidiruvlar hali kam bo'lsa — saytda mahsuloti bor asosiy kategoriyalar nomi bilan to'ldiriladi (qidiruv ularni topadi).",
+      'Soʻnggi 30 kundagi qidiruvlar (shu tilda), natija bergan soʻrovlargina. Qidiruvlar hali kam boʻlsa — saytda mahsuloti bor asosiy kategoriyalar nomi bilan toʻldiriladi (qidiruv ularni topadi).',
   })
   @ApiOkResponse({ example: { items: ['futbolka', 'sviter', 'krossovka', 'sumka', 'kurtka'] } })
   async popularQueries(@Query({ schema: popularQuerySchema }) query: PopularQuery) {

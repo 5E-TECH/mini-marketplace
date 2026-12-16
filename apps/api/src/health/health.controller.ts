@@ -15,7 +15,7 @@ export class HealthController {
     example: { status: 'ok', checks: { database: 'ok', redis: 'ok', storage: 'ok' }, uptimeSeconds: 120, timestamp: '2026-11-28T10:00:00.000Z' },
   })
   @ApiServiceUnavailableResponse({
-    description: "Kamida bitta xizmat ishlamayapti — qaysi biri ekani ko'rsatiladi",
+    description: 'Kamida bitta xizmat ishlamayapti — qaysi biri ekani koʻrsatiladi',
     example: { status: 'error', checks: { database: 'error', redis: 'ok', storage: 'ok' }, uptimeSeconds: 120, timestamp: '2026-11-28T10:00:00.000Z' },
   })
   async check(@Res({ passthrough: true }) res: Response) {

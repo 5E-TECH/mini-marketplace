@@ -21,6 +21,6 @@ describe('SystemProcessor', () => {
   });
 
   it("noma'lum vazifani rad etadi", async () => {
-    await expect(processor.process(job(0, { message: 'x', failTimes: 0 }, 'boshqa'))).rejects.toThrow("Noma'lum vazifa");
+    await expect(processor.process(job(0, { message: 'x', failTimes: 0 }, 'boshqa'))).rejects.toThrow('Nomaʼlum vazifa');
   });
 });

@@ -249,7 +249,7 @@ describe('Purchase (server)', () => {
     const created = await order().expect(201);
     expect(spy).toHaveBeenCalledTimes(1);
     expect(created.body.number).toBeGreaterThan(0);
-    expect(logs.some((line) => line.includes(`#${created.body.number} Meta Purchase navbatiga qo'yilmadi`))).toBe(true);
+    expect(logs.some((line) => line.includes(`#${created.body.number} Meta Purchase navbatiga qoʻyilmadi`))).toBe(true);
     spy.mockRestore();
   });
 });
@@ -296,7 +296,7 @@ describe('Xatolar va qayta urinish', () => {
       () => admin.get('/admin/alerts').then((res) => (res.body as { code: string; message: string; section: string }[]).find((item) => item.code === 'META_CAPI_FAILED')),
       (item) => item !== undefined,
     );
-    expect(alert).toMatchObject({ section: 'settings.meta', message: expect.stringContaining("tokeni noto'g'ri") });
+    expect(alert).toMatchObject({ section: 'settings.meta', message: expect.stringContaining('tokeni notoʻgʻri') });
     expect((await admin.get('/admin/meta/capi').expect(200)).body.status).toMatchObject({ state: 'FAILING', kind: 'TOKEN' });
     // Navbat qayta urinmoqda
     await graph.waitFor(saved.metaEventId, 2);
@@ -368,5 +368,22 @@ describe('Brauzer hodisalari (POST /track/meta)', () => {
     const body = (await admin.get('/admin/meta/capi').expect(200)).body;
     expect(body).toMatchObject({ configured: true, status: { state: 'OK' }, queue: expect.objectContaining({ failed: expect.any(Number) }) });
     expect(JSON.parse((await redis.get(META_CAPI_STATUS_KEY))!)).toMatchObject({ state: 'OK' });
+  });
+});
+
+describe('Eski versiya saqlagan holat', () => {
+  it('QA m2-rv-r1 (review): xato matni oddiy apostrof bilan («Meta\'ga ulanib bo\'lmadi») — ogohlantirishda va Meta kartasida ʻ / ʼ bilan', async () => {
+    const before = await redis.get(META_CAPI_STATUS_KEY);
+    await redis.set(META_CAPI_STATUS_KEY, JSON.stringify({ state: 'FAILING', kind: 'TEMPORARY', message: "Meta'ga ulanib bo'lmadi: fetch failed", since: new Date().toISOString(), lastSuccessAt: null }));
+    try {
+      const alerts = (await admin.get('/admin/alerts').expect(200)).body as { code: string; message: string }[];
+      const alert = alerts.find((item) => item.code === 'META_CAPI_FAILED');
+      expect(alert?.message).toContain('Xato: Metaʼga ulanib boʻlmadi: fetch failed');
+      expect(alert?.message).not.toContain("'");
+      expect((await admin.get('/admin/meta/capi').expect(200)).body.status).toMatchObject({ state: 'FAILING', message: 'Metaʼga ulanib boʻlmadi: fetch failed' });
+    } finally {
+      if (before) await redis.set(META_CAPI_STATUS_KEY, before);
+      else await redis.del(META_CAPI_STATUS_KEY);
+    }
   });
 });

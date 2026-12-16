@@ -117,7 +117,7 @@ export function installFakeAdLinks(
 
   function resolve(target: AdLinkInput['target']): Resolved | { error: Response } {
     const invalid = (field: string, message: string) => ({
-      error: apiError(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri to'ldirilgan", { fields: [{ field, message }] }),
+      error: apiError(400, 'VALIDATION_ERROR', 'Maʼlumotlar notoʻgʻri toʻldirilgan', { fields: [{ field, message }] }),
     });
     switch (target.type) {
       case 'ORDER_PAGE':
@@ -219,7 +219,7 @@ export function installFakeAdLinks(
     const campaign = normalizeCampaign(String(body.campaign ?? '').trim());
     if (!campaign) {
       return {
-        error: apiError(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri to'ldirilgan", {
+        error: apiError(400, 'VALIDATION_ERROR', 'Maʼlumotlar notoʻgʻri toʻldirilgan', {
           fields: [{ field: 'campaign', message: 'Kampaniya nomida kamida bitta harf yoki raqam boʻlsin' }],
         }),
       };
@@ -264,7 +264,7 @@ export function installFakeAdLinks(
 
     // Faqat Administrator (API — `@Roles` yo'q)
     if (path.startsWith('/admin/ad-links') && api.me.role !== 'ADMIN') {
-      return apiError(403, 'FORBIDDEN', "Bu bo'lim uchun ruxsat yo'q");
+      return apiError(403, 'FORBIDDEN', 'Bu boʻlim uchun ruxsat yoʻq');
     }
     const failing = (name: NonNullable<FakeAdLinksState['fail']>['path']) =>
       state.fail?.path === name ? apiError(state.fail.status, 'INTERNAL', state.fail.message) : null;

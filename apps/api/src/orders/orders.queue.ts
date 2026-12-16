@@ -28,7 +28,7 @@ export class OrdersProcessor extends WorkerHost {
   }
 
   async process(job: Job<{ orderId: number }>) {
-    if (job.name !== OrderJob.NotifyNew) throw new Error(`Noma'lum vazifa: ${job.name}`);
+    if (job.name !== OrderJob.NotifyNew) throw new Error(`Nomaʼlum vazifa: ${job.name}`);
 
     const settings = await this.telegram.settings();
     if (!settings.chatId || !settings.notifyNewOrder || !settings.tokenSource) return { skipped: true };
@@ -55,7 +55,7 @@ export class OrdersProcessor extends WorkerHost {
   @OnWorkerEvent('failed')
   onFailed(job: Job<{ orderId: number }> | undefined, error: Error) {
     // Telefon raqami logga tushmaydi
-    this.logger.warn(`#${job?.data.orderId} Telegram'ga yuborilmadi (${job?.attemptsMade}-urinish): ${error.message.replace(/\+998\d{9}/g, (phone) => maskPhone(phone))}`);
+    this.logger.warn(`#${job?.data.orderId} Telegramʼga yuborilmadi (${job?.attemptsMade}-urinish): ${error.message.replace(/\+998\d{9}/g, (phone) => maskPhone(phone))}`);
   }
 
   @OnWorkerEvent('error')

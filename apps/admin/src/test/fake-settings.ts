@@ -249,10 +249,10 @@ export function installFakeSettings(
   const patchMeta = (body: Record<string, unknown>): Response => {
     const meta = state.settings.meta;
     if ('pixelId' in body && body.pixelId !== null && !/^\d{10,20}$/.test(String(body.pixelId))) {
-      return validation('pixelId', 'Pixel ID — 10–20 ta raqam (Events Manager’dan)');
+      return validation('pixelId', 'Pixel ID — 10–20 ta raqam (Events Managerʼdan)');
     }
     if ('capiToken' in body && body.capiToken !== null && !/^\S{20,500}$/.test(String(body.capiToken))) {
-      return validation('capiToken', 'Token notoʻgʻri koʻrinishda — Events Manager’dan qayta nusxalang');
+      return validation('capiToken', 'Token notoʻgʻri koʻrinishda — Events Managerʼdan qayta nusxalang');
     }
     for (const key of ['pixelId', 'domainVerification', 'testEventCode'] as const) {
       if (key in body) meta[key] = body[key] as string | null;
@@ -428,7 +428,7 @@ export function installFakeSettings(
       });
     }
     const unknown = [...url.searchParams.keys()].filter((key) => !LIST_KEYS.has(key));
-    if (unknown.length) return apiError(400, 'VALIDATION_ERROR', `Noma'lum maydon: ${unknown.join(', ')}`);
+    if (unknown.length) return apiError(400, 'VALIDATION_ERROR', `Nomaʼlum maydon: ${unknown.join(', ')}`);
     if (path === '/admin/audit-logs/export') {
       state.exports.push(url.searchParams);
       if (state.exportTooLarge) {

@@ -1,3 +1,4 @@
+import { uzApostrophes } from '../common/uz-text.js';
 import type { Media } from '../generated/prisma/client.js';
 import type { StorageService } from '../storage/storage.service.js';
 
@@ -10,7 +11,7 @@ export interface StoredVariant {
   sizeBytes: number;
 }
 
-export const MEDIA_STATUS_LABELS = { PENDING: 'Siqilmoqda', READY: 'Tayyor', FAILED: 'Siqib bo‘lmadi' } as const;
+export const MEDIA_STATUS_LABELS = { PENDING: 'Siqilmoqda', READY: 'Tayyor', FAILED: 'Siqib boʻlmadi' } as const;
 
 /** Bazadagi `variants` JSON — noto'g'ri yozuvlar tashlab ketiladi */
 export function parseVariants(value: unknown): StoredVariant[] {
@@ -64,7 +65,8 @@ export function mediaView(media: Media, storage: StorageService) {
     height: media.height,
     status: media.status,
     statusLabel: MEDIA_STATUS_LABELS[media.status],
-    error: media.errorMessage,
+    /** Eski versiya yozgan «Siqib bo'lmadi: …» ham ʻ / ʼ bilan */
+    error: media.errorMessage && uzApostrophes(media.errorMessage),
     /** Tozalangan asl fayl — siqish tugamasa ham ko'rinadi (muharrir shu manzilni qo'yadi) */
     url: storage.publicUrl(media.storageKey),
     sources: pictureSources(variants, storage),

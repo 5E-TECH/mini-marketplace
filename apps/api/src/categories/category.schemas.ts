@@ -4,13 +4,13 @@ import { SLUG_PATTERN } from '../common/slug.js';
 const nameRu = z
   .string()
   .trim()
-  .max(120, "Ko'pi bilan 120 belgi")
+  .max(120, 'Koʻpi bilan 120 belgi')
   .transform((value) => (value === '' ? null : value))
   .nullable()
   .optional();
 
 const fields = {
-  nameUz: z.string().trim().min(1, 'Nomini kiriting').max(120, "Ko'pi bilan 120 belgi"),
+  nameUz: z.string().trim().min(1, 'Nomini kiriting').max(120, 'Koʻpi bilan 120 belgi'),
   nameRu,
   /** Bo'sh bo'lsa nomdan yasaladi */
   slug: z.string().trim().toLowerCase().max(120).regex(SLUG_PATTERN, 'Havola: kichik lotin harflari, raqamlar va tire').optional(),
@@ -29,7 +29,7 @@ export type CreateCategoryBody = z.infer<typeof createCategorySchema>;
 
 export const updateCategorySchema = z
   .strictObject(z.object(fields).partial().shape)
-  .refine((body) => Object.keys(body).length > 0, { message: "Kamida bitta maydonni o'zgartiring" });
+  .refine((body) => Object.keys(body).length > 0, { message: 'Kamida bitta maydonni oʻzgartiring' });
 export type UpdateCategoryBody = z.infer<typeof updateCategorySchema>;
 
 /** Sudrab tartiblash: bitta ota ichidagi hamma bolalar yangi tartibda */

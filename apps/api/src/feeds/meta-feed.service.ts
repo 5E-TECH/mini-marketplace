@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
 import { AppException } from '../common/errors.js';
 import { type Locale, localized } from '../common/locale.js';
+import { uzApostrophes } from '../common/uz-text.js';
 import type { Env } from '../config/env.js';
 import { plainText } from '../editor/shared-blocks.js';
 import { ProductStatus } from '../generated/prisma/enums.js';
@@ -29,8 +30,8 @@ export interface FeedError {
 
 /** Feed yasalmagani nimaga olib kelyapti — admin ogohlantirishi va Telegram xabari bir xil gapiradi */
 export function feedFailureEffect(stale: boolean | undefined): string {
-  if (stale === false) return "Meta katalogni ololmayapti (tayyor nusxa yo'q — feed 503 qaytarmoqda), Commerce Manager'dagi narx va mavjudlik yangilanmaydi";
-  return `Commerce Manager eski narx va mavjudlikni ko'rsatishi mumkin${stale ? " (Meta'ga oxirgi tayyor nusxa berilmoqda)" : ''}`;
+  if (stale === false) return 'Meta katalogni ololmayapti (tayyor nusxa yoʻq — feed 503 qaytarmoqda), Commerce Managerʼdagi narx va mavjudlik yangilanmaydi';
+  return `Commerce Manager eski narx va mavjudlikni koʻrsatishi mumkin${stale ? ' (Metaʼga oxirgi tayyor nusxa berilmoqda)' : ''}`;
 }
 const FEED_NOTIFIED_KEY = 'feed:meta:notified';
 const NOTIFY_EVERY_SECONDS = 3600;
@@ -39,9 +40,9 @@ const BATCH = 1_000;
 const MIN_IMAGE_SIDE = 500;
 
 export const FEED_EXCLUSION = {
-  NO_IMAGE: "Rasm yo'q — Meta rasmsiz mahsulotni qabul qilmaydi",
+  NO_IMAGE: 'Rasm yoʻq — Meta rasmsiz mahsulotni qabul qilmaydi',
   IMAGE_NOT_READY: 'Rasm hali siqilmoqda yoki formati mos emas (JPEG/PNG kamida 500 px kerak) — siqish tugagach feedga tushadi',
-  CATEGORY_HIDDEN: "Kategoriya yashirilgan — saytdagi ro'yxatlarda ham yo'q",
+  CATEGORY_HIDDEN: 'Kategoriya yashirilgan — saytdagi roʻyxatlarda ham yoʻq',
 } as const;
 export type FeedExclusionCode = keyof typeof FEED_EXCLUSION;
 
@@ -110,7 +111,7 @@ export class MetaFeedService {
     } catch (error) {
       await this.reportError(error as Error, Boolean(cached));
       if (cached) return { feed: cached, stale: true };
-      throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, 'FEED_UNAVAILABLE', "Katalog vaqtincha tayyorlanmadi — keyinroq qayta urinib ko'ring");
+      throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, 'FEED_UNAVAILABLE', 'Katalog vaqtincha tayyorlanmadi — keyinroq qayta urinib koʻring');
     }
   }
 
@@ -139,7 +140,9 @@ export class MetaFeedService {
   async lastError(): Promise<FeedError | null> {
     try {
       const raw = await this.redis.get(FEED_ERROR_KEY);
-      return raw ? (JSON.parse(raw) as FeedError) : null;
+      const error = raw ? (JSON.parse(raw) as FeedError) : null;
+      // Eski versiya yozgan matn oddiy apostrof bilan boʻlishi mumkin — ʻ / ʼ bilan
+      return error && { ...error, message: uzApostrophes(error.message) };
     } catch {
       return null;
     }
@@ -260,7 +263,7 @@ export class MetaFeedService {
         });
       }
     } catch (failure) {
-      this.logger.warn(`Feed xatosini yozib bo'lmadi: ${(failure as Error).message}`);
+      this.logger.warn(`Feed xatosini yozib boʻlmadi: ${(failure as Error).message}`);
     }
   }
 

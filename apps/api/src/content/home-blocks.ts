@@ -19,7 +19,7 @@ const text = (max: number) =>
   z
     .string()
     .trim()
-    .max(max, `Ko'pi bilan ${max} belgi`)
+    .max(max, `Koʻpi bilan ${max} belgi`)
     .transform((value) => (value === '' ? null : value))
     .nullable()
     .optional();
@@ -35,7 +35,7 @@ export const homeBlocksSchema = z.strictObject({
         titleRu: text(120),
       }),
     )
-    .length(TYPES.length, `Hamma ${TYPES.length} ta blok bo'lishi kerak`),
+    .length(TYPES.length, `Hamma ${TYPES.length} ta blok boʻlishi kerak`),
 });
 export type HomeBlocksBody = z.infer<typeof homeBlocksSchema>;
 
@@ -67,7 +67,7 @@ export class HomeBlocksService {
   async replace(body: HomeBlocksBody) {
     const types = body.blocks.map((block) => block.type);
     if (new Set(types).size !== TYPES.length) {
-      throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan", [{ field: 'blocks', message: 'Har bir blok bir martadan' }]);
+      throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan', [{ field: 'blocks', message: 'Har bir blok bir martadan' }]);
     }
     const before = await this.list();
     await this.prisma.$transaction(async (tx) => {

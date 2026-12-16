@@ -206,7 +206,7 @@ export function installFakeProductForm(api: FakeApiState, products: ProductFull[
   const publishErrors = (product: ProductFull) => [
     ...(product.nameUz.trim() ? [] : [{ field: 'nameUz', message: 'Nashr uchun nom kerak' }]),
     ...(product.categoryId ? [] : [{ field: 'categoryId', message: 'Nashr uchun kategoriya tanlang' }]),
-    ...(product.price > 0 ? [] : [{ field: 'price', message: "Nashr uchun narx 0 dan katta bo'lishi kerak" }]),
+    ...(product.price > 0 ? [] : [{ field: 'price', message: 'Nashr uchun narx 0 dan katta boʻlishi kerak' }]),
   ];
 
   const apply = (product: ProductFull, input: Partial<ProductInput>) => {
@@ -246,7 +246,7 @@ export function installFakeProductForm(api: FakeApiState, products: ProductFull[
     if ((method === 'POST' || method === 'PATCH') && path.startsWith('/admin/products') && state.nextFieldErrors) {
       const fields = state.nextFieldErrors;
       state.nextFieldErrors = null;
-      return apiError(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri to'ldirilgan", { fields });
+      return apiError(400, 'VALIDATION_ERROR', 'Maʼlumotlar notoʻgʻri toʻldirilgan', { fields });
     }
 
     // Ro'yxat (qidiruv) — oxirgi o'zgarganlar birinchi
@@ -258,7 +258,7 @@ export function installFakeProductForm(api: FakeApiState, products: ProductFull[
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       // API: `q: z.string().trim().min(1).max(100)` (`product.schemas.ts`)
       if (q.length > 100) {
-        return apiError(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri to'ldirilgan", {
+        return apiError(400, 'VALIDATION_ERROR', 'Maʼlumotlar notoʻgʻri toʻldirilgan', {
           fields: [{ field: 'q', message: 'Too big: expected string to have <=100 characters' }],
         });
       }
@@ -290,7 +290,7 @@ export function installFakeProductForm(api: FakeApiState, products: ProductFull[
     if (path === '/admin/products' && method === 'POST') {
       const input = body as ProductInput;
       if (!input.nameUz?.trim()) {
-        return apiError(400, 'VALIDATION_ERROR', "Ma'lumot noto'g'ri", {
+        return apiError(400, 'VALIDATION_ERROR', 'Maʼlumot notoʻgʻri', {
           fields: [{ field: 'nameUz', message: 'Nomini kiriting' }],
         });
       }
