@@ -6,20 +6,23 @@ import { inlineWhenReady } from '@/components/ui/InlineWhenReady';
 import { getT, isLocale } from '@/i18n';
 import { localePath, type Locale } from '@/i18n/config';
 import { getCategory } from '@/lib/api/categories';
-import { ApiError } from '@/lib/api/client';
+import { isMissingError } from '@/lib/api/client';
 import type { CategoryPage } from '@/lib/api/types';
 import { siteLanguages } from '@/lib/seo/languages';
-import { notFoundMetadata, pageMetadata } from '@/lib/seo/metadata';
+import { errorMetadata, notFoundMetadata, pageMetadata } from '@/lib/seo/metadata';
 
 type Params = Promise<{ locale: string; slug: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-/** Kategoriya; yo'q yoki yashirilgan — null (404). API o'chgan bo'lsa — xato sahifasi */
+/**
+ * Kategoriya; yo'q, yashirilgan yoki API qabul qilmaydigan slug (400 — 200 belgidan uzun) — null (404). API o'chgan
+ * bo'lsa — xato sahifasi.
+ */
 async function findCategory(locale: Locale, slug: string): Promise<CategoryPage | null> {
   try {
     return await getCategory(locale, slug);
   } catch (error) {
-    if (error instanceof ApiError && error.isNotFound) return null;
+    if (isMissingError(error)) return null;
     throw error;
   }
 }
@@ -37,7 +40,9 @@ function queryString(searchParams: Record<string, string | string[] | undefined>
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
-  const category = await findCategory(locale, slug);
+  // API xatosi — sahifaning o'zi xato sahifasini ko'rsatadi: metadata yiqilmaydi (head butunlay tushib qolmasin)
+  const category = await findCategory(locale, slug).catch(() => undefined);
+  if (category === undefined) return errorMetadata(locale);
   // Yo'q kategoriya — sahifa 404: sarlavha shunga mos, kanonik/hreflang yo'q
   if (!category) return notFoundMetadata(locale);
   const t = getT(locale);

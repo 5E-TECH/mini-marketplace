@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import GlobalNotFound, { generateMetadata, viewport } from '@/app/global-not-found';
-import { viewport as layoutViewport } from '@/app/[locale]/layout';
+import { generateMetadata as layoutMetadata, viewport as layoutViewport } from '@/app/[locale]/layout';
 import { AttributionCapture } from '@/components/layout/AttributionCapture';
 import { SiteShell } from '@/components/layout/SiteShell';
 import { MetaPixel } from '@/components/meta/MetaPixel';
@@ -200,10 +200,21 @@ describe('global 404 (mos yo‘li yo‘q manzil)', () => {
   it('viewport sayt sahifalaridagi bilan bir xil (safe area — viewportFit cover); sarlavha va noindex', async () => {
     expect(viewport).toEqual(layoutViewport);
     request.header = 'ru';
-    expect(await generateMetadata()).toEqual({
+    expect(await generateMetadata()).toMatchObject({
       title: `Страница не найдена — ${getT('ru')('meta.siteName')}`,
       robots: { index: false, follow: true },
     });
+  });
+
+  it('layout metadata’si ham (sayt sahifasidagi 404 bilan bir xil): tavsif, ulashish rasmi, kanoniksiz', async () => {
+    request.header = 'ru';
+    const meta = await generateMetadata();
+    const layout = await layoutMetadata({ params: Promise.resolve({ locale: 'ru' }) });
+    expect(meta.description).toBe(getT('ru')('meta.description'));
+    expect(meta.openGraph).toEqual(layout.openGraph);
+    expect(meta.openGraph).toMatchObject({ siteName: 'Tarvuz market', locale: 'ru_RU' });
+    expect(String(meta.metadataBase)).toBe(String(layout.metadataBase));
+    expect(meta).not.toHaveProperty('alternates');
   });
 
   it('til sarlavhasi yo‘q (/foo.png) va eslab qolinmagan — o‘zbekcha', async () => {

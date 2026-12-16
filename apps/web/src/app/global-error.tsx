@@ -1,15 +1,41 @@
 'use client';
 
+import { useSyncExternalStore } from 'react';
 import { TarvuzLogo } from '@/components/ui/TarvuzLogo';
 import './globals.css';
 
+/** Tab sarlavhasi manzil tilida (lug'at yo'q — matn shu yerda, `error.title` bilan bir xil) */
+const TITLE = {
+  uz: 'Sahifani ochib boʻlmadi — Tarvuz market',
+  ru: 'Не удалось открыть страницу — Tarvuz market',
+};
+
+const noSubscribe = () => () => {};
+
+/** Manzil tili (/ru/… → ruscha): ildiz layout yiqilgan, til konteksti yo'q. Serverda (build) — o'zbekcha */
+function usePathLocale(): keyof typeof TITLE {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => (window.location.pathname.split('/')[1] === 'ru' ? 'ru' : 'uz'),
+    () => 'uz',
+  );
+}
+
 /**
  * Eng oxirgi himoya: layout'ning o'zi yiqilsa ham oq ekran chiqmaydi.
- * Bu yerda lug'at yo'q, shuning uchun matn ikki tilda.
+ * Bu yerda lug'at yo'q, shuning uchun matn ikki tilda. Ildiz layout metadata'si (sarlavha, favicon) ham yo'q —
+ * shu yerda beriladi, tab'da xom manzil ko'rinmaydi.
  */
 export default function GlobalError({ retry }: { error: Error & { digest?: string }; retry: () => void }) {
+  const locale = usePathLocale();
   return (
     <html lang="uz">
+      <head>
+        <title>{TITLE[locale]}</title>
+        <link rel="icon" href="/favicon.ico" sizes="any" />
+        <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="/apple-icon.png" />
+      </head>
       <body className="flex min-h-dvh items-center justify-center p-6">
         <main className="flex max-w-md flex-col items-center gap-3 text-center">
           <TarvuzLogo className="mb-1" />

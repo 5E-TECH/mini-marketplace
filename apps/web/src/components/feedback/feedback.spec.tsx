@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import LocaleError from '@/app/[locale]/error';
 import SiteError from '@/app/[locale]/(site)/error';
+import GlobalError from '@/app/global-error';
 import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
@@ -1248,6 +1250,33 @@ describe('ErrorState — API 500 / javob kelmadi', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Не удалось открыть страницу' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Повторить' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'На главную' })).toHaveAttribute('href', '/ru');
+  });
+
+  it('brand-01: tab sarlavhasi xabar bilan bir xil « — Tarvuz market» — sahifa bergan sarlavha ustidan', () => {
+    // Kategoriya sahifasi o'z sarlavhasini bergan (Next metadata'si ham React `<title>`), mazmun esa oqimda xato berdi
+    const { unmount } = render(
+      wrap(
+        <>
+          <title>Kiyim — Tarvuz market</title>
+          <SiteError error={new Error('500')} retry={vi.fn()} />
+        </>,
+      ),
+    );
+    expect(document.title).toBe('Sahifani ochib boʻlmadi — Tarvuz market');
+    setOnline(false);
+    expect(document.title).toBe('Internet aloqasi yoʻq — Tarvuz market');
+    setOnline(true);
+    unmount();
+    render(wrap(<LocaleError error={new Error('layout')} retry={vi.fn()} />, 'ru'));
+    expect(document.title).toBe('Не удалось открыть страницу — Tarvuz market');
+  });
+
+  it('global-error.tsx (ildiz layout yiqildi): sarlavha va favicon o‘zida — tab’da xom manzil emas', () => {
+    const html = renderToStaticMarkup(<GlobalError error={new Error('layout')} retry={vi.fn()} />);
+    expect(html).toContain('<title>Sahifani ochib boʻlmadi — Tarvuz market</title>');
+    expect(html).toContain('<link rel="icon" href="/favicon.ico" sizes="any"/>');
+    expect(html).toContain('<link rel="icon" href="/icon.svg" type="image/svg+xml"/>');
+    expect(html).toContain('<link rel="apple-touch-icon" href="/apple-icon.png"/>');
   });
 
   it('(site)/error.tsx — sayt sarlavhasi joyida, kontent o‘rnida xato; [locale]/error.tsx — oddiy sarlavha bilan', async () => {

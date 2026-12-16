@@ -25,6 +25,10 @@ interface ErrorStateProps {
  * Sahifa xatosi (API 500, javob kelmadi, internet uzildi): oq ekran o'rniga tushunarli xabar, «Qayta urinish» va
  * bosh sahifaga havola. Ekran o'quvchi xatoni darhol eshitadi (umumiy `alert` hududi orqali). Internet uzilgan
  * bo'lsa — «Internet aloqasi yoʻq» va boshqa ikonka; qaytganda sahifa o'zi qayta urinadi.
+ *
+ * Tab sarlavhasi xabar bilan bir xil: «Sahifani ochib boʻlmadi — Tarvuz market». `error.tsx` metadata bera olmaydi,
+ * sahifa esa o'z sarlavhasini (kategoriya nomi) bergan bo'lishi mumkin (mazmun oqimda xato berdi) — React `<title>`
+ * ni head'ga o'zi ko'taradi.
  */
 export function ErrorState({ error, retry, className }: ErrorStateProps) {
   const locale = useLocale();
@@ -106,6 +110,7 @@ export function ErrorState({ error, retry, className }: ErrorStateProps) {
 
   return (
     <div className={className}>
+      <title>{`${title} — ${t('meta.siteName')}`}</title>
       <EmptyState
         as="h1"
         variant="page"

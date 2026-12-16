@@ -8,6 +8,8 @@ import { getMessages, getT } from '@/i18n';
 import { I18nProvider } from '@/i18n/provider';
 import { getCachedSiteConfig } from '@/lib/api/site';
 import { requestLocale } from '@/lib/request-locale';
+import { robotsFor } from '@/lib/seo/indexing';
+import { siteMetadata } from '@/lib/seo/metadata';
 import { inter, manrope } from './fonts';
 import { siteViewport } from './viewport';
 import './globals.css';
@@ -29,11 +31,17 @@ import './globals.css';
 
 export const viewport: Viewport = siteViewport;
 
+/**
+ * Ildiz layout bu yerda yo'q — uning metadata'si (tavsif, ulashish rasmi, fb:app_id) shu yerda: `notFound()` bergan
+ * sayt sahifasidagi 404 bilan bir xil (proxy yo'q slug'li sahifani ham shu yerga yuboradi). Kanonik/hreflang yo'q.
+ */
 export async function generateMetadata(): Promise<Metadata> {
-  const t = getT(await requestLocale());
+  const locale = await requestLocale();
+  const t = getT(locale);
   return {
+    ...siteMetadata(locale),
     title: `${t('notFound.title')} — ${t('meta.siteName')}`,
-    robots: { index: false, follow: true },
+    robots: robotsFor('noindex'),
   };
 }
 

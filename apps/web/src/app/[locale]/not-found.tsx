@@ -16,7 +16,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Sayt guruhidan tashqaridagi sahifa `notFound()` chaqirsa. `(site)` ichidagilari — `(site)/not-found.tsx`,
- * mos yo'l yo'q manzil — `app/global-not-found.tsx`.
+ * mos yo'l yo'q manzil — `app/global-not-found.tsx`. Hujjat so'rovidagi yo'q buyurtma sahifasini proxy global 404 ga
+ * yuboradi (server HTML i to'liq) — bu yer sayt ichidagi o'tishda chiziladi.
  */
 export default async function NotFound() {
   const locale = await requestLocale();

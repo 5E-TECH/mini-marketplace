@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { ThankYouView } from '@/components/cart/ThankYouView';
 import { getT, isLocale } from '@/i18n';
-import { ApiError } from '@/lib/api/client';
+import { isMissingError } from '@/lib/api/client';
 import { getThankYouFor, isThankYouToken, type ThankYou } from '@/lib/api/orders';
 import { getSiteConfig } from '@/lib/api/site';
 import { clientIpHeaders } from '@/lib/api/client-ip';
@@ -23,7 +23,7 @@ const loadThankYou = cache(async (token: string): Promise<ThankYou | null> => {
     // Mijoz IP'si bilan: API rahmat sahifasini IP bo'yicha cheklaydi (60/daq)
     return await getThankYouFor(token, await clientIpHeaders());
   } catch (error) {
-    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
+    if (isMissingError(error)) return null;
     throw error;
   }
 });
@@ -32,10 +32,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { locale, token } = await params;
   if (!isLocale(locale)) return {};
   const t = getT(locale);
-  // API xatosi — sahifa xato ko'rsatadi; sarlavha saytning umumiysi
+  // API xatosi — sahifa xato ko'rsatadi, sarlavha ham shuniki
   const order = await loadThankYou(token).catch(() => undefined);
   // Token topilmasa sahifa 404: sarlavha «qabul qilindi» demasin. Kanonik/hreflang yo'q — shaxsiy sahifa
-  return privateMetadata(order ? t('thankYou.title') : order === null ? t('notFound.title') : undefined);
+  return privateMetadata(order ? t('thankYou.title') : order === null ? t('notFound.title') : t('error.title'));
 }
 
 /**
