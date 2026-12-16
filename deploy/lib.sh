@@ -257,6 +257,10 @@ rollout() {
   [[ $grace =~ ^[0-9]+$ ]] || grace=30
   docker stop --time "$grace" "${old[@]}" >/dev/null
   docker rm "${old[@]}" >/dev/null
+  # nginx eski manzilni DNS yangilanishini kutmasdan unutsin: reload (joriy soʻrovlar uzilmaydi)
+  local proxy
+  proxy=$(service_containers proxy | head -n 1)
+  [[ -z $proxy ]] || docker exec "$proxy" nginx -s reload >/dev/null 2>&1 || true
   ok "$svc almashtirildi"
 }
 
