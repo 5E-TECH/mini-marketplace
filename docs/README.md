@@ -4,6 +4,10 @@
 
 Mijozga berilgan texnik topshiriqning Markdown nusxasi. Asl hujjat onlayn turadi; matn o'zgarsa, shu fayl ham yangilanadi.
 
+## deploy.md
+
+Staging va production serverga chiqarish (OPS-01, OPS-02, OPS-03): egasi uchun — server tanlash, Eskiz DNS, SSH va zaxira kalitlari, Telegram, Meta; dasturchi uchun — birinchi oʻrnatish, bir buyruq bilan yangilash va orqaga qaytarish, SSL, kunlik shifrlangan zaxira, tiklash, deploydan keyingi tekshiruv va lokal sinov. Fayllar: `deploy/`.
+
 ## design/
 
 Dizayn kanvasidan olingan ekranlar manbasi (`*.dc.html`) va ularning joylashuvi (`canvas.json`). Fayllar kanvas ichida ishlaydi, brauzerda alohida ochilganda uslublar to'liq chiqmasligi mumkin. Rang, shrift, o'lcham va matnlarni shu fayllardan olish mumkin.
