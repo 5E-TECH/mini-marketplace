@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
-import { TelegramApi } from './telegram.api.js';
+import { fitTelegramText, TELEGRAM_TEXT_LIMIT, TelegramApi } from './telegram.api.js';
 import { TelegramError, TelegramErrorKind } from './telegram.errors.js';
 
 const TOKEN = '123456789:AAFakeTokenForUnitTestsOnly_abcdefghijk';
@@ -87,5 +87,33 @@ describe('TelegramApi (haqiqiy HTTP)', () => {
     const error = await failure(api('http://127.0.0.1:9').sendMessage(TOKEN, '-100123', 'x'));
     expect(error.kind).toBe(TelegramErrorKind.Network);
     expect(error.message).not.toContain(TOKEN);
+  });
+
+  it('getChatMember: bot guruhda kim (xabarsiz tekshiruv)', async () => {
+    reply = () => ({ status: 200, json: { ok: true, result: { status: 'administrator' } } });
+    expect(await api().getChatMember(TOKEN, '-100123', 42)).toEqual({ status: 'administrator' });
+    expect(requests.at(-1)).toEqual({ url: `/bot${TOKEN}/getChatMember`, body: { chat_id: '-100123', user_id: 42 } });
+  });
+
+  it('4096 belgidan uzun matn kesiladi — Telegram butun xabarni rad etmaydi (50 qatorli buyurtma ham guruhga yetadi)', async () => {
+    reply = () => ({ status: 200, json: { ok: true, result: { message_id: 6, chat: { id: -100123, type: 'supergroup' } } } });
+    const long = `#1052\n${'• Uzun nomli mahsulot (NF-1) × 1 — 239 000 soʻm\n'.repeat(120)}Jami: 28 680 000 soʻm`;
+    await api().sendMessage(TOKEN, '-100123', long);
+    const text = String(requests.at(-1)!.body.text);
+    expect(text).toHaveLength(TELEGRAM_TEXT_LIMIT);
+    expect(text.startsWith('#1052\n• Uzun nomli mahsulot')).toBe(true);
+    expect(text.endsWith('\n…')).toBe(true);
+  });
+});
+
+describe('fitTelegramText', () => {
+  it('chegaragacha — o‘zgarmaydi; uzunida yarim emoji (surrogat juft) qoldirilmaydi', () => {
+    const exact = 'a'.repeat(TELEGRAM_TEXT_LIMIT);
+    expect(fitTelegramText(exact)).toBe(exact);
+    // Kesish joyiga emoji (2 ta UTF-16 birligi) to'g'ri keladi
+    const emoji = `${'a'.repeat(TELEGRAM_TEXT_LIMIT - 3)}🍉${'b'.repeat(10)}`;
+    const cut = fitTelegramText(emoji);
+    expect(cut).toBe(`${'a'.repeat(TELEGRAM_TEXT_LIMIT - 3)}\n…`);
+    expect(cut.length).toBeLessThanOrEqual(TELEGRAM_TEXT_LIMIT);
   });
 });

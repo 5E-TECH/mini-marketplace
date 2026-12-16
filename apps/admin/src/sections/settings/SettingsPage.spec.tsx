@@ -569,6 +569,29 @@ describe('Sozlamalar (ADM-13)', () => {
   });
 
   describe('TC6: Telegram «Test xabar»', () => {
+    it('m4-rv-01: Telegram cheklagan (429) — kartada server matni (tepadagi ogohlantirish bilan bir xil): eskirgan «3 soniya» va «tuzatilgach» yoʻq', async () => {
+      const { fake } = setup();
+      fake.telegram.status = {
+        state: 'FAILING',
+        lastSuccessAt: '2026-12-16T05:58:00.000Z',
+        error: {
+          kind: 'RATE_LIMITED',
+          message: 'Telegram guruhga yuborishni vaqtincha cheklayapti (juda koʻp soʻrov)',
+          since: '2026-12-16T06:00:00.000Z',
+          note: 'Buyurtmalar saqlanmoqda, guruhga yetmagan 1 ta xabar Telegram yana qabul qila boshlagach oʻzi yuboriladi (24 soatdan eskilari yuborilmaydi)',
+        },
+      };
+      await openSettings();
+      const telegram = card('Telegram bildirishnomalar');
+
+      const alert = within(telegram).getByRole('alert');
+      expect(alert).toHaveTextContent(
+        'Telegram guruhga yuborishni vaqtincha cheklayapti (juda koʻp soʻrov) (16.12.2026, 11:00 dan beri). Buyurtmalar saqlanmoqda, guruhga yetmagan 1 ta xabar Telegram yana qabul qila boshlagach oʻzi yuboriladi (24 soatdan eskilari yuborilmaydi).',
+      );
+      expect(alert).not.toHaveTextContent('tuzatilgach');
+      expect(alert).not.toHaveTextContent('soniya');
+    });
+
     it('saqlangan bot va guruhga yuboriladi', async () => {
       const user = userEvent.setup();
       const { fake } = setup();

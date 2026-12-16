@@ -11,7 +11,9 @@ describe('Telegram xatolari admin tilida', () => {
     [403, 'Forbidden: bot was blocked by the user', TelegramErrorKind.UserBlocked, '/start'],
     [403, 'Forbidden: not enough rights to send text messages to the chat', TelegramErrorKind.Forbidden, 'huquqi'],
     [502, 'Bad Gateway', TelegramErrorKind.Server, 'vaqtincha'],
-    [400, 'Bad Request: message is too long', TelegramErrorKind.BadRequest, 'message is too long'],
+    [400, 'Bad Request: message is too long', TelegramErrorKind.MessageRejected, 'message is too long'],
+    [400, 'Bad Request: message text is empty', TelegramErrorKind.MessageRejected, 'bu xabarni'],
+    [400, 'Bad Request: TOPIC_CLOSED', TelegramErrorKind.BadRequest, 'TOPIC_CLOSED'],
   ])('%i «%s» → %s', (status, description, kind, text) => {
     const error = telegramError(status, { description });
     expect(error.kind).toBe(kind);

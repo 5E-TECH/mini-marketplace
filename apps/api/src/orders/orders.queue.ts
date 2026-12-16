@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { type Job, UnrecoverableError } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { telegramBackoff } from '../telegram/telegram.backoff.js';
-import { TelegramError } from '../telegram/telegram.errors.js';
+import { TelegramError, TelegramErrorKind } from '../telegram/telegram.errors.js';
 import { TelegramService } from '../telegram/telegram.service.js';
 import { newOrderMessage } from './order-telegram.js';
 import { ORDERS_QUEUE, OrderJob } from './orders.constants.js';
@@ -40,6 +40,11 @@ export class OrdersProcessor extends WorkerHost {
     try {
       await this.telegram.sendToGroup(newOrderMessage(order));
     } catch (error) {
+      // Telegram aynan shu xabarni rad etdi — qayta yuborilsa ham o'sha javob; guruh ishlayapti, tiklanish uni kutmaydi
+      if (error instanceof TelegramError && error.kind === TelegramErrorKind.MessageRejected) {
+        this.logger.error(`#${order.id} xabarini Telegram rad etdi: ${error.message}`);
+        return { rejected: true };
+      }
       if (error instanceof TelegramError && !error.temporary) throw new UnrecoverableError(error.message);
       throw error;
     }

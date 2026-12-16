@@ -24,6 +24,30 @@ export interface TelegramBotInfo {
   first_name?: string;
 }
 
+/** `getChatMember` javobi (bot o'zi guruhda kim) */
+export interface TelegramChatMember {
+  status: 'creator' | 'administrator' | 'member' | 'restricted' | 'left' | 'kicked';
+  /** restricted: hali guruh aʼzosimi */
+  is_member?: boolean;
+  /** restricted: matn yoza oladimi */
+  can_send_messages?: boolean;
+}
+
+/** Telegram xabar matni chegarasi (belgi) */
+export const TELEGRAM_TEXT_LIMIT = 4096;
+const CUT_MARK = '\n…';
+
+/**
+ * Chegaradan uzun matn kesiladi (oxirida «…»): aks holda Telegram butun xabarni rad etadi va u guruhga umuman
+ * yetmaydi (masalan, 50 qatorli buyurtma yoki 50 ta mahsulotli «qoldiq kam»). Yarim emoji (surrogat juft) qoldirilmaydi.
+ */
+export function fitTelegramText(text: string): string {
+  if (text.length <= TELEGRAM_TEXT_LIMIT) return text;
+  const head = text.slice(0, TELEGRAM_TEXT_LIMIT - CUT_MARK.length);
+  const last = head.charCodeAt(head.length - 1);
+  return `${last >= 0xd800 && last <= 0xdbff ? head.slice(0, -1) : head}${CUT_MARK}`;
+}
+
 /**
  * Telegram Bot API'ga bitta so'rov. Token faqat manzilda — xato matnlariga va logga tushmaydi.
  * Testlarda shu klass soxtasi bilan almashtiriladi (yuqoridagi mantiq haqiqiy ishlaydi).
@@ -58,10 +82,15 @@ export class TelegramApi {
   }
 
   sendMessage(token: string, chatId: string, text: string): Promise<TelegramSentMessage> {
-    return this.call<TelegramSentMessage>(token, 'sendMessage', { chat_id: chatId, text, link_preview_options: { is_disabled: true } });
+    return this.call<TelegramSentMessage>(token, 'sendMessage', { chat_id: chatId, text: fitTelegramText(text), link_preview_options: { is_disabled: true } });
   }
 
   getMe(token: string): Promise<TelegramBotInfo> {
     return this.call<TelegramBotInfo>(token, 'getMe', {}, 5_000);
+  }
+
+  /** Bot (yoki foydalanuvchi) guruhda kim — xabar yubormasdan tekshirish uchun */
+  getChatMember(token: string, chatId: string, userId: number): Promise<TelegramChatMember> {
+    return this.call<TelegramChatMember>(token, 'getChatMember', { chat_id: chatId, user_id: userId }, 5_000);
   }
 }

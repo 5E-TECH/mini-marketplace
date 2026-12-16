@@ -26,7 +26,8 @@ export class AlertsController {
     summary: 'Admin panel tepasidagi ogohlantirishlar',
     description:
       "Masalan: Telegram xabarlari yuborilmayapti (bot guruhdan chiqarilgan, token bekor qilingan) yoki Telegram ulanmagan. Bo'sh ro'yxat — hammasi joyida. " +
-      "Vaqtinchalik uzilish (tarmoq, 429) 5 daqiqadan oshsa ko'rsatiladi — `selfHealing: true`: tizim oʻzi kutib yuboradi, hech kim hech narsa tuzatishi shart emas. " +
+      "Vaqtinchalik uzilish (tarmoq, 429) 5 daqiqadan oshsa ko'rsatiladi — `selfHealing: true`: tizim oʻzi kutib yuboradi, hech kim hech narsa tuzatishi shart emas " +
+      '(tarmoq va Telegram 5xx — 1 soatgacha; undan uzoq davom etsa, odatda server Telegramʼga chiqa olmayapti — `selfHealing` yoʻq). ' +
       "Matn guruhga yetmagan xabarlar soni va ular qachon yuborilishini aytadi. Meta katalog feed yasalmasa — `META_FEED_FAILED`; " +
       "Conversions API'ga hodisalar yetmasa (token noto'g'ri, Meta javob bermaydi) — `META_CAPI_FAILED`.",
   })
@@ -36,7 +37,7 @@ export class AlertsController {
         code: 'TELEGRAM_BOT_REMOVED',
         level: 'error',
         title: 'Telegram xabarlari yuborilmayapti',
-        message: "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing. Buyurtmalar saqlanmoqda, guruhga yetmagan 2 ta xabar tuzatilgach oʻzi yuboriladi",
+        message: "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing. Buyurtmalar saqlanmoqda, guruhga yetmagan 2 ta xabar tuzatilgach oʻzi yuboriladi (24 soatdan eskilari yuborilmaydi)",
         since: '2026-12-03T09:15:00.000Z',
         section: 'settings.telegram',
       },

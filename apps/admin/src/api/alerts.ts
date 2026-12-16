@@ -15,8 +15,8 @@ export interface AdminAlert {
   /** Qayerda tuzatiladi: `settings.telegram`, `settings.meta`, `feeds.meta` */
   section: string;
   /**
-   * Vaqtinchalik uzilish (Telegram cheklagan yoki javob bermayapti): tizim o'zi kutib yuboradi, hech kim hech narsa
-   * tuzatishi shart emas — Menejerga «Administratorga xabar bering» chiqmaydi
+   * Vaqtinchalik uzilish (Telegram cheklagan; tarmoq yoki Telegram 5xx — 1 soatgacha): tizim o'zi kutib yuboradi,
+   * hech kim hech narsa tuzatishi shart emas — Menejerga «Administratorga xabar bering» chiqmaydi
    */
   selfHealing?: boolean;
 }

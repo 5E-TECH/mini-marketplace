@@ -2,7 +2,7 @@ import { InjectQueue, OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullm
 import { Injectable, Logger } from '@nestjs/common';
 import { type Job, type Queue, UnrecoverableError } from 'bullmq';
 import { TELEGRAM_BACKOFF, telegramBackoff } from './telegram.backoff.js';
-import { TelegramError } from './telegram.errors.js';
+import { TelegramError, TelegramErrorKind } from './telegram.errors.js';
 import { TelegramService } from './telegram.service.js';
 
 export const TELEGRAM_QUEUE = 'telegram';
@@ -48,6 +48,11 @@ export class TelegramProcessor extends WorkerHost {
       if (job.data.chatId) await this.telegram.sendMessage(job.data.chatId, job.data.text);
       else await this.telegram.sendToGroup(job.data.text);
     } catch (error) {
+      // Telegram aynan shu xabarni rad etdi — qayta yuborilsa ham o'sha javob (tiklanishda ham qayta yuborilmaydi)
+      if (error instanceof TelegramError && error.kind === TelegramErrorKind.MessageRejected) {
+        this.logger.error(`«${job.data.purpose}» xabarini Telegram rad etdi (#${job.id}): ${error.message}`);
+        return;
+      }
       // Token noto'g'ri, bot chiqarilgan va h.k. — admin tuzatmaguncha qayta urinishdan foyda yo'q
       if (error instanceof TelegramError && !error.temporary) throw new UnrecoverableError(error.message);
       throw error;

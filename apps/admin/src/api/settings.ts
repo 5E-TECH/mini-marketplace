@@ -137,7 +137,11 @@ export interface TelegramSettings {
   status: {
     state: TelegramState;
     lastSuccessAt: string | null;
-    error: { kind: string | null; message: string | null; since: string | null } | null;
+    /**
+     * `message` — sabab (qanday tuzatish bilan); `note` — buyurtmalar va guruhga yetmagan xabarlar bilan hozir nima
+     * bo'layapti (tepadagi ogohlantirish bilan bir manbadan: masalan, «… Telegram yana qabul qila boshlagach oʻzi yuboriladi»)
+     */
+    error: { kind: string | null; message: string | null; since: string | null; note: string | null } | null;
   };
 }
 

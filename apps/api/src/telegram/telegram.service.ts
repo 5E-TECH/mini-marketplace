@@ -4,8 +4,8 @@ import { SecretBox } from '../common/secret-box.js';
 import type { Env } from '../config/env.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { TelegramApi, type TelegramBotInfo, type TelegramSentMessage } from './telegram.api.js';
-import { TelegramError, TelegramErrorKind } from './telegram.errors.js';
+import { TelegramApi, type TelegramBotInfo, type TelegramChatMember, type TelegramSentMessage } from './telegram.api.js';
+import { TelegramError, TelegramErrorKind, telegramError } from './telegram.errors.js';
 
 export const TELEGRAM_SETTING = 'telegram';
 export const TELEGRAM_STATUS_SETTING = 'telegramStatus';
@@ -38,6 +38,12 @@ export interface TelegramSettings {
 
 export type TelegramState = 'OK' | 'FAILING' | 'UNKNOWN';
 
+/**
+ * Guruhga yuborishning umumiy holatini («xabarlar yuborilmayapti») shu xato o'zgartiradimi: «ulanmagan» — xato emas,
+ * sozlanmagan holat (ogohlantirish alohida); Telegram bitta xabarni rad etgani (juda uzun) — guruh baribir ishlayapti
+ */
+const affectsGroupStatus = (error: TelegramError) => error.kind !== TelegramErrorKind.NotConfigured && error.kind !== TelegramErrorKind.MessageRejected;
+
 /** `settings.telegramStatus`: guruhga oxirgi yuborish natijasi */
 export interface TelegramStatus {
   state: TelegramState;
@@ -69,7 +75,7 @@ export class TelegramService {
   private readonly logger = new Logger('Telegram');
   private readonly envToken?: string;
   private readonly box: SecretBox;
-  private readonly recoveryListeners: ((failingSince: Date) => Promise<unknown>)[] = [];
+  private readonly recoveryListeners: ((before: TelegramStatus) => Promise<unknown>)[] = [];
 
   constructor(
     private readonly api: TelegramApi,
@@ -168,8 +174,44 @@ export class TelegramService {
       await this.recordSuccess();
       return sent;
     } catch (error) {
-      // «Ulanmagan» — xato emas, sozlanmagan holat (ogohlantirish alohida ko'rsatiladi)
-      if (error instanceof TelegramError && error.kind !== TelegramErrorKind.NotConfigured) await this.recordFailure(error);
+      if (error instanceof TelegramError && affectsGroupStatus(error)) await this.recordFailure(error);
+      throw error;
+    }
+  }
+
+  /**
+   * Guruhga xabar yubormasdan tekshiradi: token ishlaydimi (getMe) va bot guruhda yoza oladimi (getChatMember).
+   * Natija holatga yoziladi — guruhga yetmagan xabar qolmagan bo'lsa ham (masalan, hammasi 24 soatdan eski yoki
+   * bildirishnoma o'chirilgan) bot qaytarilgach ogohlantirish o'zi yo'qoladi (tiklanishni tekshirish, undelivered.service.ts).
+   * Xabar yuborilmagani uchun «oxirgi xabar yetib bordi» vaqti o'zgarmaydi.
+   */
+  async checkGroup(): Promise<void> {
+    try {
+      const value = await this.rawSettings();
+      const { token, settings } = this.describe(value);
+      if (!token) throw this.notConfigured(settings);
+      if (!value.chatId) throw new TelegramError(TelegramErrorKind.NotConfigured, 'Telegram guruhi ulanmagan: Sozlamalarda guruh chat IDʼsini kiriting');
+      const bot = await this.api.getMe(token);
+      let member: TelegramChatMember;
+      try {
+        member = await this.api.getChatMember(token, value.chatId, bot.id);
+      } catch (error) {
+        const migrated = error instanceof TelegramError && error.kind === TelegramErrorKind.ChatMigrated ? error.details.migrateToChatId : undefined;
+        if (!migrated) throw error;
+        await this.patchSettings({ chatId: migrated });
+        this.logger.warn(`Guruh supergroup'ga aylangan — chat ID yangilandi`);
+        member = await this.api.getChatMember(token, migrated, bot.id);
+      }
+      // Xatolar va matnlari — guruhga yuborishdagi bilan bir xil (telegram.errors.ts)
+      if (member.status === 'left' || member.status === 'kicked' || (member.status === 'restricted' && member.is_member === false)) {
+        throw telegramError(403, { description: 'Forbidden: bot is not a member of the group chat' });
+      }
+      if (member.status === 'restricted' && member.can_send_messages === false) {
+        throw telegramError(403, { description: 'Forbidden: not enough rights to send text messages to the chat' });
+      }
+      await this.recordSuccess(false);
+    } catch (error) {
+      if (error instanceof TelegramError && affectsGroupStatus(error)) await this.recordFailure(error);
       throw error;
     }
   }
@@ -196,18 +238,19 @@ export class TelegramService {
    * Guruhga yuborish xatodan keyin yana ishlay boshlaganda (masalan, yuborilmay qolgan xabarlarni qayta yuborish).
    * Sozlama almashtirilgandan keyingi birinchi muvaffaqiyat ham shunday: token yoki guruh tuzatilganda holat
    * «noma'lum» ga qaytadi (resetStatus), lekin yiqilgan xabarlar o'sha xato tufayli qolgan.
+   * Tinglovchi tiklanishdan oldingi holatni oladi (qaysi xato edi — masalan, 429 dan keyin shoshilmaslik uchun).
    */
-  onRecovered(listener: (failingSince: Date) => Promise<unknown>): void {
+  onRecovered(listener: (before: TelegramStatus) => Promise<unknown>): void {
     this.recoveryListeners.push(listener);
   }
 
-  async recordSuccess(): Promise<void> {
+  /** `delivered` — xabar haqiqatan yetib bordi («oxirgi xabar yetib bordi» vaqti); `false` — faqat tekshiruv o'tdi */
+  async recordSuccess(delivered = true): Promise<void> {
     const before = await this.status();
-    await this.writeStatus({ ...UNKNOWN_STATUS, state: 'OK', lastSuccessAt: new Date().toISOString() });
+    await this.writeStatus({ ...UNKNOWN_STATUS, state: 'OK', lastSuccessAt: delivered ? new Date().toISOString() : before.lastSuccessAt });
     if (before.state === 'OK') return;
-    const since = new Date(before.failingSince ?? Date.now());
     for (const listener of this.recoveryListeners) {
-      await listener(since).catch((error: Error) => this.logger.error(`Telegram tiklangandan keyingi ish bajarilmadi: ${error.message}`));
+      await listener(before).catch((error: Error) => this.logger.error(`Telegram tiklangandan keyingi ish bajarilmadi: ${error.message}`));
     }
   }
 

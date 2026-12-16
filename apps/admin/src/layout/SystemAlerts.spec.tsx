@@ -14,7 +14,7 @@ const TELEGRAM: AdminAlert = {
   level: 'error',
   title: 'Telegram xabarlari yuborilmayapti',
   message:
-    "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing. Buyurtmalar saqlanmoqda, guruhga yetmagan 1 ta xabar tuzatilgach oʻzi yuboriladi",
+    "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing. Buyurtmalar saqlanmoqda, guruhga yetmagan 1 ta xabar tuzatilgach oʻzi yuboriladi (24 soatdan eskilari yuborilmaydi)",
   since: '2026-12-10T09:15:00.000Z',
   section: 'settings.telegram',
 };
@@ -24,7 +24,7 @@ const TELEGRAM_429: AdminAlert = {
   level: 'error',
   title: 'Telegram xabarlari yuborilmayapti',
   message:
-    'Telegram guruhga yuborishni vaqtincha cheklayapti (juda koʻp soʻrov). Buyurtmalar saqlanmoqda, guruhga yetmagan 1 ta xabar Telegram yana qabul qila boshlagach oʻzi yuboriladi',
+    'Telegram guruhga yuborishni vaqtincha cheklayapti (juda koʻp soʻrov). Buyurtmalar saqlanmoqda, guruhga yetmagan 1 ta xabar Telegram yana qabul qila boshlagach oʻzi yuboriladi (24 soatdan eskilari yuborilmaydi)',
   since: '2026-12-12T13:26:27.000Z',
   section: 'settings.telegram',
   selfHealing: true,
@@ -106,7 +106,7 @@ describe('tizim ogohlantirishlari (BE-11 C, META-03 TC7, META-04 C)', () => {
     const region = await findBanner();
     const [telegram, capi] = within(region).getAllByRole('alert') as [HTMLElement, HTMLElement];
     expect(telegram).toHaveTextContent(
-      'guruhga yetmagan 1 ta xabar Telegram yana qabul qila boshlagach oʻzi yuboriladi',
+      'guruhga yetmagan 1 ta xabar Telegram yana qabul qila boshlagach oʻzi yuboriladi (24 soatdan eskilari yuborilmaydi)',
     );
     expect(telegram).not.toHaveTextContent('soniyadan keyin');
     expect(telegram).not.toHaveTextContent('Administratorga xabar bering');

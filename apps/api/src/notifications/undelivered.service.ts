@@ -4,8 +4,9 @@ import { ConfigService } from '@nestjs/config';
 import type { Job, JobType, Queue } from 'bullmq';
 import type { Env } from '../config/env.js';
 import { ORDERS_QUEUE, OrderJob } from '../orders/orders.constants.js';
+import { TelegramError, TelegramErrorKind } from '../telegram/telegram.errors.js';
 import { TELEGRAM_QUEUE, type TelegramMessageJob } from '../telegram/telegram.queue.js';
-import { TelegramService, type TelegramStatus } from '../telegram/telegram.service.js';
+import { TelegramService, type TelegramSettings, type TelegramStatus } from '../telegram/telegram.service.js';
 
 /** Telegram tiklanganini tekshirish navbati (jadval bo'yicha, bir vaqtda bitta ishchida) */
 export const TELEGRAM_RECOVERY_QUEUE = 'telegram-recovery';
@@ -17,6 +18,14 @@ const RESEND_LIMIT = 500;
 /** Tiklanishni tekshirish oralig'i: uzilish qancha uzoq bo'lsa, shuncha siyrak — 1 daqiqadan 10 daqiqagacha */
 const PROBE_MIN_MS = 60_000;
 const PROBE_MAX_MS = 10 * 60_000;
+/**
+ * Yetmagan xabarlar bir yo'la shuncha-shunchadan, kamida shuncha oraliq bilan qayta yuboriladi: Telegram bitta guruhga
+ * daqiqada ~20 ta xabar qabul qiladi — uzoq uzilishda to'planib qolganlar birdaniga ketsa, yana 429 bo'lardi
+ * (daqiqada ko'pi bilan 10 ta; yangi buyurtmalarga ham joy qoladi)
+ */
+const RELEASE_BATCH = 5;
+const RELEASE_GAP_MS = 30_000;
+const RESET_ATTEMPTS = { resetAttemptsMade: true, resetAttemptsStarted: true };
 
 type OrderNotifyJob = Job<{ orderId: number }>;
 /** Guruhga ketadigan xabar: yangi buyurtma yoki guruhga yuboriladigan xabar («qoldiq kam») */
@@ -27,10 +36,12 @@ export interface UndeliveredSummary {
   total: number;
   /** Shundan yangi buyurtma xabarlari */
   orders: number;
+  /** Yiqilgan, lekin 24 soatdan eski — endi qayta yuborilmaydi (ogohlantirish buni aytadi, jim yo'qolmaydi) */
+  expired: number;
 }
 
 /** Tekshiruv natijasi (log va testlar uchun) */
-export type RecoveryProbeResult = 'ok' | 'not-configured' | 'wait' | 'busy' | 'nothing' | 'sent';
+export type RecoveryProbeResult = 'ok' | 'not-configured' | 'wait' | 'busy' | 'nothing' | 'sent' | 'recovered' | 'failing';
 
 /**
  * Tiklanishni tekshirishdan oldin oxirgi xatodan beri kutiladigan vaqt: uzilish davomiyligining choragi
@@ -45,18 +56,25 @@ export function recoveryDelayMs(status: TelegramStatus, now = Date.now()): numbe
 }
 
 const isOrderJob = (job: GroupJob): job is OrderNotifyJob => job.name === OrderJob.NotifyNew;
+const byAge = (a: GroupJob, b: GroupJob) => a.timestamp - b.timestamp;
+/** Oxirgi urinish vaqti (hali urinilmagan bo'lsa — yaratilgan vaqti) */
+const lastTried = (job: GroupJob) => job.finishedOn ?? job.processedOn ?? job.timestamp;
 
 /**
  * Telegram ishlamay qolganda (bot guruhdan chiqarilgan, token bekor qilingan, Telegram cheklagan yoki javob bermayapti)
  * guruhga ketmay qolgan xabarlar — yangi buyurtma va «qoldiq kam» — navbatda kutib yoki «yiqilgan» bo'lib turadi.
- * Ular hech kim hech narsa bosmasdan yetkaziladi: jadval bo'yicha tekshiruv (`probe`) eng eski xabarni siyrak-siyrak
- * yuborib ko'radi; guruhga yuborish yana ishlay boshlaganda (shu tekshiruv, test xabar yoki navbatdagi xabar)
- * qolganlari darhol qayta yuboriladi. Xabar yo'qolmaydi va ikki marta ketmaydi (vazifa bitta, buyurtmada belgi bor).
- * Faqat haqiqatan yetmaganlari: bildirishnoma o'chiq paytdagi buyurtmalar yuborilmaydi; parol tiklash kodlari ham (eskirgan).
+ * Ular hech kim hech narsa bosmasdan yetkaziladi: jadval bo'yicha tekshiruv (`probe`) yetmagan xabarlardan birini
+ * siyrak-siyrak yuborib ko'radi (yetmagan xabar qolmagan bo'lsa — xabarsiz tekshiradi); guruhga yuborish yana ishlay
+ * boshlaganda (shu tekshiruv, test xabar yoki navbatdagi xabar) qolganlari Telegram cheklovi doirasida, to'plam-to'plam
+ * qayta yuboriladi. Xabar yo'qolmaydi va ikki marta ketmaydi (vazifa bitta, buyurtmada belgi bor).
+ * Faqat haqiqatan yetmaganlari: bildirishnoma o'chiq paytdagi buyurtmalar yuborilmaydi; parol tiklash kodlari ham (eskirgan);
+ * Telegram aynan o'zini rad etgan xabar (juda uzun) ham — u yiqilmaydi, tugatiladi (orders.queue.ts, telegram.queue.ts).
  */
 @Injectable()
 export class UndeliveredMessagesService implements OnModuleInit, OnApplicationBootstrap {
   private readonly logger = new Logger('Telegram');
+  /** Oxirgi to'plam qachon qayta yuborilgan (`RELEASE_GAP_MS`) */
+  private releasedAt = 0;
 
   constructor(
     private readonly telegram: TelegramService,
@@ -72,7 +90,7 @@ export class UndeliveredMessagesService implements OnModuleInit, OnApplicationBo
   }
 
   onModuleInit() {
-    this.telegram.onRecovered(() => this.resend());
+    this.telegram.onRecovered((before) => this.resend(before));
   }
 
   async onApplicationBootstrap() {
@@ -88,54 +106,108 @@ export class UndeliveredMessagesService implements OnModuleInit, OnApplicationBo
     }
   }
 
-  /** Guruhga yuborish yana ishladi: yiqilganlar qayta navbatga, keyingi urinishni kutayotganlar — darhol */
-  async resend(): Promise<number> {
-    const { failed, delayed } = await this.undelivered();
-    const moved = [
-      ...(await this.each(failed, (job) => job.retry('failed', { resetAttemptsMade: true, resetAttemptsStarted: true }))),
-      ...(await this.each(delayed, (job) => job.promote())),
-    ];
+  /**
+   * Guruhga yuborish yana ishladi (`before` — tiklanishdan oldingi holat): yetmagan xabarlarning eng eskilaridan bir
+   * to'plam qayta navbatga, qolganlari — keyingi tekshiruvlarda. 429 dan keyin navbatdagi urinishni kutayotganlar
+   * oldinga surilmaydi: ularning oralig'i Telegram aytgan vaqtni hisobga olgan, birdan yuborilsa yana 429 bo'lardi.
+   */
+  async resend(before: Pick<TelegramStatus, 'errorKind'> = { errorKind: null }): Promise<number> {
+    const { failed, delayed } = await this.undelivered(await this.telegram.settings());
+    return this.release(failed, before.errorKind === TelegramErrorKind.RateLimited ? [] : delayed);
+  }
+
+  /**
+   * Jadval bo'yicha tekshiruv (har `TELEGRAM_RECOVERY_SECONDS`):
+   * - guruhga yuborish ishlamay turganda (yoki token/guruh almashtirilib, holat «nomaʼlum» bo'lganda) eng uzoq
+   *   urinilmagan yetmagan xabar bitta urinish bilan yuboriladi — yetib borsa holat OK, qolganlari qayta yuboriladi
+   *   (`resend`) va ogohlantirish yo'qoladi. Yetmagan xabar qolmagan bo'lsa — xabarsiz tekshiruv (`checkGroup`):
+   *   bot qaytarilgan yoki token tuzatilgan bo'lsa ham ogohlantirish o'zi yo'qoladi;
+   * - holat OK, lekin tiklanishda bir to'plamga sig'magan yiqilgan xabarlar qolgan — navbatdagi to'plam.
+   * Telegram'ga so'rov siyrak: oxirgi xatodan beri `recoveryDelayMs` o'tmaguncha va boshqa xabar yuborilayotgan
+   * paytda tekshirilmaydi.
+   */
+  async probe(now = Date.now()): Promise<RecoveryProbeResult> {
+    const settings = await this.telegram.settings();
+    if (!settings.tokenSource || !settings.chatId) return 'not-configured';
+    const status = await this.telegram.status();
+    if (status.state === 'OK') return this.releaseNext(settings, now);
+    if (status.lastFailureAt && now - Date.parse(status.lastFailureAt) < recoveryDelayMs(status, now)) return 'wait';
+
+    const { failed, delayed, pending } = await this.undelivered(settings, now);
+    if (pending.length) return 'busy';
+    // Eng uzoq urinilmagani: biri qayta-qayta yiqilsa ham (masalan, o'sha xabarga xos sabab bilan) keyingi tekshiruv
+    // boshqasini sinaydi — orqasidagi buyurtmalar to'xtab qolmaydi
+    const next = [...failed, ...delayed].sort((a, b) => lastTried(a) - lastTried(b))[0];
+    if (next) {
+      // Bitta urinish: yiqilgani urinishlari tiklanmasdan qaytariladi (yana yiqilsa — keyingi tekshiruvgacha turadi),
+      // kutayotgani navbatdagi oraliqni kutmay yuboriladi
+      const moved = await this.each([next], (job) => (failed.includes(job) ? job.retry('failed') : job.promote()));
+      if (!moved.length) return 'nothing';
+      this.logger.log(`Tiklanishni tekshirish: guruhga yetmagan xabar (#${next.id}) bitta urinish bilan qayta yuborildi`);
+      return 'sent';
+    }
+    if (status.state !== 'FAILING') return 'nothing';
+    try {
+      await this.telegram.checkGroup();
+      return 'recovered';
+    } catch (error) {
+      if (error instanceof TelegramError) return 'failing';
+      throw error;
+    }
+  }
+
+  /** Ogohlantirish matni uchun: guruhga hali yetmagan xabarlar soni */
+  async summary(settings: Pick<TelegramSettings, 'notifyNewOrder'>, now = Date.now()): Promise<UndeliveredSummary> {
+    const { failed, delayed, pending, expired } = await this.undelivered(settings, now);
+    const all = [...failed, ...delayed, ...pending];
+    return { total: all.length, orders: all.filter(isOrderJob).length, expired: expired.length };
+  }
+
+  /** Holat OK, lekin yiqilgan xabarlar qolgan (tiklanishda bir to'plamga sig'magan) — oldingi to'plamdan `RELEASE_GAP_MS` keyin */
+  private async releaseNext(settings: Pick<TelegramSettings, 'notifyNewOrder'>, now: number): Promise<RecoveryProbeResult> {
+    const { failed, pending } = await this.undelivered(settings, now);
+    if (!failed.length) return 'ok';
+    if (now - this.releasedAt < RELEASE_GAP_MS) return 'wait';
+    if (pending.length) return 'busy';
+    return (await this.release(failed, [], now)) ? 'sent' : 'ok';
+  }
+
+  /**
+   * Bir to'plam (`RELEASE_BATCH`) qayta navbatga: avval yiqilganlar (ular o'zi qayta urinilmaydi) — urinishlari
+   * tiklanib, keyin keyingi urinishni kutayotganlar — kutmay; har birida eng eskisidan.
+   */
+  private async release(failed: GroupJob[], delayed: GroupJob[], now = Date.now()): Promise<number> {
+    const batch = [...[...failed].sort(byAge), ...[...delayed].sort(byAge)].slice(0, RELEASE_BATCH);
+    const moved = await this.each(batch, (job) => (failed.includes(job) ? job.retry('failed', RESET_ATTEMPTS) : job.promote()));
+    if (!moved.length) return 0;
+    this.releasedAt = now;
     const orders = moved.filter(isOrderJob).length;
-    if (moved.length) this.logger.log(`Telegram tiklandi — yuborilmay qolgan ${moved.length} ta xabar qayta yuborilmoqda (${orders} ta buyurtma)`);
+    const left = failed.length - moved.filter((job) => failed.includes(job)).length;
+    this.logger.log(
+      `Telegram tiklandi — yuborilmay qolgan ${moved.length} ta xabar qayta yuborilmoqda (${orders} ta buyurtma)${left ? `, yana ${left} tasi keyingi tekshiruvlarda` : ''}`,
+    );
     return moved.length;
   }
 
   /**
-   * Jadval bo'yicha tekshiruv (har `TELEGRAM_RECOVERY_SECONDS`): guruhga yuborish ishlamay turganda (yoki token/guruh
-   * almashtirilib, holat «nomaʼlum» bo'lganda) guruhga yetmagan eng eski xabar bitta urinish bilan yuboriladi.
-   * Yetib borsa — holat OK, qolganlari darhol yuboriladi (`resend`) va ogohlantirish yo'qoladi.
-   * Telegram'ga so'rov siyrak: oxirgi xatodan beri `recoveryDelayMs` o'tmaguncha va boshqa xabar yuborilayotgan
-   * paytda tekshirilmaydi. Yetmagan xabar bo'lmasa — so'rov ham yo'q.
+   * Guruhga ketadigan vazifalar holati bo'yicha. Yiqilgan va kutayotganlari — oxirgi 24 soatda yaratilganlari
+   * (yiqilganlarning eskilari — `expired`). Yangi buyurtma bildirishnomasi o'chirilgan bo'lsa buyurtma xabarlari olinmaydi:
+   * ishchi ularni yubormasdan tugatib yuborardi — qayta yoqilganda ham kelmasdi.
    */
-  async probe(now = Date.now()): Promise<RecoveryProbeResult> {
-    const status = await this.telegram.status();
-    if (status.state === 'OK') return 'ok';
-    const settings = await this.telegram.settings();
-    if (!settings.tokenSource || !settings.chatId) return 'not-configured';
-    if (status.lastFailureAt && now - Date.parse(status.lastFailureAt) < recoveryDelayMs(status, now)) return 'wait';
-
-    const { failed, delayed, pending } = await this.undelivered(now);
-    if (pending.length) return 'busy';
-    const oldest = [...failed, ...delayed].sort((a, b) => a.timestamp - b.timestamp)[0];
-    if (!oldest) return 'nothing';
-    // Bitta urinish: yiqilgani urinishlari tiklanmasdan qaytariladi (yana yiqilsa — keyingi tekshiruvgacha turadi),
-    // kutayotgani navbatdagi oraliqni kutmay yuboriladi
-    const moved = await this.each([oldest], (job) => (failed.includes(job) ? job.retry('failed') : job.promote()));
-    return moved.length ? 'sent' : 'nothing';
-  }
-
-  /** Ogohlantirish matni uchun: guruhga hali yetmagan xabarlar soni */
-  async summary(): Promise<UndeliveredSummary> {
-    const { failed, delayed, pending } = await this.undelivered();
-    const all = [...failed, ...delayed, ...pending];
-    return { total: all.length, orders: all.filter(isOrderJob).length };
-  }
-
-  /** Guruhga ketadigan vazifalar holati bo'yicha; yiqilgan va kutayotganlari — oxirgi 24 soatda yaratilganlari */
-  private async undelivered(now = Date.now()): Promise<{ failed: GroupJob[]; delayed: GroupJob[]; pending: GroupJob[] }> {
+  private async undelivered(
+    settings: Pick<TelegramSettings, 'notifyNewOrder'>,
+    now = Date.now(),
+  ): Promise<{ failed: GroupJob[]; expired: GroupJob[]; delayed: GroupJob[]; pending: GroupJob[] }> {
+    const wanted = (job: GroupJob) => settings.notifyNewOrder || !isOrderJob(job);
     const recent = (job: GroupJob) => job.timestamp >= now - RESEND_WINDOW_MS;
     const [failed, delayed, pending] = await Promise.all([this.groupJobs(['failed']), this.groupJobs(['delayed']), this.groupJobs(['active', 'waiting'])]);
-    return { failed: failed.filter(recent), delayed: delayed.filter(recent), pending };
+    const stuck = failed.filter(wanted);
+    return {
+      failed: stuck.filter(recent),
+      expired: stuck.filter((job) => !recent(job)),
+      delayed: delayed.filter(wanted).filter(recent),
+      pending: pending.filter(wanted),
+    };
   }
 
   private async groupJobs(states: JobType[]): Promise<GroupJob[]> {
@@ -175,7 +247,7 @@ export class TelegramRecoveryProcessor extends WorkerHost {
 
   async process(): Promise<RecoveryProbeResult> {
     const result = await this.undelivered.probe();
-    if (result === 'sent') this.logger.log('Tiklanishni tekshirish: guruhga yetmagan eng eski xabar qayta yuborildi');
+    if (result === 'recovered') this.logger.log('Tiklanishni tekshirish: Telegram guruhi yana ishlayapti — ogohlantirish olib tashlandi');
     return result;
   }
 
