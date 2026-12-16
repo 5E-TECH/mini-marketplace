@@ -1,0 +1,37 @@
+# Notanish domen yoki IP bilan kelgan soʻrov — javobsiz yopiladi (skanerlar saytni IP orqali topmasin)
+server {
+  listen 80 default_server;
+  server_name _;
+
+  # Docker sogʻliq tekshiruvi (faqat konteyner ichidan)
+  location = /proxy-health {
+    access_log off;
+    allow 127.0.0.1;
+    deny all;
+    default_type text/plain;
+    alias /etc/nginx/proxy-health.txt;
+  }
+
+  location / {
+    return 444;
+  }
+}
+
+server {
+  listen 443 ssl default_server;
+  server_name _;
+  ssl_reject_handshake on;
+}
+
+# Bizning domenlar: HTTP → HTTPS 301 (yoʻl va query saqlanadi), www → asosiy domen.
+# Faqat Let's Encrypt tekshiruvi HTTP da qoladi.
+server {
+  listen 80;
+  server_name ${SITE_HOST} ${WWW_HOST} ${ADMIN_HOST} ${API_HOST};
+
+  include /etc/nginx/snippets/acme.conf;
+
+  location / {
+    return 301 https://$canonical_host$request_uri;
+  }
+}

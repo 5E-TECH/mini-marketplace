@@ -1,0 +1,54 @@
+# API: https://${API_HOST} → api:4000. Xavfsizlik sarlavhalari (CSP, X-Frame-Options, nosniff…) API ning oʻzida
+# (helmet); bu yerda faqat HSTS (bir xil muddat) va noindex. CORS ni API oʻzi hal qiladi: CORS_ORIGINS va
+# ADMIN_ORIGINS — faqat sayt va admin panel manzili.
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name ${API_HOST};
+
+  include /etc/nginx/snippets/proxy.conf;
+  proxy_hide_header Strict-Transport-Security;
+  proxy_hide_header X-Powered-By;
+
+  add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+  add_header X-Robots-Tag "noindex, nofollow" always;
+
+  auth_basic $api_auth_realm;
+  auth_basic_user_file /etc/nginx/htpasswd;
+
+  # Rasm va video yuklash: bir soʻrovda 10 ta fayl, har biri 50 MB gacha (apps/api/src/media) — 520 MB.
+  # Soʻrov nginx diskida toʻplanmaydi, toʻgʻridan-toʻgʻri API ga oqadi.
+  location = /admin/media {
+    client_max_body_size 520m;
+    client_body_timeout 300s;
+    proxy_request_buffering off;
+    proxy_send_timeout 300s;
+    proxy_read_timeout 300s;
+    proxy_pass http://api_backend;
+  }
+
+  # Toʻliq tekshiruv (baza, Redis, fayl xotirasi har soʻrovda) — faqat serverning oʻzidan (Docker tarmogʻi orqali)
+  # va ichki tarmoqdan. Tashqi kuzatuv uchun — /health/live (ilova tirikmi, tashqi xizmatlarga tegmaydi).
+  location = /health {
+    auth_basic off;
+    access_log off;
+    allow 127.0.0.1;
+    allow 10.0.0.0/8;
+    allow 172.16.0.0/12;
+    allow 192.168.0.0/16;
+    deny all;
+    proxy_pass http://api_backend;
+  }
+
+  location = /health/live {
+    auth_basic off;
+    access_log off;
+    proxy_pass http://api_backend;
+  }
+
+  location / {
+    # Hisobotlar va Excel eksporti uzoqroq ishlashi mumkin
+    proxy_read_timeout 120s;
+    proxy_pass http://api_backend;
+  }
+}

@@ -1,0 +1,43 @@
+# Admin panel: https://${ADMIN_HOST} → admin:80 (statik SPA, ichki nginx oʻzi X-Frame-Options, nosniff,
+# Referrer-Policy, X-Robots-Tag va Cache-Control qoʻyadi — ular oʻzgarmay oʻtadi).
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name ${ADMIN_HOST};
+
+  include /etc/nginx/snippets/proxy.conf;
+  proxy_hide_header Strict-Transport-Security;
+  proxy_hide_header Content-Security-Policy;
+  proxy_hide_header Permissions-Policy;
+
+  # Admin seansi eng qimmatli narsa — skriptlar faqat oʻz domenidan. Ant Design uslublarni inline qoʻyadi.
+  # Rasmlar: oʻz media (${SITE_HOST}/media), YouTube muqovasi, blob/data (yuklash oldidan koʻrinish).
+  add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+  # HIT/MISS — faqat keshlanadigan manzillarda (boshqalarida boʻsh, sarlavha chiqmaydi)
+  add_header X-Cache-Status $upstream_cache_status always;
+  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' https://${API_HOST}; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://www.instagram.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" always;
+  add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+  # Staging: parol toʻgʻri boʻlsa brauzerga API uchun kalit (00-maps.conf). Production — boʻsh, sarlavha chiqmaydi
+  add_header Set-Cookie $staging_gate_cookie;
+
+  auth_basic $auth_realm;
+  auth_basic_user_file /etc/nginx/htpasswd;
+
+  location ^~ /assets/ {
+    proxy_pass http://admin_backend;
+    proxy_next_upstream error timeout invalid_header http_404;
+    proxy_cache static;
+    proxy_cache_key $host$uri;
+    proxy_cache_valid 200 7d;
+  }
+
+  location = /healthz {
+    auth_basic off;
+    access_log off;
+    proxy_pass http://admin_backend;
+  }
+
+  location / {
+    proxy_pass http://admin_backend;
+  }
+}
