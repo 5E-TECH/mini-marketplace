@@ -46,7 +46,7 @@ export class AdminAuthGuard implements CanActivate {
     const req = http.getRequest<AdminRequest>();
 
     if (!isTrustedRequestOrigin(req, this.adminOrigins)) {
-      throw new AppException(HttpStatus.FORBIDDEN, AuthErrorCode.CsrfOrigin, "So'rov ruxsat etilmagan manzildan keldi");
+      throw new AppException(HttpStatus.FORBIDDEN, AuthErrorCode.CsrfOrigin, 'Soʻrov ruxsat etilmagan manzildan keldi');
     }
 
     const targets = [context.getHandler(), context.getClass()];
@@ -65,7 +65,7 @@ export class AdminAuthGuard implements CanActivate {
 
     const roles = this.reflector.getAllAndOverride<AdminRole[] | undefined>(ROLES, targets) ?? [AdminRole.ADMIN];
     if (!roles.includes(admin.role)) {
-      throw new AppException(HttpStatus.FORBIDDEN, ErrorCode.Forbidden, "Bu bo'lim uchun ruxsat yo'q");
+      throw new AppException(HttpStatus.FORBIDDEN, ErrorCode.Forbidden, 'Bu boʻlim uchun ruxsat yoʻq');
     }
     return true;
   }

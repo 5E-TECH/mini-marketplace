@@ -112,7 +112,7 @@ export function priceCart(
   for (const item of merged.values()) {
     const product = products.get(item.productId);
     if (!product?.published) {
-      problems.push({ productId: item.productId, code: 'UNAVAILABLE', message: 'Mahsulot sotuvda yo‘q' });
+      problems.push({ productId: item.productId, code: 'UNAVAILABLE', message: 'Mahsulot sotuvda yoʻq' });
       continue;
     }
     const name = localized(product.nameUz, product.nameRu, locale);

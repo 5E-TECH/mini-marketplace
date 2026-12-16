@@ -42,7 +42,7 @@ const allExample = {
 @ApiTags('Admin · Sozlamalar')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ example: errorExample(HttpStatus.UNAUTHORIZED, PATH, undefined, ErrorCode.Unauthorized, 'Avval tizimga kiring') })
-@ApiForbiddenResponse({ description: 'Menejer', example: errorExample(HttpStatus.FORBIDDEN, `${PATH}/delivery`, undefined, ErrorCode.Forbidden, "Bu bo'lim uchun ruxsat yo'q") })
+@ApiForbiddenResponse({ description: 'Menejer', example: errorExample(HttpStatus.FORBIDDEN, `${PATH}/delivery`, undefined, ErrorCode.Forbidden, 'Bu boʻlim uchun ruxsat yoʻq') })
 @Controller('admin/settings')
 export class AdminSettingsController {
   constructor(private readonly settings: SettingsService) {}
@@ -55,11 +55,11 @@ export class AdminSettingsController {
   }
 
   @Get(':section')
-  @ApiOperation({ summary: 'Bitta bo‘lim' })
+  @ApiOperation({ summary: 'Bitta boʻlim' })
   @ApiParam({ name: 'section', enum: Object.keys(SETTING_SECTIONS) })
   @ApiOkResponse({ example: allExample.delivery })
   @ApiBadRequestResponse({
-    example: errorExample(HttpStatus.BAD_REQUEST, `${PATH}/yoq`, [{ field: 'section', message: "Bo'lim: shop, delivery, deliveryTerms, announcement, meta, languages, inventory, orderPage (Telegram — /admin/settings/telegram)" }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
+    example: errorExample(HttpStatus.BAD_REQUEST, `${PATH}/yoq`, [{ field: 'section', message: 'Boʻlim: shop, delivery, deliveryTerms, announcement, meta, languages, inventory, orderPage (Telegram — /admin/settings/telegram)' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan'),
   })
   get(@Param('section', { schema: sectionParamSchema }) section: SettingSection) {
     return this.settings.get(section);
@@ -67,10 +67,10 @@ export class AdminSettingsController {
 
   @Patch(':section')
   @ApiOperation({
-    summary: "Bo'limni o'zgartirish",
+    summary: 'Boʻlimni oʻzgartirish',
     description:
-      "Faqat yuborilgan maydonlar o'zgaradi. Saytda 1 daqiqa ichida ko'rinadi (sayt so'rovlari 60 soniya keshlanadi). " +
-      "`meta.capiToken` — bazada shifrlanadi, `null` — o'chirish. Narx `null` — «Menejer bilan kelishiladi». Havolalar faqat https:// yoki /.",
+      'Faqat yuborilgan maydonlar oʻzgaradi. Saytda 1 daqiqa ichida koʻrinadi (sayt soʻrovlari 60 soniya keshlanadi). ' +
+      '`meta.capiToken` — bazada shifrlanadi, `null` — oʻchirish. Narx `null` — «Menejer bilan kelishiladi». Havolalar faqat https:// yoki /.',
   })
   @ApiParam({ name: 'section', enum: Object.keys(SETTING_SECTIONS) })
   @ApiBody({
@@ -83,7 +83,7 @@ export class AdminSettingsController {
   })
   @ApiOkResponse({ example: allExample.delivery })
   @ApiBadRequestResponse({
-    example: errorExample(HttpStatus.BAD_REQUEST, `${PATH}/announcement`, [{ field: 'path', message: 'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/tarvuz_market)' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
+    example: errorExample(HttpStatus.BAD_REQUEST, `${PATH}/announcement`, [{ field: 'path', message: 'Havola https:// yoki / bilan boshlanishi kerak (masalan, /promotions yoki https://t.me/tarvuz_market)' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan'),
   })
   update(@Param('section', { schema: sectionParamSchema }) section: SettingSection, @Body() body: unknown) {
     return this.settings.update(section, body ?? {});

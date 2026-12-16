@@ -185,7 +185,7 @@ describe('Sahifalar roʻyxati (maket: AdminPages)', { timeout: 30_000 }, () => {
     await openList();
     fake.failNext = {
       match: (method, path) => method === 'PATCH' && path === '/admin/pages/1',
-      response: () => apiError(409, 'VERSION_CONFLICT', "Bu sahifani boshqa admin o'zgartirdi. Sahifani yangilang"),
+      response: () => apiError(409, 'VERSION_CONFLICT', 'Bu sahifani boshqa admin oʻzgartirdi. Sahifani yangilang'),
     };
     await user.click(within(footerCard()).getByRole('checkbox', { name: 'Biz haqimizda' }));
     await screen.findByText('«Biz haqimizda» footerdan olindi. Saytda 1 daqiqa ichida yangilanadi');

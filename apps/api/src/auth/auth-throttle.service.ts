@@ -67,7 +67,7 @@ export class AuthThrottleService {
       throw new AppException(
         HttpStatus.SERVICE_UNAVAILABLE,
         ErrorCode.ServiceUnavailable,
-        "Kirish vaqtincha ishlamayapti. Birozdan keyin qayta urinib ko'ring",
+        'Kirish vaqtincha ishlamayapti. Birozdan keyin qayta urinib koʻring',
       );
     }
   }

@@ -83,7 +83,7 @@ export class SettingsService {
     const parsed = SETTING_SECTIONS[section].schema.safeParse(input);
     if (!parsed.success) throw new ValidationException(toFieldErrors(parsed.error.issues));
     let body = parsed.data as Json;
-    if (!Object.keys(body).length) throw new AppException(HttpStatus.BAD_REQUEST, 'NOTHING_TO_UPDATE', "Kamida bitta maydonni o'zgartiring");
+    if (!Object.keys(body).length) throw new AppException(HttpStatus.BAD_REQUEST, 'NOTHING_TO_UPDATE', 'Kamida bitta maydonni oʻzgartiring');
     // Muharrir matni: XSS tozalash, HTML → hujjat (BE-13)
     if (section === 'deliveryTerms') body = this.editor.cleanFields(body, ['uz', 'ru']);
 

@@ -45,7 +45,7 @@ export class OrdersController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Savat: joriy narxlar, chegirma, yetkazish, mavjudlik — buyurtma bermasdan',
-    description: "`price` — mijoz ko'rgan narx: farq bo'lsa `priceChanges` da. Sotuvda yo'q yoki qoldiq yetmasa — `problems` da.",
+    description: '`price` — mijoz koʻrgan narx: farq boʻlsa `priceChanges` da. Sotuvda yoʻq yoki qoldiq yetmasa — `problems` da.',
   })
   @ApiOkResponse({
     example: {
@@ -68,26 +68,26 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Buyurtma berish',
     description:
-      "Narx serverda hisoblanadi (yuborilgan narx hisobga olinmaydi). Bir xil `Idempotency-Key` bilan takror yuborish — o'sha buyurtma (200). " +
-      "Bitta IP'dan daqiqada 5 tadan ko'p — 429. `tracking` — Meta Purchase uchun (event_id).",
+      'Narx serverda hisoblanadi (yuborilgan narx hisobga olinmaydi). Bir xil `Idempotency-Key` bilan takror yuborish — oʻsha buyurtma (200). ' +
+      'Bitta IPʼdan daqiqada 5 tadan koʻp — 429. `tracking` — Meta Purchase uchun (event_id).',
   })
   @ApiHeader({ name: 'Idempotency-Key', required: false, description: 'Takroriy bosishdan himoya: savat ochilganda yaratilgan tasodifiy satr' })
   @ApiCreatedResponse({ example: receipt })
   @ApiOkResponse({ description: 'Takroriy yuborish — avval yaratilgan buyurtma' })
   @ApiBadRequestResponse({
     example: errorExample(HttpStatus.BAD_REQUEST, '/orders', [
-      { field: 'phone', message: "Telefon raqam noto'g'ri. Masalan: 90 123 45 67" },
+      { field: 'phone', message: 'Telefon raqam notoʻgʻri. Masalan: 90 123 45 67' },
       { field: 'address', message: 'Kuryer uchun manzilni kiriting' },
-    ], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
+    ], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan'),
   })
   @ApiConflictResponse({
     description:
-      'CART_PROBLEMS — mahsulot sotuvdan olingan yoki qoldiq yetmaydi (savat tozalanmaydi); DUPLICATE_ORDER — shu raqamdan 1 daqiqa ichida buyurtma bor (`confirmDuplicate: true` bilan qayta yuboriladi); PRICE_CHANGED — `onPriceChange: "ask"` va narx o‘zgargan',
+      'CART_PROBLEMS — mahsulot sotuvdan olingan yoki qoldiq yetmaydi (savat tozalanmaydi); DUPLICATE_ORDER — shu raqamdan 1 daqiqa ichida buyurtma bor (`confirmDuplicate: true` bilan qayta yuboriladi); PRICE_CHANGED — `onPriceChange: "ask"` va narx oʻzgargan',
     examples: {
       CART_PROBLEMS: {
         summary: 'Mahsulot sotuvdan olingan yoki qoldiq yetmaydi',
-        value: errorExample(HttpStatus.CONFLICT, '/orders', undefined, OrderErrorCode.CartProblems, "Savatdagi ba'zi mahsulotlar o'zgardi — tekshirib, qayta yuboring", {
-          problems: [{ productId: 7, code: 'UNAVAILABLE', message: 'Mahsulot sotuvda yo‘q' }],
+        value: errorExample(HttpStatus.CONFLICT, '/orders', undefined, OrderErrorCode.CartProblems, 'Savatdagi baʼzi mahsulotlar oʻzgardi — tekshirib, qayta yuboring', {
+          problems: [{ productId: 7, code: 'UNAVAILABLE', message: 'Mahsulot sotuvda yoʻq' }],
         }),
       },
       DUPLICATE_ORDER: {
@@ -97,8 +97,8 @@ export class OrdersController {
         }),
       },
       PRICE_CHANGED: {
-        summary: 'onPriceChange: "ask" va narx o‘zgargan',
-        value: errorExample(HttpStatus.CONFLICT, '/orders', undefined, OrderErrorCode.PriceChanged, "Narx o'zgardi — yangi narxni tasdiqlang", {
+        summary: 'onPriceChange: "ask" va narx oʻzgargan',
+        value: errorExample(HttpStatus.CONFLICT, '/orders', undefined, OrderErrorCode.PriceChanged, 'Narx oʻzgardi — yangi narxni tasdiqlang', {
           priceChanges: [{ productId: 1, name: 'Paxta futbolka, oversize', was: 189_000, now: 199_000 }],
           subtotal: 199_000,
           deliveryFee: null,
@@ -107,7 +107,7 @@ export class OrdersController {
       },
     },
   })
-  @ApiTooManyRequestsResponse({ example: errorExample(HttpStatus.TOO_MANY_REQUESTS, '/orders', undefined, ErrorCode.TooManyRequests, "Buyurtmalar juda ko'p. Birozdan keyin qayta urinib ko'ring", { retryAfterSeconds: 42 }) })
+  @ApiTooManyRequestsResponse({ example: errorExample(HttpStatus.TOO_MANY_REQUESTS, '/orders', undefined, ErrorCode.TooManyRequests, 'Buyurtmalar juda koʻp. Birozdan keyin qayta urinib koʻring', { retryAfterSeconds: 42 }) })
   async create(
     @Body({ schema: createOrderSchema }) body: CreateOrderBody,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
@@ -116,7 +116,7 @@ export class OrdersController {
   ) {
     const key = idempotencyKey?.trim() || undefined;
     if (key && !IDEMPOTENCY_KEY.test(key)) {
-      throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan", [
+      throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan', [
         { field: 'Idempotency-Key', message: '8–100 belgi: lotin harflari, raqam, - yoki _' },
       ]);
     }
@@ -132,7 +132,7 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Rahmat sahifasi (buyurtma tokeni bilan)',
     description:
-      "Birinchi ochilishda `purchase.alreadySent = false` — Meta Purchase shunda yuboriladi; sahifa yangilansa `true`. Raqam bilan begona buyurtmani ochib bo'lmaydi; ism, telefon va manzil qaytmaydi.",
+      'Birinchi ochilishda `purchase.alreadySent = false` — Meta Purchase shunda yuboriladi; sahifa yangilansa `true`. Raqam bilan begona buyurtmani ochib boʻlmaydi; ism, telefon va manzil qaytmaydi.',
   })
   @ApiOkResponse({
     example: {
@@ -149,12 +149,12 @@ export class OrdersController {
   })
   @ApiBadRequestResponse({
     description: 'Token emas (masalan, buyurtma raqami)',
-    example: errorExample(HttpStatus.BAD_REQUEST, '/orders/thank-you/1050', [{ field: 'token', message: 'Havola noto‘g‘ri' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
+    example: errorExample(HttpStatus.BAD_REQUEST, '/orders/thank-you/1050', [{ field: 'token', message: 'Havola notoʻgʻri' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan'),
   })
   @ApiNotFoundResponse({ example: errorExample(HttpStatus.NOT_FOUND, '/orders/thank-you/…', undefined, ErrorCode.NotFound, 'Buyurtma topilmadi') })
   @ApiTooManyRequestsResponse({
-    description: "Bitta IP'dan daqiqada 60 tadan ko'p",
-    example: errorExample(HttpStatus.TOO_MANY_REQUESTS, '/orders/thank-you/…', undefined, ErrorCode.TooManyRequests, "So'rovlar juda ko'p, birozdan keyin urinib ko'ring", { retryAfterSeconds: 42 }),
+    description: 'Bitta IPʼdan daqiqada 60 tadan koʻp',
+    example: errorExample(HttpStatus.TOO_MANY_REQUESTS, '/orders/thank-you/…', undefined, ErrorCode.TooManyRequests, 'Soʻrovlar juda koʻp, birozdan keyin urinib koʻring', { retryAfterSeconds: 42 }),
   })
   thankYou(@Param('token', { schema: thankYouTokenSchema }) token: string) {
     return this.orders.thankYou(token);

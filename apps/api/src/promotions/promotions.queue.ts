@@ -33,7 +33,7 @@ export class PromotionScheduler implements OnApplicationBootstrap {
         await this.queue.removeJobScheduler(TICK_SCHEDULER);
       }
     } catch (error) {
-      this.logger.warn(`Aksiyalar jadvalini ishga tushirib bo'lmadi, keyingi tekshiruvda uriniladi: ${(error as Error).message}`);
+      this.logger.warn(`Aksiyalar jadvalini ishga tushirib boʻlmadi, keyingi tekshiruvda uriniladi: ${(error as Error).message}`);
     }
   }
 }
@@ -50,7 +50,7 @@ export class PromotionsProcessor extends WorkerHost {
   async process(job: Job) {
     if (job.name === 'tick') return this.engine.tick();
     if (job.name === 'recalculate') return this.engine.recalculate();
-    throw new Error(`Noma'lum vazifa: ${job.name}`);
+    throw new Error(`Nomaʼlum vazifa: ${job.name}`);
   }
 
   @OnWorkerEvent('failed')

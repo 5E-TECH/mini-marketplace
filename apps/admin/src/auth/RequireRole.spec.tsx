@@ -76,7 +76,7 @@ async function saveForbidden() {
   const pending = request('/admin/settings', { method: 'PATCH', body: {} }).catch((error: unknown) => error);
   await waitFor(() => expect(held.isHeld()).toBe(true));
   held.respond(
-    new Response(JSON.stringify({ statusCode: 403, code: 'FORBIDDEN', message: "Bu bo'lim uchun ruxsat yo'q" }), {
+    new Response(JSON.stringify({ statusCode: 403, code: 'FORBIDDEN', message: 'Bu boʻlim uchun ruxsat yoʻq' }), {
       status: 403,
       headers: { 'Content-Type': 'application/json' },
     }),

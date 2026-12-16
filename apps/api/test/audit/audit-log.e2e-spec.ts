@@ -86,7 +86,7 @@ describe('Kirish hodisalari', () => {
     expect(failed).toHaveLength(3);
     for (const log of failed) {
       expect(log).toMatchObject({ actorType: 'GUEST', actorName: 'Mehmon', entityType: 'auth', entityId: String(admin.id), ip: '203.0.113.9' });
-      expect(log.changes).toEqual({ reason: "Noto'g'ri parol" });
+      expect(log.changes).toEqual({ reason: 'Notoʻgʻri parol' });
     }
     expect(JSON.stringify(failed)).not.toContain('Xato-parol');
   });
@@ -94,7 +94,7 @@ describe('Kirish hodisalari', () => {
   it('mavjud bo‘lmagan login va blok ham yoziladi', async () => {
     await request(t.server).post('/admin/auth/login').send({ login: 'hujumchi', password: 'x' }).expect(401);
     const [log] = await logs({ entityLabel: 'hujumchi' });
-    expect(log.changes).toEqual({ reason: "Bunday login yo'q" });
+    expect(log.changes).toEqual({ reason: 'Bunday login yoʻq' });
   });
 
   it('muvaffaqiyatli kirish, chiqish va parol o‘zgarishi — admin nomidan', async () => {
@@ -280,7 +280,7 @@ describe('Jurnal API', () => {
     await workbook.xlsx.load(res.body as ExcelJS.Buffer);
     const sheet = workbook.worksheets[0];
     const rows = sheet.getSheetValues().slice(1).map((row) => (row as ExcelJS.CellValue[]).slice(1));
-    expect(rows[0]).toEqual(['Vaqt (Toshkent)', 'Kim', 'Harakat', "Bo'lim", 'Obyekt', 'Tafsilot', 'IP']);
+    expect(rows[0]).toEqual(['Vaqt (Toshkent)', 'Kim', 'Harakat', 'Boʻlim', 'Obyekt', 'Tafsilot', 'IP']);
     expect(rows).toHaveLength(1 + 3);
     expect(rows.slice(1).map((row) => row[4])).toEqual(['Zigʻir koʻylak #1', 'Крем для рук #1', 'Qoʻl kremi, limonli #1']);
     expect(rows[1][0]).toBe('01.12.2026 23:59');
@@ -371,9 +371,9 @@ describe('Jurnal API', () => {
   it('noto‘g‘ri filtr → 400, 500 emas', async () => {
     const agent = await loginAgent(t.server, owner.login, owner.password);
     const reversed = await agent.get('/admin/audit-logs').query({ from: '2026-12-10', to: '2026-12-01' }).expect(400);
-    expect(reversed.body.fields).toEqual([{ field: 'to', message: "«gacha» sanasi «dan» sanasidan oldin bo'lmasligi kerak" }]);
+    expect(reversed.body.fields).toEqual([{ field: 'to', message: '«gacha» sanasi «dan» sanasidan oldin boʻlmasligi kerak' }]);
     const fake = await agent.get('/admin/audit-logs').query({ from: '2026-02-30' }).expect(400);
-    expect(fake.body.fields).toEqual([{ field: 'from', message: "Bunday sana yo'q" }]);
+    expect(fake.body.fields).toEqual([{ field: 'from', message: 'Bunday sana yoʻq' }]);
     await agent.get('/admin/audit-logs').query({ section: 'nimadir' }).expect(400);
     await agent.get('/admin/audit-logs').query({ pageSize: 1000 }).expect(400);
     await agent.get('/admin/audit-logs/999999').expect(404);

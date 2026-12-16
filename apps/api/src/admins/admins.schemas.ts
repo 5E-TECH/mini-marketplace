@@ -32,7 +32,7 @@ export const updateAdminSchema = z
     isActive: z.boolean().optional(),
     telegramChatId: telegramChatId.optional(),
   })
-  .refine((body) => Object.keys(body).length > 0, { message: "Kamida bitta maydonni o'zgartiring" });
+  .refine((body) => Object.keys(body).length > 0, { message: 'Kamida bitta maydonni oʻzgartiring' });
 export type UpdateAdminBody = z.infer<typeof updateAdminSchema>;
 
 export const setAdminPasswordSchema = z.strictObject({ password: newPassword });

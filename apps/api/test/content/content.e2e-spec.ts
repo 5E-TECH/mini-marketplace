@@ -206,7 +206,7 @@ describe('Bannerlar (TC1, TC2, chekka holatlar)', () => {
       { field: 'desktopImageId', message: 'Rasm topilmadi' },
     ]);
     const period = await admin.post('/admin/banners').send({ titleUz: 'X', targetType: 'PROMOTION', promotionId, desktopImageId: image, startsAt: local(HOUR), endsAt: local(-HOUR) }).expect(400);
-    expect(period.body.fields).toEqual([{ field: 'endsAt', message: 'Tugash vaqti boshlanishdan keyin bo‘lishi kerak' }]);
+    expect(period.body.fields).toEqual([{ field: 'endsAt', message: 'Tugash vaqti boshlanishdan keyin boʻlishi kerak' }]);
     expect((await admin.post('/admin/banners').send({ titleUz: 'X', targetType: 'PROMOTION', promotionId, desktopImageId: image, startsAt: '31.12.2026' }).expect(400)).body.fields[0].field).toBe('startsAt');
     await admin.get('/admin/banners/abc').expect(400);
     await admin.patch('/admin/banners/999999').send({ titleUz: 'Y' }).expect(404);
@@ -321,7 +321,7 @@ describe('Sozlamalar (TC5, TC6, 1 daqiqa)', () => {
     expect((await admin.patch('/admin/settings/meta').send({ pixelId: 'abc' }).expect(400)).body.fields[0].field).toBe('pixelId');
     expect((await admin.patch('/admin/settings/shop').send({ phone: '123' }).expect(400)).body.fields[0].field).toBe('phone');
     expect((await admin.patch('/admin/settings/delivery').send({ tashkentCity: 'arzon' }).expect(400)).body.fields[0].field).toBe('tashkentCity');
-    expect((await admin.patch('/admin/settings/delivery').send({ narx: 1 }).expect(400)).body.fields[0]).toEqual({ field: 'narx', message: "Bunday maydon yo'q" });
+    expect((await admin.patch('/admin/settings/delivery').send({ narx: 1 }).expect(400)).body.fields[0]).toEqual({ field: 'narx', message: 'Bunday maydon yoʻq' });
     await admin.patch('/admin/settings/announcement').send({ enabled: false }).expect(200);
     expect((await site('/site/config').expect(200)).body.announcement).toBeNull();
 

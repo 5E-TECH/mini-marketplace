@@ -72,7 +72,7 @@ const conflict = errorExample(
   '/admin/products/1',
   undefined,
   ProductErrorCode.VersionConflict,
-  "Bu mahsulotni siz ochganingizdan keyin boshqa admin o'zgartirdi. Sahifani yangilab, o'zgarishlaringizni qayta kiriting",
+  'Bu mahsulotni siz ochganingizdan keyin boshqa admin oʻzgartirdi. Sahifani yangilab, oʻzgarishlaringizni qayta kiriting',
   { currentVersion: 4, updatedAt: '2026-12-03T09:05:00.000Z' },
 );
 const notFound = errorExample(HttpStatus.NOT_FOUND, '/admin/products/999', undefined, ErrorCode.NotFound, 'Mahsulot topilmadi');
@@ -80,18 +80,18 @@ const validation = errorExample(
   HttpStatus.BAD_REQUEST,
   '/admin/products',
   [
-    { field: 'price', message: "Manfiy bo'lmasligi kerak" },
-    { field: 'shortDescriptionUz', message: "Qisqa tavsif ko'pi bilan 160 belgi" },
+    { field: 'price', message: 'Manfiy boʻlmasligi kerak' },
+    { field: 'shortDescriptionUz', message: 'Qisqa tavsif koʻpi bilan 160 belgi' },
   ],
   ErrorCode.Validation,
-  "Ma'lumotlar noto'g'ri to'ldirilgan",
+  'Maʼlumotlar notoʻgʻri toʻldirilgan',
 );
 
 /** Mahsulotlar bo'limi: Administrator va Menejer. Tannarx (`costPrice`) — faqat Administratorga (cost-visibility.ts). */
 @ApiTags('Admin · Mahsulotlar')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ example: errorExample(HttpStatus.UNAUTHORIZED, '/admin/products', undefined, ErrorCode.Unauthorized, 'Avval tizimga kiring') })
-@ApiForbiddenResponse({ description: 'Begona saytdan so‘rov (CSRF)' })
+@ApiForbiddenResponse({ description: 'Begona saytdan soʻrov (CSRF)' })
 @Roles(AdminRole.ADMIN, AdminRole.MANAGER)
 @UseInterceptors(HideCostFromManager)
 @Controller('admin/products')
@@ -100,8 +100,8 @@ export class AdminProductsController {
 
   @Get()
   @ApiOperation({
-    summary: "Ro'yxat: qidiruv (nom, artikul), holat, kategoriya (bolalari bilan), qoldiq, aksiya; saralash va sahifalash",
-    description: '`statusCounts` — «Hammasi / Nashr / Qoralama / Yashirilgan» tablari uchun (holat filtrisiz). Menejer javobida `costPrice` yo‘q.',
+    summary: 'Roʻyxat: qidiruv (nom, artikul), holat, kategoriya (bolalari bilan), qoldiq, aksiya; saralash va sahifalash',
+    description: '`statusCounts` — «Hammasi / Nashr / Qoralama / Yashirilgan» tablari uchun (holat filtrisiz). Menejer javobida `costPrice` yoʻq.',
   })
   @ApiOkResponse({ example: { items: [listItem], total: 48, page: 1, pageSize: 20, statusCounts: { all: 48, DRAFT: 4, PUBLISHED: 41, HIDDEN: 3 } } })
   list(@Query({ schema: adminListSchema }) query: AdminProductListQuery) {
@@ -109,7 +109,7 @@ export class AdminProductsController {
   }
 
   @Get('export')
-  @ApiOperation({ summary: "Excel'ga eksport (ro'yxat filtrlari bilan)" })
+  @ApiOperation({ summary: 'Excelʼga eksport (roʻyxat filtrlari bilan)' })
   @ApiProduces(XLSX_CONTENT_TYPE)
   @ApiOkResponse({ description: '`mahsulotlar-YYYY-MM-DD.xlsx`: ID, artikul, nomlar, kategoriya, narxlar (tannarx — faqat Administratorga), qoldiq, holat, havola' })
   async export(@Query({ schema: adminExportSchema }) filter: AdminProductFilter, @Res() res: Response, @CurrentAdmin() admin: AuthAdmin) {
@@ -118,12 +118,12 @@ export class AdminProductsController {
 
   @Post()
   @ApiOperation({
-    summary: "Mahsulot qo'shish (standart: qoralama)",
+    summary: 'Mahsulot qoʻshish (standart: qoralama)',
     description:
-      "Artikul bo'sh bo'lsa avtomatik (NF-1051…), havola nomdan. Javobdagi `warnings` — masalan narx tannarxdan past. Menejer yuborgan `costPrice` e'tiborga olinmaydi." +
-      " Tavsif va to'lov matni — muharrir hujjati yoki HTML: saqlashdan oldin tozalanadi (XSS; docs/editor.md), bo'sh matn — null. Umumiy blok (`sharedBlock`) ichi shablonning joriy matni bilan to'ldiriladi.",
+      'Artikul boʻsh boʻlsa avtomatik (NF-1051…), havola nomdan. Javobdagi `warnings` — masalan narx tannarxdan past. Menejer yuborgan `costPrice` eʼtiborga olinmaydi.' +
+      ' Tavsif va toʻlov matni — muharrir hujjati yoki HTML: saqlashdan oldin tozalanadi (XSS; docs/editor.md), boʻsh matn — null. Umumiy blok (`sharedBlock`) ichi shablonning joriy matni bilan toʻldiriladi.',
   })
-  @ApiCreatedResponse({ description: "To'liq mahsulot (GET /admin/products/:id bilan bir xil)", example: { ...listItem, status: 'DRAFT', version: 1, warnings: [] } })
+  @ApiCreatedResponse({ description: 'Toʻliq mahsulot (GET /admin/products/:id bilan bir xil)', example: { ...listItem, status: 'DRAFT', version: 1, warnings: [] } })
   @ApiBadRequestResponse({ example: validation })
   @ApiConflictResponse({
     example: errorExample(HttpStatus.CONFLICT, '/admin/products', [{ field: 'sku', message: 'Bu artikul boshqa mahsulotda bor' }], ProductErrorCode.SkuTaken, 'Bu artikul band'),
@@ -135,14 +135,14 @@ export class AdminProductsController {
   @Post('bulk')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Ommaviy amal: nashr, yashirish, qoralama, o‘chirish, kategoriyaga ko‘chirish',
-    description: "Har bir mahsulot alohida bajariladi; xato bo'lganlari `failed` da sababi bilan qaytadi.",
+    summary: 'Ommaviy amal: nashr, yashirish, qoralama, oʻchirish, kategoriyaga koʻchirish',
+    description: 'Har bir mahsulot alohida bajariladi; xato boʻlganlari `failed` da sababi bilan qaytadi.',
   })
   @ApiOkResponse({
     example: {
       action: 'publish',
       succeeded: [1, 2, 3],
-      failed: [{ id: 4, code: ProductErrorCode.NotPublishable, message: "Nashr qilish uchun majburiy maydonlar to'ldirilmagan", fields: [{ field: 'categoryId', message: 'Nashr uchun kategoriya tanlang' }] }],
+      failed: [{ id: 4, code: ProductErrorCode.NotPublishable, message: 'Nashr qilish uchun majburiy maydonlar toʻldirilmagan', fields: [{ field: 'categoryId', message: 'Nashr uchun kategoriya tanlang' }] }],
     },
   })
   bulk(@Body({ schema: bulkActionSchema }) body: BulkActionBody) {
@@ -150,7 +150,7 @@ export class AdminProductsController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: "To'liq mahsulot (tahrirlash formasi): rasmlar, xususiyatlar, eski havolalar, avtosaqlangan qoralama, reklama havolalari" })
+  @ApiOperation({ summary: 'Toʻliq mahsulot (tahrirlash formasi): rasmlar, xususiyatlar, eski havolalar, avtosaqlangan qoralama, reklama havolalari' })
   @ApiOkResponse({ example: { ...listItem, oldSlugs: ['paxta-futbolka-oq'], draft: null, links: { orderPage: { uz: '/uz/order/paxta-futbolka-oversize-oq' } }, warnings: [] } })
   @ApiNotFoundResponse({ example: notFound })
   get(@Param('id', { schema: productIdSchema }) id: number) {
@@ -159,10 +159,10 @@ export class AdminProductsController {
 
   @Patch(':id')
   @ApiOperation({
-    summary: "Tahrirlash (faqat yuborilgan maydonlar). `version` majburiy — boshqa admin orada saqlagan bo'lsa 409",
+    summary: 'Tahrirlash (faqat yuborilgan maydonlar). `version` majburiy — boshqa admin orada saqlagan boʻlsa 409',
     description:
-      "Nom o'zgarsa havola ham o'zgaradi, eskisi 301 bilan yangisiga olib boradi. `attributes` va `images` yuborilsa — to'liq almashtiriladi. Menejer yuborgan `costPrice` e'tiborga olinmaydi." +
-      " Tavsif va to'lov matni — muharrir hujjati yoki HTML: saqlashdan oldin tozalanadi (XSS; docs/editor.md), bo'sh matn — null. Umumiy blok (`sharedBlock`) ichi shablonning joriy matni bilan to'ldiriladi.",
+      'Nom oʻzgarsa havola ham oʻzgaradi, eskisi 301 bilan yangisiga olib boradi. `attributes` va `images` yuborilsa — toʻliq almashtiriladi. Menejer yuborgan `costPrice` eʼtiborga olinmaydi.' +
+      ' Tavsif va toʻlov matni — muharrir hujjati yoki HTML: saqlashdan oldin tozalanadi (XSS; docs/editor.md), boʻsh matn — null. Umumiy blok (`sharedBlock`) ichi shablonning joriy matni bilan toʻldiriladi.',
   })
   @ApiOkResponse({ example: { ...listItem, version: 4, warnings: [{ code: 'PRICE_BELOW_COST', message: 'Narx tannarxdan past' }] } })
   @ApiBadRequestResponse({ example: validation })
@@ -195,7 +195,7 @@ export class AdminProductsController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: "O'chirish (buyurtmalar tarixida nom, artikul va narx saqlanib qoladi)" })
+  @ApiOperation({ summary: 'Oʻchirish (buyurtmalar tarixida nom, artikul va narx saqlanib qoladi)' })
   @ApiNoContentResponse()
   @ApiNotFoundResponse({ example: notFound })
   async remove(@Param('id', { schema: productIdSchema }) id: number) {

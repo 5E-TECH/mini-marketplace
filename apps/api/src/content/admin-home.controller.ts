@@ -19,7 +19,7 @@ const example = {
 @ApiTags('Admin · Bannerlar')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ example: errorExample(HttpStatus.UNAUTHORIZED, PATH, undefined, ErrorCode.Unauthorized, 'Avval tizimga kiring') })
-@ApiForbiddenResponse({ description: 'Menejer', example: errorExample(HttpStatus.FORBIDDEN, PATH, undefined, ErrorCode.Forbidden, "Bu bo'lim uchun ruxsat yo'q") })
+@ApiForbiddenResponse({ description: 'Menejer', example: errorExample(HttpStatus.FORBIDDEN, PATH, undefined, ErrorCode.Forbidden, 'Bu boʻlim uchun ruxsat yoʻq') })
 @Controller('admin/home-blocks')
 export class AdminHomeController {
   constructor(private readonly blocks: HomeBlocksService) {}
@@ -32,9 +32,9 @@ export class AdminHomeController {
   }
 
   @Put()
-  @ApiOperation({ summary: 'Bloklar tartibi va ko‘rinishi', description: "Hamma 5 blok yangi tartibda; `isVisible: false` — saytda ko'rinmaydi. Saytda 1 daqiqa ichida." })
+  @ApiOperation({ summary: 'Bloklar tartibi va koʻrinishi', description: 'Hamma 5 blok yangi tartibda; `isVisible: false` — saytda koʻrinmaydi. Saytda 1 daqiqa ichida.' })
   @ApiOkResponse({ example })
-  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, PATH, [{ field: 'blocks', message: "Hamma 5 ta blok bo'lishi kerak" }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan") })
+  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, PATH, [{ field: 'blocks', message: 'Hamma 5 ta blok boʻlishi kerak' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan') })
   replace(@Body({ schema: homeBlocksSchema }) body: HomeBlocksBody) {
     return this.blocks.replace(body);
   }

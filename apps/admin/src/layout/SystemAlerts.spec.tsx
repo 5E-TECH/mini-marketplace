@@ -14,7 +14,7 @@ const TELEGRAM: AdminAlert = {
   level: 'error',
   title: 'Telegram xabarlari yuborilmayapti',
   message:
-    "Bot guruhdan chiqarilgan. Botni guruhga qayta qo'shing. Buyurtmalar saqlanmoqda, guruhga yetmagan 1 ta xabar tuzatilgach oʻzi yuboriladi (24 soatdan eskilari yuborilmaydi)",
+    'Bot guruhdan chiqarilgan. Botni guruhga qayta qoʻshing. Buyurtmalar saqlanmoqda, guruhga yetmagan 1 ta xabar tuzatilgach oʻzi yuboriladi (24 soatdan eskilari yuborilmaydi)',
   since: '2026-12-10T09:15:00.000Z',
   section: 'settings.telegram',
 };
@@ -34,7 +34,7 @@ const CAPI: AdminAlert = {
   level: 'error',
   title: 'Meta Conversions API: hodisalar yuborilmayapti',
   message:
-    "Conversions API tokeni noto'g'ri yoki muddati o'tgan — Sozlamalar › Meta'da yangi token kiriting. Buyurtmalar qabul qilinmoqda. Xato: Meta 400 (kod 190)",
+    'Conversions API tokeni notoʻgʻri yoki muddati oʻtgan — Sozlamalar › Metaʼda yangi token kiriting. Buyurtmalar qabul qilinmoqda. Xato: Meta 400 (kod 190)',
   since: '2026-12-10T10:00:00.000Z',
   section: 'settings.meta',
 };
@@ -42,7 +42,7 @@ const FEED: AdminAlert = {
   code: 'META_FEED_FAILED',
   level: 'error',
   title: 'Meta katalog (feed) yangilanmayapti',
-  message: "Commerce Manager eski narx va mavjudlikni ko'rsatishi mumkin. Xato: connection terminated",
+  message: 'Commerce Manager eski narx va mavjudlikni koʻrsatishi mumkin. Xato: connection terminated',
   since: '2026-12-10T11:00:00.000Z',
   section: 'feeds.meta',
 };

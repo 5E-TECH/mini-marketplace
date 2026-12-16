@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SecretBox } from '../common/secret-box.js';
+import { uzApostrophes } from '../common/uz-text.js';
 import type { Env } from '../config/env.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -132,7 +133,7 @@ export class TelegramService {
   private notConfigured(settings: TelegramSettings): TelegramError {
     return new TelegramError(
       TelegramErrorKind.NotConfigured,
-      settings.tokenUnreadable ? "Bot tokeni o'qilmadi (AUTH_SECRET almashtirilgan) — Sozlamalarda tokenni qayta kiriting" : 'Telegram bot ulanmagan: Sozlamalarda bot tokenini kiriting',
+      settings.tokenUnreadable ? 'Bot tokeni oʻqilmadi (AUTH_SECRET almashtirilgan) — Sozlamalarda tokenni qayta kiriting' : 'Telegram bot ulanmagan: Sozlamalarda bot tokenini kiriting',
     );
   }
 
@@ -160,7 +161,7 @@ export class TelegramService {
       const value = await this.rawSettings();
       const { token, settings } = this.describe(value);
       if (!token) throw this.notConfigured(settings);
-      if (!value.chatId) throw new TelegramError(TelegramErrorKind.NotConfigured, "Telegram guruhi ulanmagan: Sozlamalarda guruh chat ID'sini kiriting");
+      if (!value.chatId) throw new TelegramError(TelegramErrorKind.NotConfigured, 'Telegram guruhi ulanmagan: Sozlamalarda guruh chat IDʼsini kiriting');
       let sent: TelegramSentMessage;
       try {
         sent = await this.api.sendMessage(token, value.chatId, text);
@@ -168,7 +169,7 @@ export class TelegramService {
         const migrated = error instanceof TelegramError && error.kind === TelegramErrorKind.ChatMigrated ? error.details.migrateToChatId : undefined;
         if (!migrated) throw error;
         await this.patchSettings({ chatId: migrated });
-        this.logger.warn(`Guruh supergroup'ga aylangan — chat ID yangilandi`);
+        this.logger.warn(`Guruh supergroupʼga aylangan — chat ID yangilandi`);
         sent = await this.api.sendMessage(token, migrated, text);
       }
       await this.recordSuccess();
@@ -199,7 +200,7 @@ export class TelegramService {
         const migrated = error instanceof TelegramError && error.kind === TelegramErrorKind.ChatMigrated ? error.details.migrateToChatId : undefined;
         if (!migrated) throw error;
         await this.patchSettings({ chatId: migrated });
-        this.logger.warn(`Guruh supergroup'ga aylangan — chat ID yangilandi`);
+        this.logger.warn(`Guruh supergroupʼga aylangan — chat ID yangilandi`);
         member = await this.api.getChatMember(token, migrated, bot.id);
       }
       // Xatolar va matnlari — guruhga yuborishdagi bilan bir xil (telegram.errors.ts)
@@ -231,7 +232,9 @@ export class TelegramService {
 
   async status(): Promise<TelegramStatus> {
     const row = await this.prisma.setting.findUnique({ where: { key: TELEGRAM_STATUS_SETTING } });
-    return { ...UNKNOWN_STATUS, ...((row?.value ?? {}) as Partial<TelegramStatus>) };
+    const status = { ...UNKNOWN_STATUS, ...((row?.value ?? {}) as Partial<TelegramStatus>) };
+    // Xato matnini eski versiya «qo'shing» deb (oddiy apostrof bilan) saqlagan boʻlishi mumkin — panelga ʻ / ʼ bilan
+    return { ...status, errorMessage: status.errorMessage && uzApostrophes(status.errorMessage) };
   }
 
   /**

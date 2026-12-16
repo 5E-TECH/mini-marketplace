@@ -22,7 +22,7 @@ const VARIANTS: Array<{ value: EditorVariant; label: string }> = [
 ];
 
 const SENTENCE =
-  'Zich paxtadan tikilgan futbolka har kuni kiyishga qulay, yuvilganda kirishmaydi va rangini yo‘qotmaydi. ';
+  'Zich paxtadan tikilgan futbolka har kuni kiyishga qulay, yuvilganda kirishmaydi va rangini yoʻqotmaydi. ';
 
 /** ~100 000 belgili hujjat: sarlavhalar, paragraflar, ro'yxatlar va jadval */
 function largeDoc(chars = 100_000): EditorDoc {

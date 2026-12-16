@@ -10,10 +10,10 @@ describe('yangi parol talablari', () => {
     ['Abc12345', []],
     ['Parol-2026', []],
     ['oʻzbekcha1', []],
-    ['Abc1234', ["Kamida 8 belgi bo'lishi kerak"]],
-    ['Faqatharflar', ["Kamida bitta raqam bo'lishi kerak"]],
-    ['12345678', ["Kamida bitta harf bo'lishi kerak"]],
-    ['a1'.repeat(65), ["Ko'pi bilan 128 belgi"]],
+    ['Abc1234', ['Kamida 8 belgi boʻlishi kerak']],
+    ['Faqatharflar', ['Kamida bitta raqam boʻlishi kerak']],
+    ['12345678', ['Kamida bitta harf boʻlishi kerak']],
+    ['a1'.repeat(65), ['Koʻpi bilan 128 belgi']],
   ])('%s → %o', (value, expected) => {
     expect(messages(value)).toEqual(expected);
   });

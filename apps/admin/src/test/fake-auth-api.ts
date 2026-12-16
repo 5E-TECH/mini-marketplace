@@ -75,7 +75,7 @@ export function installFakeAuthApi(initial: Parameters<typeof installFakeApi>[0]
       const failures = state.failures.get(login) ?? 0;
       if (failures >= MAX_FAILURES) {
         api.calls.push(`${method} ${url.pathname}`);
-        return error(429, 'LOGIN_LOCKED', "5 marta noto'g'ri urinish. Kirish 15 daqiqaga bloklandi", {
+        return error(429, 'LOGIN_LOCKED', '5 marta notoʻgʻri urinish. Kirish 15 daqiqaga bloklandi', {
           details: { retryAfterSeconds: LOCK_SECONDS },
         });
       }
@@ -89,11 +89,11 @@ export function installFakeAuthApi(initial: Parameters<typeof installFakeApi>[0]
       const count = failures + 1;
       state.failures.set(login, count);
       if (count >= MAX_FAILURES) {
-        return error(429, 'LOGIN_LOCKED', "5 marta noto'g'ri urinish. Kirish 15 daqiqaga bloklandi", {
+        return error(429, 'LOGIN_LOCKED', '5 marta notoʻgʻri urinish. Kirish 15 daqiqaga bloklandi', {
           details: { retryAfterSeconds: LOCK_SECONDS },
         });
       }
-      return error(401, 'INVALID_CREDENTIALS', "Login yoki parol noto'g'ri", {
+      return error(401, 'INVALID_CREDENTIALS', 'Login yoki parol notoʻgʻri', {
         details: { remainingAttempts: MAX_FAILURES - count },
       });
     }
@@ -101,14 +101,14 @@ export function installFakeAuthApi(initial: Parameters<typeof installFakeApi>[0]
     api.calls.push(`${method} ${url.pathname}`);
     if (url.pathname === '/admin/auth/password-reset/request') {
       if (state.cooldown.has(login)) {
-        return error(429, 'RESET_COOLDOWN', "Kodni qayta so'rash uchun 30 soniya kuting", {
+        return error(429, 'RESET_COOLDOWN', 'Kodni qayta soʻrash uchun 30 soniya kuting', {
           details: { retryAfterSeconds: 30 },
         });
       }
       state.cooldown.add(login);
       state.codes.set(login, { attempts: CODE_ATTEMPTS });
       return json(200, {
-        message: "Agar bu login mavjud va Telegram ulangan bo'lsa, «Tarvuz market admin» botidan 6 xonali kod keladi.",
+        message: 'Agar bu login mavjud va Telegram ulangan boʻlsa, «Tarvuz market admin» botidan 6 xonali kod keladi.',
         codeTtlSeconds: 600,
         resendAfterSeconds: RESEND_SECONDS,
       });
@@ -116,7 +116,7 @@ export function installFakeAuthApi(initial: Parameters<typeof installFakeApi>[0]
     if (url.pathname === '/admin/auth/password-reset/verify') {
       const record = state.codes.get(login);
       if (!record) {
-        return error(400, 'INVALID_RESET_CODE', "Kod muddati o'tgan yoki so'ralmagan. Yangi kod so'rang", {
+        return error(400, 'INVALID_RESET_CODE', 'Kod muddati oʻtgan yoki soʻralmagan. Yangi kod soʻrang', {
           details: { remainingAttempts: 0 },
         });
       }
@@ -126,7 +126,7 @@ export function installFakeAuthApi(initial: Parameters<typeof installFakeApi>[0]
       }
       record.attempts -= 1;
       if (record.attempts <= 0) state.codes.delete(login);
-      return error(400, 'INVALID_RESET_CODE', `Kod noto'g'ri. Yana ${record.attempts} ta urinish qoldi`, {
+      return error(400, 'INVALID_RESET_CODE', `Kod notoʻgʻri. Yana ${record.attempts} ta urinish qoldi`, {
         details: { remainingAttempts: Math.max(record.attempts, 0) },
       });
     }
@@ -137,7 +137,7 @@ export function installFakeAuthApi(initial: Parameters<typeof installFakeApi>[0]
       }
       const owner = token.slice(TEST_RESET_TOKEN.length + 1);
       if (body.newPassword === (state.passwords.get(owner) ?? TEST_PASSWORD)) {
-        return error(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri to'ldirilgan", {
+        return error(400, 'VALIDATION_ERROR', 'Maʼlumotlar notoʻgʻri toʻldirilgan', {
           fields: [{ field: 'newPassword', message: 'Yangi parol eskisidan farq qilishi kerak' }],
         });
       }

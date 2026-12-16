@@ -76,7 +76,7 @@ export class MetaCapiProcessor extends WorkerHost {
         numItems: data.numItems,
       });
     } else {
-      throw new UnrecoverableError(`Noma'lum vazifa: ${job.name}`);
+      throw new UnrecoverableError(`Nomaʼlum vazifa: ${job.name}`);
     }
 
     try {

@@ -23,7 +23,7 @@ const phone = z
   .transform((value, ctx) => {
     const normalized = normalizeUzPhone(value);
     if (!normalized) {
-      ctx.addIssue({ code: 'custom', message: "Telefon raqam noto'g'ri. Masalan: 90 123 45 67" });
+      ctx.addIssue({ code: 'custom', message: 'Telefon raqam notoʻgʻri. Masalan: 90 123 45 67' });
       return z.NEVER;
     }
     return normalized;
@@ -31,12 +31,12 @@ const phone = z
 
 const cartItem = z.strictObject({
   productId: z.number().int().positive(),
-  quantity: z.number().int('Butun son').min(1, 'Kamida 1 dona').max(99, "Ko'pi bilan 99 dona"),
+  quantity: z.number().int('Butun son').min(1, 'Kamida 1 dona').max(99, 'Koʻpi bilan 99 dona'),
   /** Mijoz ko'rgan narx — hisobga olinmaydi, faqat «narx o'zgardi» xabari uchun */
   price: z.number().int().min(0).optional(),
 });
 
-const items = z.array(cartItem, { error: "Savat bo'sh" }).min(1, "Savat bo'sh").max(50, "Ko'pi bilan 50 xil mahsulot");
+const items = z.array(cartItem, { error: 'Savat boʻsh' }).min(1, 'Savat boʻsh').max(50, 'Koʻpi bilan 50 xil mahsulot');
 const lang = z.enum(['uz', 'ru']).default('uz');
 const deliveryMethod = z.enum(['PICKUP', 'COURIER'], { error: 'Qabul qilish usuli: PICKUP yoki COURIER' }).nullable().optional();
 const deliveryZone = z.enum(['TASHKENT_CITY', 'TASHKENT_REGION', 'OTHER']).default('TASHKENT_CITY');
@@ -48,7 +48,7 @@ export const createOrderSchema = z
     /** CART — savat, ONE_CLICK — «Bir klikda», ORDER_PAGE — reklama uchun buyurtma sahifasi */
     source: z.enum(['CART', 'ONE_CLICK', 'ORDER_PAGE']).default('CART'),
     lang,
-    customerName: z.string({ error: 'Ismingizni kiriting' }).trim().min(2, 'Ismingizni kiriting').max(100, "Ko'pi bilan 100 belgi"),
+    customerName: z.string({ error: 'Ismingizni kiriting' }).trim().min(2, 'Ismingizni kiriting').max(100, 'Koʻpi bilan 100 belgi'),
     phone,
     deliveryMethod,
     deliveryZone,
@@ -97,8 +97,8 @@ const isRealDay = (value: string) => {
 };
 const day = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Sana YYYY-MM-DD ko‘rinishida (Toshkent vaqti)')
-  .refine(isRealDay, "Bunday sana yo'q");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Sana YYYY-MM-DD koʻrinishida (Toshkent vaqti)')
+  .refine(isRealDay, 'Bunday sana yoʻq');
 
 const filterShape = {
   status: z.enum(['NEW', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED']).optional(),
@@ -111,7 +111,7 @@ const filterShape = {
   q: z.string().trim().min(1).max(100).optional(),
 };
 const periodValid = (filter: { from?: string; to?: string }) => !filter.from || !filter.to || filter.from <= filter.to;
-const periodError = { path: ['to'], message: "«gacha» sanasi «dan» sanasidan oldin bo'lmasligi kerak" };
+const periodError = { path: ['to'], message: '«gacha» sanasi «dan» sanasidan oldin boʻlmasligi kerak' };
 
 export const orderFilterSchema = z.strictObject(filterShape).refine(periodValid, periodError);
 export type OrderFilter = z.infer<typeof orderFilterSchema>;
@@ -134,9 +134,9 @@ export const updateOrderSchema = z
     deliveryMethod,
     address: clean(500),
   })
-  .refine((body) => Object.keys(body).length > 1, { message: "Kamida bitta maydonni o'zgartiring" });
+  .refine((body) => Object.keys(body).length > 1, { message: 'Kamida bitta maydonni oʻzgartiring' });
 export type UpdateOrderBody = z.infer<typeof updateOrderSchema>;
 
 export const orderIdSchema = z.coerce.number().int().positive();
 
-export const thankYouTokenSchema = z.uuid({ error: 'Havola noto‘g‘ri' });
+export const thankYouTokenSchema = z.uuid({ error: 'Havola notoʻgʻri' });

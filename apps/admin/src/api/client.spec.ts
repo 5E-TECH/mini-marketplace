@@ -73,7 +73,7 @@ describe('request', () => {
       json(400, {
         statusCode: 400,
         code: 'VALIDATION_ERROR',
-        message: "Ma'lumotlar noto'g'ri to'ldirilgan",
+        message: 'Maʼlumotlar notoʻgʻri toʻldirilgan',
         fields: [{ field: 'password', message: 'Parolni kiriting' }],
         requestId: 'r1',
       }),
@@ -215,7 +215,7 @@ describe('request', () => {
   it('403 FORBIDDEN → «ruxsat yo‘q» hodisasi (rolni qayta o‘qish uchun); CSRF_ORIGIN — yo‘q', async () => {
     const listener = vi.fn();
     const unsubscribe = apiEvents.forbidden.subscribe(listener);
-    fetchMock.mockResolvedValueOnce(json(403, { code: 'FORBIDDEN', message: "Bu bo'lim uchun ruxsat yo'q" }));
+    fetchMock.mockResolvedValueOnce(json(403, { code: 'FORBIDDEN', message: 'Bu boʻlim uchun ruxsat yoʻq' }));
     await expect(api.get('/admin/banners')).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
     expect(listener).toHaveBeenCalledTimes(1);
 

@@ -37,7 +37,7 @@ const child = {
   children: [],
 };
 const category = { ...child, id: 1, parentId: null, slug: 'kiyim', nameUz: 'Kiyim', nameRu: 'Одежда', productCount: 28, publishedCount: 25, children: [child] };
-const forbidden = errorExample(HttpStatus.FORBIDDEN, '/admin/categories', undefined, ErrorCode.Forbidden, "Bu bo'lim uchun ruxsat yo'q");
+const forbidden = errorExample(HttpStatus.FORBIDDEN, '/admin/categories', undefined, ErrorCode.Forbidden, 'Bu boʻlim uchun ruxsat yoʻq');
 const notFound = errorExample(HttpStatus.NOT_FOUND, '/admin/categories/99', undefined, ErrorCode.NotFound, 'Kategoriya topilmadi');
 
 /** Kategoriyalar: o'qish — Administrator va Menejer (mahsulot formasi uchun), o'zgartirish — faqat Administrator. */
@@ -50,17 +50,17 @@ export class AdminCategoriesController {
 
   @Get()
   @Roles(AdminRole.ADMIN, AdminRole.MANAGER)
-  @ApiOperation({ summary: 'Daraxt: tartib bo‘yicha, mahsulotlar soni bilan (ota — bolalari bilan birga)' })
+  @ApiOperation({ summary: 'Daraxt: tartib boʻyicha, mahsulotlar soni bilan (ota — bolalari bilan birga)' })
   @ApiOkResponse({ example: { items: [category], totals: { parents: 5, children: 10 } } })
   tree() {
     return this.categories.adminTree();
   }
 
   @Post()
-  @ApiOperation({ summary: "Kategoriya qo'shish (havola bo'sh bo'lsa nomdan; tartibda oxiriga)" })
+  @ApiOperation({ summary: 'Kategoriya qoʻshish (havola boʻsh boʻlsa nomdan; tartibda oxiriga)' })
   @ApiCreatedResponse({ example: { ...child, id: 16 } })
   @ApiBadRequestResponse({
-    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/categories', [{ field: 'parentId', message: 'Faqat asosiy kategoriya ota bo‘la oladi' }], CategoryErrorCode.InvalidParent, "Kategoriya faqat 2 darajali: ichki kategoriyaga bola qo'shib bo'lmaydi"),
+    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/categories', [{ field: 'parentId', message: 'Faqat asosiy kategoriya ota boʻla oladi' }], CategoryErrorCode.InvalidParent, 'Kategoriya faqat 2 darajali: ichki kategoriyaga bola qoʻshib boʻlmaydi'),
   })
   @ApiConflictResponse({
     example: errorExample(HttpStatus.CONFLICT, '/admin/categories', [{ field: 'slug', message: 'Bu havola boshqa kategoriyada bor' }], CategoryErrorCode.SlugTaken, 'Bu havola band'),
@@ -74,7 +74,7 @@ export class AdminCategoriesController {
   @ApiOperation({ summary: 'Sudrab tartiblash: bitta ota ichidagi hamma kategoriyalar yangi tartibda (`parentId: null` — asosiylar)' })
   @ApiOkResponse({ example: { parentId: 1, ids: [7, 6, 8] } })
   @ApiBadRequestResponse({
-    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/categories/order', [{ field: 'ids', message: "Shu darajadagi hamma kategoriyalar bir martadan ko'rsatilishi kerak" }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan"),
+    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/categories/order', [{ field: 'ids', message: 'Shu darajadagi hamma kategoriyalar bir martadan koʻrsatilishi kerak' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan'),
   })
   @ApiForbiddenResponse({ description: 'Menejer', example: forbidden })
   reorder(@Body({ schema: reorderSchema }) body: ReorderBody) {
@@ -83,8 +83,8 @@ export class AdminCategoriesController {
 
   @Patch(':id')
   @ApiOperation({
-    summary: 'Tahrirlash: nom, havola, ota (boshqa otaga ko‘chirish), ikonka, ko‘rinish',
-    description: 'Havola o‘zgarsa eskisi saytda 301 bilan yangisiga olib boradi. Ichida bola bor kategoriyani bola qilib bo‘lmaydi.',
+    summary: 'Tahrirlash: nom, havola, ota (boshqa otaga koʻchirish), ikonka, koʻrinish',
+    description: 'Havola oʻzgarsa eskisi saytda 301 bilan yangisiga olib boradi. Ichida bola bor kategoriyani bola qilib boʻlmaydi.',
   })
   @ApiOkResponse({ example: { ...child, slug: 'futbolka-va-maykalar' } })
   @ApiNotFoundResponse({ example: notFound })
@@ -96,15 +96,15 @@ export class AdminCategoriesController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
-    summary: "O'chirish",
+    summary: 'Oʻchirish',
     description:
-      "Ichida kategoriya bo'lsa — 409. Bosh sahifa banneri unga olib borsa («Kategoriya» yoki «Boshqa havola» /catalog/<havola>) — 409 `CATEGORY_HAS_BANNERS` va bannerlar ro'yxati. " +
-      "Mahsulotlari bo'lsa — `?moveProductsTo=<id>` bilan: mahsulotlar o'sha kategoriyaga ko'chiriladi.",
+      'Ichida kategoriya boʻlsa — 409. Bosh sahifa banneri unga olib borsa («Kategoriya» yoki «Boshqa havola» /catalog/<havola>) — 409 `CATEGORY_HAS_BANNERS` va bannerlar roʻyxati. ' +
+      'Mahsulotlari boʻlsa — `?moveProductsTo=<id>` bilan: mahsulotlar oʻsha kategoriyaga koʻchiriladi.',
   })
   @ApiNoContentResponse()
   @ApiConflictResponse({
     description: "Mahsulotlari bor (`CATEGORY_NOT_EMPTY`, `productCount`), ichida kategoriya bor (`CATEGORY_HAS_CHILDREN`) yoki banner olib boradi (`CATEGORY_HAS_BANNERS`, `banners`)",
-    example: errorExample(HttpStatus.CONFLICT, '/admin/categories/6', undefined, CategoryErrorCode.NotEmpty, "Kategoriyada 8 ta mahsulot bor. O'chirishdan oldin ularni boshqa kategoriyaga ko'chiring", {
+    example: errorExample(HttpStatus.CONFLICT, '/admin/categories/6', undefined, CategoryErrorCode.NotEmpty, 'Kategoriyada 8 ta mahsulot bor. Oʻchirishdan oldin ularni boshqa kategoriyaga koʻchiring', {
       productCount: 8,
     }),
   })

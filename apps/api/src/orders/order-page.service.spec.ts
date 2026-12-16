@@ -61,7 +61,7 @@ describe('Buyurtma sahifasi: holat', () => {
   it('C: sotuvdan olingan — UNAVAILABLE, faqat nomi va slug', async () => {
     const { service } = setup({ unavailable: { slug: 'eski-kurtka', name: 'Eski kurtka' }, productId: 9, categoryId: null });
     const page = await service.get('eski-kurtka', 'uz');
-    expect(page).toMatchObject({ status: 'UNAVAILABLE', statusLabel: "Sotuvda yo'q", product: { slug: 'eski-kurtka', name: 'Eski kurtka' } });
+    expect(page).toMatchObject({ status: 'UNAVAILABLE', statusLabel: 'Sotuvda yoʻq', product: { slug: 'eski-kurtka', name: 'Eski kurtka' } });
     expect(Object.keys((page as { product: object }).product).sort()).toEqual(['name', 'slug']);
     expect(page).toMatchObject({ seo: { title: 'Eski kurtka', description: null } });
     expect(await service.get('eski-kurtka', 'ru')).toMatchObject({ statusLabel: 'Нет в продаже' });

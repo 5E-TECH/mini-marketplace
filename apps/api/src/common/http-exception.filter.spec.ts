@@ -63,14 +63,14 @@ describe('HttpExceptionFilter', () => {
     const cause = Object.assign(new SyntaxError('Unexpected token'), { status: 400, type: 'entity.parse.failed' });
     const { status, body } = run(new BadRequestException('Unexpected token', { cause }));
     expect(status).toBe(400);
-    expect(body).toMatchObject({ code: 'BAD_REQUEST', message: "So'rov tanasi to'g'ri JSON emas" });
+    expect(body).toMatchObject({ code: 'BAD_REQUEST', message: 'Soʻrov tanasi toʻgʻri JSON emas' });
   });
 
   it("noto'g'ri JSON — 400", () => {
     const error = Object.assign(new SyntaxError('Unexpected token'), { status: 400, type: 'entity.parse.failed' });
     const { status, body } = run(error);
     expect(status).toBe(400);
-    expect(body).toMatchObject({ code: 'BAD_REQUEST', message: "So'rov tanasi to'g'ri JSON emas" });
+    expect(body).toMatchObject({ code: 'BAD_REQUEST', message: 'Soʻrov tanasi toʻgʻri JSON emas' });
   });
 
   it('kutilmagan xatoda stack trace mijozga chiqmaydi, lekin logga yoziladi', () => {

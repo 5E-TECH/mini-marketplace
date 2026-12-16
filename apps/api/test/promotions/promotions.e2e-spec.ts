@@ -130,7 +130,7 @@ describe('TC5: to‘qnashuv — eng katta chegirma, qo‘shilmaydi', () => {
     const item = await product(239_000);
     const { body: small } = await create({ nameUz: 'Kichik', productIds: [item.id], value: 15 }).expect(201);
     const { body: big } = await create({ nameUz: 'Katta', productIds: [item.id], value: 20 }).expect(201);
-    expect(big.warnings).toContainEqual(expect.objectContaining({ code: 'OVERLAP', message: "1 ta mahsulot «Kichik» aksiyasida ham bor — eng katta chegirma qo'llanadi" }));
+    expect(big.warnings).toContainEqual(expect.objectContaining({ code: 'OVERLAP', message: '1 ta mahsulot «Kichik» aksiyasida ham bor — eng katta chegirma qoʻllanadi' }));
     expect(await site(item.slug)).toMatchObject({ salePrice: 191_000, promotion: { id: big.id } });
 
     const { body } = await request(t.server).get('/catalog/promotions').expect(200);
@@ -165,7 +165,7 @@ describe('TC7, TC8: ogohlantirish va «Saytda» tugmasi', () => {
     const ok = await product(239_000, undefined, 100_000);
     const { body } = await create({ productIds: [low.id, ok.id] }).expect(201);
     const warning = body.warnings.find((item: { code: string }) => item.code === 'SALE_BELOW_COST');
-    expect(warning.message).toBe("1 ta mahsulotda chegirmali narx tannarxdan past bo'ladi");
+    expect(warning.message).toBe('1 ta mahsulotda chegirmali narx tannarxdan past boʻladi');
     // Menejer qaysi mahsulot ekanini ko'radi, tannarx summasini emas (a2-01: tannarx faqat Administratorga)
     expect(warning.products).toEqual([{ id: low.id, nameUz: low.nameUz, sku: low.sku, price: 239_000, salePrice: 191_000 }]);
     expect(JSON.stringify(body)).not.toContain('costPrice');
@@ -185,7 +185,7 @@ describe('TC7, TC8: ogohlantirish va «Saytda» tugmasi', () => {
     expect((await site(item.slug)).salePrice).toBe(191_000);
 
     const { body: off } = await agent.post(`/admin/promotions/${body.id}/disable`).expect(200);
-    expect(off).toMatchObject({ status: 'DISABLED', statusLabel: "O'chirilgan", enabled: false, appliedCount: 0 });
+    expect(off).toMatchObject({ status: 'DISABLED', statusLabel: 'Oʻchirilgan', enabled: false, appliedCount: 0 });
     expect((await site(item.slug)).salePrice).toBeNull();
     // Vaqt bo'yicha tekshiruv o'chirilganini qayta yoqmaydi
     await engine.tick();
@@ -212,9 +212,9 @@ describe('Chekka holatlar va tekshiruvlar', () => {
   it('tugash boshlanishdan oldin, 0% / 100%, mahsulotsiz → 400 maydon bilan', async () => {
     const item = await product(100_000);
     const reversed = await create({ productIds: [item.id], startsAt: local(60 * MINUTE), endsAt: local(30 * MINUTE) }).expect(400);
-    expect(reversed.body.fields).toEqual([{ field: 'endsAt', message: "Tugash vaqti boshlanishdan keyin bo'lishi kerak" }]);
-    expect((await create({ productIds: [item.id], value: 100 }).expect(400)).body.fields).toEqual([{ field: 'value', message: "Foiz 1 dan 99 gacha bo'lishi kerak" }]);
-    expect((await create({ productIds: [item.id], value: 0 }).expect(400)).body.fields).toContainEqual({ field: 'value', message: "0 dan katta bo'lishi kerak" });
+    expect(reversed.body.fields).toEqual([{ field: 'endsAt', message: 'Tugash vaqti boshlanishdan keyin boʻlishi kerak' }]);
+    expect((await create({ productIds: [item.id], value: 100 }).expect(400)).body.fields).toEqual([{ field: 'value', message: 'Foiz 1 dan 99 gacha boʻlishi kerak' }]);
+    expect((await create({ productIds: [item.id], value: 0 }).expect(400)).body.fields).toContainEqual({ field: 'value', message: '0 dan katta boʻlishi kerak' });
     expect((await create({ productIds: [] }).expect(400)).body.fields).toEqual([{ field: 'productIds', message: 'Kamida bitta mahsulot tanlang' }]);
     expect((await create({ productIds: [999_999] }).expect(400)).body.fields).toEqual([{ field: 'productIds', message: '1 ta mahsulot topilmadi' }]);
   });
@@ -229,7 +229,7 @@ describe('Chekka holatlar va tekshiruvlar', () => {
   it('o‘tgan sanadagi aksiya → rad; boshlanishi o‘tgan, tugashi kelmagan → darhol «Faol»', async () => {
     const item = await product(100_000);
     const past = await create({ productIds: [item.id], startsAt: local(-3 * 60 * MINUTE), endsAt: local(-60 * MINUTE) }).expect(400);
-    expect(past.body.fields).toEqual([{ field: 'endsAt', message: "Tugash vaqti o'tib ketgan" }]);
+    expect(past.body.fields).toEqual([{ field: 'endsAt', message: 'Tugash vaqti oʻtib ketgan' }]);
     const { body } = await create({ productIds: [item.id], startsAt: local(-60 * MINUTE), endsAt: local(60 * MINUTE) }).expect(201);
     expect(body.status).toBe('ACTIVE');
   });
@@ -245,7 +245,7 @@ describe('Chekka holatlar va tekshiruvlar', () => {
       status: 'SCHEDULED',
     });
     const fake = await create({ productIds: [item.id], startsAt: '2027-02-30T00:00', endsAt: '2027-03-01T00:00' }).expect(400);
-    expect(fake.body.fields).toEqual([{ field: 'startsAt', message: "Bunday sana-vaqt yo'q" }]);
+    expect(fake.body.fields).toEqual([{ field: 'startsAt', message: 'Bunday sana-vaqt yoʻq' }]);
   });
 });
 

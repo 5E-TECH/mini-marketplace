@@ -6,14 +6,14 @@ const text = (max: number) =>
   z
     .string()
     .trim()
-    .max(max, `Ko'pi bilan ${max} belgi`)
+    .max(max, `Koʻpi bilan ${max} belgi`)
     .transform((value) => (value === '' ? null : value))
     .nullable()
     .optional();
 const id = z.number().int().positive().nullable().optional();
 
 const fields = {
-  titleUz: z.string({ error: 'Sarlavhani kiriting' }).trim().min(1, 'Sarlavhani kiriting').max(150, "Ko'pi bilan 150 belgi"),
+  titleUz: z.string({ error: 'Sarlavhani kiriting' }).trim().min(1, 'Sarlavhani kiriting').max(150, 'Koʻpi bilan 150 belgi'),
   titleRu: text(150),
   buttonTextUz: text(50),
   buttonTextRu: text(50),
@@ -31,7 +31,7 @@ const fields = {
   backgroundColor: z
     .string()
     .trim()
-    .regex(/^#[0-9A-Fa-f]{6}$/, 'Rang #RRGGBB ko‘rinishida, masalan #1F3A2E')
+    .regex(/^#[0-9A-Fa-f]{6}$/, 'Rang #RRGGBB koʻrinishida, masalan #1F3A2E')
     .nullable()
     .optional(),
   isActive: z.boolean().optional(),
@@ -45,7 +45,7 @@ export type CreateBannerBody = z.infer<typeof createBannerSchema>;
 
 export const updateBannerSchema = z
   .strictObject({ ...fields, titleUz: fields.titleUz.optional(), targetType: fields.targetType.optional(), desktopImageId: fields.desktopImageId.optional() })
-  .refine((body) => Object.keys(body).length > 0, { message: "Kamida bitta maydonni o'zgartiring" });
+  .refine((body) => Object.keys(body).length > 0, { message: 'Kamida bitta maydonni oʻzgartiring' });
 export type UpdateBannerBody = z.infer<typeof updateBannerSchema>;
 
 export const bannerOrderSchema = z.strictObject({
@@ -54,4 +54,4 @@ export const bannerOrderSchema = z.strictObject({
 });
 export type BannerOrderBody = z.infer<typeof bannerOrderSchema>;
 
-export const bannerIdSchema = z.coerce.number({ error: 'Banner raqami noto‘g‘ri' }).int('Banner raqami noto‘g‘ri').positive('Banner raqami noto‘g‘ri');
+export const bannerIdSchema = z.coerce.number({ error: 'Banner raqami notoʻgʻri' }).int('Banner raqami notoʻgʻri').positive('Banner raqami notoʻgʻri');

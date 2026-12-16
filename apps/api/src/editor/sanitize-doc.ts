@@ -143,10 +143,10 @@ class Sanitizer {
 
   private enter(depth: number) {
     if (depth > EDITOR_LIMITS.maxDepth) {
-      throw new EditorContentError(`Matn juda chuqur joylashgan: ichma-ich ${EDITOR_LIMITS.maxDepth} qavatdan ko'p`);
+      throw new EditorContentError(`Matn juda chuqur joylashgan: ichma-ich ${EDITOR_LIMITS.maxDepth} qavatdan koʻp`);
     }
     if (++this.nodes > EDITOR_LIMITS.maxNodes) {
-      throw new EditorContentError(`Matn juda katta: ko'pi bilan ${EDITOR_LIMITS.maxNodes.toLocaleString('ru-RU')} ta element`);
+      throw new EditorContentError(`Matn juda katta: koʻpi bilan ${EDITOR_LIMITS.maxNodes.toLocaleString('ru-RU')} ta element`);
     }
   }
 

@@ -33,8 +33,8 @@ export const SOURCE_LABEL: Record<OrderSource, string> = {
 
 export const DIRECT_LABEL = 'Toʻgʻridan-toʻgʻri';
 
-/** API «To'g'ridan-to'g'ri» ni oddiy apostrof bilan yozadi — panelda «ʻ» bilan */
-export const utmText = (utm: string) => (utm === "To'g'ridan-to'g'ri" ? DIRECT_LABEL : utm);
+/** UTMsiz buyurtma: API «Toʻgʻridan-toʻgʻri» deb yozadi (eski versiyasi — oddiy apostrof bilan) — panelda doim «ʻ» bilan */
+export const utmText = (utm: string) => (/^to.g.ridan-to.g.ri$/i.test(utm) ? DIRECT_LABEL : utm);
 
 export function deliveryLabel(method: DeliveryMethod | null): string {
   if (method === 'PICKUP') return 'Oʻzi olib ketadi';

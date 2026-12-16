@@ -8,7 +8,7 @@ const sessionId = z
 /** UTM qiymati: boshqaruv belgilari va <>"' olib tashlanadi, 255 belgigacha kesiladi, kichik harf */
 const utmValue = z
   .string()
-  .max(2000, "Ko'pi bilan 2000 belgi")
+  .max(2000, 'Koʻpi bilan 2000 belgi')
   // eslint-disable-next-line no-control-regex -- boshqaruv belgilari
   .transform((value) => value.replace(/[\u0000-\u001f\u007f<>"'`]/g, '').trim().toLowerCase().slice(0, 255))
   .optional();
@@ -22,7 +22,7 @@ export type ProductViewBody = z.infer<typeof productViewSchema>;
 export const visitSchema = z.strictObject({
   sessionId,
   /** Mijoz tushgan sahifa: `location.pathname + location.search` (UTM'siz ham bo'ladi), masalan `/uz/order/paxta-futbolka` */
-  path: z.string({ error: 'path — sahifa yo‘li' }).trim().min(1, 'path — sahifa yo‘li').max(2000),
+  path: z.string({ error: 'path — sahifa yoʻli' }).trim().min(1, 'path — sahifa yoʻli').max(2000),
   utm: z.strictObject({ source: utmValue, medium: utmValue, campaign: utmValue, content: utmValue, term: utmValue }).partial().optional(),
 });
 export type VisitBody = z.infer<typeof visitSchema>;
@@ -30,7 +30,7 @@ export type VisitBody = z.infer<typeof visitSchema>;
 export const searchTrackSchema = z.strictObject({
   sessionId,
   /** Mijoz qidirgan matn (natijalar sahifasi ochilganda) */
-  query: z.string({ error: 'query — qidirilgan matn' }).max(2000, "Ko'pi bilan 2000 belgi"),
+  query: z.string({ error: 'query — qidirilgan matn' }).max(2000, 'Koʻpi bilan 2000 belgi'),
   lang: z.enum(['uz', 'ru'], { error: 'Til: uz yoki ru' }).default('uz'),
 });
 export type SearchTrackBody = z.infer<typeof searchTrackSchema>;

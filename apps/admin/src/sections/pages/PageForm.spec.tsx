@@ -693,7 +693,7 @@ describe('TC6, C: yangi sahifa, band manzil, himoya', () => {
     await screen.findByText('Saqlandi. Sahifa qoralamada — saytda koʻrinmaydi');
     expect(bodyOf(calls(fake, 'PATCH ')[0])).toEqual({ status: 'DRAFT', version: 1 });
     expect(
-      screen.getByText("Sahifa qoralamada — buyurtma formasidagi va footerdagi havola ko'rinmaydi"),
+      screen.getByText('Sahifa qoralamada — buyurtma formasidagi va footerdagi havola koʻrinmaydi'),
     ).toBeInTheDocument();
   });
 

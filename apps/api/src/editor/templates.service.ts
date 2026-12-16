@@ -128,7 +128,7 @@ export class TemplatesService {
         throw new AppException(
           HttpStatus.CONFLICT,
           TemplateErrorCode.InUse,
-          `Bu umumiy blok ${usages.length} ta mahsulotda ishlatilgan. O'chirish uchun tasdiqlang (?confirm=true)`,
+          `Bu umumiy blok ${usages.length} ta mahsulotda ishlatilgan. Oʻchirish uchun tasdiqlang (?confirm=true)`,
           undefined,
           { usageCount: usages.length, products: usages.slice(0, 20).map(({ product }) => ({ id: product.id, name: product.nameUz, sku: product.sku })) },
         );
@@ -151,7 +151,7 @@ export class TemplatesService {
           changes: {
             isShared: template.isShared,
             ...(usages.length
-              ? { usageCount: usages.length, updatedProducts, content: query.content === 'keep' ? "mahsulotlarda oddiy matn bo'lib qoldi" : 'mahsulotlardan olib tashlandi' }
+              ? { usageCount: usages.length, updatedProducts, content: query.content === 'keep' ? 'mahsulotlarda oddiy matn boʻlib qoldi' : 'mahsulotlardan olib tashlandi' }
               : {}),
           },
         },
@@ -235,7 +235,7 @@ export class TemplatesService {
 
   private requiredContent(input: unknown): EditorDoc {
     const doc = this.editor.clean(input, 'contentUz');
-    if (!doc) throw new ValidationException([{ field: 'contentUz', message: "Shablon matni bo'sh — matn, rasm yoki boshqa blok qo'shing" }]);
+    if (!doc) throw new ValidationException([{ field: 'contentUz', message: 'Shablon matni boʻsh — matn, rasm yoki boshqa blok qoʻshing' }]);
     return doc;
   }
 
@@ -277,6 +277,6 @@ export class TemplatesService {
     if (!gone.length) return;
     await this.mediaCleanup
       .afterProductDeleted([], gone)
-      .catch((error: Error) => this.logger.warn(`#${before.id} shablon rasmlari tozalanmadi (kunlik tozalash qayta ko'radi): ${error.message}`));
+      .catch((error: Error) => this.logger.warn(`#${before.id} shablon rasmlari tozalanmadi (kunlik tozalash qayta koʻradi): ${error.message}`));
   }
 }

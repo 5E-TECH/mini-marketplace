@@ -26,14 +26,14 @@ export class TrackMetaController {
   @ApiOperation({
     summary: 'Meta hodisasi (Conversions API nusxasi)',
     description:
-      "Pixel'dagi hodisa (PageView, ViewContent, AddToCart, InitiateCheckout, Contact) — o'sha `eventId` bilan. " +
-      "Purchase bu yerga yuborilmaydi: uni buyurtma yaratilganda server o'zi yuboradi. IP va user agent so'rovdan, " +
-      "`fbp`/`fbc` — body'dan yoki `_fbp`/`_fbc` cookie'dan; `_fbc` bo'lmasa `fbclid` dan yasaladi. " +
+      'Pixelʼdagi hodisa (PageView, ViewContent, AddToCart, InitiateCheckout, Contact) — oʻsha `eventId` bilan. ' +
+      'Purchase bu yerga yuborilmaydi: uni buyurtma yaratilganda server oʻzi yuboradi. IP va user agent soʻrovdan, ' +
+      '`fbp`/`fbc` — bodyʼdan yoki `_fbp`/`_fbc` cookieʼdan; `_fbc` boʻlmasa `fbclid` dan yasaladi. ' +
       "`accepted: false` — sabab bilan (bot, sozlanmagan, begona sahifa), xato emas.",
   })
   @ApiAcceptedResponse({ example: { accepted: true } })
-  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, '/track/meta', [{ field: 'event', message: 'event: PageView, ViewContent, AddToCart, InitiateCheckout, Contact' }], ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan") })
-  @ApiTooManyRequestsResponse({ description: 'Bitta IP dan daqiqasiga 300 tadan ko‘p' })
+  @ApiBadRequestResponse({ example: errorExample(HttpStatus.BAD_REQUEST, '/track/meta', [{ field: 'event', message: 'event: PageView, ViewContent, AddToCart, InitiateCheckout, Contact' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan') })
+  @ApiTooManyRequestsResponse({ description: 'Bitta IP dan daqiqasiga 300 tadan koʻp' })
   async track(@Body({ schema: trackMetaSchema }) body: TrackMetaBody, @Req() req: Request) {
     const client = clientInfo(req);
     if (isBot(client.userAgent)) return { accepted: false, reason: 'bot' };

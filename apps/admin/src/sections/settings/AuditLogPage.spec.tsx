@@ -254,7 +254,7 @@ describe('Harakatlar jurnali (ADM-13, TC7)', () => {
     setup();
     await openLog('/settings/log?section=auth');
     expect(await screen.findByText('Bu filtr boʻyicha yozuv yoʻq')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Excel'ga eksport/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Excelʼga eksport/ })).toBeDisabled();
   });
 
   it('eksport — joriy filtr bilan; juda koʻp boʻlsa aniq xabar', async () => {
@@ -267,7 +267,7 @@ describe('Harakatlar jurnali (ADM-13, TC7)', () => {
     await openLog('/settings/log?who=admin%3A1');
     await screen.findByText('2 ta yozuv');
 
-    await user.click(screen.getByRole('button', { name: /Excel'ga eksport/ }));
+    await user.click(screen.getByRole('button', { name: /Excelʼga eksport/ }));
     await screen.findByText('Excel fayl tayyor: 2 ta yozuv');
     expect(fake.exports).toHaveLength(1);
     expect(fake.exports[0]!.get('actorId')).toBe('1');
@@ -277,7 +277,7 @@ describe('Harakatlar jurnali (ADM-13, TC7)', () => {
     expect(link.download).toMatch(/^jurnal-\d{4}-\d{2}-\d{2}\.xlsx$/);
 
     fake.exportTooLarge = true;
-    await user.click(screen.getByRole('button', { name: /Excel'ga eksport/ }));
+    await user.click(screen.getByRole('button', { name: /Excelʼga eksport/ }));
     expect(await screen.findByText('Yozuvlar juda koʻp (60 000). Sana oraligʻini qisqartiring')).toBeInTheDocument();
   });
 

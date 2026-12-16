@@ -32,7 +32,7 @@ export class MediaProcessor extends WorkerHost implements OnModuleInit {
   async process(job: Job<{ mediaId: number }>) {
     if (job.name === MediaJob.Process) return this.media.process(job.data.mediaId);
     if (job.name === MediaJob.Sweep) return this.cleanup.sweep();
-    throw new Error(`Noma'lum vazifa: ${job.name}`);
+    throw new Error(`Nomaʼlum vazifa: ${job.name}`);
   }
 
   @OnWorkerEvent('failed')

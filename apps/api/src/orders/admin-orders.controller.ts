@@ -48,7 +48,7 @@ export class AdminOrdersController {
 
   @Get()
   @ApiOperation({
-    summary: "Ro'yxat: holat, sana (Toshkent kuni), manba, utm_source (`direct` — UTMsiz), qidiruv (ism, telefon yoki uning oxirgi raqamlari, raqam)",
+    summary: 'Roʻyxat: holat, sana (Toshkent kuni), manba, utm_source (`direct` — UTMsiz), qidiruv (ism, telefon yoki uning oxirgi raqamlari, raqam)',
     description:
       "`total` va `totalSum` — filtrga mos son va summa (Excel bilan bir xil); `revenue` — tushum, bekor qilinganlarsiz (dashboard bilan bir xil); `statusCounts` — tablar uchun.",
   })
@@ -58,7 +58,7 @@ export class AdminOrdersController {
   }
 
   @Get('export')
-  @ApiOperation({ summary: "Excel'ga eksport (ro'yxat filtrlari bilan)" })
+  @ApiOperation({ summary: 'Excelʼga eksport (roʻyxat filtrlari bilan)' })
   @ApiProduces(XLSX_CONTENT_TYPE)
   @ApiOkResponse({ description: '`buyurtmalar-YYYY-MM-DD.xlsx`' })
   async export(@Query({ schema: orderFilterSchema }) filter: OrderFilter, @Res() res: Response) {
@@ -66,7 +66,7 @@ export class AdminOrdersController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: "Tafsilot: mijoz, mahsulotlar (o'chirilgan mahsulot nomi bilan), yetkazish, UTM, ruxsat etilgan holatlar, tarix" })
+  @ApiOperation({ summary: 'Tafsilot: mijoz, mahsulotlar (oʻchirilgan mahsulot nomi bilan), yetkazish, UTM, ruxsat etilgan holatlar, tarix' })
   @ApiOkResponse({
     example: {
       ...row,
@@ -87,11 +87,11 @@ export class AdminOrdersController {
   })
   @ApiOkResponse({ example: { ...row, status: 'CONFIRMED', statusLabel: 'Tasdiqlandi', version: 2 } })
   @ApiBadRequestResponse({
-    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/orders/1048', undefined, OrderErrorCode.InvalidTransition, "«Yetkazildi» holatidan «Yangi»ga o'tib bo'lmaydi", { allowed: [] }),
+    example: errorExample(HttpStatus.BAD_REQUEST, '/admin/orders/1048', undefined, OrderErrorCode.InvalidTransition, '«Yetkazildi» holatidan «Yangi»ga oʻtib boʻlmaydi', { allowed: [] }),
   })
   @ApiConflictResponse({
-    description: 'Boshqa menejer orada o‘zgartirgan, yoki qoldiq yetmaydi',
-    example: errorExample(HttpStatus.CONFLICT, '/admin/orders/1048', undefined, OrderErrorCode.VersionConflict, "Bu buyurtmani boshqa menejer o'zgartirdi. Sahifani yangilang", {
+    description: 'Boshqa menejer orada oʻzgartirgan, yoki qoldiq yetmaydi',
+    example: errorExample(HttpStatus.CONFLICT, '/admin/orders/1048', undefined, OrderErrorCode.VersionConflict, 'Bu buyurtmani boshqa menejer oʻzgartirdi. Sahifani yangilang', {
       currentVersion: 3,
       status: 'CONFIRMED',
     }),

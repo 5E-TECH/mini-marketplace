@@ -193,7 +193,7 @@ export default function AuditLogPage() {
             disabled={list?.total === 0 && !loading}
             onClick={() => void runExport()}
           >
-            Excel'ga eksport
+            Excelʼga eksport
           </Button>
         }
       />

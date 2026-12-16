@@ -14,8 +14,8 @@ describe('toFieldErrors', () => {
   it("ortiqcha kalitlarni alohida maydon sifatida ko'rsatadi", () => {
     const result = z.strictObject({ a: z.string() }).safeParse({ a: 'x', extra: 1, other: 2 });
     expect(toFieldErrors(result.error!.issues)).toEqual([
-      { field: 'extra', message: "Bunday maydon yo'q" },
-      { field: 'other', message: "Bunday maydon yo'q" },
+      { field: 'extra', message: 'Bunday maydon yoʻq' },
+      { field: 'other', message: 'Bunday maydon yoʻq' },
     ]);
   });
 

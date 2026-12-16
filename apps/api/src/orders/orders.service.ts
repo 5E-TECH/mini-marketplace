@@ -87,7 +87,7 @@ export class OrdersService {
 
     const wait = await this.throttle.hit('order-ip', client.ip ?? 'unknown', ORDER_IP_LIMIT.limit, ORDER_IP_LIMIT.windowSeconds);
     if (wait) {
-      throw new AppException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TooManyRequests, "Buyurtmalar juda ko'p. Birozdan keyin qayta urinib ko'ring", undefined, {
+      throw new AppException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TooManyRequests, 'Buyurtmalar juda koʻp. Birozdan keyin qayta urinib koʻring', undefined, {
         retryAfterSeconds: wait,
       });
     }
@@ -118,14 +118,14 @@ export class OrdersService {
           throw new AppException(
             HttpStatus.CONFLICT,
             OrderErrorCode.CartProblems,
-            "Savatdagi ba'zi mahsulotlar o'zgardi — tekshirib, qayta yuboring",
+            'Savatdagi baʼzi mahsulotlar oʻzgardi — tekshirib, qayta yuboring',
             undefined,
             { problems: pricing.problems },
           );
         }
         // Buyurtma sahifasi: sahifa ochiq turganda narx o'zgargan bo'lsa — avval yangi narxni ko'rsatish
         if (body.onPriceChange === 'ask' && pricing.priceChanges.length) {
-          throw new AppException(HttpStatus.CONFLICT, OrderErrorCode.PriceChanged, "Narx o'zgardi — yangi narxni tasdiqlang", undefined, {
+          throw new AppException(HttpStatus.CONFLICT, OrderErrorCode.PriceChanged, 'Narx oʻzgardi — yangi narxni tasdiqlang', undefined, {
             priceChanges: pricing.priceChanges,
             subtotal: pricing.subtotal,
             deliveryFee: pricing.deliveryFee,
@@ -196,11 +196,11 @@ export class OrdersService {
     const job = notifyNewOrderJob(created.id);
     await this.queue
       .add(job.name, job.data, job.opts)
-      .catch((error: Error) => this.logger.error(`#${created.id} Telegram navbatiga qo'yilmadi: ${error.message}`));
+      .catch((error: Error) => this.logger.error(`#${created.id} Telegram navbatiga qoʻyilmadi: ${error.message}`));
     // Meta Conversions API — Purchase (Pixel bilan bir xil event_id). Navbat ishlamasa ham buyurtma qabul qilingan
     await this.meta
       .purchase(created, visitor)
-      .catch((error: Error) => this.logger.error(`#${created.id} Meta Purchase navbatiga qo'yilmadi: ${error.message}`));
+      .catch((error: Error) => this.logger.error(`#${created.id} Meta Purchase navbatiga qoʻyilmadi: ${error.message}`));
 
     return { replayed: false, order: await this.receipt(created.id, created.pricing.priceChanges) };
   }
@@ -352,7 +352,7 @@ export class OrdersService {
         throw new AppException(
           HttpStatus.CONFLICT,
           OrderErrorCode.VersionConflict,
-          "Bu buyurtmani boshqa menejer o'zgartirdi. Sahifani yangilang",
+          'Bu buyurtmani boshqa menejer oʻzgartirdi. Sahifani yangilang',
           undefined,
           { currentVersion: before.version, status: before.status },
         );
@@ -365,13 +365,13 @@ export class OrdersService {
           throw new AppException(
             HttpStatus.BAD_REQUEST,
             OrderErrorCode.InvalidTransition,
-            `«${ORDER_STATUS_LABELS[before.status]}» holatidan «${ORDER_STATUS_LABELS[status]}»ga o'tib bo'lmaydi`,
+            `«${ORDER_STATUS_LABELS[before.status]}» holatidan «${ORDER_STATUS_LABELS[status]}»ga oʻtib boʻlmaydi`,
             undefined,
             { allowed: allowedTransitions(before.status) },
           );
         }
         if (status === OrderStatus.CANCELLED && !body.cancelReason) {
-          throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan", [
+          throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan', [
             { field: 'cancelReason', message: 'Bekor qilish sababini yozing' },
           ]);
         }
@@ -398,7 +398,7 @@ export class OrdersService {
       const deliveryMethod = body.deliveryMethod === undefined ? before.deliveryMethod : body.deliveryMethod;
       const address = body.address === undefined ? before.address : body.address;
       if (deliveryMethod === 'COURIER' && !address) {
-        throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, "Ma'lumotlar noto'g'ri to'ldirilgan", [
+        throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan', [
           { field: 'address', message: 'Kuryer uchun manzil kerak' },
         ]);
       }
@@ -435,7 +435,7 @@ export class OrdersService {
     const where: Prisma.OrderWhereInput = { ...this.whereOf(rest), ...(status ? { status } : {}) };
     const total = await this.prisma.order.count({ where });
     if (total > EXPORT_LIMIT) {
-      throw new AppException(HttpStatus.BAD_REQUEST, 'EXPORT_TOO_LARGE', `Juda ko'p qator (${total}). Sana oralig'ini toraytiring`, undefined, { total, limit: EXPORT_LIMIT });
+      throw new AppException(HttpStatus.BAD_REQUEST, 'EXPORT_TOO_LARGE', `Juda koʻp qator (${total}). Sana oraligʻini toraytiring`, undefined, { total, limit: EXPORT_LIMIT });
     }
     const prisma = this.prisma;
     const rows = async function* () {
@@ -455,7 +455,7 @@ export class OrdersService {
           deliveryFee: order.deliveryFee,
           total: order.total,
           source: ORDER_SOURCE_LABELS[order.source],
-          utmSource: order.utmSource ?? "To'g'ridan-to'g'ri",
+          utmSource: order.utmSource ?? 'Toʻgʻridan-toʻgʻri',
           utmCampaign: order.utmCampaign,
           utmContent: order.utmContent,
           fbclid: order.fbclid,
@@ -541,7 +541,7 @@ export class OrdersService {
       deliveryFee: order.deliveryFee,
       total: order.total,
       priceChanges,
-      ...(priceChanges.length ? { message: "Ba'zi mahsulotlar narxi o'zgardi — buyurtma yangi narx bilan qabul qilindi" } : {}),
+      ...(priceChanges.length ? { message: 'Baʼzi mahsulotlar narxi oʻzgardi — buyurtma yangi narx bilan qabul qilindi' } : {}),
       tracking: {
         eventId: order.metaEventId,
         value: order.total,
@@ -599,7 +599,7 @@ export class OrdersService {
     for (const step of plan) {
       if (step.amount > 0) {
         const { count } = await tx.product.updateMany({ where: { id: step.productId, stock: { gte: step.amount } }, data: { stock: { decrement: step.amount } } });
-        if (!count) throw new AppException(HttpStatus.CONFLICT, OrderErrorCode.InsufficientStock, "Qoldiq o'zgardi. Sahifani yangilab, qayta urinib ko'ring");
+        if (!count) throw new AppException(HttpStatus.CONFLICT, OrderErrorCode.InsufficientStock, 'Qoldiq oʻzgardi. Sahifani yangilab, qayta urinib koʻring');
       }
       await tx.orderItem.update({ where: { id: step.itemId }, data: { stockDeducted: step.amount } });
     }

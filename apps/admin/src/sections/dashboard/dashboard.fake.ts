@@ -118,7 +118,7 @@ function summary(state: FakeDashboardState, period: DashboardPeriod) {
         key,
         source,
         campaign,
-        label: source ? (campaign ? `${source} / ${campaign}` : source) : "To'g'ridan-to'g'ri",
+        label: source ? (campaign ? `${source} / ${campaign}` : source) : 'Toʻgʻridan-toʻgʻri',
         orders: rows.length,
         revenue: sum(rows),
         share: percent(rows.length, current.length),
@@ -171,7 +171,7 @@ function summary(state: FakeDashboardState, period: DashboardPeriod) {
           ? item.utmCampaign
             ? `${item.utmSource} / ${item.utmCampaign}`
             : item.utmSource
-          : "To'g'ridan-to'g'ri",
+          : 'Toʻgʻridan-toʻgʻri',
       })),
     generatedAt: new Date().toISOString(),
   };

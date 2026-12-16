@@ -87,7 +87,7 @@ const apiError = (status: number, code: string, message: string, extra: object =
   json(status, { statusCode: status, code, message, path: '/', requestId: 'test', timestamp: '', ...extra });
 
 const invalid = (fields: { field: string; message: string }[]) =>
-  apiError(400, 'VALIDATION_ERROR', "Ma'lumotlar noto'g'ri to'ldirilgan", { fields });
+  apiError(400, 'VALIDATION_ERROR', 'Maʼlumotlar notoʻgʻri toʻldirilgan', { fields });
 
 const parentOf = (categoryId: number | undefined) =>
   CATEGORIES.find((parent) => parent.children.some((child) => child.id === categoryId))?.id ?? null;
@@ -111,7 +111,7 @@ function appliesTo(draft: Pick<Draft, 'scope' | 'productIds' | 'categoryIds'>, p
 function draftErrors(draft: Draft) {
   const errors: { field: string; message: string }[] = [];
   if (draft.type === 'PERCENT' && (draft.value < 1 || draft.value > 99)) {
-    errors.push({ field: 'value', message: "Foiz 1 dan 99 gacha bo'lishi kerak" });
+    errors.push({ field: 'value', message: 'Foiz 1 dan 99 gacha boʻlishi kerak' });
   }
   if (draft.scope === 'PRODUCTS' && !draft.productIds.length) {
     errors.push({ field: 'productIds', message: 'Kamida bitta mahsulot tanlang' });
@@ -120,7 +120,7 @@ function draftErrors(draft: Draft) {
     errors.push({ field: 'categoryIds', message: 'Kamida bitta kategoriya tanlang' });
   }
   if (draft.startsAt && draft.endsAt && tashkentToMs(draft.endsAt) <= tashkentToMs(draft.startsAt)) {
-    errors.push({ field: 'endsAt', message: "Tugash vaqti boshlanishdan keyin bo'lishi kerak" });
+    errors.push({ field: 'endsAt', message: 'Tugash vaqti boshlanishdan keyin boʻlishi kerak' });
   }
   return errors;
 }
@@ -298,14 +298,14 @@ export function installFakePromotions(
       const draft: Draft = { ...input, productIds: input.productIds ?? [], categoryIds: input.categoryIds ?? [] };
       const errors = [
         ...(input.nameUz?.trim() ? [] : [{ field: 'nameUz', message: 'Aksiya nomini kiriting' }]),
-        ...(isTashkentTime(input.startsAt) ? [] : [{ field: 'startsAt', message: "Bunday sana-vaqt yo'q" }]),
-        ...(isTashkentTime(input.endsAt) ? [] : [{ field: 'endsAt', message: "Bunday sana-vaqt yo'q" }]),
+        ...(isTashkentTime(input.startsAt) ? [] : [{ field: 'startsAt', message: 'Bunday sana-vaqt yoʻq' }]),
+        ...(isTashkentTime(input.endsAt) ? [] : [{ field: 'endsAt', message: 'Bunday sana-vaqt yoʻq' }]),
         ...draftErrors(draft),
         ...checkReferences(draft),
       ];
       if (errors.length) return invalid(errors);
       if (tashkentToMs(input.endsAt) <= Date.now())
-        return invalid([{ field: 'endsAt', message: "Tugash vaqti o'tib ketgan" }]);
+        return invalid([{ field: 'endsAt', message: 'Tugash vaqti oʻtib ketgan' }]);
       const amount = amountErrors(draft, analyze(draft));
       if (amount.length) return invalid(amount);
       const promotion: FakePromotion = {
@@ -348,7 +348,7 @@ export function installFakePromotions(
     }
     if (method === 'PATCH') {
       const patch = body as Partial<PromotionInput>;
-      if (!Object.keys(patch).length) return invalid([{ field: '', message: "Kamida bitta maydonni o'zgartiring" }]);
+      if (!Object.keys(patch).length) return invalid([{ field: '', message: 'Kamida bitta maydonni oʻzgartiring' }]);
       const merged: Draft = {
         type: patch.type ?? promotion.type,
         value: patch.value ?? promotion.value,
