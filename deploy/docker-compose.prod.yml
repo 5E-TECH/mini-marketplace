@@ -46,12 +46,14 @@ services:
       REDISCLI_AUTH: ${REDIS_PASSWORD}
     # noeviction — BullMQ talabi (navbatdagi vazifa oʻchirilmaydi), AOF — qayta yoqilganda navbat saqlanadi.
     # Parol buyruq qatorida (ps) koʻrinmasin deb konfig faylga yoziladi; redis-server redis foydalanuvchisi bilan.
+    # /tmp emas: qayta ishga tushganda root u yerdagi redis faylini qayta yoza olmaydi (fs.protected_regular).
     command:
       - sh
       - -c
       - >-
-        umask 077 && printf 'requirepass %s\n' "$$REDIS_PASSWORD" > /tmp/redis.conf && chown redis /tmp/redis.conf &&
-        exec docker-entrypoint.sh redis-server /tmp/redis.conf --appendonly yes --appendfsync everysec
+        umask 077 && mkdir -p /etc/redis && printf 'requirepass %s\n' "$$REDIS_PASSWORD" > /etc/redis/tarvuz.conf &&
+        chown redis /etc/redis/tarvuz.conf &&
+        exec docker-entrypoint.sh redis-server /etc/redis/tarvuz.conf --appendonly yes --appendfsync everysec
         --maxmemory-policy noeviction --maxmemory ${REDIS_MAXMEMORY:-256mb}
     volumes:
       - redis-data:/data
