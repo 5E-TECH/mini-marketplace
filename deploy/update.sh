@@ -1,0 +1,248 @@
+#!/usr/bin/env bash
+# Bir buyruq bilan yangilash (OPS-01, OPS-02). Serverda, deploy foydalanuvchisi bilan, repo papkasida:
+#
+#   deploy/update.sh                 origin/main (DEPLOY_BRANCH) ning oxirgi versiyasi
+#   deploy/update.sh v1.4.0          teg, branch yoki commit
+#   deploy/update.sh --no-fetch REF  GitHub ishlamasa: commit serverga qoʻlda olib kelingan (docs/deploy.md)
+#   deploy/update.sh --force         shu versiyani qayta yigʻib chiqarish (masalan, .env da domen oʻzgarsa)
+#   deploy/update.sh --with-infra    PostgreSQL/Redis/MinIO sozlamasi oʻzgargan boʻlsa ularni ham qayta yaratish
+#                                    (sayt bir necha soniya toʻxtaydi)
+#
+# Tartib: navbat → kod (git) → image'lar (commit tegi bilan) → BAZA ZAXIRASI → migratsiya → yangi konteyner eskisi
+# yonida sogʻlom boʻlgach almashadi (sayt toʻxtamaydi) → proksi orqali tekshiruv → yiqilsa avtomatik orqaga.
+# Migratsiya yoki build yiqilsa eski versiya tegilmay ishlab turadi va Telegram'ga xabar ketadi.
+# Orqaga qaytarish: deploy/rollback.sh
+set -euo pipefail
+
+usage() {
+  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+  exit "${1:-0}"
+}
+
+main() {
+  # shellcheck source=deploy/lib.sh
+  source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
+
+  local ref="" fetch=1 force=0 with_infra=0 rollback=0 arg
+  for arg in "$@"; do
+    case $arg in
+      -h | --help) usage ;;
+      --no-fetch) fetch=0 ;;
+      --force) force=1 ;;
+      --with-infra) with_infra=1 ;;
+      --rollback) rollback=1 ;;
+      -*) die "Nomaʼlum parametr: $arg (deploy/update.sh --help)" ;;
+      *) [[ -z $ref ]] || die "Faqat bitta versiya beriladi"; ref=$arg ;;
+    esac
+  done
+
+  require_docker
+  check_env_file
+  load_env
+  validate_env
+
+  if [[ ${NAFIS_UPDATE_STAGE:-} != apply ]]; then
+    stage_checkout "$ref" "$fetch" "$force" "$rollback" "$@"
+  fi
+  stage_apply "$with_infra" "$rollback"
+}
+
+# 1-bosqich: navbat, kodni olish va kerakli commitga oʻtish. Keyin skriptning YANGI nusxasi davom ettiradi
+# (exec) — shunda yangi versiyadagi oʻzgargan deploy skriptlari ham ishlaydi.
+stage_checkout() {
+  local ref=$1 fetch=$2 force=$3 rollback=$4
+  shift 4
+  acquire_lock deploy 9 3600
+
+  git -C "$REPO_DIR" rev-parse --git-dir >/dev/null 2>&1 || die "$REPO_DIR git repo emas"
+  if [[ -n $(git -C "$REPO_DIR" status --porcelain --untracked-files=no) ]]; then
+    git -C "$REPO_DIR" status --short --untracked-files=no >&2
+    die "Serverdagi kodda qoʻlda qilingan oʻzgarish bor — avval uni commit qiling yoki bekor qiling (git -C $REPO_DIR checkout -- .)"
+  fi
+
+  if ((fetch)); then
+    log "Kod olinmoqda (git fetch)…"
+    git -C "$REPO_DIR" fetch --prune --tags --force origin >&2 || die "git fetch yiqildi (GitHub ishlamasa: --no-fetch, docs/deploy.md)"
+  fi
+
+  [[ -n $ref ]] || ref=$(env_get DEPLOY_BRANCH main)
+  local sha=""
+  if git -C "$REPO_DIR" rev-parse --verify --quiet "refs/remotes/origin/$ref" >/dev/null; then
+    sha=$(git -C "$REPO_DIR" rev-parse "refs/remotes/origin/$ref^{commit}")
+  else
+    sha=$(git -C "$REPO_DIR" rev-parse --verify --quiet "$ref^{commit}") || die "Versiya topilmadi: $ref"
+  fi
+
+  local prev
+  prev=$(state_get current)
+  if [[ $sha == "$prev" ]] && ((!force)); then
+    ok "$(short_sha "$sha") allaqachon ishlayapti — oʻzgarish yoʻq (qayta chiqarish: --force)"
+    exit 0
+  fi
+
+  git -C "$REPO_DIR" -c advice.detachedHead=false checkout --quiet --detach "$sha"
+  NAFIS_UPDATE_STAGE=apply NAFIS_UPDATE_SHA=$sha NAFIS_UPDATE_PREV=$prev NAFIS_UPDATE_REF=$ref \
+    NAFIS_UPDATE_ROLLBACK=$rollback exec "$DEPLOY_DIR/update.sh" "$@"
+}
+
+# 2-bosqich (yangi kod bilan). Navbat (fd 9) 1-bosqichdan meros.
+stage_apply() {
+  local with_infra=$1
+  SHA=${NAFIS_UPDATE_SHA:?} PREV=${NAFIS_UPDATE_PREV:-} REF=${NAFIS_UPDATE_REF:-}
+  ROLLBACK=${NAFIS_UPDATE_ROLLBACK:-0}
+  local word=Yangilash
+  ((ROLLBACK)) && word="Orqaga qaytarish"
+
+  APP_VERSION=$(short_sha "$SHA")
+  export_compose_vars
+  log "$word: ${PREV:+$(short_sha "$PREV") → }$APP_VERSION ($REF, $DEPLOY_ENV, $SITE_HOST)"
+  STARTED=$SECONDS
+
+  # 1) Image'lar — eski versiya bu paytda ishlab turibdi. Bittadan yigʻiladi (server xotirasi)
+  local svc
+  for svc in api web admin proxy backup; do
+    if ((ROLLBACK)) && image_exists "$svc"; then
+      continue
+    fi
+    log "Image yigʻilmoqda: $svc"
+    dc build "$svc" || abort "image yigʻilmadi ($svc)"
+  done
+
+  # 2) Baza, Redis va MinIO ishlayotganiga ishonch hosil qilish (sozlamasi oʻzgargan boʻlsa — faqat --with-infra)
+  if ((with_infra)); then
+    dc up -d postgres redis minio || abort "baza/Redis/MinIO ishga tushmadi"
+  else
+    dc up -d --no-recreate postgres redis minio || abort "baza/Redis/MinIO ishga tushmadi"
+    infra_drift_warning
+  fi
+  for svc in postgres redis minio; do
+    wait_service_healthy "$svc" 180 || abort "$svc sogʻlom emas"
+  done
+
+  # 3) Migratsiyadan oldin baza zaxirasi (OPS-02 TC4)
+  log "Baza zaxirasi (migratsiyadan oldin)…"
+  "$DEPLOY_DIR/backup.sh" predeploy --db-only || abort "baza zaxirasi olinmadi — migratsiya qilinmadi"
+
+  # 4) Migratsiya — yangi image bilan, eski API ishlab turgan paytda (migratsiyalar orqaga mos boʻlishi kerak)
+  if ((ROLLBACK)); then
+    log "Migratsiya oʻtkazib yuborildi (orqaga qaytarishda baza oʻzgarmaydi)"
+  else
+    log "Migratsiya (prisma migrate deploy)…"
+    dc run --rm --no-deps -T api npx prisma migrate deploy || abort "migratsiya yiqildi — eski versiya ishlab turibdi"
+  fi
+
+  # 5) Konteynerlarni almashtirish
+  for svc in api web admin; do
+    rollout "$svc" || rollback_now "$svc yangi versiyada ishga tushmadi"
+  done
+  update_proxy || rollback_now "proksi yangi sozlama bilan ishga tushmadi"
+
+  # 6) Tashqaridan koʻrinadigan tekshiruv
+  check_through_proxy 90 || rollback_now "proksi orqali tekshiruv yiqildi"
+
+  state_set previous "$PREV"
+  state_set current "$SHA"
+  history_add "$( ((ROLLBACK)) && echo rollback || echo deploy) $APP_VERSION ref=$REF prev=$(short_sha "$PREV") user=$(id -un) ok"
+  prune_images
+  ok "$word tugadi: $APP_VERSION ($((SECONDS - STARTED)) s)"
+  notify "✅ $word tugadi: ${PREV:+$(short_sha "$PREV") → }$APP_VERSION ($REF)"
+}
+
+image_exists() {
+  local svc=$1 tag=$APP_VERSION
+  [[ $svc == proxy ]] && tag=$PROXY_TAG
+  [[ $svc == backup ]] && tag=$TOOLS_TAG
+  docker image inspect "$IMAGE_PREFIX/$svc:$tag" >/dev/null 2>&1
+}
+
+# Konteynerlar hali almashtirilmagan: kodni eski commitga qaytarib, toʻxtash
+abort() {
+  local reason=$1
+  history_add "deploy $APP_VERSION ref=$REF FAILED: $reason"
+  if [[ -n $PREV ]]; then
+    git -C "$REPO_DIR" -c advice.detachedHead=false checkout --quiet --detach "$PREV" || true
+  fi
+  notify "❌ Deploy $APP_VERSION yiqildi: $reason. Sayt eski versiyada (${PREV:+$(short_sha "$PREV")}) ishlab turibdi."
+  die "$reason"
+}
+
+# Konteynerlarning bir qismi almashgan: oldingi versiyani qaytarish (image'lari serverda bor)
+rollback_now() {
+  local reason=$1
+  history_add "deploy $APP_VERSION ref=$REF FAILED: $reason → rollback"
+  if [[ -z $PREV ]]; then
+    notify "❌ Birinchi deploy ($APP_VERSION) yiqildi: $reason. Qaytariladigan versiya yoʻq."
+    die "$reason (birinchi deploy — qaytariladigan versiya yoʻq)"
+  fi
+  warn "$reason — oldingi versiyaga ($(short_sha "$PREV")) avtomatik qaytarilmoqda"
+  git -C "$REPO_DIR" -c advice.detachedHead=false checkout --quiet --detach "$PREV"
+  APP_VERSION=$(short_sha "$PREV")
+  export_compose_vars
+  local svc result="qaytarildi"
+  for svc in api web admin proxy; do
+    image_exists "$svc" || dc build "$svc" || result="QAYTARISH HAM YIQILDI ($svc build)"
+  done
+  for svc in api web admin; do
+    rollout "$svc" || result="QAYTARISH HAM YIQILDI ($svc)"
+  done
+  update_proxy || result="QAYTARISH HAM YIQILDI (proxy)"
+  check_through_proxy 90 || result="qaytarildi, lekin tekshiruvdan oʻtmadi — darhol qarang"
+  notify "❌ Deploy $(short_sha "$SHA") yiqildi: $reason. Oldingi versiya ($APP_VERSION) $result."
+  die "$reason. Oldingi versiya ($APP_VERSION) $result."
+}
+
+# Proksi: sozlamasi (deploy/nginx va .env dagi domenlar, DEPLOY_ENV, staging paroli) oʻzgarmagan boʻlsa —
+# tegilmaydi. Oʻzgargan boʻlsa avval yangi sozlama tekshiriladi (nginx -t), keyin konteyner qayta yaratiladi
+# (~1 soniya uzilish).
+update_proxy() {
+  local id want have
+  id=$(service_containers proxy | head -n1)
+  want=$(dc config --hash proxy 2>/dev/null | awk '{print $2}')
+  have=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.config-hash"}}' "$id" 2>/dev/null || true)
+  if [[ -n $id && -n $want && $want == "$have" ]]; then
+    return 0
+  fi
+  log "Proksi sozlamasi tekshirilmoqda (nginx -t)…"
+  dc run --rm --no-deps -T proxy nginx -t -q || return 1
+  dc up -d --no-deps proxy >/dev/null || return 1
+  wait_service_healthy proxy 60
+}
+
+# PostgreSQL/Redis/MinIO ning compose sozlamasi ishlab turganidan farq qilsa — ogohlantirish
+infra_drift_warning() {
+  local svc want have
+  for svc in postgres redis minio; do
+    want=$(dc config --hash "$svc" 2>/dev/null | awk '{print $2}')
+    have=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.config-hash"}}' "$(service_containers "$svc" | head -n1)" 2>/dev/null || true)
+    if [[ -n $want && -n $have && $want != "$have" ]]; then
+      warn "$svc sozlamasi oʻzgargan, lekin qayta yaratilmadi (sayt toʻxtamasin). Qoʻllash: deploy/update.sh --force --with-infra"
+    fi
+  done
+}
+
+# Eski image'larni tozalash: oxirgi KEEP_RELEASES ta versiya (va hozirgi/oldingi) qoladi — orqaga qaytarish uchun
+prune_images() {
+  local keep=() svc tag n
+  mapfile -t keep < <(awk '$2=="deploy" || $2=="rollback" {print $3}' "$STATE_DIR/history.log" 2>/dev/null | tail -n "$KEEP_RELEASES")
+  keep+=("$APP_VERSION" "$(short_sha "$PREV")")
+  for svc in api web admin; do
+    while read -r tag; do
+      [[ -n $tag && $tag != "<none>" ]] || continue
+      [[ " ${keep[*]} " == *" $tag "* ]] && continue
+      docker image rm "$IMAGE_PREFIX/$svc:$tag" >/dev/null 2>&1 || true
+    done < <(docker image ls "$IMAGE_PREFIX/$svc" --format '{{.Tag}}')
+  done
+  # Proksi va zaxira vositalari: eng yangi KEEP_RELEASES tasi (ishlatilayotgani oʻchmaydi)
+  for svc in proxy backup; do
+    n=0
+    while read -r tag; do
+      n=$((n + 1))
+      ((n > KEEP_RELEASES)) || continue
+      docker image rm "$IMAGE_PREFIX/$svc:$tag" >/dev/null 2>&1 || true
+    done < <(docker image ls "$IMAGE_PREFIX/$svc" --format '{{.Tag}}')
+  done
+  docker image prune -f >/dev/null 2>&1 || true
+  docker builder prune -f --filter until=168h >/dev/null 2>&1 || true
+}
+
+main "$@"; exit $?

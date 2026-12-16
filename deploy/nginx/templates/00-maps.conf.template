@@ -1,0 +1,41 @@
+# Muhitga bogʻliq qiymatlar. ${...} — konteyner ishga tushganda .env dan yoziladi (40-tarvuz-config.sh),
+# $nomi — nginx oʻzgaruvchisi.
+
+# Staging: sayt, admin va API Basic parol bilan yopiq (production — ochiq)
+map "${DEPLOY_ENV}" $auth_realm {
+  staging "Tarvuz market staging";
+  default off;
+}
+
+# Staging qidiruv tizimlariga yopiq (sayt oʻzi ham noindex beradi — SITE_INDEXING)
+map "${DEPLOY_ENV}" $robots_tag {
+  staging "noindex, nofollow, noarchive";
+  default "";
+}
+
+# API: staging'da ham sayt va admin panel sahifalaridan kelgan soʻrovlar (CORS, preflight) parolsiz — brauzer
+# boshqa domenga Basic parolni yubormaydi, aks holda sayt ishlamaydi. Toʻgʻridan-toʻgʻri ochilgan API (/docs,
+# feed) parol soʻraydi. Bu himoya faqat begonalar va botlar uchun; API ning oʻz himoyasi (cookie, CSRF) alohida.
+map $http_origin $from_own_origin {
+  "https://${SITE_HOST}"  1;
+  "https://${ADMIN_HOST}" 1;
+  default                 0;
+}
+map "$auth_realm:$request_method:$from_own_origin" $api_auth_realm {
+  "~^off:"     off;
+  "~:OPTIONS:" off;
+  "~:1$"       off;
+  default      $auth_realm;
+}
+
+# Staging Basic paroli ilovaga (va MinIO ga) uzatilmaydi
+map $http_authorization $upstream_authorization {
+  "~*^basic\s" "";
+  default      $http_authorization;
+}
+
+# http://www… → toʻgʻridan-toʻgʻri https://<asosiy domen> (ikki sakrashsiz)
+map $host $canonical_host {
+  "${WWW_HOST}" "${SITE_HOST}";
+  default       $host;
+}

@@ -11,6 +11,7 @@ coverage/
 .env
 .env.*
 !.env.example
+!.env.production.example
 
 # Loglar
 *.log
@@ -24,3 +25,6 @@ npm-debug.log*
 
 # Mahalliy ma'lumotlar (docker volume'lar)
 .data/
+
+# Server holati (deploy/update.sh: versiyalar, navbat)
+deploy/.state/
