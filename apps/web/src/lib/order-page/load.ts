@@ -1,27 +1,25 @@
+import { headers } from 'next/headers';
 import { cache } from 'react';
 import type { Locale } from '@/i18n/config';
-import { apiFetch, isMissingError } from '@/lib/api/client';
+import { isMissingError } from '@/lib/api/client';
 import { clientIpHeaders } from '@/lib/api/client-ip';
 import { getThankYouFor, type ThankYou } from '@/lib/api/orders';
 import type { OrderPageData } from '@/lib/api/types';
+import { fetchOrderPage, ORDER_PAGE_HEADER, takeOrderPage } from './handoff';
 
 /**
  * Buyurtma sahifasi ma'lumoti: mahsulot, holat (sotuvda / tugagan / sotuvdan olingan), afzalliklar, savol-javob,
  * aloqa va huquqiy sahifalar — bitta so'rov. Eski slug: API 301 beradi, `fetch` yangisiga o'tadi (javobdagi
  * `product.slug` farq qiladi — sahifa yo'naltiradi). Hech qachon bo'lmagan yoki noto'g'ri slug — `null` (404).
- * API ishlamasa — xato (xato sahifasi). `no-store` + `cache`: metadata va sahifa bitta so'rovda bir marta oladi.
+ * API ishlamasa — xato (sahifa xato ko'rinishini chizadi). `no-store` + `cache`: metadata va sahifa bitta so'rovda
+ * bir marta oladi. Hujjat so'rovida javobni proxy allaqachon olgan (`handoff.ts`) — API ga qayta so'ralmaydi.
  */
 export const getOrderPage = cache(async (locale: Locale, slug: string): Promise<OrderPageData | null> => {
-  try {
-    return await apiFetch<OrderPageData>(`/catalog/order-page/${encodeURIComponent(slug)}`, {
-      locale,
-      cache: 'no-store',
-      headers: await clientIpHeaders(),
-    });
-  } catch (error) {
-    if (isMissingError(error)) return null;
-    throw error;
-  }
+  const outcome =
+    takeOrderPage((await headers()).get(ORDER_PAGE_HEADER), locale, slug) ??
+    (await fetchOrderPage(locale, slug, await clientIpHeaders()));
+  if (outcome.kind === 'failed') throw outcome.error;
+  return outcome.kind === 'found' ? outcome.data : null;
 });
 
 /**

@@ -34,20 +34,29 @@ function decodeSegment(raw: string): string | null {
   }
 }
 
-/** Slug'li sahifalar (`notFound()` chaqiradiganlar) va slug tekshiriladigan API manzili */
+/**
+ * Slug'li sahifalar (`notFound()` chaqiradiganlar) va slug tekshiriladigan API manzili. Reklama buyurtma sahifasi
+ * (`/uz/order/<slug>`) bu yerda emas: hujjat so'rovida uning ma'lumotini proxy to'liq oladi (`order-page/handoff.ts`).
+ */
 const SLUG_PAGES = {
   product: '/catalog/products',
   catalog: '/catalog/categories',
   page: '/site/pages',
-  order: '/catalog/order-page',
 } as const;
 
 type SlugPage = keyof typeof SLUG_PAGES;
 
-/** `/{til}/{tur}/<slug>` — aynan bitta slug (`/uz/order/<slug>/success`, `/uz/catalog` emas) */
+/** `/{til}/{tur}/<slug>` — aynan bitta slug (`/uz/catalog/kiyim/x`, `/uz/catalog` emas) */
 const SLUG_PAGE_PATH = new RegExp(`^/(${LOCALES.join('|')})/(${Object.keys(SLUG_PAGES).join('|')})/([^/]+)$`);
 /** Savatdan keyingi rahmat sahifasi: `/{til}/cart/thank-you/<token>` */
 const THANK_YOU_PATH = new RegExp(`^/(?:${LOCALES.join('|')})/cart/thank-you/([^/]+)$`);
+
+/**
+ * Boshqaruv belgisi (`%00` — NUL, `%0A` — yangi qator…) bor slug bazada bo'lmaydi (slug faqat `a-z0-9-`): API ga
+ * so'ralmaydi. NUL'li slug API ni 500 ga yiqitardi (PostgreSQL uni matnda qabul qilmaydi) — proxy buni «noma'lum» deb
+ * sahifaga o'tkazar, JavaScript'siz bo'sh 404 tanasi chiqardi (werr-new-01).
+ */
+const CONTROL_CHAR = /\p{Cc}/u;
 
 /** Bor deb topilgan sahifa shuncha vaqt qayta tekshirilmaydi, ms (reklamadagi bitta mahsulotga ming tashrif — 1 so'rov) */
 export const SLUG_FOUND_TTL_MS = 5 * 60_000;
@@ -122,7 +131,7 @@ export async function isMissingSlugPage(pathname: string, request: Headers): Pro
   if (!match) return false;
   const [, locale, kind, raw] = match as unknown as [string, Locale, SlugPage, string];
   const slug = decodeSegment(raw);
-  if (slug === null) return true;
+  if (slug === null || CONTROL_CHAR.test(slug)) return true;
   // Statik sahifa noto'g'ri ko'rinishdagi slug'ni API ga so'ramay 404 qiladi (`page/[slug]`) — bu yerda ham
   if (kind === 'page' && !isPageSlug(slug)) return true;
 

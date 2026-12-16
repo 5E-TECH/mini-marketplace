@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { OrderLanding } from '@/components/order-page/OrderLanding';
+import { OrderPageError } from '@/components/order-page/OrderPageError';
 import { OrderSoldOut } from '@/components/order-page/OrderSoldOut';
 import { ProductViewTracker } from '@/components/product/ProductViewTracker';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { ProductOgMeta } from '@/components/seo/ProductOgMeta';
 import { getT, isLocale } from '@/i18n';
+import type { Locale } from '@/i18n/config';
 import { formatPrice } from '@/lib/format';
 import { getOrderPage } from '@/lib/order-page/load';
 import { orderPath } from '@/lib/order-page/paths';
@@ -93,6 +95,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  * - Eski slug: API 301 beradi, `fetch` yangisiga o'tadi → bu yerda 308 bilan yangi manzilga, utm va fbclid saqlanadi.
  * - Hech qachon bo'lmagan slug → 404. Tugagan yoki sotuvdan olingan mahsulot 404 emas: «Tugadi», Telegram va boshqa
  *   mahsulotlar (reklama havolasi o'lik sahifaga olib bormasin).
+ * - API ishlamadi (5xx, 429, tarmoq, vaqt tugadi) — xato ko'rinishi shu yerda, HTML ning o'zida (`OrderPageError`):
+ *   xatoni tashlab `error.tsx` ga qoldirilsa, Next HTML ni bo'sh `__next_error__` qobig'i bilan berardi — JavaScript'siz
+ *   oq sahifa (werr-new-02). Hujjat so'rovida HTTP 503 ni proxy qo'yadi (`proxy.ts`, `order-page/handoff.ts`).
  */
 export default async function OrderPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const { locale, slug } = await params;
@@ -100,7 +105,15 @@ export default async function OrderPage({ params, searchParams }: { params: Para
 
   // Til tekshiruvi (schema.org dagi kanonik manzil uchun) buyurtma sahifasi so'rovi bilan bir vaqtda; metadata bilan
   // bitta natija (`cache`)
-  const [data, languages] = await Promise.all([getOrderPage(locale, slug), productPageLanguages(slug, locale)]);
+  const [result, languages] = await Promise.all([
+    getOrderPage(locale, slug).then(
+      (data) => ({ data }),
+      (error: unknown) => ({ error }),
+    ),
+    productPageLanguages(slug, locale),
+  ]);
+  if ('error' in result) return <OrderPageError code={reportError(result.error, locale, slug)} />;
+  const { data } = result;
   if (!data) notFound();
   if (data.product.slug !== slug)
     permanentRedirect(`${orderPath(locale, data.product.slug)}${toQueryString(await searchParams)}`);
@@ -140,4 +153,14 @@ export default async function OrderPage({ params, searchParams }: { params: Para
       <OrderLanding data={data} locale={locale} now={now} />
     </>
   );
+}
+
+/**
+ * API xatosi server logiga, xato kodi bilan — sahifadagi «Xato kodi: …» shu yozuvni topishga yordam beradi (Next
+ * `digest` i kabi raqam).
+ */
+function reportError(error: unknown, locale: Locale, slug: string): string {
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0]);
+  console.error(`[buyurtma sahifasi] /${locale}/order/${slug}: API dan olinmadi (xato kodi ${code})`, error);
+  return code;
 }
