@@ -7,7 +7,8 @@ export const ru: PartialMessages = {
   meta: {
     siteName: 'Tarvuz market',
     defaultTitle: 'Tarvuz market — интернет-магазин',
-    description: 'Качественные товары — напрямую от продавца. Доставка по Ташкенту и регионам. Сначала смотрите, потом платите.',
+    description:
+      'Качественные товары — напрямую от продавца. Доставка по Ташкенту и регионам. Сначала смотрите, потом платите.',
   },
   common: {
     currency: 'сум',

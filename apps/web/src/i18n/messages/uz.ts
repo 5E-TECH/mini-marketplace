@@ -6,7 +6,8 @@ export const uz = {
   meta: {
     siteName: 'Tarvuz market',
     defaultTitle: 'Tarvuz market — onlayn doʻkon',
-    description: 'Sifatli mahsulotlar — toʻgʻridan-toʻgʻri sotuvchidan. Toshkent va viloyatlarga yetkazib berish. Koʻrib, keyin toʻlaysiz.',
+    description:
+      'Sifatli mahsulotlar — toʻgʻridan-toʻgʻri sotuvchidan. Toshkent va viloyatlarga yetkazib berish. Koʻrib, keyin toʻlaysiz.',
   },
   common: {
     currency: 'soʻm',
