@@ -5,8 +5,9 @@
 export const uz = {
   meta: {
     siteName: 'Tarvuz market',
-    defaultTitle: 'Tarvuz market — kundalik kiyim va aksessuarlar',
-    description: 'Kundalik kiyim va aksessuarlar — toʻgʻridan-toʻgʻri sotuvchidan. Koʻrib, keyin toʻlaysiz.',
+    defaultTitle: 'Tarvuz market — onlayn doʻkon',
+    description:
+      'Sifatli mahsulotlar — toʻgʻridan-toʻgʻri sotuvchidan. Toshkent va viloyatlarga yetkazib berish. Koʻrib, keyin toʻlaysiz.',
   },
   common: {
     currency: 'soʻm',
@@ -96,7 +97,7 @@ export const uz = {
     callUs: 'Savollar boʻlsa, qoʻngʻiroq qiling',
   },
   footer: {
-    tagline: 'Kundalik kiyim va aksessuarlar — toʻgʻridan-toʻgʻri sotuvchidan.',
+    tagline: 'Sifatli mahsulotlar — toʻgʻridan-toʻgʻri sotuvchidan.',
     contacts: 'Aloqa',
   },
   contact: {
@@ -334,7 +335,7 @@ export const uz = {
   /** Katalog (FE-04): filtr, saralash, «Yana yuklash». Qidiruv (FE-05) va aksiyalar (FE-06) ham ishlatadi */
   catalog: {
     title: 'Katalog',
-    description: 'Tarvuz market katalogi: kiyim, poyabzal va aksessuarlar. Narx, mavjudlik va chegirma boʻyicha filtr.',
+    description: 'Tarvuz market katalogi: barcha mahsulotlar. Narx, mavjudlik va chegirma boʻyicha filtr.',
     categoryDescription: '{name} — Tarvuz market katalogi. Narx, mavjudlik va chegirma boʻyicha filtr.',
     breadcrumbs: 'Joylashuv',
     /** Sarlavha yonidagi son; shakl soniga qarab (ruschada 3 xil) */

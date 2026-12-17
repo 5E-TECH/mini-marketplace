@@ -335,7 +335,7 @@ describe('Mahsulot sahifasi: SSR va SEO', () => {
     });
     const bare = await generateMetadata({ params: Promise.resolve({ locale: 'uz', slug: 'tavsifsiz' }) });
     expect(bare.description).toBe(
-      `${NAME}. Kundalik kiyim va aksessuarlar — toʻgʻridan-toʻgʻri sotuvchidan. Koʻrib, keyin toʻlaysiz.`,
+      `${NAME}. Sifatli mahsulotlar — toʻgʻridan-toʻgʻri sotuvchidan. Toshkent va viloyatlarga yetkazib berish. Koʻrib, keyin toʻlaysiz.`,
     );
     // Rasm og:image sifatida (alohida og rasm hali tayyor bo'lmasa)
     expect(bare.openGraph).toMatchObject({

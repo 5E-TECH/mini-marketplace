@@ -6,8 +6,9 @@ import type { PartialMessages } from '../translator';
 export const ru: PartialMessages = {
   meta: {
     siteName: 'Tarvuz market',
-    defaultTitle: 'Tarvuz market — повседневная одежда и аксессуары',
-    description: 'Повседневная одежда и аксессуары — напрямую от продавца. Сначала смотрите, потом платите.',
+    defaultTitle: 'Tarvuz market — интернет-магазин',
+    description:
+      'Качественные товары — напрямую от продавца. Доставка по Ташкенту и регионам. Сначала смотрите, потом платите.',
   },
   common: {
     currency: 'сум',
@@ -86,7 +87,7 @@ export const ru: PartialMessages = {
     callUs: 'Есть вопросы — позвоните',
   },
   footer: {
-    tagline: 'Повседневная одежда и аксессуары — напрямую от продавца.',
+    tagline: 'Качественные товары — напрямую от продавца.',
     contacts: 'Контакты',
   },
   contact: {
@@ -300,7 +301,7 @@ export const ru: PartialMessages = {
   },
   catalog: {
     title: 'Каталог',
-    description: 'Каталог Tarvuz market: одежда, обувь и аксессуары. Фильтр по цене, наличию и скидкам.',
+    description: 'Каталог Tarvuz market: все товары. Фильтр по цене, наличию и скидкам.',
     categoryDescription: '{name} — каталог Tarvuz market. Фильтр по цене, наличию и скидкам.',
     breadcrumbs: 'Навигация',
     count: { one: '{count} товар', few: '{count} товара', many: '{count} товаров' },

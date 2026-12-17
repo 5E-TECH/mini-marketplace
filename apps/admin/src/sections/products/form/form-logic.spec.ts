@@ -243,7 +243,7 @@ describe('ulashishdagi ko‘rinish (TC10 — saytdagi OG bilan bir xil)', () => 
   it('ruscha bo‘sh — o‘zbekchasi; tavsif yo‘q — sayt tavsifi', () => {
     const preview = sharePreview(values({ seoTitleUz: 'Futbolka' }), 'ru', { savedPrice: null, salePrice: null });
     expect(preview.title).toBe('Paxta futbolka — 239\u00A0000\u00A0сум');
-    expect(preview.description).toMatch(/^Paxta futbolka\. Повседневная одежда/);
+    expect(preview.description).toMatch(/^Paxta futbolka\. Качественные товары/);
     expect(preview.searchTitle).toBe('Futbolka — Tarvuz market');
   });
 });

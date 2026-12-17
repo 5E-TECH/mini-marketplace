@@ -316,11 +316,11 @@ describe('har sahifada title, description, canonical, hreflang, og:url (Q, TC3)'
 
   it('bosh sahifa sarlavhasi shablonsiz, boshqalari « — Tarvuz market» shabloni bilan (layout)', async () => {
     expect((await homeMetadata(params({ locale: 'uz' }))).title).toEqual({
-      absolute: 'Tarvuz market — kundalik kiyim va aksessuarlar',
+      absolute: 'Tarvuz market — onlayn doʻkon',
     });
     const layout = await layoutMetadata(params({ locale: 'ru' }));
     expect(layout.title).toEqual({
-      default: 'Tarvuz market — повседневная одежда и аксессуары',
+      default: 'Tarvuz market — интернет-магазин',
       template: '%s — Tarvuz market',
     });
     // Layout kanonik/hreflang bermaydi — bermagan sahifa bosh sahifaniki bilan qolmaydi
