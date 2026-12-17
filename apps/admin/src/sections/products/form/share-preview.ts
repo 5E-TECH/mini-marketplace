@@ -15,8 +15,8 @@ const CURRENCY: Record<Lang, string> = { uz: 'soʻm', ru: 'сум' };
 export const SITE_NAME = 'Tarvuz market';
 /** Sayt lug'atidagi `meta.description` (apps/web/src/i18n/messages) */
 const SITE_DESCRIPTION: Record<Lang, string> = {
-  uz: 'Kundalik kiyim va aksessuarlar — toʻgʻridan-toʻgʻri sotuvchidan. Koʻrib, keyin toʻlaysiz.',
-  ru: 'Повседневная одежда и аксессуары — напрямую от продавца. Сначала смотрите, потом платите.',
+  uz: 'Sifatli mahsulotlar — toʻgʻridan-toʻgʻri sotuvchidan. Toshkent va viloyatlarga yetkazib berish. Koʻrib, keyin toʻlaysiz.',
+  ru: 'Качественные товары — напрямую от продавца. Доставка по Ташкенту и регионам. Сначала смотрите, потом платите.',
 };
 
 export function formatSitePrice(value: number, lang: Lang): string {

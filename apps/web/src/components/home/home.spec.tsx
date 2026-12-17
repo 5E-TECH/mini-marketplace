@@ -277,7 +277,7 @@ describe('Bosh sahifa: bloklar tartibi', () => {
   it('TC1: bloklar admin tartibida (banner, aksiyalar, kategoriyalar, yangi, xit), oxirida afzalliklar', async () => {
     await renderHome();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      'Tarvuz market — kundalik kiyim va aksessuarlar',
+      'Tarvuz market — onlayn doʻkon',
     );
     expect(headings()).toEqual(['Banner 1', 'Aksiyalar', 'Kategoriyalar', 'Yangi', 'Xit', 'Afzalliklar']);
     // Mobil qidiruv qatori saqlangan
