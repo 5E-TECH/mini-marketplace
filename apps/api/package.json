@@ -76,6 +76,9 @@
     "node": ">=24.7"
   },
   "overrides": {
-    "effect": "3.22.5"
+    "effect": "3.22.5",
+    "@nestjs/cli": {
+      "minimatch": "11.0.10"
+    }
   }
 }
