@@ -330,6 +330,51 @@ describe('Sozlamalar (TC5, TC6, 1 daqiqa)', () => {
     await admin.patch('/admin/settings/languages').send({ ruEnabled: true }).expect(200);
   });
 
+  it('bosh sahifa SEO (seo): saqlanadi va o‘qiladi; /site/config da — ru bo‘sh bo‘lsa o‘zbekchasi, kiritilmagan bo‘lsa null', async () => {
+    const EMPTY = { seoTitleUz: null, seoTitleRu: null, seoDescriptionUz: null, seoDescriptionRu: null };
+    expect((await site('/site/config').expect(200)).body.seo).toEqual({ title: null, description: null });
+    expect((await admin.get('/admin/settings/seo').expect(200)).body).toEqual(EMPTY);
+    expect((await admin.get('/admin/settings').expect(200)).body.seo).toEqual(EMPTY);
+
+    const saved = await admin
+      .patch('/admin/settings/seo')
+      .send({ seoTitleUz: '  Tarvuz market — atirlar va intim mahsulotlar ', seoDescriptionUz: 'Asl atirlar va intim mahsulotlar, Toshkent boʻylab yetkazish', seoDescriptionRu: '' })
+      .expect(200);
+    expect(saved.body).toEqual({
+      seoTitleUz: 'Tarvuz market — atirlar va intim mahsulotlar',
+      seoTitleRu: null,
+      seoDescriptionUz: 'Asl atirlar va intim mahsulotlar, Toshkent boʻylab yetkazish',
+      seoDescriptionRu: null,
+    });
+    expect((await admin.get('/admin/settings/seo').expect(200)).body).toEqual(saved.body);
+    const uz = { title: 'Tarvuz market — atirlar va intim mahsulotlar', description: 'Asl atirlar va intim mahsulotlar, Toshkent boʻylab yetkazish' };
+    expect((await site('/site/config').expect(200)).body.seo).toEqual(uz);
+    expect((await site('/site/config', 'ru').expect(200)).body.seo).toEqual(uz);
+
+    await admin.patch('/admin/settings/seo').send({ seoTitleRu: 'Tarvuz market — парфюмерия и интим-товары', seoDescriptionRu: 'Духи и интимные товары с доставкой' }).expect(200);
+    expect((await site('/site/config', 'ru').expect(200)).body.seo).toEqual({ title: 'Tarvuz market — парфюмерия и интим-товары', description: 'Духи и интимные товары с доставкой' });
+    expect((await site('/site/config').expect(200)).body.seo).toEqual(uz);
+    const audit = await t.prisma.auditLog.findFirstOrThrow({ where: { action: 'setting.update', entityLabel: 'Bosh sahifa: Google sarlavhasi va tavsifi' }, orderBy: { id: 'desc' } });
+    expect(audit.changes).toEqual({
+      seoTitleRu: { old: null, new: 'Tarvuz market — парфюмерия и интим-товары' },
+      seoDescriptionRu: { old: null, new: 'Духи и интимные товары с доставкой' },
+    });
+
+    const long = await admin.patch('/admin/settings/seo').send({ seoTitleUz: 'a'.repeat(201), seoDescriptionRu: 'a'.repeat(501) }).expect(400);
+    expect(long.body.fields).toEqual([
+      { field: 'seoTitleUz', message: 'Koʻpi bilan 200 belgi' },
+      { field: 'seoDescriptionRu', message: 'Koʻpi bilan 500 belgi' },
+    ]);
+    expect((await admin.patch('/admin/settings/seo').send({ title: 'x' }).expect(400)).body.fields[0]).toEqual({ field: 'title', message: 'Bunday maydon yoʻq' });
+    await admin.patch('/admin/settings/seo').send({}).expect(400);
+    await manager.patch('/admin/settings/seo').send({ seoTitleUz: 'Menejerdan' }).expect(403);
+    expect((await admin.get('/admin/settings/seo').expect(200)).body.seoTitleUz).toBe(uz.title);
+
+    // Hammasi o'chirilsa — sayt standart matnga qaytadi (null)
+    await admin.patch('/admin/settings/seo').send({ seoTitleUz: '', seoTitleRu: null, seoDescriptionUz: ' ', seoDescriptionRu: '' }).expect(200);
+    for (const lang of ['uz', 'ru']) expect((await site('/site/config', lang).expect(200)).body.seo).toEqual({ title: null, description: null });
+  });
+
   it('bo‘limga birinchi marta ikki admin bir vaqtda saqlasa — ikkala o‘zgarish ham qoladi', async () => {
     for (let round = 1; round <= 5; round++) {
       await t.prisma.setting.deleteMany({ where: { key: 'announcement' } });

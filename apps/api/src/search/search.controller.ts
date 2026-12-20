@@ -35,7 +35,7 @@ export class SearchController {
   @ApiOperation({
     summary: 'Qidiruv natijalari',
     description:
-      "Nom (uz/ru), artikul va kategoriya nomi (uz/ru: «kiyim», «одежда» → kategoriya mahsulotlari) boʻyicha; lotin/kirill («футболка» = «futbolka»), oʻ/o‘/o' va chala soʻz («futbolk») farq qilmaydi, soʻzlar tartibi muhim emas. " +
+      "Nom (uz/ru), artikul, brend, mahsulotning qidiruv soʻzlari va kategoriya nomi yoki qidiruv soʻzlari (uz/ru: «kiyim», «одежда», «духи» → kategoriya mahsulotlari) boʻyicha; lotin/kirill («футболка» = «futbolka»), oʻ/o‘/o' va chala soʻz («futbolk») farq qilmaydi, soʻzlar tartibi muhim emas. " +
       'Artikul aynan mos boʻlsa — birinchi. Aniq topilmasa — xato yozilganga yaqinlari (`fuzzy: true`). Qoralama va yashirilgan mahsulotlar chiqmaydi. ' +
       "`facets` — tablar (filtrsiz natijalardagi kategoriyalar va aksiyadagilar soni). Topilmasa — `popularQueries`.",
   })

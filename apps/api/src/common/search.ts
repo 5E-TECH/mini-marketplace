@@ -28,6 +28,14 @@ export function searchTokens(query: string, limit = 8): string[] {
 }
 
 /**
+ * Kategoriya qidiruvda tanilaydigan so'zlar: nomi (uz, ru) va qidiruv so'zlari (sinonimlar).
+ * So'rovdagi so'z shulardan birining boshi bo'lsa — kategoriya mos (`kiy` → «Kiyim», `dux` → «духи»).
+ */
+export function categoryWords(category: { nameUz: string; nameRu: string | null; searchKeywords: string | null }): string[] {
+  return searchKey(`${category.nameUz} ${category.nameRu ?? ''} ${category.searchKeywords ?? ''}`).split(' ');
+}
+
+/**
  * LIKE uchun: `%`, `_` va `\` oddiy belgi sifatida qidiriladi.
  * Prisma `contains` ularni o'zi qochirmaydi — aks holda «%» hamma qatorni topadi.
  */

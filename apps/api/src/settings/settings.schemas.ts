@@ -136,6 +136,11 @@ export const orderPageSchema = z
   .strictObject({ benefits: z.array(benefit).max(6, 'Koʻpi bilan 6 ta'), faq: z.array(faq).max(20, 'Koʻpi bilan 20 ta') })
   .partial();
 
+/** Bosh sahifaning Google'dagi sarlavhasi va tavsifi; bo'sh (null) — saytdagi standart matn, ru bo'sh — o'zbekchasi */
+export const seoSchema = z
+  .strictObject({ seoTitleUz: text(200), seoTitleRu: text(200), seoDescriptionUz: text(500), seoDescriptionRu: text(500) })
+  .partial();
+
 /** Sozlamalar bo'limlari: kalit — bazadagi `settings.key` */
 export const SETTING_SECTIONS = {
   shop: { schema: shopSchema, label: 'Doʻkon maʼlumotlari' },
@@ -146,6 +151,7 @@ export const SETTING_SECTIONS = {
   languages: { schema: languagesSchema, label: 'Tillar' },
   inventory: { schema: inventorySchema, label: 'Qoldiq chegarasi' },
   orderPage: { schema: orderPageSchema, label: 'Buyurtma sahifasi (afzalliklar, savol-javob)' },
+  seo: { schema: seoSchema, label: 'Bosh sahifa: Google sarlavhasi va tavsifi' },
 } as const;
 export type SettingSection = keyof typeof SETTING_SECTIONS;
 

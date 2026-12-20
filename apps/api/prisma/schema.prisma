@@ -156,6 +156,13 @@ model Category {
   /// Bosh sahifadagi kategoriyalar qatorida ko'rsatish (faqat ota kategoriyalar uchun ma'noli)
   showOnHome Boolean  @default(true) @map("show_on_home")
   iconId     Int?     @map("icon_id")
+  /// Qidiruv so'zlari (sinonimlar, vergul bilan): saytda ko'rinmaydi, qidiruvda kategoriya nomidek ishlaydi — «духи, aromat, hid»
+  searchKeywords   String? @map("search_keywords") @db.VarChar(500)
+  /// Google uchun sarlavha va tavsif. Bo'sh bo'lsa — kategoriya nomi va umumiy shablon
+  seoTitleUz       String? @map("seo_title_uz") @db.VarChar(200)
+  seoTitleRu       String? @map("seo_title_ru") @db.VarChar(200)
+  seoDescriptionUz String? @map("seo_description_uz") @db.VarChar(500)
+  seoDescriptionRu String? @map("seo_description_ru") @db.VarChar(500)
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -232,11 +239,13 @@ model Product {
   seoTitleRu       String? @map("seo_title_ru") @db.VarChar(200)
   seoDescriptionUz String? @map("seo_description_uz") @db.VarChar(500)
   seoDescriptionRu String? @map("seo_description_ru") @db.VarChar(500)
+  /// Qidiruv so'zlari (sinonimlar, vergul bilan): saytda ko'rinmaydi, trigger search_text ga qo'shadi — «смазка, lubrikant»
+  searchKeywords   String? @map("search_keywords") @db.VarChar(500)
 
   /// «Ommabop» saralash uchun hisoblagichlar
   viewCount  Int    @default(0) @map("view_count")
   orderCount Int    @default(0) @map("order_count")
-  /// Qidiruv matni (artikul + nomlar + brend, kichik harf, apostroflar bir xil). Trigger to'ldiradi
+  /// Qidiruv matni (artikul + nomlar + brend + qidiruv so'zlari, `search_key()`). Trigger to'ldiradi
   searchText String @default("") @map("search_text")
 
   /// Avtosaqlangan forma (nashr etilgan ma'lumotga tegmaydi)

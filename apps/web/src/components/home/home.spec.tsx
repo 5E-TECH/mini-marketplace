@@ -20,6 +20,7 @@ import type {
   ProductCardData,
   PromotionCard,
   PromotionsList,
+  SiteConfig,
   SiteHome,
   SiteImage,
 } from '@/lib/api/types';
@@ -146,9 +147,12 @@ const api: {
   promotions: PromotionsList | number;
   categories: MenuCategory[] | number;
   products: (params: URLSearchParams) => ProductCardData[] | number;
-} = { home: 0, promotions: 0, categories: 0, products: () => 0 };
+  /** `/site/config` — sahifaga faqat `seo` kerak (header/footer — layout'da) */
+  config: Pick<SiteConfig, 'seo'> | number;
+} = { home: 0, promotions: 0, categories: 0, products: () => 0, config: 0 };
 
 function resetApi() {
+  api.config = { seo: { title: null, description: null } };
   api.home = { blocks: DEFAULT_BLOCKS, banners: [banner(1)] };
   api.promotions = { active: [promotion()], upcoming: [], totals: { active: 1, products: 16 } };
   api.categories = [category('kiyim', 'Kiyim'), category('poyabzal', 'Poyabzal'), category('uy', 'Uy uchun', false)];
@@ -227,6 +231,8 @@ beforeEach(() => {
   fetchMock.mockImplementation(async (input) => {
     const url = new URL(String(input));
     switch (url.pathname) {
+      case '/site/config':
+        return reply(api.config);
       case '/site/home':
         return reply(api.home);
       case '/catalog/promotions':
@@ -337,6 +343,43 @@ describe('Bosh sahifa: bloklar tartibi', () => {
     expect(container.querySelectorAll('.animate-shimmer').length).toBeGreaterThan(10);
     expect(container.textContent).toBe('');
     expect([...container.children].every((child) => child.getAttribute('aria-hidden') === 'true')).toBe(true);
+  });
+});
+
+describe('Sahifa sarlavhasi (ko‘rinmas h1) — Google sarlavhasi bilan bir xil', () => {
+  const h1 = () => screen.getByRole('heading', { level: 1 });
+
+  it('admin «Sozlamalar» da yozgan sarlavha; /site/config sahifa tilida, bitta so‘rov', async () => {
+    api.config = { seo: { title: 'Tarvuz market — atirlar va kosmetika', description: 'Atirlar Toshkentda.' } };
+    await renderHome();
+    expect(h1()).toHaveTextContent('Tarvuz market — atirlar va kosmetika');
+    expect(h1()).toHaveClass('sr-only');
+    // Sahifada React `cache`: layout va metadata bilan bitta so'rov — sahifaning o'zi ham bittadan ortiq so'ramaydi
+    expect(requested('/site/config').map((url) => url.searchParams.get('lang'))).toEqual(['uz']);
+  });
+
+  it('ruscha sarlavha', async () => {
+    api.config = { seo: { title: 'Tarvuz market — парфюмерия и косметика', description: null } };
+    await renderHome('ru');
+    expect(h1()).toHaveTextContent('Tarvuz market — парфюмерия и косметика');
+    expect(requested('/site/config').map((url) => url.searchParams.get('lang'))).toEqual(['ru']);
+  });
+
+  it('kiritilmagan (null) yoki eski API (`seo` yo‘q) — lug‘atdagi sarlavha', async () => {
+    const { unmount } = await renderHome('ru');
+    expect(h1()).toHaveTextContent('Tarvuz market — интернет-магазин');
+    unmount();
+
+    api.config = {};
+    await renderHome();
+    expect(h1()).toHaveTextContent('Tarvuz market — onlayn doʻkon');
+  });
+
+  it('C: /site/config xato bersa — lug‘atdagi sarlavha, bloklar odatdagidek (sahifa yiqilmaydi)', async () => {
+    api.config = 503;
+    await renderHome();
+    expect(h1()).toHaveTextContent('Tarvuz market — onlayn doʻkon');
+    expect(headings()).toEqual(['Banner 1', 'Aksiyalar', 'Kategoriyalar', 'Yangi', 'Xit', 'Afzalliklar']);
   });
 });
 

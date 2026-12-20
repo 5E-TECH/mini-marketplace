@@ -170,7 +170,7 @@ describe('TC1: qo‘shish', () => {
     await waitFor(() => expect(names()).toContain('Bolalar uchun'));
     expect(names().at(-1)).toBe('Bolalar uchun');
     expect(fake.calls).toContain(
-      'POST /admin/categories {"nameUz":"Bolalar uchun","nameRu":"Для детей","slug":"bolalar-uchun","parentId":null,"iconId":null,"isVisible":true,"showOnHome":true}',
+      'POST /admin/categories {"nameUz":"Bolalar uchun","nameRu":"Для детей","slug":"bolalar-uchun","parentId":null,"iconId":null,"isVisible":true,"showOnHome":true,"searchKeywords":null,"seoTitleUz":null,"seoTitleRu":null,"seoDescriptionUz":null,"seoDescriptionRu":null}',
     );
     // Yangisi panelda ochildi — ichiga bola qo'shish
     await waitFor(() => expect(within(panel()).getByRole('heading', { level: 2 })).toHaveTextContent('Bolalar uchun'));
@@ -252,6 +252,81 @@ describe('TC6 va tahrirlash', () => {
     await user.click(within(panel()).getByRole('button', { name: 'Saqlash' }));
     expect(await screen.findByText('Oʻzgarish yoʻq')).toBeInTheDocument();
     expect(mutations(fake)).toHaveLength(before);
+  });
+
+  it('qidiruv soʻzlari va Google matnlari: tegilmasa — toza; faqat oʻzgarganlari, boʻshatilgani — null', async () => {
+    const rows = makeCategories();
+    Object.assign(
+      rows.find((row) => row.id === 3)!,
+      { searchKeywords: 'sumka', seoDescriptionRu: 'Сумки' },
+    );
+    const { fake } = setup(rows);
+    const user = userEvent.setup();
+    await openPage('/categories?id=3');
+    const keywords = await within(panel()).findByLabelText('Qidiruv soʻzlari');
+    expect(keywords).toHaveValue('sumka');
+    expect(keywords).toHaveAttribute('placeholder', 'Masalan: духи, aromat, hid, parfyum');
+    expect(within(panel()).getByRole('heading', { level: 3, name: 'Qidiruv va Google' })).toBeInTheDocument();
+    expect(within(panel()).getByLabelText('SEO sarlavha (UZ)')).toHaveValue('');
+    expect(within(panel()).getByLabelText('SEO tavsif (RU)')).toHaveValue('Сумки');
+
+    // Tegilmagan forma toza: boshqa kategoriyaga so'ramasdan o'tadi
+    await user.click(pick('Aksessuarlar'));
+    await waitFor(() => expect(within(panel()).getByRole('heading', { level: 2 })).toHaveTextContent(/^Aksessuarlar$/));
+    expect(screen.queryByText('Saqlanmagan oʻzgarishlar bor')).toBeNull();
+    await user.click(pick('Sumkalar'));
+    await waitFor(() => expect(within(panel()).getByLabelText('Qidiruv soʻzlari')).toHaveValue('sumka'));
+
+    await user.type(within(panel()).getByLabelText('Qidiruv soʻzlari'), ', ryukzak');
+    await user.type(within(panel()).getByLabelText('SEO sarlavha (RU)'), ' Сумки и рюкзаки ');
+    await user.clear(within(panel()).getByLabelText('SEO tavsif (RU)'));
+    await user.click(within(panel()).getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() =>
+      expect(mutations(fake)).toEqual([
+        'PATCH /admin/categories/3 {"searchKeywords":"sumka, ryukzak","seoTitleRu":"Сумки и рюкзаки","seoDescriptionRu":null}',
+      ]),
+    );
+    expect(fake.rows.find((row) => row.id === 3)).toMatchObject({
+      searchKeywords: 'sumka, ryukzak',
+      seoTitleUz: null,
+      seoTitleRu: 'Сумки и рюкзаки',
+      seoDescriptionRu: null,
+    });
+    // Saqlangach ham toza: qayta saqlash — so'rov yo'q
+    await waitFor(() => expect(within(panel()).getByRole('button', { name: 'Saqlash' })).toBeEnabled());
+    await user.click(within(panel()).getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByText('Oʻzgarish yoʻq')).toBeInTheDocument();
+    expect(mutations(fake)).toHaveLength(1);
+    expect(within(panel()).getByLabelText('SEO sarlavha (RU)')).toHaveValue('Сумки и рюкзаки');
+  });
+
+  it('qidiruv soʻzlari va Google matnlari: yangi kategoriyada yuboriladi; server xatosi maydon ostida', async () => {
+    const { fake } = setup();
+    const user = userEvent.setup();
+    await openPage('/categories?new=root');
+    await user.type(within(panel()).getByLabelText('Nomi (UZ)'), 'Atirlar');
+    await user.type(within(panel()).getByLabelText('Qidiruv soʻzlari'), 'духи, aromat');
+    await user.type(within(panel()).getByLabelText('SEO tavsif (UZ)'), 'Erkak va ayollar uchun atirlar');
+    fake.failNext = {
+      match: (method) => method === 'POST',
+      response: () =>
+        apiError(400, 'VALIDATION_ERROR', 'Maʼlumotlar notoʻgʻri toʻldirilgan', [
+          { field: 'seoDescriptionUz', message: 'Koʻpi bilan 500 belgi' },
+        ]),
+    };
+    await user.click(within(panel()).getByRole('button', { name: 'Qoʻshish' }));
+    expect(await within(panel()).findByText('Koʻpi bilan 500 belgi')).toBeInTheDocument();
+    expect(within(panel()).getByLabelText('SEO tavsif (UZ)')).toHaveFocus();
+
+    await user.click(within(panel()).getByRole('button', { name: 'Qoʻshish' }));
+    await waitFor(() => expect(names()).toContain('Atirlar'));
+    expect(fake.calls.filter((call) => call.startsWith('POST /admin/categories')).at(-1)).toBe(
+      'POST /admin/categories {"nameUz":"Atirlar","nameRu":null,"slug":"atirlar","parentId":null,"iconId":null,"isVisible":true,"showOnHome":true,"searchKeywords":"духи, aromat","seoTitleUz":null,"seoTitleRu":null,"seoDescriptionUz":"Erkak va ayollar uchun atirlar","seoDescriptionRu":null}',
+    );
+    // Yangisi panelda ochildi — matnlar serverdan
+    await waitFor(() => expect(within(panel()).getByRole('heading', { level: 2 })).toHaveTextContent('Atirlar'));
+    expect(within(panel()).getByLabelText('Qidiruv soʻzlari')).toHaveValue('духи, aromat');
+    expect(within(panel()).getByLabelText('SEO tavsif (UZ)')).toHaveValue('Erkak va ayollar uchun atirlar');
   });
 
   it('ota kategoriyani almashtirish (panel orqali) — bola boshqa otaga, sonlar yangilanadi', async () => {
@@ -624,6 +699,11 @@ describe('TC4: o‘chirish', () => {
       showOnHome: true,
       icon: null,
       oldSlugs: [],
+      searchKeywords: null,
+      seoTitleUz: null,
+      seoTitleRu: null,
+      seoDescriptionUz: null,
+      seoDescriptionRu: null,
       banners: [],
       own: { all: 0, published: 0 },
     });

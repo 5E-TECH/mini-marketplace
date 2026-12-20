@@ -83,6 +83,7 @@ export function makeFullProduct(id: number, patch: Partial<ProductFull> = {}): P
     seoTitleRu: null,
     seoDescriptionUz: null,
     seoDescriptionRu: null,
+    searchKeywords: null,
     saleEndsAt: null,
     images: [],
     attributes: [],

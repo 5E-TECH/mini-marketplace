@@ -255,3 +255,80 @@ describe('Admin qidiruvi ham yangi kalit bilan', () => {
     expect(await list('%')).toEqual([]);
   });
 });
+
+describe('Qidiruv so‘zlari: mahsulot va kategoriya sinonimlari («духи», «смазка»)', () => {
+  let owner: ReturnType<typeof request.agent>;
+  let atirlar: number;
+  const kw: Record<string, number> = {};
+  const found = (body: { items: { id: number }[] }) => body.items.map((item) => Object.keys(kw).find((key) => kw[key] === item.id));
+  const searchText = async (id: number) => (await t.prisma.product.findUniqueOrThrow({ where: { id } })).searchText;
+
+  beforeAll(async () => {
+    await clearRateLimits(t.app.get(REDIS));
+    const administrator = await createAdmin(t.prisma, { role: 'ADMIN' });
+    owner = await loginAgent(t.server, administrator.login, administrator.password);
+    atirlar = (await owner.post('/admin/categories').send({ nameUz: 'Atirlar', nameRu: 'Парфюмерия', slug: 'atirlar', searchKeywords: 'духи, aromat' }).expect(201)).body.id;
+    const intim = (await owner.post('/admin/categories').send({ nameUz: 'Intim mahsulotlar 18+', nameRu: 'Интимные товары 18+', slug: 'intim' }).expect(201)).body.id;
+    const add = async (key: string, body: Record<string, unknown>) => {
+      kw[key] = (await owner.post('/admin/products').send({ price: 150_000, stock: 5, status: 'PUBLISHED', ...body }).expect(201)).body.id;
+    };
+    await add('chanel', { sku: 'KW-1', nameUz: 'Chanel N5, 100 ml', categoryId: atirlar });
+    await add('sauvage', { sku: 'KW-2', nameUz: 'Dior Sauvage, 60 ml', categoryId: atirlar });
+    await add('silk', { sku: 'KW-3', nameUz: 'Silk Touch, 50 ml', nameRu: 'Silk Touch, 50 мл', categoryId: intim, searchKeywords: 'смазка, lubrikant' });
+    await add('halqa', { sku: 'KW-4', nameUz: 'Vibro halqa', categoryId: intim });
+  });
+
+  it('mahsulot so‘zlari: kirill va lotin, chala so‘z ham → topiladi (natijalar va takliflar); so‘zlarning o‘zi javobda yo‘q', async () => {
+    for (const [q, lang] of [['смазка', 'ru'], ['smazka', 'uz'], ['СМАЗ', 'ru'], ['lubrikant', 'uz'], ['лубрикант', 'ru'], ['lubrik', 'uz']]) {
+      const body = await search({ q, lang });
+      expect({ q, found: found(body) }).toEqual({ q, found: ['silk'] });
+      expect(body).toMatchObject({ total: 1, fuzzy: false });
+      expect(JSON.stringify(body)).not.toMatch(/searchKeywords|searchText/);
+    }
+    const hint = await suggest('смаз', 'ru');
+    expect(hint.products.map((product: { sku: string }) => product.sku)).toEqual(['KW-3']);
+    expect(hint.total).toBe(1);
+    expect(JSON.stringify(hint)).not.toMatch(/searchKeywords|lubrikant/);
+    expect((await suggest('lubrikant')).products.map((product: { sku: string }) => product.sku)).toEqual(['KW-3']);
+    // Sanash ham shu qoida bilan
+    expect((await trackSearch('смазка', randomUUID(), BROWSER, 'ru')).body).toEqual({ counted: true, results: 1 });
+  });
+
+  it('faqat qidiruv so‘zlari o‘zgarsa (PATCH) → search_text qayta hisoblanadi; bo‘sh satr → o‘chadi', async () => {
+    expect(await searchText(kw.silk)).toBe('kw 3 silk touch 50 ml silk touch 50 ml smazka lubrikant');
+    const { body } = await owner.patch(`/admin/products/${kw.silk}`).send({ version: 1, searchKeywords: 'гель, gel' }).expect(200);
+    expect(body).toMatchObject({ version: 2, searchKeywords: 'гель, gel' });
+    expect(await searchText(kw.silk)).toBe('kw 3 silk touch 50 ml silk touch 50 ml gel gel');
+    expect(found(await search({ q: 'гель', lang: 'ru' }))).toEqual(['silk']);
+    expect(found(await search({ q: 'smazka' }))).not.toContain('silk');
+
+    const { body: cleared } = await owner.patch(`/admin/products/${kw.silk}`).send({ version: 2, searchKeywords: '' }).expect(200);
+    expect(cleared.searchKeywords).toBeNull();
+    expect(await searchText(kw.silk)).toBe('kw 3 silk touch 50 ml silk touch 50 ml');
+    expect(found(await search({ q: 'гель', lang: 'ru' }))).not.toContain('silk');
+  });
+
+  it('kategoriya so‘zlari («духи, aromat») → nomdek: so‘z boshi bo‘yicha kategoriya mahsulotlari, takliflarda — kategoriya', async () => {
+    const ATIRLAR = new Set(['chanel', 'sauvage']);
+    for (const [q, lang] of [['духи', 'ru'], ['DUXI', 'uz'], ['dux', 'uz'], ['aromat', 'uz'], ['аромат', 'ru'], ['arom', 'uz'], ['atir', 'uz'], ['парфюм', 'ru']]) {
+      const body = await search({ q, lang });
+      expect({ q, found: new Set(found(body)) }).toEqual({ q, found: ATIRLAR });
+      expect(body).toMatchObject({ total: 2, fuzzy: false, popularQueries: null });
+    }
+    // Kategoriya so'zi + mahsulot nomi: har bir so'z mahsulotda yoki kategoriyasida
+    expect(found(await search({ q: 'духи dior', lang: 'ru' }))).toEqual(['sauvage']);
+    // So'z boshi qoidasi: so'z o'rtasi kategoriyaga mos kelmaydi
+    expect(found(await search({ q: 'uxi' }))).not.toContain('chanel');
+
+    expect((await suggest('духи', 'ru')).categories).toEqual([{ slug: 'atirlar', name: 'Парфюмерия', parent: null, productCount: 2 }]);
+    expect((await suggest('arom')).categories).toEqual([{ slug: 'atirlar', name: 'Atirlar', parent: null, productCount: 2 }]);
+    expect((await suggest('dux')).total).toBe(2);
+    expect(JSON.stringify(await suggest('духи', 'ru'))).not.toMatch(/searchKeywords|aromat/);
+    expect((await trackSearch('духи', randomUUID(), BROWSER, 'ru')).body).toEqual({ counted: true, results: 2 });
+
+    // So'zlar olib tashlansa — endi topilmaydi
+    await owner.patch(`/admin/categories/${atirlar}`).send({ searchKeywords: null }).expect(200);
+    expect(found(await search({ q: 'духи', lang: 'ru' })).filter(Boolean)).toEqual([]);
+    expect((await suggest('духи', 'ru')).categories).toEqual([]);
+  });
+});

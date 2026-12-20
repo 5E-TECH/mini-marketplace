@@ -4,7 +4,10 @@ import { flushSync } from 'react-dom';
 import type { BlockerFunction } from 'react-router';
 import { ApiError, errorMessage } from '@/api/client';
 import {
+  CATEGORY_KEYWORDS_MAX,
   CATEGORY_NAME_MAX,
+  CATEGORY_SEO_DESCRIPTION_MAX,
+  CATEGORY_SEO_TITLE_MAX,
   createCategory,
   updateCategory,
   type AdminCategory,
@@ -22,7 +25,11 @@ import { useHideCategory } from './useHideCategory';
 /** «Ota kategoriya» ro'yxatida asosiy (1-daraja) */
 const ROOT = 0;
 
-interface FormValues {
+/** «Qidiruv va Google» matnlari: formada satr, API'ga bo'sh — `null` */
+const TEXT_FIELDS = ['searchKeywords', 'seoTitleUz', 'seoTitleRu', 'seoDescriptionUz', 'seoDescriptionRu'] as const;
+type TextField = (typeof TEXT_FIELDS)[number];
+
+interface FormValues extends Record<TextField, string> {
   nameUz: string;
   nameRu: string;
   slug: string;
@@ -34,8 +41,26 @@ interface FormValues {
 
 /** API maydoni → forma maydoni */
 const FIELD_OF: Record<string, string> = { parentId: 'parent', iconId: 'icon' };
-const FORM_FIELDS = new Set(['nameUz', 'nameRu', 'slug', 'parent', 'icon', 'isVisible', 'showOnHome']);
+const FORM_FIELDS = new Set<string>([
+  'nameUz',
+  'nameRu',
+  'slug',
+  'parent',
+  'icon',
+  'isVisible',
+  'showOnHome',
+  ...TEXT_FIELDS,
+]);
 const formField = (field: string) => FIELD_OF[field] ?? field;
+
+const max = (limit: number) => ({ max: limit, message: `Koʻpi bilan ${limit} belgi` });
+const orNull = (value: string | undefined) => value?.trim() || null;
+/** API → forma (`null` — bo'sh satr) */
+const textsOf = (node: AdminCategory | null) =>
+  Object.fromEntries(TEXT_FIELDS.map((field) => [field, node?.[field] ?? ''])) as Record<TextField, string>;
+/** Forma → API (yangi kategoriyada hammasi yuboriladi, bo'sh — `null`) */
+const textsInput = (values: FormValues) =>
+  Object.fromEntries(TEXT_FIELDS.map((field) => [field, orNull(values[field])])) as Record<TextField, string | null>;
 
 /** Tahrirlanayotgan kategoriya `?id=` yoki `?new=` da — boshqasiga o'tish ham «saqlanmagan o'zgarish» so'raydi */
 export const selectionChanged: BlockerFunction = ({ currentLocation, nextLocation }) => {
@@ -56,6 +81,7 @@ function valuesOf(node: AdminCategory | null, parentId: number | null): FormValu
     icon: node?.icon ?? null,
     isVisible: node?.isVisible ?? true,
     showOnHome: node?.showOnHome ?? true,
+    ...textsOf(node),
   };
 }
 
@@ -70,6 +96,10 @@ function changesOf(values: FormValues, base: FormValues): Partial<CategoryInput>
   if ((values.icon?.id ?? null) !== (base.icon?.id ?? null)) changes.iconId = values.icon?.id ?? null;
   if (values.isVisible !== base.isVisible) changes.isVisible = values.isVisible;
   if (values.showOnHome !== base.showOnHome) changes.showOnHome = values.showOnHome;
+  for (const field of TEXT_FIELDS) {
+    const value = orNull(values[field]);
+    if (value !== orNull(base[field])) changes[field] = value;
+  }
   return changes;
 }
 
@@ -105,7 +135,8 @@ interface CategoryEditorProps {
 
 /**
  * Tahrirlash paneli (maket: AdminCategories, o'ngda; telefonda — pastdan ochiladigan oyna): uz/ru nom, ota,
- * havola (nomdan o'zi, band bo'lsa — maydonda xabar), rasm yoki ikonka, saytda ko'rinishi; o'chirish.
+ * havola (nomdan o'zi, band bo'lsa — maydonda xabar), rasm yoki ikonka, saytda ko'rinishi, qidiruv so'zlari va
+ * Google matnlari; o'chirish.
  */
 export function CategoryEditor({
   tree,
@@ -234,6 +265,7 @@ export function CategoryEditor({
           iconId: current.icon?.id ?? null,
           isVisible: current.isVisible,
           showOnHome: current.showOnHome,
+          ...textsInput(current),
         });
         setBase(current);
         message.success(`«${created.nameUz}» qoʻshildi`);
@@ -248,7 +280,13 @@ export function CategoryEditor({
         return;
       }
       const saved = await updateCategory(node.id, changes);
-      const next = { ...current, nameUz: saved.nameUz, nameRu: saved.nameRu ?? '', slug: saved.slug };
+      const next = {
+        ...current,
+        nameUz: saved.nameUz,
+        nameRu: saved.nameRu ?? '',
+        slug: saved.slug,
+        ...textsOf(saved),
+      };
       setBase(next);
       form.setFieldsValue(next);
       message.success(
@@ -403,6 +441,52 @@ export function CategoryEditor({
             <input type="checkbox" disabled={saving} />
           </Form.Item>
         </label>
+
+        <h3 className="adm-cat-form__subhead">Qidiruv va Google</h3>
+        <Form.Item
+          name="searchKeywords"
+          label="Qidiruv soʻzlari"
+          extra="Vergul bilan. Shu soʻzlar bilan qidirilganda kategoriyaning hamma mahsulotlari chiqadi. Saytda koʻrinmaydi."
+          rules={[max(CATEGORY_KEYWORDS_MAX)]}
+        >
+          <Input.TextArea
+            autoSize={{ minRows: 2, maxRows: 5 }}
+            maxLength={CATEGORY_KEYWORDS_MAX}
+            placeholder="Masalan: духи, aromat, hid, parfyum"
+          />
+        </Form.Item>
+        <Form.Item
+          name="seoTitleUz"
+          label="SEO sarlavha (UZ)"
+          extra="Boʻsh boʻlsa — kategoriya nomi. Oxiriga « — Tarvuz market» qoʻshiladi"
+          rules={[max(CATEGORY_SEO_TITLE_MAX)]}
+        >
+          <Input autoComplete="off" maxLength={CATEGORY_SEO_TITLE_MAX} />
+        </Form.Item>
+        <Form.Item
+          name="seoTitleRu"
+          label="SEO sarlavha (RU)"
+          extra="Boʻsh boʻlsa — oʻzbekchasi, u ham boʻsh boʻlsa — kategoriya nomi. Oxiriga « — Tarvuz market» qoʻshiladi"
+          rules={[max(CATEGORY_SEO_TITLE_MAX)]}
+        >
+          <Input autoComplete="off" lang="ru" maxLength={CATEGORY_SEO_TITLE_MAX} />
+        </Form.Item>
+        <Form.Item
+          name="seoDescriptionUz"
+          label="SEO tavsif (UZ)"
+          extra="Googleʼda sarlavha ostida chiqadi. Boʻsh boʻlsa — umumiy matn"
+          rules={[max(CATEGORY_SEO_DESCRIPTION_MAX)]}
+        >
+          <Input.TextArea autoSize={{ minRows: 2, maxRows: 5 }} maxLength={CATEGORY_SEO_DESCRIPTION_MAX} />
+        </Form.Item>
+        <Form.Item
+          name="seoDescriptionRu"
+          label="SEO tavsif (RU)"
+          extra="Googleʼda sarlavha ostida chiqadi. Boʻsh boʻlsa — oʻzbekchasi, u ham boʻsh boʻlsa — umumiy matn"
+          rules={[max(CATEGORY_SEO_DESCRIPTION_MAX)]}
+        >
+          <Input.TextArea autoSize={{ minRows: 2, maxRows: 5 }} lang="ru" maxLength={CATEGORY_SEO_DESCRIPTION_MAX} />
+        </Form.Item>
 
         <div className="adm-cat-actions">
           <Button type="primary" htmlType="submit" loading={saving} disabled={uploading} block>

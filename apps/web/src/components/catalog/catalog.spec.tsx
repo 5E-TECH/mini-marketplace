@@ -128,6 +128,8 @@ const KIYIM: CategoryPage = {
   breadcrumbs: [{ slug: 'kiyim', name: 'Kiyim' }],
   count: 28,
   children: [...TYPES.map((type) => ({ ...type, count: 1 })), { ...EMPTY_TYPE, count: 0 }],
+  // SEO matni faqat head'da — sahifa sarlavhasi (h1) va joylashuv kategoriya nomi bilan (TC1)
+  seo: { title: 'Erkaklar va ayollar kiyimi', description: 'Kiyimlar arzon narxda.' },
 };
 
 /** Bola kategoriya sahifasi (`/catalog/categories/<slug>`) */
@@ -138,6 +140,8 @@ const childPage = (type: { slug: string; name: string }, count: number): Categor
   breadcrumbs: [{ slug: 'kiyim', name: 'Kiyim' }, type],
   count,
   children: [],
+  // API: SEO sarlavhasi kiritilmagan — nom
+  seo: { title: type.name, description: null },
 });
 
 /** Menyu (`GET /catalog/categories`): bo'sh kategoriya API'da chiqmaydi */

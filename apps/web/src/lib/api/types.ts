@@ -44,6 +44,11 @@ export interface SiteConfig {
   languages: { default: string; available: string[] };
   delivery: DeliveryPrices;
   meta: { pixelId: string | null; domainVerification: string | null };
+  /**
+   * Bosh sahifaning Google sarlavhasi va tavsifi (admin «Sozlamalar»); null — kiritilmagan, lug'atdagi matn.
+   * Ixtiyoriy: yangilanish paytida sayt bir muddat eski API bilan ishlashi mumkin.
+   */
+  seo?: { title: string | null; description: string | null };
 }
 
 export type AvailabilityCode = 'IN_STOCK' | 'LOW_STOCK' | 'MADE_TO_ORDER' | 'OUT_OF_STOCK';
@@ -213,6 +218,11 @@ export interface CategoryPage {
   /** Nashr etilgan mahsulotlar (ota — bolalari bilan) */
   count: number;
   children: { slug: string; name: string; count: number }[];
+  /**
+   * Google sarlavhasi (admin SEO sarlavhasi, bo'lmasa nom) va tavsifi (null — lug'atdagi umumiy matn).
+   * Ixtiyoriy: yangilanish paytida sayt bir muddat eski API bilan ishlashi mumkin.
+   */
+  seo?: { title: string; description: string | null };
 }
 
 /** Muharrir (TipTap) hujjati — docs/editor.md. API saytga faqat tozalangan hujjat beradi. */

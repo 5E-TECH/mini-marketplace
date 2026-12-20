@@ -616,6 +616,20 @@ export function SeoSection({ lang, priceSource, savedSlug }: SeoProps) {
           placeholder="paxta-futbolka"
         />
       </Form.Item>
+      {/* Tilga bog'liq emas: uz/ru tablaridan tashqarida, ikkala tilda bir xil ko'rinadi */}
+      <Form.Item
+        name="searchKeywords"
+        label="Qidiruv soʻzlari"
+        extra="Vergul bilan yozing. Saytda koʻrinmaydi — xaridor shu soʻzlar bilan qidirsa ham mahsulot chiqadi. Lotin yoki kirill — farqi yoʻq."
+        rules={[max(LIMITS.searchKeywords)]}
+      >
+        <Input.TextArea
+          rows={2}
+          autoSize={{ minRows: 2, maxRows: 5 }}
+          maxLength={LIMITS.searchKeywords}
+          placeholder="Masalan: смазка, lubrikant, gel"
+        />
+      </Form.Item>
     </Card>
   );
 }

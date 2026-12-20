@@ -29,7 +29,10 @@ export class SiteController {
 
   @Get('config')
   @Header('Cache-Control', CACHE_60)
-  @ApiOperation({ summary: 'Sarlavha va footer uchun: kontaktlar, eʼlon satri, footer sahifalari, tillar, yetkazish narxlari, Meta Pixel' })
+  @ApiOperation({
+    summary: 'Sarlavha va footer uchun: kontaktlar, eʼlon satri, footer sahifalari, tillar, yetkazish narxlari, Meta Pixel, bosh sahifa SEO',
+    description: '`seo` — bosh sahifaning Google sarlavhasi va tavsifi (ruschasi boʻsh boʻlsa — oʻzbekchasi); `null` — saytdagi standart matn.',
+  })
   @ApiOkResponse({
     example: {
       shop,
@@ -41,6 +44,7 @@ export class SiteController {
       languages: { default: 'uz', available: ['uz', 'ru'] },
       delivery,
       meta: { pixelId: '123456789012345', domainVerification: null },
+      seo: { title: 'Tarvuz market — atirlar va intim mahsulotlar', description: null },
     },
   })
   config(@Query({ schema: langQuerySchema }) query: LangQuery) {

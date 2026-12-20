@@ -38,7 +38,10 @@ export class CatalogCategoriesController {
   }
 
   @Get(':slug')
-  @ApiOperation({ summary: 'Kategoriya sahifasi: nom, non ushoqlari, bola kategoriyalar. Eski havola → 301; yashirilgan → 404' })
+  @ApiOperation({
+    summary: 'Kategoriya sahifasi: nom, non ushoqlari, bola kategoriyalar, SEO. Eski havola → 301; yashirilgan → 404',
+    description: '`seo.title` — admin kiritgan sarlavha, boʻlmasa kategoriya nomi; `seo.description` — admin kiritgan tavsif yoki `null` (saytdagi umumiy matn).',
+  })
   @ApiOkResponse({
     example: {
       slug: 'kiyim',
@@ -47,6 +50,7 @@ export class CatalogCategoriesController {
       breadcrumbs: [{ slug: 'kiyim', name: 'Kiyim' }],
       count: 28,
       children: [{ slug: 'futbolkalar', name: 'Futbolkalar', count: 8 }],
+      seo: { title: 'Erkak va ayollar kiyimi', description: null },
     },
   })
   @ApiMovedPermanentlyResponse({ example: { statusCode: 301, code: 'MOVED_PERMANENTLY', slug: 'ustki-kiyim', location: '/catalog/categories/ustki-kiyim?lang=uz' } })

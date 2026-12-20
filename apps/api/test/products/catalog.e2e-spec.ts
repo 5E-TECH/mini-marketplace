@@ -243,7 +243,9 @@ describe('TC10: o‘xshash mahsulotlar', () => {
 
 describe('TC8: ochiq API javobida tannarx yo‘q', () => {
   it('ro‘yxat, mahsulot sahifasi va o‘xshashlar', async () => {
-    const one = await t.prisma.product.findFirstOrThrow({ where: { nameUz: 'Futbolka B' } });
+    const { id } = await t.prisma.product.findFirstOrThrow({ where: { nameUz: 'Futbolka B' } });
+    // Qidiruv so'zlari — faqat qidiruv uchun, saytda ko'rinmaydi
+    const one = await t.prisma.product.update({ where: { id }, data: { searchKeywords: 'maxfiy sinonim' } });
     const responses = await Promise.all([
       list({ pageSize: 60 }).expect(200),
       request(t.server).get(`/catalog/products/${one.slug}`).expect(200),
@@ -253,7 +255,7 @@ describe('TC8: ochiq API javobida tannarx yo‘q', () => {
       const text = JSON.stringify(res.body);
       expect(text).not.toMatch(/cost/i);
       expect(text).not.toContain(String(one.costPrice));
-      expect(text).not.toMatch(/searchText|viewCount|orderCount|version|draft/);
+      expect(text).not.toMatch(/searchText|searchKeywords|maxfiy sinonim|viewCount|orderCount|version|draft/);
     }
   });
 });

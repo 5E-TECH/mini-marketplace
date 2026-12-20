@@ -179,6 +179,7 @@ const detailsView = (product: FakeProduct) => ({
   seoTitleRu: null,
   seoDescriptionUz: null,
   seoDescriptionRu: null,
+  searchKeywords: null,
   saleEndsAt: null,
   createdAt: product.updatedAt,
   images: [],

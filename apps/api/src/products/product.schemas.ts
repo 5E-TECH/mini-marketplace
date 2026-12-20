@@ -72,6 +72,8 @@ const fields = {
   seoTitleRu: text(200),
   seoDescriptionUz: text(500),
   seoDescriptionRu: text(500),
+  /** Qidiruv so'zlari (sinonimlar, vergul bilan): saytda ko'rinmaydi, `search_text` ga qo'shiladi (trigger) */
+  searchKeywords: text(500),
   attributes: z.array(attribute).max(50, 'Koʻpi bilan 50 ta xususiyat').optional(),
   /** Tartibi — saytdagi tartib, birinchisi asosiy rasm */
   images: z.array(image).max(10, 'Koʻpi bilan 10 ta rasm').optional(),

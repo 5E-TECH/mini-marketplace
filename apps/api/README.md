@@ -87,10 +87,11 @@ Muhit o'zgaruvchilari noto'g'ri yoki yetishmaydi (.env.example ga qarang):
 
 **Admin** (`/admin/products`, Administrator va Menejer):
 
-- Ro'yxat: qidiruv (nom yoki artikul, `oʻ`/`o‘` farqsiz), holat, kategoriya (bolalari bilan), qoldiq (`in`/`low`/`out`), aksiyadagilar; saralash; `statusCounts` — tablar uchun. Excel: `/admin/products/export`.
+- Ro'yxat: qidiruv (nom, artikul, brend yoki qidiruv so'zlari, `oʻ`/`o‘` farqsiz), holat, kategoriya (bolalari bilan), qoldiq (`in`/`low`/`out`), aksiyadagilar; saralash; `statusCounts` — tablar uchun. Excel: `/admin/products/export`.
 - Yaratish — standart bo'yicha qoralama; artikul bo'sh bo'lsa `NF-1051…`, havola nomdan. Nashr qilish uchun nom, kategoriya va narx > 0 shart.
 - Tahrirlash (`PATCH`) — `version` majburiy: boshqa admin orada saqlagan bo'lsa 409 `VERSION_CONFLICT`. Nom o'zgarsa havola ham o'zgaradi, eskisi saytda 301 bilan yangisiga olib boradi (bir sakrashda). Narx o'zgarsa chegirmali narx faol aksiya bo'yicha qayta hisoblanadi.
 - Javobda `warnings` — masalan narx yoki chegirmali narx tannarxdan past.
+- **Qidiruv so'zlari** (`searchKeywords`, 500 belgigacha, vergul bilan; bo'sh — `null`) — sinonimlar («смазка, lubrikant»): saytda ko'rinmaydi, `search_text` ga qo'shiladi ([docs/search.md](../../docs/search.md)); nusxaga o'tadi, jurnalga yoziladi.
 - Nusxa (`POST :id/duplicate`), avtosaqlash (`PUT :id/draft` — saytdagi mahsulotga tegmaydi), ommaviy amal (`POST bulk`: publish, hide, draft, delete, setCategory — xatolar mahsulot bo'yicha qaytadi).
 - Har bir o'zgarish jurnalga yoziladi (eski → yangi; katta matnlar o'rniga qisqa belgi).
 
@@ -154,7 +155,8 @@ Muhit o'zgaruvchilari noto'g'ri yoki yetishmaydi (.env.example ga qarang):
 - Menyu daraxti: ko'rinadigan kategoriyalar, tartib bo'yicha, nashr etilgan mahsulotlar soni bilan; `showOnHome` — bosh sahifadagi qator.
 - **Qoida:** bo'sh kategoriya menyuda ko'rinmaydi (`includeEmpty=true` — hammasi); to'g'ridan-to'g'ri havolada sahifa ochiladi.
 - Yashirilgan kategoriya (yoki otasi yashirilgan) — menyuda, sahifada va katalog ro'yxatida yo'q; ichidagi mahsulot o'z havolasida ochiladi.
-- `/catalog/categories/:slug` — nom, non ushoqlari, bolalar; eski havola → 301. Katalog filtri (`/catalog/products?category=`) eski havolani ham tushunadi.
+- `/catalog/categories/:slug` — nom, non ushoqlari, bolalar, `seo` (`title` — admin kiritgan sarlavha yoki kategoriya nomi, `description` — admin kiritgan tavsif yoki `null`; ruschasi bo'sh — o'zbekchasi); eski havola → 301. Katalog filtri (`/catalog/products?category=`) eski havolani ham tushunadi.
+- **Qidiruv so'zlari** (`searchKeywords`, admin) — saytda ko'rinmaydi, qidiruvda kategoriya nomidek ishlaydi ([docs/search.md](../../docs/search.md)). SEO maydonlari: `seoTitleUz/Ru` (200), `seoDescriptionUz/Ru` (500); bo'sh satr — `null`. Hammasi jurnalga yoziladi.
 
 ## Aksiyalar (BE-08)
 
@@ -268,11 +270,12 @@ Hammasi faqat Administrator uchun (Menejerga 403).
 | `languages` | rus tili yoqilganmi |
 | `inventory` | «qoldiq kam» chegarasi |
 | `orderPage` | buyurtma sahifasidagi afzalliklar va savol-javob |
+| `seo` | bosh sahifaning Google sarlavhasi va tavsifi (`seoTitleUz/Ru` — 200, `seoDescriptionUz/Ru` — 500; bo'sh — saytdagi standart matn) |
 
 Telegram — `/admin/settings/telegram` (BE-11).
 
 **Sayt** (ochiq, `Cache-Control: public, max-age=60` — admin o'zgarishi 1 daqiqa ichida ko'rinadi):
-- `GET /site/config?lang=` — kontaktlar, e'lon satri, footer sahifalari, tillar, yetkazish narxlari, Meta Pixel.
+- `GET /site/config?lang=` — kontaktlar, e'lon satri, footer sahifalari, tillar, yetkazish narxlari, Meta Pixel, bosh sahifa SEO (`seo.title`, `seo.description`; ruschasi bo'sh — o'zbekchasi, kiritilmagan — `null`).
 - `GET /site/home?lang=` — ko'rinadigan bloklar tartibi va hozir faol bannerlar (yo'q bo'lsa — bo'sh ro'yxat). `path` — til prefiksisiz yo'l yoki https:// havola.
 - `GET /site/pages/:slug?lang=` — «yetkazib-berish-va-tolov» narxlar jadvali (`delivery`), «aloqa» kontaktlar (`contacts`) bilan.
 
@@ -310,7 +313,7 @@ Batafsil, Test Events bilan tekshirish va sayt uchun misol — [docs/meta-capi.m
 
 Qoidalar — [docs/search.md](../../docs/search.md).
 
-- `GET /catalog/search` — natijalar: nom (uz/ru) va artikul; lotin/kirill («футболка» = «futbolka»), oʻ/o‘/o', chala so'z, so'zlar tartibi farq qilmaydi; artikul aynan mos — birinchi; topilmasa — xato yozilganga yaqinlari (`fuzzy`) va mashhur so'rovlar. Saralash (mosligi, arzon, qimmat, yangi), kategoriya va aksiya tablari.
+- `GET /catalog/search` — natijalar: nom (uz/ru), artikul, brend, qidiruv so'zlari (mahsulot va kategoriya — saytda ko'rinmaydi) va kategoriya nomi; lotin/kirill («футболка» = «futbolka»), oʻ/o‘/o', chala so'z, so'zlar tartibi farq qilmaydi; artikul aynan mos — birinchi; topilmasa — xato yozilganga yaqinlari (`fuzzy`) va mashhur so'rovlar. Saralash (mosligi, arzon, qimmat, yangi), kategoriya va aksiya tablari.
 - `GET /catalog/search/suggest` — yozish paytida: so'rovlar, kategoriyalar, mahsulotlar (rasm, narx, artikul); javobda `query` — eski javobni ajratish uchun. 5 000 mahsulotda ~80 ms dan kam.
 - `GET /catalog/search/popular`, `POST /track/search` — mashhur so'rovlar (til bo'yicha, natija bergan so'rovlar, botsiz).
 - Qidiruv kaliti bazada (`search_key()`, trigger) va TypeScript'da (`searchKey()`) bir xil; admin mahsulotlar qidiruvi ham shu kalit bilan.

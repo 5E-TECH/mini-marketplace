@@ -93,6 +93,26 @@ describe('API tanasi', () => {
     expect(body).not.toHaveProperty('slug');
   });
 
+  it('qidiruv soʻzlari: yangi mahsulotda doim (boʻsh — null), tahrirlashda faqat oʻzgarsa', () => {
+    expect(toInput(values(), { withCost: true })).toHaveProperty('searchKeywords', null);
+    expect(toInput(values({ searchKeywords: ' духи, aromat ' }), { withCost: true })).toHaveProperty(
+      'searchKeywords',
+      'духи, aromat',
+    );
+    const base = values({ searchKeywords: 'духи' });
+    expect(toPatch(base, { ...base, searchKeywords: 'духи, hid' }, 2, { withCost: true })).toEqual({
+      version: 2,
+      searchKeywords: 'духи, hid',
+    });
+    expect(toPatch(base, { ...base, searchKeywords: '  ' }, 2, { withCost: true })).toEqual({
+      version: 2,
+      searchKeywords: null,
+    });
+    expect(comparable({ ...base, searchKeywords: ' духи ' })).toBe(comparable(base));
+    expect(withDefaults({ searchKeywords: 'gel' }).searchKeywords).toBe('gel');
+    expect(withDefaults({ searchKeywords: 5 }).searchKeywords).toBe('');
+  });
+
   it('menejer tannarxni yubormaydi (o‘chirib ham yubormaydi)', () => {
     expect(toInput(values({ costPrice: 1 }), { withCost: false })).not.toHaveProperty('costPrice');
   });
@@ -136,6 +156,8 @@ describe('ruscha nusxa (TC5)', () => {
       seoTitleRu: 'SEO',
       attributes: [{ nameUz: 'Rang', nameRu: 'Rang', valueUz: 'Oq', valueRu: 'Oq' }],
     });
+    // Qidiruv so'zlari tilga bog'liq emas — nusxalashga kirmaydi
+    expect(copyUzToRu(values({ searchKeywords: 'духи' }))).not.toHaveProperty('searchKeywords');
   });
 });
 
@@ -146,6 +168,9 @@ describe('xato maydon nomlari (TC2)', () => {
     expect(fieldLang(['nameRu'])).toBe('ru');
     expect(fieldLang(['attributes', 0, 'nameUz'])).toBe('uz');
     expect(fieldLang(['price'])).toBeNull();
+    // Tilga bog'liq emas: xato bo'lsa uz/ru tabi almashmaydi
+    expect(fieldLang(['searchKeywords'])).toBeNull();
+    expect(fieldLabel(['searchKeywords'])).toBe('Qidiruv soʻzlari');
   });
 });
 

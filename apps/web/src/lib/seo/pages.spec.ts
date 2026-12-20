@@ -27,7 +27,7 @@ import { ApiError } from '@/lib/api/client';
 import { clearProbeMisses, PROBE_MISS_TTL_MS, unlessMissing } from '@/lib/seo/probe-misses';
 import { isProductSlug } from '@/lib/seo/product';
 import { clearSitemapCache } from '@/lib/seo/sitemap-data';
-import type { CategoryPage, MenuCategory, ProductCardData, ProductDetail, SitePage } from '@/lib/api/types';
+import type { CategoryPage, MenuCategory, ProductCardData, ProductDetail, SiteConfig, SitePage } from '@/lib/api/types';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
@@ -125,9 +125,19 @@ interface Api {
   list: { slug: string; uz: string; ru: string }[];
   pages: Record<string, { uz: SitePage; ru: SitePage }>;
   footerPages: string[];
+  /** Bosh sahifa SEO matnlari (`/site/config` → `seo`) tilma-til; null — eski API (`seo` kaliti yo'q) */
+  siteSeo: Partial<Record<Locale, NonNullable<SiteConfig['seo']>>> | null;
   down: boolean;
 }
-const api: Api = { available: ['uz', 'ru'], products: {}, list: [], pages: {}, footerPages: [], down: false };
+const api: Api = {
+  available: ['uz', 'ru'],
+  products: {},
+  list: [],
+  pages: {},
+  footerPages: [],
+  siteSeo: {},
+  down: false,
+};
 
 const categories: MenuCategory[] = [
   {
@@ -147,6 +157,8 @@ const categoryPage: CategoryPage = {
   breadcrumbs: [{ slug: 'kiyim', name: 'Kiyim' }],
   count: 28,
   children: [],
+  // API: SEO sarlavhasi kiritilmagan — nom, tavsif — null
+  seo: { title: 'Kiyim', description: null },
 };
 
 const json = (body: unknown, status = 200) =>
@@ -159,7 +171,15 @@ const calls = (pathname: string) =>
 beforeEach(() => {
   clearSitemapCache();
   clearProbeMisses();
-  Object.assign(api, { available: ['uz', 'ru'], products: {}, list: [], pages: {}, footerPages: [], down: false });
+  Object.assign(api, {
+    available: ['uz', 'ru'],
+    products: {},
+    list: [],
+    pages: {},
+    footerPages: [],
+    siteSeo: {},
+    down: false,
+  });
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (input) => {
     if (api.down) throw new TypeError('fetch failed');
@@ -174,6 +194,7 @@ beforeEach(() => {
         languages: { default: 'uz', available: api.available },
         delivery: {},
         meta: { pixelId: null, domainVerification: null },
+        ...(api.siteSeo ? { seo: api.siteSeo[lang] ?? { title: null, description: null } } : {}),
       });
     }
     if (path === '/catalog/categories') return json({ items: categories });
@@ -365,6 +386,159 @@ describe('har sahifada title, description, canonical, hreflang, og:url (Q, TC3)'
   it('sahifa notFound() chaqirsa — 404 chegarasi ham «topilmadi» sarlavhasi (bosh sahifaniki emas)', async () => {
     // Next 404 javobining head'ini not-found chegarasi metadata'sidan oladi (sahifaning generateMetadata emas)
     expect(await siteNotFoundMetadata()).toEqual({ title: 'Bu sahifa topilmadi' });
+  });
+});
+
+/*
+ * Admin SEO matnlari: kategoriya tahririda «SEO sarlavha/tavsif», «Sozlamalar → Bosh sahifa: Googleʼdagi koʻrinishi».
+ * Kiritilmagan, eski API (`seo` kaliti yo'q) yoki sozlamalar olinmasa — avvalgi lug'at matnlari.
+ */
+describe('SEO matnlari: admin kiritgani, bo‘lmasa lug‘atdagi', () => {
+  const dictionary = (locale: Locale) => ({
+    title: getT(locale)('meta.defaultTitle'),
+    description: getT(locale)('meta.description'),
+  });
+
+  /** Kategoriya javobi so'rov tilida (API `seo` ni ham shu tilda beradi); tilda `seo` berilmasa — kalit yo'q */
+  function categoryApi(seo: Partial<Record<Locale, CategoryPage['seo']>>) {
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname !== '/catalog/categories/kiyim') return base(input, init);
+      const lang = (url.searchParams.get('lang') ?? 'uz') as Locale;
+      const name = lang === 'ru' ? 'Одежда' : 'Kiyim';
+      // `seo: undefined` JSON'da tushib qoladi — eski API javobi
+      return json({ ...categoryPage, name, breadcrumbs: [{ slug: 'kiyim', name }], seo: seo[lang] });
+    });
+  }
+
+  it('kategoriya: SEO sarlavha va tavsif — head va og da (sarlavha « — Tarvuz market» shabloni bilan), kanonik o‘sha', async () => {
+    categoryApi({
+      uz: {
+        title: 'Erkaklar va ayollar kiyimi',
+        description: 'Kiyimlar arzon narxda, Toshkent boʻylab yetkazib berish.',
+      },
+      ru: { title: 'Мужская и женская одежда', description: 'Одежда по низким ценам, доставка по Ташкенту.' },
+    });
+    expect(await categoryMetadata(params({ locale: 'uz', slug: 'kiyim' }))).toMatchObject({
+      title: 'Erkaklar va ayollar kiyimi',
+      description: 'Kiyimlar arzon narxda, Toshkent boʻylab yetkazib berish.',
+      alternates: { canonical: '/uz/catalog/kiyim' },
+      openGraph: {
+        title: 'Erkaklar va ayollar kiyimi — Tarvuz market',
+        description: 'Kiyimlar arzon narxda, Toshkent boʻylab yetkazib berish.',
+      },
+    });
+    expect(await categoryMetadata(params({ locale: 'ru', slug: 'kiyim' }))).toMatchObject({
+      title: 'Мужская и женская одежда',
+      description: 'Одежда по низким ценам, доставка по Ташкенту.',
+      alternates: { canonical: '/ru/catalog/kiyim' },
+      openGraph: {
+        title: 'Мужская и женская одежда — Tarvuz market',
+        description: 'Одежда по низким ценам, доставка по Ташкенту.',
+      },
+    });
+  });
+
+  it('kategoriya: SEO tavsifi yo‘q — umumiy tavsif kategoriya nomi bilan (SEO sarlavhasi bilan emas)', async () => {
+    categoryApi({
+      uz: { title: 'Kiyimlar arzon narxda', description: null },
+      // API: SEO sarlavhasi kiritilmagan — nom
+      ru: { title: 'Одежда', description: null },
+    });
+    expect(await categoryMetadata(params({ locale: 'uz', slug: 'kiyim' }))).toMatchObject({
+      title: 'Kiyimlar arzon narxda',
+      description: 'Kiyim — Tarvuz market katalogi. Narx, mavjudlik va chegirma boʻyicha filtr.',
+    });
+    expect(await categoryMetadata(params({ locale: 'ru', slug: 'kiyim' }))).toMatchObject({
+      title: 'Одежда',
+      description: 'Одежда — каталог Tarvuz market. Фильтр по цене, наличию и скидкам.',
+      openGraph: { title: 'Одежда — Tarvuz market' },
+    });
+  });
+
+  it('kategoriya: eski API (`seo` yo‘q) — nom va umumiy tavsif (uz, ru)', async () => {
+    categoryApi({});
+    expect(await categoryMetadata(params({ locale: 'uz', slug: 'kiyim' }))).toMatchObject({
+      title: 'Kiyim',
+      description: 'Kiyim — Tarvuz market katalogi. Narx, mavjudlik va chegirma boʻyicha filtr.',
+    });
+    expect(await categoryMetadata(params({ locale: 'ru', slug: 'kiyim' }))).toMatchObject({
+      title: 'Одежда',
+      description: 'Одежда — каталог Tarvuz market. Фильтр по цене, наличию и скидкам.',
+    });
+  });
+
+  it('bosh sahifa: admin sarlavha va tavsifi — shablonsiz sarlavha, og ham (uz, ru); /site/config bitta so‘rov', async () => {
+    api.siteSeo = {
+      uz: { title: 'Tarvuz market — atirlar va kosmetika', description: 'Atirlar va parfyumeriya Toshkentda.' },
+      ru: { title: 'Tarvuz market — парфюмерия и косметика', description: 'Парфюмерия и косметика в Ташкенте.' },
+    };
+    const uz = await homeMetadata(params({ locale: 'uz' }));
+    expect(uz).toMatchObject({
+      title: { absolute: 'Tarvuz market — atirlar va kosmetika' },
+      description: 'Atirlar va parfyumeriya Toshkentda.',
+      alternates: { canonical: '/uz' },
+      openGraph: {
+        title: 'Tarvuz market — atirlar va kosmetika',
+        description: 'Atirlar va parfyumeriya Toshkentda.',
+      },
+    });
+    // Tillar va SEO matnlari — bitta /site/config javobidan (sahifada React `cache`: layout bilan bitta so'rov)
+    expect(calls('/site/config')).toHaveLength(1);
+    expect(await homeMetadata(params({ locale: 'ru' }))).toMatchObject({
+      title: { absolute: 'Tarvuz market — парфюмерия и косметика' },
+      description: 'Парфюмерия и косметика в Ташкенте.',
+      alternates: { canonical: '/ru' },
+      openGraph: { title: 'Tarvuz market — парфюмерия и косметика' },
+    });
+  });
+
+  it('bosh sahifa: kiritilmagan (null) yoki eski API (`seo` yo‘q) — lug‘atdagi sarlavha va tavsif', async () => {
+    // Faqat o'zbekcha sarlavha kiritilgan — tavsif lug'atdan; ruschasi kiritilmagan
+    api.siteSeo = { uz: { title: 'Tarvuz market — Toshkentdagi doʻkon', description: null } };
+    expect(await homeMetadata(params({ locale: 'uz' }))).toMatchObject({
+      title: { absolute: 'Tarvuz market — Toshkentdagi doʻkon' },
+      description: dictionary('uz').description,
+    });
+    expect(await homeMetadata(params({ locale: 'ru' }))).toMatchObject({
+      title: { absolute: 'Tarvuz market — интернет-магазин' },
+      description: dictionary('ru').description,
+    });
+
+    api.siteSeo = null;
+    for (const locale of ['uz', 'ru'] as const) {
+      const meta = await homeMetadata(params({ locale }));
+      expect(meta, locale).toMatchObject({
+        title: { absolute: dictionary(locale).title },
+        description: dictionary(locale).description,
+        openGraph: dictionary(locale),
+      });
+    }
+  });
+
+  it('bosh sahifa: sozlamalar olinmasa (API o‘chgan, 500) — lug‘atdagi matnlar, hamma til; metadata yiqilmaydi', async () => {
+    api.siteSeo = { uz: { title: 'Admin sarlavhasi', description: 'Admin tavsifi' } };
+    api.down = true;
+    expect(await homeMetadata(params({ locale: 'uz' }))).toMatchObject({
+      title: { absolute: 'Tarvuz market — onlayn doʻkon' },
+      description: dictionary('uz').description,
+    });
+
+    api.down = false;
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      new URL(String(input)).pathname === '/site/config'
+        ? json({ statusCode: 500, code: 'INTERNAL', message: 'x' }, 500)
+        : base(input, init),
+    );
+    for (const locale of ['uz', 'ru'] as const) {
+      expect(await homeMetadata(params({ locale })), locale).toMatchObject({
+        title: { absolute: dictionary(locale).title },
+        description: dictionary(locale).description,
+        alternates: { canonical: `/${locale}`, languages: { uz: '/uz', ru: '/ru', 'x-default': '/uz' } },
+      });
+    }
   });
 });
 

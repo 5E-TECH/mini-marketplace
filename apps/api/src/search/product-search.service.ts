@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { visibleCategoryWhere } from '../categories/category-visibility.js';
 import { type Locale, localized } from '../common/locale.js';
-import { escapeLike, searchKey, searchTokens } from '../common/search.js';
+import { categoryWords, escapeLike, searchTokens } from '../common/search.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { ProductStatus } from '../generated/prisma/enums.js';
 import { thumbnailUrl } from '../media/media.views.js';
@@ -36,8 +36,9 @@ const SUGGEST_PRODUCTS = 6;
 const SUGGEST_CATEGORIES = 3;
 
 /**
- * Mahsulot qidiruvi (BE-15): nom (uz/ru), artikul va kategoriya nomi (uz/ru, ota kategoriya ham). Kalit — `search_key()`
- * (lotin/kirill, apostroflarga chidamli), har bir so'z topilishi kerak (tartibi muhim emas): mahsulot nomida yoki kategoriyasi nomida.
+ * Mahsulot qidiruvi (BE-15): nom (uz/ru), artikul, brend, qidiruv so'zlari (`search_text`) va kategoriya nomi yoki qidiruv so'zlari
+ * (uz/ru, ota kategoriya ham). Kalit — `search_key()` (lotin/kirill, apostroflarga chidamli), har bir so'z topilishi kerak
+ * (tartibi muhim emas): mahsulotda yoki kategoriyasida.
  * Hech narsa topilmasa — xato yozilgan so'zlarga yaqinlari (trigram).
  */
 @Injectable()
@@ -175,12 +176,12 @@ export class ProductSearchService {
   }
 
   /**
-   * Har bir so'z uchun — nomida (uz yoki ru) shu so'z bilan boshlanadigan so'z bor ko'rinadigan kategoriyalar va ularning bolalari
+   * Har bir so'z uchun — nomida (uz yoki ru) yoki qidiruv so'zlarida shu so'z bilan boshlanadigan so'z bor ko'rinadigan kategoriyalar va ularning bolalari
    * (takliflardagi kategoriya qoidasi bilan bir xil). Mos kategoriya bo'lmasa — so'z ro'yxatda yo'q.
    */
   private async categoriesByToken(tokens: string[]): Promise<Map<string, number[]>> {
-    const categories = await this.prisma.category.findMany({ where: visibleCategoryWhere, select: { id: true, parentId: true, nameUz: true, nameRu: true } });
-    const words = new Map(categories.map((category) => [category.id, searchKey(`${category.nameUz} ${category.nameRu ?? ''}`).split(' ')]));
+    const categories = await this.prisma.category.findMany({ where: visibleCategoryWhere, select: { id: true, parentId: true, nameUz: true, nameRu: true, searchKeywords: true } });
+    const words = new Map(categories.map((category) => [category.id, categoryWords(category)]));
     const result = new Map<string, number[]>();
     for (const token of tokens) {
       const matched = new Set(categories.filter((category) => words.get(category.id)!.some((word) => word.startsWith(token))).map((category) => category.id));
@@ -193,15 +194,15 @@ export class ProductSearchService {
     return result;
   }
 
-  /** Nomi so'zlarga mos ko'rinadigan kategoriyalar (har bir so'z nomdagi biror so'zning boshi), mahsulotlar soni bilan */
+  /** Nomi (yoki qidiruv so'zlari) so'zlarga mos ko'rinadigan kategoriyalar (har bir so'z biror so'zning boshi), mahsulotlar soni bilan */
   private async matchingCategories(tokens: string[], locale: Locale) {
     const categories = await this.prisma.category.findMany({
       where: visibleCategoryWhere,
-      select: { id: true, slug: true, nameUz: true, nameRu: true, parentId: true, parent: { select: { nameUz: true, nameRu: true } } },
+      select: { id: true, slug: true, nameUz: true, nameRu: true, searchKeywords: true, parentId: true, parent: { select: { nameUz: true, nameRu: true } } },
       orderBy: [{ position: 'asc' }, { id: 'asc' }],
     });
     const matched = categories.filter((category) => {
-      const words = searchKey(`${category.nameUz} ${category.nameRu ?? ''}`).split(' ');
+      const words = categoryWords(category);
       return tokens.every((token) => words.some((word) => word.startsWith(token)));
     });
     if (!matched.length) return [];

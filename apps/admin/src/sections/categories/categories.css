@@ -401,6 +401,19 @@
   column-gap: 10px;
 }
 
+/* «Qidiruv va Google» — ko'rinish tugmalaridan keyin alohida guruh */
+.adm-cat-form__subhead {
+  margin: 14px 0 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--adm-cat-line);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--adm-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
 .adm-cat-form .ant-space-addon {
   background: var(--adm-cat-soft);
   color: var(--adm-muted);

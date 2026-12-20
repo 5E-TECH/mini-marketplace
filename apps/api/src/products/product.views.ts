@@ -161,6 +161,7 @@ export function auditSnapshot(product: AdminProduct) {
     seoTitleRu: product.seoTitleRu,
     seoDescriptionUz: product.seoDescriptionUz,
     seoDescriptionRu: product.seoDescriptionRu,
+    searchKeywords: product.searchKeywords,
     attributes: product.attributes.map((attribute) => `${attribute.nameUz}: ${attribute.valueUz}`),
     images: product.images.map((image) => image.mediaId),
   };

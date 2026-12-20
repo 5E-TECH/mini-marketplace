@@ -167,6 +167,80 @@ describe('Sozlamalar (ADM-13)', () => {
     expect(money('Toshkent shahri, soʻm')).toHaveValue('30 000');
   });
 
+  it('bosh sahifa: Googleʼdagi koʻrinishi — saqlangan matn ochiladi, faqat oʻzgargani yuboriladi, boʻshatilgani — null', async () => {
+    const user = userEvent.setup();
+    const settings = defaultSettings();
+    settings.seo = {
+      seoTitleUz: 'Tarvuz market — atirlar va kosmetika',
+      seoTitleRu: null,
+      seoDescriptionUz: 'Eski tavsif',
+      seoDescriptionRu: null,
+    };
+    const { fake } = setup(ADMIN, settings);
+    await openSettings();
+
+    const seo = card('Bosh sahifa: Googleʼdagi koʻrinishi');
+    const titleUz = within(seo).getByRole('textbox', { name: 'Sarlavha (UZ)' });
+    expect(titleUz).toHaveValue('Tarvuz market — atirlar va kosmetika');
+    expect(titleUz).toHaveAttribute('maxlength', '200');
+    expect(within(seo).getByRole('textbox', { name: 'Sarlavha (RU)' })).toHaveValue('');
+    expect(within(seo).getByRole('textbox', { name: 'Tavsif (UZ)' })).toHaveValue('Eski tavsif');
+    expect(within(seo).getByRole('textbox', { name: 'Tavsif (RU)' })).toHaveAttribute('maxlength', '500');
+    expect(within(seo).getByText('Boʻsh boʻlsa — «Tarvuz market — onlayn doʻkon»')).toBeInTheDocument();
+    expect(within(seo).getByText('Boʻsh boʻlsa — standart tavsif')).toBeInTheDocument();
+    expect(
+      within(seo).getByText('Boʻsh boʻlsa — oʻzbekchasi, u ham boʻsh boʻlsa — standart sarlavha'),
+    ).toBeInTheDocument();
+    expect(
+      within(seo).getByText('Boʻsh boʻlsa — oʻzbekchasi, u ham boʻsh boʻlsa — standart tavsif'),
+    ).toBeInTheDocument();
+
+    await replaceText(user, within(seo).getByRole('textbox', { name: 'Sarlavha (RU)' }), ' Тарвуз маркет ');
+    await user.clear(within(seo).getByRole('textbox', { name: 'Tavsif (UZ)' }));
+    await user.click(screen.getByRole('button', { name: SAVE }));
+
+    await screen.findByText('Saqlandi. Saytda 1 daqiqa ichida yangilanadi');
+    expect(patches(fake)).toEqual(['PATCH /admin/settings/seo {"seoTitleRu":"Тарвуз маркет","seoDescriptionUz":null}']);
+    expect(fake.settings.seo).toEqual({
+      seoTitleUz: 'Tarvuz market — atirlar va kosmetika',
+      seoTitleRu: 'Тарвуз маркет',
+      seoDescriptionUz: null,
+      seoDescriptionRu: null,
+    });
+    // Server ko'rinishida (chetki bo'shliqsiz); qayta bosish — hech narsa yuborilmaydi
+    await waitFor(() =>
+      expect(within(seo).getByRole('textbox', { name: 'Sarlavha (RU)' })).toHaveValue('Тарвуз маркет'),
+    );
+    await user.click(screen.getByRole('button', { name: SAVE_AGAIN }));
+    await screen.findByText('Oʻzgarish yoʻq — hammasi saqlangan');
+    expect(patches(fake)).toHaveLength(1);
+  });
+
+  it('bosh sahifa SEO: server maydon xatosi — maydon ostida, xabarda boʻlim nomi', async () => {
+    const user = userEvent.setup();
+    setup();
+    const settingsFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      if (String(input).endsWith('/admin/settings/seo') && init.method === 'PATCH') {
+        return apiError(400, {
+          code: 'VALIDATION_ERROR',
+          message: 'Maʼlumotlar notoʻgʻri',
+          fields: [{ field: 'seoDescriptionRu', message: 'Koʻpi bilan 500 belgi' }],
+        });
+      }
+      return settingsFetch(input, init);
+    });
+    await openSettings();
+
+    const seo = card('Bosh sahifa: Googleʼdagi koʻrinishi');
+    await user.type(within(seo).getByRole('textbox', { name: 'Tavsif (RU)' }), 'Интернет-магазин');
+    await user.click(screen.getByRole('button', { name: SAVE }));
+
+    expect(await within(seo).findByText('Koʻpi bilan 500 belgi')).toBeInTheDocument();
+    expect(within(seo).getByRole('textbox', { name: 'Tavsif (RU)' })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Bosh sahifa: Googleʼdagi koʻrinishi: maydondagi xatoni tuzating')).toBeInTheDocument();
+  });
+
   it('bir boʻlim saqlanmasa — qaysi biri aytiladi, qolganlari saqlanadi', async () => {
     const user = userEvent.setup();
     const { fake } = setup();

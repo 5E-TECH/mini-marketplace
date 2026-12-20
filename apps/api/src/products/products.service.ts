@@ -307,6 +307,7 @@ export class ProductsService {
           seoTitleRu: source.seoTitleRu,
           seoDescriptionUz: source.seoDescriptionUz,
           seoDescriptionRu: source.seoDescriptionRu,
+          searchKeywords: source.searchKeywords,
           attributes: {
             create: source.attributes.map(({ nameUz: n, nameRu: nr, valueUz, valueRu }, position) => ({ nameUz: n, nameRu: nr, valueUz, valueRu, position })),
           },
@@ -524,6 +525,7 @@ export class ProductsService {
       'seoTitleRu',
       'seoDescriptionUz',
       'seoDescriptionRu',
+      'searchKeywords',
     ] as const;
     for (const key of plain) if (body[key] !== undefined) data[key] = body[key];
     for (const key of ['descriptionUz', 'descriptionRu', 'deliveryTermsUz', 'deliveryTermsRu'] as const) {

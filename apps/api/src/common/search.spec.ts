@@ -1,4 +1,4 @@
-import { escapeLike, searchKey, searchTokens } from './search.js';
+import { categoryWords, escapeLike, searchKey, searchTokens } from './search.js';
 
 describe('qidiruv kaliti', () => {
   it('TC4: oʻ, o‘, o’, o` va o\' yozilishlari — bir xil', () => {
@@ -25,6 +25,12 @@ describe('qidiruv kaliti', () => {
     expect(searchTokens('a b c d e f g h i j')).toHaveLength(8);
     expect(searchTokens('x'.repeat(500))[0]).toHaveLength(200);
     expect(searchTokens('   ')).toEqual([]);
+  });
+
+  it('kategoriya so‘zlari: nomlar (uz, ru) va qidiruv so‘zlari bitta kalitda; bo‘sh maydonlar tashlanadi', () => {
+    expect(categoryWords({ nameUz: 'Atirlar', nameRu: 'Парфюмерия', searchKeywords: 'духи, aromat, hid' })).toEqual(['atirlar', 'parfyumeriya', 'duxi', 'aromat', 'hid']);
+    expect(categoryWords({ nameUz: 'Intim mahsulotlar 18+', nameRu: null, searchKeywords: null })).toEqual(['intim', 'mahsulotlar', '18']);
+    expect(categoryWords({ nameUz: 'Kiyim', nameRu: null, searchKeywords: 'kattalar uchun' })).toEqual(['kiyim', 'kattalar', 'uchun']);
   });
 
   it('LIKE maxsus belgilari qochiriladi', () => {

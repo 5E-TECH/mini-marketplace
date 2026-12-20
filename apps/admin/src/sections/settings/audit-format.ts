@@ -42,6 +42,7 @@ export const FIELD_LABELS: Record<string, string> = {
   seoTitleRu: 'SEO sarlavha (ru)',
   seoDescriptionUz: 'SEO tavsif (uz)',
   seoDescriptionRu: 'SEO tavsif (ru)',
+  searchKeywords: 'Qidiruv soʻzlari',
   attributes: 'Xususiyatlar',
   images: 'Rasmlar',
   source: 'Manba',
