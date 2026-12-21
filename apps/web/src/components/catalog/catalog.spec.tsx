@@ -12,6 +12,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { renderToString } from 'react-dom/server';
 import CategoryCatalogPage from '@/app/[locale]/(site)/catalog/[slug]/page';
 import CatalogPage from '@/app/[locale]/(site)/catalog/page';
 import { getMessages } from '@/i18n';
@@ -617,6 +618,35 @@ describe("ProductGrid — cheksiz ro'yxat (tugmasiz)", () => {
     await act(async () => release());
     await waitFor(() => expect(cards()).toHaveLength(24));
     expect(screen.queryByText('Yuklanmoqda…')).not.toBeInTheDocument();
+  });
+
+  it("IntersectionObserver yo'q eski brauzer: server HTML (tugmasiz) gidratsiyada yiqilmaydi — «Yana yuklash» chiqadi", async () => {
+    const query = catalogApiQuery({ sort: 'popular' }, 'kiyim');
+    const slice = await serverSlice(query, 0, 12);
+    const tree = (
+      <I18nProvider locale="uz" messages={getMessages('uz')}>
+        <CatalogProvider path={PATH} filters={{ sort: 'popular' }}>
+          <ProductGrid
+            query={query}
+            path={PATH}
+            filters={{ sort: 'popular' }}
+            initialItems={slice.items}
+            total={slice.total}
+            initialPages={1}
+            renderedAt={Date.now()}
+          />
+        </CatalogProvider>
+      </I18nProvider>
+    );
+    // Server zamonaviy brauzer deb chizadi — tugma yo'q (birinchi kadrda chaqnamaydi)
+    const html = renderToString(tree);
+    expect(html).not.toContain('Yana yuklash');
+    expect(typeof globalThis.IntersectionObserver).toBe('undefined');
+    const container = document.body.appendChild(document.createElement('div'));
+    container.innerHTML = html;
+    render(tree, { container, hydrate: true });
+    expect(await screen.findByRole('button', { name: 'Yana yuklash' })).toBeInTheDocument();
+    expect(cards()).toHaveLength(12);
   });
 
   it("C: xato bo'lsa o'zi qayta-qayta so'ramaydi — xabar va «Qayta urinish», bosilsa davom etadi", async () => {

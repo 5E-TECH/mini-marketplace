@@ -351,7 +351,9 @@ export function ProductGrid({
   // ham olinadi
   useEffect(() => {
     const sentinel = sentinelRef.current;
-    if (!canObserve || !sentinel) return;
+    // `canObserve` gidratsiyada server qiymati (true) — IntersectionObserver yo'q eski brauzerda birinchi effekt shu
+    // yerga kelib yiqilmasin: brauzerning o'zidan tekshiriladi (keyingi chizishda tugma chiqadi)
+    if (!canObserve || !sentinel || typeof IntersectionObserver !== 'function') return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) onNearEnd();

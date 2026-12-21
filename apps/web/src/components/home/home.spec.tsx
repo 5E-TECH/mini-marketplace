@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
   Children,
   cloneElement,
@@ -850,6 +850,9 @@ describe('«Barcha mahsulotlar» — butun katalog, pastga surilganda davomi o�
   const cards = () => within(region()).getAllByRole('listitem');
 
   afterEach(() => {
+    // Avval komponentlar olib tashlanadi (kutilayotgan effektlar IntersectionObserver stubi bor paytda ishlaydi),
+    // keyin fayl oxiridagi `unstubAllGlobals`
+    cleanup();
     window.history.replaceState(null, '', '/');
   });
 
