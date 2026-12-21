@@ -146,7 +146,7 @@ function renderQuick({
   return render(strict ? <StrictMode>{page}</StrictMode> : page);
 }
 
-const trigger = () => screen.getByRole('button', { name: 'Bir klikda buyurtma' });
+const trigger = () => screen.getByRole('button', { name: 'Buyurtma berish' });
 const dialogElement = () => document.querySelector('dialog') as HTMLDialogElement;
 const sheet = () => within(dialogElement());
 const submit = () => dialogElement().querySelector<HTMLButtonElement>('button[type="submit"]')!;
@@ -235,8 +235,8 @@ describe('«Bir klikda buyurtma» oynasi', () => {
     expect(dialogElement().querySelector('form')).toBeNull();
 
     openSheet();
-    expect(sheet().getByRole('heading', { name: 'Bir klikda buyurtma' })).toBeInTheDocument();
-    expect(dialogElement()).toHaveAccessibleName('Bir klikda buyurtma');
+    expect(sheet().getByRole('heading', { name: 'Buyurtma berish' })).toBeInTheDocument();
+    expect(dialogElement()).toHaveAccessibleName('Buyurtma berish');
     expect(Object.keys(window.history.state ?? {})).toContain('nafisQuickOrder');
     expect(sheet().getByText('Paxta futbolka, oq')).toBeInTheDocument();
     expect(plain(submit().textContent)).toBe('Buyurtma berish · 151 000 soʻm');
@@ -637,8 +637,8 @@ describe('«Bir klikda buyurtma» oynasi', () => {
 
   it('ruscha: matnlar va narx', () => {
     renderQuick({ locale: 'ru' });
-    fireEvent.click(screen.getByRole('button', { name: 'Купить в один клик' }));
-    expect(sheet().getByRole('heading', { name: 'Заказ в один клик' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Заказать' }));
+    expect(sheet().getByRole('heading', { name: 'Оформить заказ' })).toBeInTheDocument();
     expect(plain(submit().textContent)).toBe('Оформить заказ · 151 000 сум');
   });
 });

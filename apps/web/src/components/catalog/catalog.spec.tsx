@@ -531,6 +531,115 @@ describe('katalog sahifalari', () => {
   });
 });
 
+/* ---------- Cheksiz ro'yxat ---------- */
+
+/**
+ * Brauzerdagi IntersectionObserver o'rnida: `scroll(true)` — foydalanuvchi pastga surdi, ro'yxat oxiri ekranga
+ * yaqin. Haqiqiy kuzatuvchidek ulanganda joriy holatni o'zi aytadi (keyingi mikrovazifada).
+ */
+function stubObserver() {
+  const state = { visible: false };
+  const live = new Set<() => void>();
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      private readonly notify: () => void;
+      constructor(callback: (entries: Partial<IntersectionObserverEntry>[]) => void) {
+        this.notify = () => callback([{ isIntersecting: state.visible }]);
+      }
+      observe() {
+        live.add(this.notify);
+        queueMicrotask(() => {
+          if (live.has(this.notify)) this.notify();
+        });
+      }
+      disconnect() {
+        live.delete(this.notify);
+      }
+    },
+  );
+  return {
+    scroll(visible: boolean) {
+      state.visible = visible;
+      act(() => live.forEach((notify) => notify()));
+    },
+  };
+}
+
+describe("ProductGrid — cheksiz ro'yxat (tugmasiz)", () => {
+  it("pastga surilganda keyingi 12 tasi o'zi keladi; oxiri ko'rinib tursa — keyingisi ham; tugagach so'rov yo'q", async () => {
+    const page = stubObserver();
+    const replaceState = vi.spyOn(window.history, 'replaceState');
+    await renderGrid();
+    fetchMock.mockClear();
+    expect(cards()).toHaveLength(12);
+    expect(screen.queryByRole('button', { name: 'Yana yuklash' })).not.toBeInTheDocument();
+    // Ro'yxat oxiri hali uzoqda — hech narsa so'ralmaydi
+    await act(async () => {});
+    expect(productRequests()).toHaveLength(0);
+
+    page.scroll(true);
+    // Birinchi javobdan keyin ham oxiri ko'rinib turibdi (katta ekran) — keyingisi ham o'zi
+    await waitFor(() => expect(cards()).toHaveLength(28));
+    expect(plain(screen.getByText(/tadan/).textContent)).toBe('28 tadan 28 tasi koʻrsatildi');
+    expect(replaceState).toHaveBeenLastCalledWith({}, '', `${PATH}?page=3`);
+    expect(new Set(cardNames()).size).toBe(28);
+    expect(within(card(27)).getByText('Tugagan')).toBeInTheDocument();
+
+    // Ro'yxat tugadi — yana surilsa ham so'rov ketmaydi, tugma ham yo'q
+    const sent = productRequests().length;
+    page.scroll(false);
+    page.scroll(true);
+    await act(async () => {});
+    expect(productRequests()).toHaveLength(sent);
+    expect(screen.queryByRole('button', { name: 'Yana yuklash' })).not.toBeInTheDocument();
+    replaceState.mockRestore();
+  });
+
+  it("javob kelguncha — «Yuklanmoqda…», qayta surilsa ham takroriy so'rov yo'q", async () => {
+    const page = stubObserver();
+    await renderGrid();
+    let release: () => void = () => {};
+    productGate = new Promise((resolve) => {
+      release = resolve;
+    });
+    fetchMock.mockClear();
+    page.scroll(true);
+    expect(await screen.findByText('Yuklanmoqda…')).toBeInTheDocument();
+    const sent = productRequests().length;
+    expect(sent).toBeGreaterThan(0);
+    page.scroll(false);
+    page.scroll(true);
+    await act(async () => {});
+    expect(productRequests()).toHaveLength(sent);
+
+    page.scroll(false);
+    await act(async () => release());
+    await waitFor(() => expect(cards()).toHaveLength(24));
+    expect(screen.queryByText('Yuklanmoqda…')).not.toBeInTheDocument();
+  });
+
+  it("C: xato bo'lsa o'zi qayta-qayta so'ramaydi — xabar va «Qayta urinish», bosilsa davom etadi", async () => {
+    const page = stubObserver();
+    await renderGrid();
+    networkDown = true;
+    fetchMock.mockClear();
+    page.scroll(true);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Yuklab boʻlmadi');
+    const sent = productRequests().length;
+    // Kuzatuvchi qayta ulandi va oxiri hali ham ko'rinib turibdi — baribir so'ramaydi
+    await act(async () => {});
+    page.scroll(true);
+    expect(productRequests()).toHaveLength(sent);
+    expect(cards()).toHaveLength(12);
+
+    networkDown = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Qayta urinish' }));
+    await waitFor(() => expect(cards()).toHaveLength(28));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
 /* ---------- «Yana yuklash» ---------- */
 
 describe('ProductGrid — «Yana yuklash» (TC5)', () => {

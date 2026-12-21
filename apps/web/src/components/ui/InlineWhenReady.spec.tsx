@@ -297,6 +297,8 @@ describe('Sahifalar: tayyor mazmun HTML da, sekin yoki xato — skeleton bilan o
       inline(CategoriesSkeleton, 'CATEGORIES'),
       inline(ProductsSkeleton, 'NEW_PRODUCTS'),
       inline(ProductsSkeleton, 'HIT_PRODUCTS'),
+      // «Barcha mahsulotlar» — admin bloklaridan keyin, o'z chegarasida
+      inline(ProductsSkeleton, 'ALL_PRODUCTS'),
     ]);
   });
 
@@ -313,6 +315,7 @@ describe('Sahifalar: tayyor mazmun HTML da, sekin yoki xato — skeleton bilan o
       inline(CategoriesSkeleton, 'CATEGORIES'),
       streamed(ProductsSkeleton, 'NEW_PRODUCTS'),
       streamed(ProductsSkeleton, 'HIT_PRODUCTS'),
+      streamed(ProductsSkeleton, 'ALL_PRODUCTS'),
     ]);
   });
 

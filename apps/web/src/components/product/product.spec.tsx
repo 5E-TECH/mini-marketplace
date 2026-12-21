@@ -699,12 +699,16 @@ describe('Mahsulot sahifasi: narx va mavjudlik', () => {
     expect(addButton()).toBeEnabled();
   });
 
-  it('TC4: buyurtma asosida — «Buyurtma berish» va izoh, son yo‘q', async () => {
+  it('TC4: buyurtma asosida — «Savatga qoʻshish» (boshqalardagidek) va izoh, son yo‘q', async () => {
     await renderProduct(
       detail({ availability: { code: 'MADE_TO_ORDER', label: 'Buyurtma asosida', canOrder: true, maxQuantity: 99 } }),
     );
     expect(within(main()).getAllByText('Buyurtma asosida').length).toBeGreaterThan(0);
-    expect(addButton('Buyurtma berish')).toBeEnabled();
+    expect(addButton('Savatga qoʻshish')).toBeEnabled();
+    // «Buyurtma berish» — bitta: tez buyurtma oynasini ochadigan tugma (savat tugmasi emas)
+    const order = screen.getAllByRole('button', { name: 'Buyurtma berish' });
+    expect(order).toHaveLength(1);
+    expect(order[0]).toHaveAttribute('aria-haspopup', 'dialog');
     expect(screen.getByText(/buyurtmangizdan soʻng keltiriladi/)).toBeInTheDocument();
     expect(within(main()).queryByText(/dona/)).not.toBeInTheDocument();
   });

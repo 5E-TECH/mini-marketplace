@@ -79,7 +79,8 @@ src/
 ## Bosh sahifa (FE-03)
 
 `app/[locale]/(site)/page.tsx` → `components/home/`. Bloklar `/site/home` dagi `blocks` tartibida chiziladi (admin
-tartibni o'zgartirsa yoki blokni yashirsa — saytda ham shunday), oxirida doim afzalliklar qatori (matni lug'atda).
+tartibni o'zgartirsa yoki blokni yashirsa — saytda ham shunday), keyin doim «Barcha mahsulotlar», oxirida afzalliklar
+qatori (matni lug'atda).
 `/site/home` ishlamasa — standart tartib (`BANNERS, PROMOTIONS, CATEGORIES, NEW_PRODUCTS, HIT_PRODUCTS`), bannerlarsiz.
 Blok sarlavhasi admin bergan nom, bo'sh bo'lsa — lug'atdagi nom.
 
@@ -90,6 +91,11 @@ Blok sarlavhasi admin bergan nom, bo'sh bo'lsa — lug'atdagi nom.
 | `CATEGORIES`   | `/catalog/categories` → yuqori daraja, `showOnHome`                                                | `/catalog`                  |
 | `NEW_PRODUCTS` | `/catalog/products?isNew=true&sort=new&inStock=true&pageSize=8` (tugaganlar — faqat joy qolsa)     | `/catalog?isNew=1&sort=new` |
 | `HIT_PRODUCTS` | `/catalog/products?isHit=true&sort=popular&inStock=true&pageSize=8` (tugaganlar — faqat joy qolsa) | `/catalog?isHit=1`          |
+
+- **«Barcha mahsulotlar»** (`AllProductsBlock`, admin ro'yxatida yo'q — doim bloklardan keyin): butun katalog
+  standart tartibda (`popular`, tugaganlar oxirida), katalogdagi `ProductGrid` bilan — birinchi 12 tasi serverda,
+  davomi pastga surilganda o'zi keladi, URL `/uz?page=2` («Orqaga» qaytganda o'sha joy). «Hammasini koʻrish» —
+  `/catalog`. Katalog bo'sh yoki olinmasa — blok chiqmaydi.
 
 - **Katalog bilan kelishuv (FE-04):** `/catalog?sort=` qiymatlari API dagi bilan bir xil (`popular | cheap | expensive |
 new | discount`) — katalog sahifasi ularni API ga o'zgartirmasdan uzatadi. API sxemasi qat'iy: sahifa
@@ -127,13 +133,16 @@ natijani ko'radi, «Orqaga» oldingi filtrlarga qaytaradi.
 | `inStock`, `onSale`           | `true`                       | URL'da `1` yoziladi                                        |
 | `isNew`, `isHit`, `promotion` | o'sha nomlar                 | panelda yo'q, chip bilan olib tashlanadi                   |
 | `sort`                        | `popular` (standart) … `new` | `discount` — aksiyalar havolasi uchun ro'yxatga qo'shiladi |
-| `page`                        | — (`page`/`pageSize` o'zi)   | «Yana yuklash» bosilgan sahifalar soni (≤ 20), 12 tadan    |
+| `page`                        | — (`page`/`pageSize` o'zi)   | yuklangan sahifalar soni (≤ 20), 12 tadan                  |
 
 - **API ga faqat sxema kalitlari** (`pickCatalogQuery`): utm va boshqa parametrlar tashlanadi, qiymatlar tekshiriladi.
 - **Tugaganlar oxirida:** API saralashi mavjudlikni hisobga olmaydi, shuning uchun ro'yxat ikki qismdan yig'iladi
   (`lib/catalog/load.ts`): avval `inStock=true` (o'sha saralashda), mavjudlar tugagan joydan — tugaganlar (umumiy
   ro'yxatdan, o'sha tartibda). Sahifalar orasida takror va bo'shliq yo'q; «Faqat mavjudlar» tanlansa — bitta so'rov.
-- **«Yana yuklash»:** hali ko'rsatilmagan keyingi 12 tasi brauzerdan olinadi (API CORS: dev'da faqat `localhost:3000` va
+- **Cheksiz ro'yxat (tugmasiz):** ro'yxat oxiri ekranga ~800 px qolganda (IntersectionObserver) hali ko'rsatilmagan
+  keyingi 12 tasi o'zi olinadi; oxiri hali ham ko'rinib tursa — keyingisi ham. Yuklanayotganda — «Yuklanmoqda…», xatodan
+  keyin o'zi qayta-qayta so'ramaydi («Qayta urinish» yoki internet qaytganda). IntersectionObserver yo'q juda eski
+  brauzerda — «Yana yuklash» tugmasi. Keyingi sahifa brauzerdan olinadi (API CORS: dev'da faqat `localhost:3000` va
   `:5173`), son «28 tadan 24 tasi», URL `?page=2` (`history.replaceState`). Ko'rsatilganlar API ga `exclude=12,5,7` bilan
   boradi (`loadCatalogMore`): «Ommabop» tartibi har buyurtmada o'zgaradi, oddiy sahifalashda yuqoriga chiqqan mahsulot
   tushib qolardi. Davomi bormi — ko'rsatilmaganlar soni bo'yicha (`exclude` bilan `pageSize=1`): ko'rsatilgan mahsulot
@@ -478,6 +487,9 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
   buyurtmaning `eventId` si bilan (server nusxasini API yuboradi); qayta ochilsa yuborilmaydi (`localStorage` belgisi ham).
 
 ## Bir klikda buyurtma va ulashish (FE-09)
+
+Saytdagi tugma nomlari (2026-12-21, egasining so'rovi bilan): savat tugmasi har doim «Savatga qoʻshish» (buyurtma
+asosidagi mahsulotda ham), tez buyurtma tugmasi va oynasi — «Buyurtma berish» («Bir klikda buyurtma» emas).
 
 Mahsulot sahifasida (`ProductActions` ning `quickOrder` va `share` joylari) — savatga o'tmasdan buyurtma va mahsulotni
 ulashish. Ikkala oyna bitta asosda: `components/quick-order/SheetDialog.tsx` (brauzerning `<dialog>` + `showModal()`).

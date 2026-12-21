@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
   Children,
   cloneElement,
@@ -324,9 +324,12 @@ describe('Bosh sahifa: bloklar tartibi', () => {
         { lang: 'uz', isNew: 'true', sort: 'new', page: '1', pageSize: '8' },
         { lang: 'uz', isHit: 'true', inStock: 'true', sort: 'popular', page: '1', pageSize: '8' },
         { lang: 'uz', isHit: 'true', sort: 'popular', page: '1', pageSize: '8' },
+        // «Barcha mahsulotlar»: katalogdagidek — mavjudlarning birinchi 12 tasi va jami son
+        { lang: 'uz', inStock: 'true', sort: 'popular', page: '1', pageSize: '12' },
+        { lang: 'uz', sort: 'popular', page: '1', pageSize: '1' },
       ]),
     );
-    expect(queries).toHaveLength(5);
+    expect(queries).toHaveLength(7);
   });
 
   it('C: API sekin — sahifa tanasi o‘z chegarasida, o‘rnida skeleton (birinchi ochilishda muddatdan keyin, sayt ichida darhol)', async () => {
@@ -829,6 +832,101 @@ describe('Kategoriyalar, yangi va xit bloklari', () => {
   });
 });
 
+describe('«Barcha mahsulotlar» — butun katalog, pastga surilganda davomi o‘zi keladi', () => {
+  const photo = (id: number) => ({ url: `http://media.test/p${id}.jpg`, alt: null, width: 800, height: 1000 });
+
+  /** Katalogda `count` ta mahsulot (bloklar so'rovlari — odatdagidek); API dek ko'rsatilganlar (`exclude`) chiqariladi */
+  function withCatalog(count: number) {
+    const base = api.products;
+    api.products = (params) => {
+      if (params.has('promotion') || params.has('isNew') || params.has('isHit')) return base(params);
+      const excluded = new Set((params.get('exclude') ?? '').split(',').filter(Boolean).map(Number));
+      return Array.from({ length: count }, (_, index) => product(101 + index, { image: photo(101 + index) })).filter(
+        (item) => !excluded.has(item.id),
+      );
+    };
+  }
+  const region = () => screen.getByRole('region', { name: 'Barcha mahsulotlar' });
+  const cards = () => within(region()).getAllByRole('listitem');
+
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('bloklardan keyin, afzalliklardan oldin: birinchi 12 tasi, son, «Hammasini koʻrish» — katalogga', async () => {
+    withCatalog(15);
+    await renderHome();
+    expect(headings()).toEqual([
+      'Banner 1',
+      'Aksiyalar',
+      'Kategoriyalar',
+      'Yangi',
+      'Xit',
+      'Barcha mahsulotlar',
+      'Afzalliklar',
+    ]);
+    expect(cards()).toHaveLength(12);
+    expect(within(cards()[0]!).getByRole('link')).toHaveAttribute('href', '/uz/product/mahsulot-101');
+    expect(plain(within(region()).getByText(/tadan/).textContent)).toBe('15 tadan 12 tasi koʻrsatildi');
+    const link = screen.getByRole('link', { name: /\(Barcha mahsulotlar\)$/ });
+    expect(link).toHaveAttribute('href', '/uz/catalog');
+    expect(link).toHaveTextContent('BarchasiHammasini koʻrish (Barcha mahsulotlar)');
+  });
+
+  it("pastga surilganda — tugmasiz keyingilari, URL'da `page` (orqaga qaytganda o'sha joy)", async () => {
+    const live = new Set<() => void>();
+    let visible = false;
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        private readonly notify: () => void;
+        constructor(callback: (entries: Partial<IntersectionObserverEntry>[]) => void) {
+          this.notify = () => callback([{ isIntersecting: visible }]);
+        }
+        observe() {
+          live.add(this.notify);
+        }
+        disconnect() {
+          live.delete(this.notify);
+        }
+      },
+    );
+    window.history.replaceState(null, '', '/uz');
+    withCatalog(15);
+    await renderHome();
+    expect(cards()).toHaveLength(12);
+    expect(within(region()).queryByRole('button', { name: 'Yana yuklash' })).toBeNull();
+
+    visible = true;
+    act(() => live.forEach((notify) => notify()));
+    await waitFor(() => expect(cards()).toHaveLength(15));
+    expect(plain(within(region()).getByText(/tadan/).textContent)).toBe('15 tadan 15 tasi koʻrsatildi');
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/uz?page=2');
+  });
+
+  it('ruscha: «Все товары», «Смотреть все»', async () => {
+    withCatalog(3);
+    await renderHome('ru');
+    const link = screen.getByRole('link', { name: /\(Все товары\)$/ });
+    expect(link).toHaveAttribute('href', '/ru/catalog');
+    expect(link).toHaveTextContent('ВсеСмотреть все (Все товары)');
+  });
+
+  it('LCP: yuqorida mahsulotlar bloki bo‘lmasa — birinchi 2 rasm darhol; bo‘lsa — hammasi lazy', async () => {
+    const loading = () =>
+      [...region().querySelectorAll('img')].slice(0, 3).map((img) => img.getAttribute('fetchpriority'));
+    withCatalog(4);
+    api.home = { blocks: [{ type: 'CATEGORIES', title: null }], banners: [] };
+    const view = await renderHome();
+    expect(loading()).toEqual(['high', 'high', null]);
+    view.unmount();
+
+    api.home = { blocks: DEFAULT_BLOCKS, banners: [] };
+    await renderHome();
+    expect(loading()).toEqual([null, null, null]);
+  });
+});
+
 describe('Afzalliklar va xatolar', () => {
   it('TC7: afzalliklar matni — «Koʻrib, keyin toʻlaysiz» (uz)', async () => {
     await renderHome();
@@ -863,13 +961,15 @@ describe('Afzalliklar va xatolar', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     api.products = (params) => {
       if (params.get('isHit') === 'true') return 500;
-      return params.has('promotion') ? [onSale(1)] : [product(3, { isNew: true })];
+      if (params.has('promotion')) return [onSale(1)];
+      return params.get('isNew') === 'true' ? [product(3, { isNew: true })] : 500;
     };
     api.categories = 503;
     await renderHome();
     expect(headings()).toEqual(['Banner 1', 'Aksiyalar', 'Yangi', 'Afzalliklar']);
     expect(error).toHaveBeenCalledWith('[home] HIT_PRODUCTS:', expect.anything());
     expect(error).toHaveBeenCalledWith('[home] CATEGORIES:', expect.anything());
+    expect(error).toHaveBeenCalledWith('[home] ALL_PRODUCTS:', expect.anything());
   });
 
   it('C: aksiyalar ro‘yxati xato bersa — aksiyalar bloki chiqmaydi', async () => {

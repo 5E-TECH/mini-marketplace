@@ -4,6 +4,7 @@ import type { Locale } from '@/i18n/config';
 import { getSiteHome } from '@/lib/api/site';
 import type { HomeBlock, HomeBlockType, SiteHome } from '@/lib/api/types';
 import { Advantages } from './Advantages';
+import { AllProductsBlock } from './AllProductsBlock';
 import { BannerSlider } from './BannerSlider';
 import { CategoriesBlock } from './CategoriesBlock';
 import { CategoriesSkeleton, ProductsSkeleton } from './HomeSkeleton';
@@ -29,7 +30,8 @@ function uniqueBlocks(blocks: readonly HomeBlock[]): HomeBlock[] {
 }
 
 /**
- * Bosh sahifa bloklari admin tartibida (`/site/home`), oxirida afzalliklar.
+ * Bosh sahifa bloklari admin tartibida (`/site/home`), keyin «Barcha mahsulotlar» (butun katalog, pastga surilganda
+ * davomi o'zi keladi), oxirida afzalliklar.
  * Har bir ma'lumot oladigan blok o'z chegarasida (`inlineWhenReady`, muddat so'rov uchun bitta): birinchi ochilishda
  * tayyor bloklar HTML ning o'zida (JavaScript'siz ham — FE-01 TC2), sekin blok o'rnida skeleton — boshqalarini
  * kutdirmaydi (FE-03 C); sayt ichidan o'tilganda ham shunday.
@@ -48,8 +50,13 @@ export async function HomeContent({ locale }: { locale: Locale }) {
   const eagerType = blocks.find((block) => PRODUCT_BLOCKS.has(block.type))?.type;
 
   // Bloklar bir vaqtda boshlanadi (komponentni chaqirish — so'rovlari shu zahoti ketadi)
-  const sections = await Promise.all(
-    blocks.map(async ({ type, title }) => {
+  const [all, ...sections] = await Promise.all([
+    inlineWhenReady({
+      key: 'ALL_PRODUCTS',
+      content: AllProductsBlock({ locale, title: t('home.allProducts'), eager: !eagerType }),
+      fallback: <ProductsSkeleton variant="grid" />,
+    }),
+    ...blocks.map(async ({ type, title }) => {
       switch (type) {
         case 'BANNERS':
           return banners.length ? <BannerSlider key={type} banners={banners} /> : null;
@@ -81,11 +88,12 @@ export async function HomeContent({ locale }: { locale: Locale }) {
           return null;
       }
     }),
-  );
+  ]);
 
   return (
     <>
       {sections}
+      {all}
       <Advantages t={t} />
     </>
   );

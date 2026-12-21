@@ -22,7 +22,7 @@ interface ProductActionsProps {
   locale: Locale;
   /**
    * Kengaytirish joylari (bo'sh bo'lsa hech narsa chizilmaydi — o'lik tugma yo'q):
-   * `quickOrder` — FE-09 «Bir klikda buyurtma» tugmasi («Savatga» ostida, sotuvda bo'lsa);
+   * `quickOrder` — FE-09 tez buyurtma tugmasi «Buyurtma berish» («Savatga» ostida, sotuvda bo'lsa);
    * `share` — FE-09 «Ulashish» (aloqa tugmalari ostida).
    */
   quickOrder?: ReactNode;
@@ -36,7 +36,7 @@ const contactClass =
 /**
  * Xarid tugmalari mavjudlik holatiga qarab (SiteStates «Mavjudlik holatlari»):
  * - Bor / Kam qoldi — miqdor, «Savatga qo'shish», «Telegramda yozish» va «Qo'ng'iroq qilish»;
- * - Buyurtma asosida — miqdor, «Buyurtma berish» va izoh (muddatni menejer tasdiqlaydi);
+ * - Buyurtma asosida — miqdor, «Savatga qo'shish» va izoh (muddatni menejer tasdiqlaydi);
  * - Tugagan — «Hozircha sotuvda yo'q» (faol emas) va «Telegramda so'rash».
  * Telegram xabarida mahsulot nomi va havolasi tayyor turadi. Telefon va Telegram havolalari serverda chiziladi —
  * JS yuklanmasa ham ishlaydi.
@@ -85,7 +85,7 @@ export function ProductActions({ product, unitPrice, shop, locale, quickOrder, s
           name={product.name}
           unitPrice={unitPrice}
           availability={availability}
-          label={madeToOrder ? t('product.orderMadeToOrder') : t('product.addToCart')}
+          label={t('product.addToCart')}
           snapshot={{ slug: product.slug, image: cartThumbnail(product.image), basePrice: product.price }}
         />
         {madeToOrder && (
