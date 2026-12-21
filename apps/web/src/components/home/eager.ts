@@ -40,7 +40,13 @@ export function eagerChain(waitMs = EAGER_WAIT_MS) {
         waitMs,
       ),
     );
-    above = Promise.all([before, content.then(Boolean, () => false)]).then(([found, shown]) => found || shown);
+    const shown = content.then(Boolean, () => false);
+    // Yuqorida kartochka chiqqani ma'lum bo'lishi bilan — pastdagilar sekin blokni kutmaydi (baribir lazy)
+    above = new Promise<boolean>((resolve) => {
+      void before.then((found) => found && resolve(true));
+      void shown.then((here) => here && resolve(true));
+      void Promise.all([before, shown]).then(([found, here]) => resolve(found || here));
+    });
     return content;
   };
 }

@@ -82,6 +82,23 @@ describe('eagerChain — rasmlari darhol yuklanadigan mahsulotlar bloki', () => 
     expect(all.seen.eager).toBe(true);
   });
 
+  it('yuqorida kartochka chiqdi — pastdagisi o‘rtadagi sekin blokni kutmaydi', async () => {
+    vi.useFakeTimers();
+    const block = eagerChain();
+    void block(startBlock(Promise.resolve(true)).start);
+    const slow = deferred();
+    void block(startBlock(slow.promise).start);
+    const all = startBlock(Promise.resolve(true));
+    let done = false;
+    void block(all.start).then(() => {
+      done = true;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toBe(true);
+    expect(all.seen.eager).toBe(false);
+    slow.resolve(true);
+  });
+
   it('aniq qiymat — o‘zi', async () => {
     expect(await resolveEager(true)).toBe(true);
     expect(await resolveEager(false)).toBe(false);

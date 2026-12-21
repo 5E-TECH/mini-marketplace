@@ -145,10 +145,12 @@ natijani ko'radi, «Orqaga» oldingi filtrlarga qaytaradi.
 - **Cheksiz ro'yxat (tugmasiz):** ro'yxat oxiri ekranga ~800 px qolganda (IntersectionObserver) hali ko'rsatilmagan
   keyingi 12 tasi o'zi olinadi; oxiri hali ham ko'rinib tursa — keyingisi ham. Yuklanayotganda — «Yuklanmoqda…», xatodan
   keyin o'zi qayta-qayta so'ramaydi («Qayta urinish» yoki internet qaytganda). IntersectionObserver yo'q juda eski
-  brauzerda — «Yana yuklash» tugmasi. Sahifadan ketish boshlansa (ilova ichidagi havola, qidiruv formasi, filtr yoki
-  saralash — Next server javobini kutyapti) avtomatik yuklash to'xtaydi va o'rnida «Yana yuklash» chiqadi: kech kelgan
-  javobning `history.replaceState` i boshlangan o'tishni bekor qilib yuborardi (sekin internetda bosilgan mahsulot
-  ochilmasdi). Tugma bosilsa — avtomatik yuklash qaytadi. Keyingi sahifa brauzerdan olinadi (API CORS: dev'da faqat `localhost:3000` va
+  brauzerda — «Yana yuklash» tugmasi. Sahifadan ketish boshlansa (ilova ichidagi havola, qidiruv — `announceLeaving`
+  (`lib/navigation/leaving.ts`), filtr yoki saralash — Next server javobini kutyapti) yuklanayotgan javob tashlanadi,
+  avtomatik yuklash to'xtaydi va o'rnida «Yana yuklash» chiqadi: kech kelgan javobning `history.replaceState` i
+  boshlangan o'tishni bekor qilib yuborardi (sekin internetda bosilgan mahsulot ochilmasdi). Telefon, `#` va boshqa
+  sayt havolalari to'xtatmaydi. Filtr yoki saralash javobi kutilayotganda tugma ham ko'rinmaydi. Tugma bosilsa —
+  avtomatik yuklash qaytadi. Keyingi sahifa brauzerdan olinadi (API CORS: dev'da faqat `localhost:3000` va
   `:5173`), son «28 tadan 24 tasi», URL `?page=2` (`history.replaceState`). Ko'rsatilganlar API ga `exclude=12,5,7` bilan
   boradi (`loadCatalogMore`): «Ommabop» tartibi har buyurtmada o'zgaradi, oddiy sahifalashda yuqoriga chiqqan mahsulot
   tushib qolardi. Davomi bormi — ko'rsatilmaganlar soni bo'yicha (`exclude` bilan `pageSize=1`): ko'rsatilgan mahsulot

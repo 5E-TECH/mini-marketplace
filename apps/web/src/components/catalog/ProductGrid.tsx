@@ -18,6 +18,7 @@ import { useLocale, useT } from '@/i18n/provider';
 import type { CatalogQuery, ProductCardData } from '@/lib/api/types';
 import { cn } from '@/lib/cn';
 import { browserFetchList } from '@/lib/catalog/browser';
+import { LEAVING_EVENT } from '@/lib/navigation/leaving';
 import { appendUnique, loadCatalogMore } from '@/lib/catalog/load';
 import {
   CATALOG_PAGE_SIZE,
@@ -165,7 +166,7 @@ export function ProductGrid({
 }: ProductGridProps) {
   const t = useT();
   const locale = useLocale();
-  const { navigationCount } = useCatalog();
+  const { navigationCount, isPending } = useCatalog();
   const canObserve = useCanObserve();
   /** Ro'yxat oxiri belgisi: ekranga yaqinlashsa — keyingi sahifa */
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -189,8 +190,8 @@ export function ProductGrid({
   /** Sahifadagi havola bosilgan sari oshadi: javob kelguncha boshqa sahifaga o'tilgan bo'lishi mumkin */
   const linkClicks = useRef(0);
   /**
-   * Avtomatik yuklash to'xtatildi: sahifadan ketish boshlandi (ilova ichidagi havola bosildi, forma yuborildi,
-   * filtr yoki saralash o'zgardi) yoki javob tashlandi. Next o'tishi server javobini kutib turganda boshlangan
+   * Avtomatik yuklash to'xtatildi: sahifadan ketish boshlandi (ilova ichidagi havola bosildi, qidiruv yuborildi —
+   * `announceLeaving`, filtr yoki saralash o'zgardi) yoki javob tashlandi. Yuklanayotgan javob ham tashlanadi. Next o'tishi server javobini kutib turganda boshlangan
    * yangi so'rov `history.replaceState` bilan o'sha o'tishni bekor qilib yuborardi (bosilgan mahsulot ochilmasdi).
    * Davomi — «Yana yuklash» tugmasi bilan (sahifa almashsa — ro'yxat baribir qayta yaratiladi)
    */
@@ -225,6 +226,7 @@ export function ProductGrid({
       const started = { url: currentUrl(), navigations: navigationCount(), clicks: linkClicks.current };
       const stale = () =>
         controller.signal.aborted ||
+        pausedRef.current ||
         navigationCount() !== started.navigations ||
         linkClicks.current !== started.clicks ||
         currentUrl() !== started.url;
@@ -274,21 +276,22 @@ export function ProductGrid({
     [locale, query, path, filters, navigationCount, source, pause],
   );
 
-  // Sahifadan chiqilsa — so'rov to'xtatiladi; istalgan havola bosilsa — kech kelgan javob tashlanadi; boshqa
-  // sahifaga o'tish boshlansa (havola, qidiruv formasi) — avtomatik yuklash to'xtaydi
+  // Sahifadan chiqilsa — so'rov to'xtatiladi. Boshqa sahifaga o'tish boshlansa (ilova ichidagi havola, qidiruv —
+  // `announceLeaving`) — kech kelgan javob tashlanadi va avtomatik yuklash to'xtaydi. Telefon, `#`, boshqa sayt
+  // havolalari — yo'q (ular Next o'tishi emas)
   useEffect(() => {
     navigationsSeen.current ??= navigationCount();
     const onClick = (event: globalThis.MouseEvent) => {
       const link = (event.target as Element | null)?.closest?.('a[href]');
-      if (!link || !isPlainClick(event) || link.getAttribute('target')) return;
+      if (!link || !isPlainClick(event) || link.getAttribute('target') || !navigatesInApp(link)) return;
       linkClicks.current += 1;
-      if (navigatesInApp(link)) pause();
+      pause();
     };
     document.addEventListener('click', onClick, true);
-    document.addEventListener('submit', pause, true);
+    window.addEventListener(LEAVING_EVENT, pause);
     return () => {
       document.removeEventListener('click', onClick, true);
-      document.removeEventListener('submit', pause, true);
+      window.removeEventListener(LEAVING_EVENT, pause);
       inFlight.current?.abort();
     };
   }, [navigationCount, pause]);
@@ -304,6 +307,8 @@ export function ProductGrid({
 
   /** «Yana yuklash» bosildi: avtomatik yuklash ham qayta yoqiladi */
   const loadMoreByHand = () => {
+    // Filtr yoki saralash javobi kutilyapti — ro'yxat baribir almashadi (tugma bu paytda ko'rinmaydi)
+    if (isPending) return;
     pausedRef.current = false;
     setPaused(false);
     navigationsSeen.current = navigationCount();
@@ -467,7 +472,8 @@ export function ProductGrid({
             {t('catalog.loading')}
           </p>
         )}
-        {manual && hasMore && load.status !== 'error' && (
+        {/* Filtr yoki saralash javobi kutilayotganda — yo'q: kech kelgan sahifa o'sha o'tishni bekor qilardi */}
+        {manual && hasMore && load.status !== 'error' && !isPending && (
           <Button
             variant="secondary"
             size="lg"

@@ -20,6 +20,7 @@ import { CloseIcon, SearchIcon } from '@/components/icons';
 import { useLocale, useT } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
 import { pluralForm } from '@/lib/format';
+import { announceLeaving } from '@/lib/navigation/leaving';
 import type { SearchSuggestions } from '@/lib/search/api';
 import { isShortQuery, SUGGEST_QUERY_MAX } from '@/lib/search/key';
 import { cleanQuery, searchHref, searchPath } from '@/lib/search/params';
@@ -236,6 +237,7 @@ function SearchField({
     }
     setValue(typed);
     leave();
+    announceLeaving();
     router.push(searchHref(locale, { q: typed }));
   };
 
@@ -259,6 +261,7 @@ function SearchField({
         if (activeOption) {
           event.preventDefault();
           pick(activeOption);
+          announceLeaving();
           router.push(activeOption.href);
         }
         return;
