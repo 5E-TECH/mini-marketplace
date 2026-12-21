@@ -29,6 +29,11 @@ const child = {
   position: 0,
   isVisible: true,
   showOnHome: true,
+  searchKeywords: 'майка, tshirt',
+  seoTitleUz: null,
+  seoTitleRu: null,
+  seoDescriptionUz: null,
+  seoDescriptionRu: null,
   icon: null,
   oldSlugs: [],
   productCount: 8,
@@ -83,8 +88,10 @@ export class AdminCategoriesController {
 
   @Patch(':id')
   @ApiOperation({
-    summary: 'Tahrirlash: nom, havola, ota (boshqa otaga koʻchirish), ikonka, koʻrinish',
-    description: 'Havola oʻzgarsa eskisi saytda 301 bilan yangisiga olib boradi. Ichida bola bor kategoriyani bola qilib boʻlmaydi.',
+    summary: 'Tahrirlash: nom, havola, ota (boshqa otaga koʻchirish), ikonka, koʻrinish, qidiruv soʻzlari, SEO',
+    description:
+      'Havola oʻzgarsa eskisi saytda 301 bilan yangisiga olib boradi. Ichida bola bor kategoriyani bola qilib boʻlmaydi. ' +
+      '`searchKeywords` — saytda koʻrinmaydi, qidiruvda nomdek ishlaydi (soʻz boshi boʻyicha). Matnlar: boʻsh — `null`.',
   })
   @ApiOkResponse({ example: { ...child, slug: 'futbolka-va-maykalar' } })
   @ApiNotFoundResponse({ example: notFound })

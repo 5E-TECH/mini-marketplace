@@ -87,6 +87,7 @@ export function defaultSettings(): AllSettings {
       capiToken: { set: true, hint: SAVED_CAPI_TOKEN_HINT, unreadable: false },
     },
     languages: { ruEnabled: true },
+    seo: { seoTitleUz: null, seoTitleRu: null, seoDescriptionUz: null, seoDescriptionRu: null },
   };
 }
 
@@ -323,7 +324,7 @@ export function installFakeSettings(
       if (state.failSections.has(section)) return apiError(500, 'INTERNAL', 'Serverda xato');
       if (section === 'meta') return patchMeta(body);
       if (section === 'shop') return patchShop(body);
-      if (section === 'delivery' || section === 'deliveryTerms' || section === 'languages') {
+      if (section === 'delivery' || section === 'deliveryTerms' || section === 'languages' || section === 'seo') {
         Object.assign(state.settings[section], body);
         return json(200, clone(state.settings[section]));
       }

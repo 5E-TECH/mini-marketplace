@@ -46,12 +46,13 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   // Yo'q kategoriya — sahifa 404: sarlavha shunga mos, kanonik/hreflang yo'q
   if (!category) return notFoundMetadata(locale);
   const t = getT(locale);
-  // Kanonik — filtrsiz asosiy kategoriya (`?sort=cheap&inStock=1` alohida sahifa sifatida indekslanmaydi)
+  // Kanonik — filtrsiz asosiy kategoriya (`?sort=cheap&inStock=1` alohida sahifa sifatida indekslanmaydi).
+  // Sarlavha va tavsif — admin SEO matni; kiritilmagan (yoki eski API, `seo` yo'q) — nom va umumiy tavsif
   return pageMetadata({
     locale,
     path: `/catalog/${category.slug}`,
-    title: category.name,
-    description: t('catalog.categoryDescription', { name: category.name }),
+    title: category.seo?.title ?? category.name,
+    description: category.seo?.description ?? t('catalog.categoryDescription', { name: category.name }),
     languages: await siteLanguages(locale),
   });
 }

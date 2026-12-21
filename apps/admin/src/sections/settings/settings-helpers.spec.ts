@@ -60,6 +60,28 @@ describe('settings-form', () => {
     });
   });
 
+  it('bosh sahifa SEO: faqat oʻzgargan maydon, chetki boʻshliq olinadi, boʻshatilgani — null', () => {
+    expect(saved.seo).toEqual({ seoTitleUz: '', seoTitleRu: '', seoDescriptionUz: '', seoDescriptionRu: '' });
+    const withTitle = formValues(
+      {
+        ...defaultSettings(),
+        seo: { ...defaultSettings().seo, seoTitleUz: 'Tarvuz market', seoDescriptionRu: 'Магазин' },
+      },
+      defaultTelegram(),
+    );
+    expect(withTitle.seo).toMatchObject({ seoTitleUz: 'Tarvuz market', seoDescriptionRu: 'Магазин' });
+    expect(
+      settingsPatches({ ...withTitle, seo: { ...withTitle.seo, seoTitleUz: ' Tarvuz market ' } }, withTitle),
+    ).toEqual({});
+    const current = {
+      ...withTitle,
+      seo: { ...withTitle.seo, seoTitleRu: '  Тарвуз маркет ', seoDescriptionRu: ' ' },
+    };
+    expect(settingsPatches(current, withTitle)).toEqual({
+      seo: { seoTitleRu: 'Тарвуз маркет', seoDescriptionRu: null },
+    });
+  });
+
   it('manzil oʻchirilmaydi — boʻsh uz bilan yuboriladi (API xatosi maydon ostida)', () => {
     const current = { ...saved, shop: { ...saved.shop, address: { uz: ' ', ru: '' } } };
     expect(settingsPatches(current, saved).shop).toEqual({ address: { uz: '', ru: null } });

@@ -1,6 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+} from 'react';
 import { RefreshOnExpiry } from '@/components/home/RefreshOnExpiry';
 import { Button } from '@/components/ui/Button';
 import { Toast, ToastRetryButton } from '@/components/ui/Notice';
@@ -29,6 +38,23 @@ export const SCROLL_HISTORY_KEY = 'nafisCatalogScroll';
 const SIZES = '(min-width: 1200px) 300px, (min-width: 900px) 30vw, (min-width: 600px) 33vw, 50vw';
 /** Mobil ekranda birinchi ko'rinadigan 2 ta rasm darhol yuklanadi (LCP) */
 const EAGER_CARDS = 2;
+/**
+ * Ro'yxat oxiriga shuncha qolganda keyingi sahifa o'zi so'raladi (taxminan 2 qator kartochka) — foydalanuvchi
+ * oxiriga yetguncha yangilari chizilib bo'ladi
+ */
+const AUTOLOAD_MARGIN = '0px 0px 800px 0px';
+
+const subscribeNothing = () => () => {};
+/**
+ * Ro'yxat oxirini kuzata olamizmi (IntersectionObserver — iOS 12.2+, hamma zamonaviy brauzerlar). Serverda — ha
+ * deb chiziladi (tugma birinchi kadrda chaqnab yo'qolmaydi); juda eski brauzerda gidratsiyadan keyin tugma chiqadi
+ */
+const useCanObserve = () =>
+  useSyncExternalStore(
+    subscribeNothing,
+    () => typeof IntersectionObserver === 'function',
+    () => true,
+  );
 
 /**
  * Katalogdan boshqa ro'yxat (qidiruv natijalari, FE-05): kartochkalar va URL'dagi `?page=` havolasi shu yerdan.
@@ -55,6 +81,11 @@ export interface ProductGridProps {
   renderedAt: number;
   /** Katalogdan boshqa ro'yxat (FE-05 qidiruv) */
   source?: ProductGridSource;
+  /**
+   * Birinchi 2 ta rasm darhol yuklansin (sahifaning asosiy ro'yxati — standart). Bosh sahifada yuqorida boshqa
+   * mahsulotlar bloki bo'lsa — `false`
+   */
+  eager?: boolean;
 }
 
 type LoadState = { status: 'idle' | 'loading' } | { status: 'error'; offline: boolean };
@@ -85,14 +116,34 @@ function customHistoryState(): Record<string, unknown> {
   return custom;
 }
 
+/**
+ * Havola shu ilovaning boshqa sahifasiga olib boradi (Next o'tishi boshlanadi). `tel:`, `mailto:`, boshqa sayt va
+ * shu sahifadagi `#` havolalar — yo'q.
+ */
+function navigatesInApp(link: Element): boolean {
+  const href = link.getAttribute('href') ?? '';
+  if (link.hasAttribute('download') || href.startsWith('#')) return false;
+  let url: URL;
+  try {
+    url = new URL(href, window.location.href);
+  } catch {
+    return false;
+  }
+  if (url.origin !== window.location.origin) return false;
+  const here = url.pathname === window.location.pathname && url.search === window.location.search;
+  return !(here && url.hash !== '');
+}
+
 function readSavedScroll(): number | null {
   const value = (window.history.state as Record<string, unknown> | null)?.[SCROLL_HISTORY_KEY];
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 /**
- * Mahsulotlar to'ri va «Yana yuklash». Birinchi sahifalar serverda chiziladi; «Yana yuklash» hali ko'rsatilmagan
- * keyingi 12 tasini brauzerdan oladi (ko'rsatilganlar API ga `exclude` bilan boradi: ommabop tartib buyurtmalar
+ * Mahsulotlar to'ri va cheksiz ro'yxat. Birinchi sahifalar serverda chiziladi; pastga surilib ro'yxat oxiriga
+ * yaqinlashganda (tugmasiz — `AUTOLOAD_MARGIN`) hali ko'rsatilmagan keyingi 12 tasi brauzerdan o'zi olinadi.
+ * Ekran katta bo'lib oxiri yana ko'rinib tursa — keyingisi ham. IntersectionObserver yo'q juda eski brauzerda —
+ * avvalgidek «Yana yuklash» tugmasi. Ko'rsatilganlar API ga `exclude` bilan boradi (ommabop tartib buyurtmalar
  * bilan o'zgarsa ham mahsulot tushib qolmaydi; 500 tadan ko'p ko'rsatilgach — oddiy sahifalash), takrorlar
  * (id bo'yicha) qo'shilmaydi, son «28 tadan 24 tasi».
  * Yuklangan sahifalar soni URL'ga yoziladi (`?page=2`): havolani ulashsa yoki sahifani yangilasa — o'sha
@@ -110,10 +161,14 @@ export function ProductGrid({
   initialPages,
   renderedAt,
   source,
+  eager = true,
 }: ProductGridProps) {
   const t = useT();
   const locale = useLocale();
   const { navigationCount } = useCatalog();
+  const canObserve = useCanObserve();
+  /** Ro'yxat oxiri belgisi: ekranga yaqinlashsa — keyingi sahifa */
+  const sentinelRef = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState(initialItems);
   /** Ko'rsatilgan kartochkalar — so'rov yuborilayotgan paytdagisi («Yana yuklash» ularni API dan chiqaradi) */
   const shownRef = useRef(initialItems);
@@ -133,6 +188,20 @@ export function ProductGrid({
   const busy = useRef(false);
   /** Sahifadagi havola bosilgan sari oshadi: javob kelguncha boshqa sahifaga o'tilgan bo'lishi mumkin */
   const linkClicks = useRef(0);
+  /**
+   * Avtomatik yuklash to'xtatildi: sahifadan ketish boshlandi (ilova ichidagi havola bosildi, forma yuborildi,
+   * filtr yoki saralash o'zgardi) yoki javob tashlandi. Next o'tishi server javobini kutib turganda boshlangan
+   * yangi so'rov `history.replaceState` bilan o'sha o'tishni bekor qilib yuborardi (bosilgan mahsulot ochilmasdi).
+   * Davomi — «Yana yuklash» tugmasi bilan (sahifa almashsa — ro'yxat baribir qayta yaratiladi)
+   */
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  const pause = useCallback(() => {
+    pausedRef.current = true;
+    setPaused(true);
+  }, []);
+  /** Ro'yxat chizilgandagi (yoki qo'lda davom ettirilgandagi) katalog navigatsiyalari soni */
+  const navigationsSeen = useRef<number | null>(null);
   const inFlight = useRef<AbortController | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
@@ -171,6 +240,7 @@ export function ProductGrid({
             );
         if (stale()) {
           setLoad({ status: 'idle' });
+          pause();
           return 'cancelled';
         }
         const loaded = fromPage + count;
@@ -191,6 +261,7 @@ export function ProductGrid({
       } catch {
         if (stale()) {
           setLoad({ status: 'idle' });
+          pause();
           return 'cancelled';
         }
         setLoad({ status: 'error', offline: typeof navigator !== 'undefined' && navigator.onLine === false });
@@ -200,21 +271,27 @@ export function ProductGrid({
         if (inFlight.current === controller) inFlight.current = null;
       }
     },
-    [locale, query, path, filters, navigationCount, source],
+    [locale, query, path, filters, navigationCount, source, pause],
   );
 
-  // Sahifadan chiqilsa — so'rov to'xtatiladi; istalgan havola bosilsa — kech kelgan javob tashlanadi
+  // Sahifadan chiqilsa — so'rov to'xtatiladi; istalgan havola bosilsa — kech kelgan javob tashlanadi; boshqa
+  // sahifaga o'tish boshlansa (havola, qidiruv formasi) — avtomatik yuklash to'xtaydi
   useEffect(() => {
+    navigationsSeen.current ??= navigationCount();
     const onClick = (event: globalThis.MouseEvent) => {
       const link = (event.target as Element | null)?.closest?.('a[href]');
-      if (link && isPlainClick(event) && !link.getAttribute('target')) linkClicks.current += 1;
+      if (!link || !isPlainClick(event) || link.getAttribute('target')) return;
+      linkClicks.current += 1;
+      if (navigatesInApp(link)) pause();
     };
     document.addEventListener('click', onClick, true);
+    document.addEventListener('submit', pause, true);
     return () => {
       document.removeEventListener('click', onClick, true);
+      document.removeEventListener('submit', pause, true);
       inFlight.current?.abort();
     };
-  }, []);
+  }, [navigationCount, pause]);
 
   const loadMore = () => {
     if (busy.current) return;
@@ -223,6 +300,14 @@ export function ProductGrid({
       focused && controlsRef.current?.contains(focused) ? { index: listRef.current?.children.length ?? 0 } : null;
     setLoad({ status: 'loading' });
     void fetchPages(pages, 1);
+  };
+
+  /** «Yana yuklash» bosildi: avtomatik yuklash ham qayta yoqiladi */
+  const loadMoreByHand = () => {
+    pausedRef.current = false;
+    setPaused(false);
+    navigationsSeen.current = navigationCount();
+    loadMore();
   };
 
   // Javobdan keyin: bosilgan tugma yo'qolgan bo'lsa — xatoda «Qayta urinish», ro'yxat davom etsa «Yana yuklash»,
@@ -303,6 +388,37 @@ export function ProductGrid({
   const listTotal = remaining !== null ? Math.max(total, shown + remaining) : total;
   const progress = listTotal > 0 ? Math.min(100, (shown / listTotal) * 100) : 0;
   const loading = load.status === 'loading';
+  /** Tugma bilan: brauzerda IntersectionObserver yo'q yoki avtomatik yuklash to'xtatilgan */
+  const manual = !canObserve || paused;
+
+  // Ro'yxat oxiri ekranga yaqinlashdi: keyingi sahifa (xatodan keyin — faqat «Qayta urinish» yoki internet
+  // qaytganda, o'zi qayta-qayta so'ramaydi; «Orqaga» tiklanishi ketayotgan bo'lsa — `busy`)
+  const onNearEnd = useEffectEvent(() => {
+    if (pausedRef.current) return;
+    // Filtr yoki saralash o'zgardi (server javobi kutilyapti) — yangi ro'yxat kelguncha so'ralmaydi
+    if (navigationsSeen.current !== null && navigationCount() !== navigationsSeen.current) {
+      pause();
+      return;
+    }
+    if (hasMore && load.status === 'idle') loadMore();
+  });
+  // Kuzatuvchi har yangi sahifadan keyin (kartochkalar o'zgarsa) qayta ulanadi: ulanganda u joriy holatni darhol
+  // aytadi — oxiri hali ham ko'rinib tursa (katta ekran, 12 ta kartochka ekranni to'ldirmadi) keyingisi ham olinadi.
+  // Javob tashlansa yoki xato bo'lsa kartochkalar o'zgarmaydi — qayta ulanmaydi (o'zi qayta so'ramaydi)
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    // `canObserve` gidratsiyada server qiymati (true) — IntersectionObserver yo'q eski brauzerda birinchi effekt shu
+    // yerga kelib yiqilmasin: brauzerning o'zidan tekshiriladi (keyingi chizishda tugma chiqadi)
+    if (!canObserve || !sentinel || typeof IntersectionObserver !== 'function') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) onNearEnd();
+      },
+      { rootMargin: AUTOLOAD_MARGIN },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [canObserve, items]);
 
   return (
     <div className="flex flex-col">
@@ -317,11 +433,13 @@ export function ProductGrid({
               product={product}
               locale={locale}
               sizes={SIZES}
-              priority={index < EAGER_CARDS && index < initialItems.length}
+              priority={eager && index < EAGER_CARDS && index < initialItems.length}
             />
           </li>
         ))}
       </ul>
+      {/* Ro'yxat oxiri belgisi (cheksiz ro'yxat) */}
+      <div ref={sentinelRef} aria-hidden="true" />
 
       <div ref={controlsRef} className="mt-7 flex flex-col items-center gap-2.5 md:mt-8">
         <p data-shown tabIndex={-1} aria-live="polite" className="text-caption text-muted outline-none md:text-sm">
@@ -339,12 +457,22 @@ export function ProductGrid({
             action={<ToastRetryButton onClick={loadMore}>{t('common.retry')}</ToastRetryButton>}
           />
         )}
-        {hasMore && load.status !== 'error' && (
+        {/* Keyingi sahifa o'zi kelyapti — tugma o'rnida yuklanish belgisi */}
+        {!manual && loading && (
+          <p className="mt-1.5 flex h-12 items-center gap-2.5 text-sm text-muted">
+            <span
+              aria-hidden="true"
+              className="size-5 animate-spin rounded-full border-2 border-line-soft border-t-brand motion-reduce:animate-none"
+            />
+            {t('catalog.loading')}
+          </p>
+        )}
+        {manual && hasMore && load.status !== 'error' && (
           <Button
             variant="secondary"
             size="lg"
             // `disabled` emas: tugma fokusni yo'qotmaydi (klaviatura), takroriy bosish `busy` bilan to'xtatiladi
-            onClick={loadMore}
+            onClick={loadMoreByHand}
             aria-busy={loading || undefined}
             className={cn(
               'mt-1.5 h-12 w-full rounded-btn-sm border border-ink bg-white text-[15px] hover:bg-surface md:w-auto md:px-8',

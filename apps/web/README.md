@@ -79,7 +79,8 @@ src/
 ## Bosh sahifa (FE-03)
 
 `app/[locale]/(site)/page.tsx` → `components/home/`. Bloklar `/site/home` dagi `blocks` tartibida chiziladi (admin
-tartibni o'zgartirsa yoki blokni yashirsa — saytda ham shunday), oxirida doim afzalliklar qatori (matni lug'atda).
+tartibni o'zgartirsa yoki blokni yashirsa — saytda ham shunday), keyin doim «Barcha mahsulotlar», oxirida afzalliklar
+qatori (matni lug'atda).
 `/site/home` ishlamasa — standart tartib (`BANNERS, PROMOTIONS, CATEGORIES, NEW_PRODUCTS, HIT_PRODUCTS`), bannerlarsiz.
 Blok sarlavhasi admin bergan nom, bo'sh bo'lsa — lug'atdagi nom.
 
@@ -90,6 +91,12 @@ Blok sarlavhasi admin bergan nom, bo'sh bo'lsa — lug'atdagi nom.
 | `CATEGORIES`   | `/catalog/categories` → yuqori daraja, `showOnHome`                                                | `/catalog`                  |
 | `NEW_PRODUCTS` | `/catalog/products?isNew=true&sort=new&inStock=true&pageSize=8` (tugaganlar — faqat joy qolsa)     | `/catalog?isNew=1&sort=new` |
 | `HIT_PRODUCTS` | `/catalog/products?isHit=true&sort=popular&inStock=true&pageSize=8` (tugaganlar — faqat joy qolsa) | `/catalog?isHit=1`          |
+
+- **«Barcha mahsulotlar»** (`AllProductsBlock`, admin ro'yxatida yo'q — doim bloklardan keyin): butun katalog
+  standart tartibda (`popular`, tugaganlar oxirida), katalogdagi `ProductGrid` bilan — birinchi 12 tasi serverda,
+  davomi pastga surilganda o'zi keladi, URL `/uz?page=2` («Orqaga» qaytganda o'sha joy). Server ham `page` × 12 ni
+  chizadi: sahifa yangilansa, havola ulashilsa yoki aksiya tugab `router.refresh()` bo'lsa — ro'yxat qisqarmaydi.
+  «Hammasini koʻrish» — `/catalog`. Katalog bo'sh yoki olinmasa — blok chiqmaydi.
 
 - **Katalog bilan kelishuv (FE-04):** `/catalog?sort=` qiymatlari API dagi bilan bir xil (`popular | cheap | expensive |
 new | discount`) — katalog sahifasi ularni API ga o'zgartirmasdan uzatadi. API sxemasi qat'iy: sahifa
@@ -109,9 +116,11 @@ new | discount`) — katalog sahifasi ularni API ga o'zgartirmasdan uzatadi. API
   `Suspense`ida o'z skeleti bilan (sekin blok boshqalarini kutdirmaydi). Blok xato bersa yoki bo'sh bo'lsa — o'zi
   chiqmaydi, sahifa ochiladi. `loading.tsx` ataylab yo'q (u (site) guruhining boshqa sahifalariga ham tushardi);
   layout'ning o'z so'rovlari (sozlamalar, menyu) qobiqni baribir kutdiradi.
-- **Rasmlar (LCP):** birinchi banner rasmi va admin tartibidagi birinchi mahsulotlar blokining birinchi 2 kartochkasi
-  darhol, `fetchpriority="high"` bilan yuklanadi (mobilda kartochka rasmi banner rasmidan katta — LCP o'sha), qolganlari
-  lazy. Banner `sizes` — `object-cover` bilan chiziladigan en (1440×560 rasm mobil kartochkada ~474 px, desktopda
+- **Rasmlar (LCP):** birinchi banner rasmi va kartochkasi chiqqan birinchi mahsulotlar blokining (admin tartibida,
+  oxirida «Barcha mahsulotlar») birinchi 2 kartochkasi darhol, `fetchpriority="high"` bilan yuklanadi (mobilda kartochka
+  rasmi banner rasmidan katta — LCP o'sha), qolganlari lazy. Yuqoridagi blok bo'sh chiqsa (aksiya bosh sahifada emas,
+  yangi/xit belgilanmagan) — keyingisi (`home/eager.ts`); blok yuqoridagilarni ko'pi bilan 150 ms kutadi (sekin blok
+  boshqalarini kutdirmaydi — FE-03 C). Banner `sizes` — `object-cover` bilan chiziladigan en (1440×560 rasm mobil kartochkada ~474 px, desktopda
   ~1080 px), kartochka eni emas.
 
 ## Katalog (FE-04)
@@ -127,13 +136,19 @@ natijani ko'radi, «Orqaga» oldingi filtrlarga qaytaradi.
 | `inStock`, `onSale`           | `true`                       | URL'da `1` yoziladi                                        |
 | `isNew`, `isHit`, `promotion` | o'sha nomlar                 | panelda yo'q, chip bilan olib tashlanadi                   |
 | `sort`                        | `popular` (standart) … `new` | `discount` — aksiyalar havolasi uchun ro'yxatga qo'shiladi |
-| `page`                        | — (`page`/`pageSize` o'zi)   | «Yana yuklash» bosilgan sahifalar soni (≤ 20), 12 tadan    |
+| `page`                        | — (`page`/`pageSize` o'zi)   | yuklangan sahifalar soni (≤ 20), 12 tadan                  |
 
 - **API ga faqat sxema kalitlari** (`pickCatalogQuery`): utm va boshqa parametrlar tashlanadi, qiymatlar tekshiriladi.
 - **Tugaganlar oxirida:** API saralashi mavjudlikni hisobga olmaydi, shuning uchun ro'yxat ikki qismdan yig'iladi
   (`lib/catalog/load.ts`): avval `inStock=true` (o'sha saralashda), mavjudlar tugagan joydan — tugaganlar (umumiy
   ro'yxatdan, o'sha tartibda). Sahifalar orasida takror va bo'shliq yo'q; «Faqat mavjudlar» tanlansa — bitta so'rov.
-- **«Yana yuklash»:** hali ko'rsatilmagan keyingi 12 tasi brauzerdan olinadi (API CORS: dev'da faqat `localhost:3000` va
+- **Cheksiz ro'yxat (tugmasiz):** ro'yxat oxiri ekranga ~800 px qolganda (IntersectionObserver) hali ko'rsatilmagan
+  keyingi 12 tasi o'zi olinadi; oxiri hali ham ko'rinib tursa — keyingisi ham. Yuklanayotganda — «Yuklanmoqda…», xatodan
+  keyin o'zi qayta-qayta so'ramaydi («Qayta urinish» yoki internet qaytganda). IntersectionObserver yo'q juda eski
+  brauzerda — «Yana yuklash» tugmasi. Sahifadan ketish boshlansa (ilova ichidagi havola, qidiruv formasi, filtr yoki
+  saralash — Next server javobini kutyapti) avtomatik yuklash to'xtaydi va o'rnida «Yana yuklash» chiqadi: kech kelgan
+  javobning `history.replaceState` i boshlangan o'tishni bekor qilib yuborardi (sekin internetda bosilgan mahsulot
+  ochilmasdi). Tugma bosilsa — avtomatik yuklash qaytadi. Keyingi sahifa brauzerdan olinadi (API CORS: dev'da faqat `localhost:3000` va
   `:5173`), son «28 tadan 24 tasi», URL `?page=2` (`history.replaceState`). Ko'rsatilganlar API ga `exclude=12,5,7` bilan
   boradi (`loadCatalogMore`): «Ommabop» tartibi har buyurtmada o'zgaradi, oddiy sahifalashda yuqoriga chiqqan mahsulot
   tushib qolardi. Davomi bormi — ko'rsatilmaganlar soni bo'yicha (`exclude` bilan `pageSize=1`): ko'rsatilgan mahsulot
@@ -479,6 +494,9 @@ mijozi — `lib/api/orders.ts` (FE-10 bilan umumiy: savat va «Bir klikda» ham 
 
 ## Bir klikda buyurtma va ulashish (FE-09)
 
+Saytdagi tugma nomlari (2026-12-21, egasining so'rovi bilan): savat tugmasi har doim «Savatga qoʻshish» (buyurtma
+asosidagi mahsulotda ham), tez buyurtma tugmasi va oynasi — «Buyurtma berish» («Bir klikda buyurtma» emas).
+
 Mahsulot sahifasida (`ProductActions` ning `quickOrder` va `share` joylari) — savatga o'tmasdan buyurtma va mahsulotni
 ulashish. Ikkala oyna bitta asosda: `components/quick-order/SheetDialog.tsx` (brauzerning `<dialog>` + `showModal()`).
 
@@ -652,14 +670,14 @@ languages, robots, canonicalPath, og })` orqali: sarlavha, tavsif, kanonik, href
   (yuklovchi qo'ygan `window.nafisMeta`) bo'lmasa — hech narsa. Bloklovchi `fbevents.js` yoki `fbq` ni to'xtatsa — xato
   yo'q, server nusxasi baribir ketadi.
 
-| Hodisa | Qayerda | Parametrlar |
-| --- | --- | --- |
-| PageView | `MetaPageView` — birinchi ochilish va har SPA o'tishi (yo'l o'zgarganda; `?…` va `router.refresh()` — yo'q) | — |
-| ViewContent | `ProductViewTracker` — mahsulot va buyurtma sahifasi (tugagan mahsulotda ham; buyurtma sahifasida — `page.tsx` da, «Tugadi» ga o'tganda qayta ketmaydi) | `content_ids` (mahsulot ID = katalog `g:id`), `value` (joriy, chegirmali narx) |
-| AddToCart | `AddToCart` — savatga haqiqatan qo'shilganda | `content_ids`, `value` = narx × qo'shilgan miqdor, `num_items` |
-| InitiateCheckout | savat formasi ko'ringanda/fokusda, bir klik oynasi ochilganda, buyurtma sahifasida forma to'ldirila boshlaganda — urinishga 1 marta | `content_ids`, `value`, `num_items` |
-| Purchase | `PurchaseTracker` — rahmat sahifasi / bir klik tasdig'i, faqat `alreadySent: false` va brauzer belgisi yo'q | API dagi `eventId`, `value` (buyurtma jami), `order_id`, `content_ids`, `num_items` |
-| Contact | `ContactLink` — telefon va Telegram havolalari | — |
+| Hodisa           | Qayerda                                                                                                                                                 | Parametrlar                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| PageView         | `MetaPageView` — birinchi ochilish va har SPA o'tishi (yo'l o'zgarganda; `?…` va `router.refresh()` — yo'q)                                             | —                                                                                   |
+| ViewContent      | `ProductViewTracker` — mahsulot va buyurtma sahifasi (tugagan mahsulotda ham; buyurtma sahifasida — `page.tsx` da, «Tugadi» ga o'tganda qayta ketmaydi) | `content_ids` (mahsulot ID = katalog `g:id`), `value` (joriy, chegirmali narx)      |
+| AddToCart        | `AddToCart` — savatga haqiqatan qo'shilganda                                                                                                            | `content_ids`, `value` = narx × qo'shilgan miqdor, `num_items`                      |
+| InitiateCheckout | savat formasi ko'ringanda/fokusda, bir klik oynasi ochilganda, buyurtma sahifasida forma to'ldirila boshlaganda — urinishga 1 marta                     | `content_ids`, `value`, `num_items`                                                 |
+| Purchase         | `PurchaseTracker` — rahmat sahifasi / bir klik tasdig'i, faqat `alreadySent: false` va brauzer belgisi yo'q                                             | API dagi `eventId`, `value` (buyurtma jami), `order_id`, `content_ids`, `num_items` |
+| Contact          | `ContactLink` — telefon va Telegram havolalari                                                                                                          | —                                                                                   |
 
 Hamma qiymat so'mda, `currency: UZS`. Purchase server nusxasini API buyurtma yaratilganda o'zi yuboradi (docs/meta-capi.md).
 Buyurtma sahifasi bilan reklamani test serverda tekshirish (Test events, Ads Manager, Instagram) — docs/meta-ads-qa.md (META-06).

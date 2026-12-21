@@ -27,7 +27,7 @@ export class SiteService {
   ) {}
 
   async config(locale: Locale) {
-    const s = await this.settings.rawMany(['shop', 'announcement', 'delivery', 'meta', 'languages']);
+    const s = await this.settings.rawMany(['shop', 'announcement', 'delivery', 'meta', 'languages', 'seo']);
     const announcement = s.announcement;
     return {
       shop: this.shop(s.shop, locale),
@@ -40,6 +40,11 @@ export class SiteService {
       languages: { default: 'uz', available: s.languages.ruEnabled === false ? ['uz'] : ['uz', 'ru'] },
       delivery: this.delivery(s.delivery, locale),
       meta: { pixelId: str(s.meta.pixelId), domainVerification: str(s.meta.domainVerification) },
+      /** Bosh sahifaning Google sarlavhasi va tavsifi (ru bo'sh — o'zbekchasi); null — saytdagi standart matn */
+      seo: {
+        title: localized(str(s.seo.seoTitleUz), str(s.seo.seoTitleRu), locale),
+        description: localized(str(s.seo.seoDescriptionUz), str(s.seo.seoDescriptionRu), locale),
+      },
     };
   }
 

@@ -253,6 +253,8 @@ export interface ProductFull extends Omit<ProductDetails, 'images' | 'warnings'>
   seoTitleRu: string | null;
   seoDescriptionUz: string | null;
   seoDescriptionRu: string | null;
+  /** Qidiruv sinonimlari (vergul bilan) — saytda ko'rinmaydi, faqat qidiruvga qo'shiladi */
+  searchKeywords: string | null;
   saleEndsAt: string | null;
   createdAt: string;
   images: ProductFullImage[];
@@ -294,6 +296,7 @@ export interface ProductInput {
   seoTitleRu?: string | null;
   seoDescriptionUz?: string | null;
   seoDescriptionRu?: string | null;
+  searchKeywords?: string | null;
   attributes?: ProductAttribute[];
   /** Tartibi — saytdagi tartib, birinchisi asosiy rasm */
   images?: { mediaId: number; altUz?: string | null; altRu?: string | null }[];

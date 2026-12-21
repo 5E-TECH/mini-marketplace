@@ -66,6 +66,8 @@ export interface ProductFormValues {
   seoDescriptionUz: string;
   seoDescriptionRu: string;
   slug: string;
+  /** Qidiruv sinonimlari (vergul bilan): saytda ko'rinmaydi, tilga bog'liq emas — uz/ru tabi almashmaydi */
+  searchKeywords: string;
 }
 
 /** API chegaralari */
@@ -78,6 +80,7 @@ export const LIMITS = {
   videoUrl: 500,
   seoTitle: 200,
   seoDescription: 500,
+  searchKeywords: 500,
   attributeName: 100,
   attributeValue: 300,
   attributes: 50,
@@ -118,6 +121,7 @@ export function emptyValues(): ProductFormValues {
     seoDescriptionUz: '',
     seoDescriptionRu: '',
     slug: '',
+    searchKeywords: '',
   };
 }
 
@@ -161,6 +165,7 @@ export function fromProduct(product: ProductFull): ProductFormValues {
     seoDescriptionUz: product.seoDescriptionUz ?? '',
     seoDescriptionRu: product.seoDescriptionRu ?? '',
     slug: product.slug,
+    searchKeywords: product.searchKeywords ?? '',
   };
 }
 
@@ -342,6 +347,7 @@ export function toInput(values: ProductFormValues, options: BodyOptions): Produc
     seoTitleRu: text(values.seoTitleRu),
     seoDescriptionUz: text(values.seoDescriptionUz),
     seoDescriptionRu: text(values.seoDescriptionRu),
+    searchKeywords: text(values.searchKeywords),
     attributes,
     images: values.images.map((image) => ({ mediaId: image.mediaId, altUz: image.altUz, altRu: image.altRu })),
     status: values.status,
@@ -458,6 +464,7 @@ const FIELD_LABELS: Record<string, string> = {
   seoDescriptionUz: 'SEO tavsif',
   seoDescriptionRu: 'SEO tavsif (ruscha)',
   slug: 'Sahifa havolasi',
+  searchKeywords: 'Qidiruv soʻzlari',
 };
 
 const ATTRIBUTE_PART: Record<string, string> = {

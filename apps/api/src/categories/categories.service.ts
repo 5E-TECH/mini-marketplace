@@ -29,7 +29,10 @@ const validation = (field: string, message: string) =>
   new AppException(HttpStatus.BAD_REQUEST, ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan', [{ field, message }]);
 const notFound = () => new AppException(HttpStatus.NOT_FOUND, ErrorCode.NotFound, 'Kategoriya topilmadi');
 
-const AUDITED = ['nameUz', 'nameRu', 'slug', 'parentId', 'iconId', 'isVisible', 'showOnHome'] as const;
+/** Qidiruv so'zlari va SEO matnlari (saytda: qidiruv va <title>/<meta description>) */
+const TEXTS = ['searchKeywords', 'seoTitleUz', 'seoTitleRu', 'seoDescriptionUz', 'seoDescriptionRu'] as const;
+
+const AUDITED = ['nameUz', 'nameRu', 'slug', 'parentId', 'iconId', 'isVisible', 'showOnHome', ...TEXTS] as const;
 
 /** Bosh sahifa banneri shu kategoriyaga olib boradi (o'chirishdan oldin admin ko'radi, API o'chirishni to'xtatadi) */
 export interface CategoryBanner {
@@ -78,6 +81,12 @@ export interface AdminCategoryNode {
   position: number;
   isVisible: boolean;
   showOnHome: boolean;
+  /** Saytda ko'rinmaydi: qidiruvda nomdek ishlaydi */
+  searchKeywords: string | null;
+  seoTitleUz: string | null;
+  seoTitleRu: string | null;
+  seoDescriptionUz: string | null;
+  seoDescriptionRu: string | null;
   icon: { id: number; url: string } | null;
   oldSlugs: string[];
   productCount: number;
@@ -137,6 +146,11 @@ export class CategoriesService {
         position: category.position,
         isVisible: category.isVisible,
         showOnHome: category.showOnHome,
+        searchKeywords: category.searchKeywords,
+        seoTitleUz: category.seoTitleUz,
+        seoTitleRu: category.seoTitleRu,
+        seoDescriptionUz: category.seoDescriptionUz,
+        seoDescriptionRu: category.seoDescriptionRu,
         icon: category.icon && { id: category.icon.id, url: this.storage.publicUrl(category.icon.storageKey) },
         oldSlugs: category.slugRedirects.map((redirect) => redirect.slug),
         banners: bannersOf(banners, { id: category.id, slug: category.slug, oldSlugs: category.slugRedirects.map((redirect) => redirect.slug) }, this.siteUrl, now),
@@ -170,6 +184,11 @@ export class CategoriesService {
           iconId: body.iconId ?? null,
           isVisible: body.isVisible ?? true,
           showOnHome: body.showOnHome ?? true,
+          searchKeywords: body.searchKeywords ?? null,
+          seoTitleUz: body.seoTitleUz ?? null,
+          seoTitleRu: body.seoTitleRu ?? null,
+          seoDescriptionUz: body.seoDescriptionUz ?? null,
+          seoDescriptionRu: body.seoDescriptionRu ?? null,
           position: await this.nextPosition(tx, parentId),
         },
       });
@@ -191,6 +210,7 @@ export class CategoriesService {
       if (body.nameRu !== undefined) data.nameRu = body.nameRu;
       if (body.isVisible !== undefined) data.isVisible = body.isVisible;
       if (body.showOnHome !== undefined) data.showOnHome = body.showOnHome;
+      for (const key of TEXTS) if (body[key] !== undefined) data[key] = body[key];
       if (body.iconId !== undefined) {
         if (body.iconId !== null) await this.assertMedia(tx, body.iconId);
         data.iconId = body.iconId;
@@ -405,6 +425,11 @@ export class CategoriesService {
         breadcrumbs: [...(parent ? [parent] : []), { slug: category.slug, name }],
         count: (counts.published.get(category.id) ?? 0) + children.reduce((sum, child) => sum + child.count, 0),
         children,
+        /** Google uchun: sarlavha bo'sh bo'lsa — nomi (sayt « — Tarvuz market» qo'shadi), tavsif bo'sh bo'lsa — null (saytdagi umumiy matn) */
+        seo: {
+          title: localized(category.seoTitleUz, category.seoTitleRu, locale) ?? name,
+          description: localized(category.seoDescriptionUz, category.seoDescriptionRu, locale),
+        },
       },
     };
   }

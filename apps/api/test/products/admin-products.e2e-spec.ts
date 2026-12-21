@@ -462,3 +462,36 @@ describe('a2-01: tannarx faqat Administratorga (Menejer ko‘rmaydi va o‘zgart
     expect((await adminAgent.get(`/admin/products/${copy.id}`).expect(200)).body.costPrice).toBe(200_000);
   });
 });
+
+describe('Qidiruv so‘zlari (sinonimlar)', () => {
+  it('qo‘shish va o‘zgartirish: trim, bo‘sh → null, 500 belgigacha; nusxaga o‘tadi; jurnalga yoziladi; saytda ko‘rinmaydi', async () => {
+    const { body: created } = await create({ nameUz: 'Silk Touch gel, 50 ml', status: 'PUBLISHED', searchKeywords: '  смазка, lubrikant  ' }).expect(201);
+    expect(created.searchKeywords).toBe('смазка, lubrikant');
+    expect((await agent.get(`/admin/products/${created.id}`).expect(200)).body.searchKeywords).toBe('смазка, lubrikant');
+    const createLog = await t.prisma.auditLog.findFirstOrThrow({ where: { action: 'product.create', entityId: String(created.id) } });
+    expect(createLog.changes).toMatchObject({ searchKeywords: { old: null, new: 'смазка, lubrikant' } });
+    expect(await t.prisma.product.count({ where: { id: created.id, searchText: { contains: 'smazka lubrikant' } } })).toBe(1);
+
+    // Faqat qidiruv so'zlari — jurnalda faqat shu maydon
+    const { body: updated } = await agent.patch(`/admin/products/${created.id}`).send({ version: 1, searchKeywords: 'смазка, lubrikant, интим гель' }).expect(200);
+    expect(updated).toMatchObject({ version: 2, searchKeywords: 'смазка, lubrikant, интим гель' });
+    const [log] = await t.prisma.auditLog.findMany({ where: { action: 'product.update', entityId: String(created.id) } });
+    expect(log.changes).toEqual({ searchKeywords: { old: 'смазка, lubrikant', new: 'смазка, lubrikant, интим гель' } });
+
+    const { body: copy } = await agent.post(`/admin/products/${created.id}/duplicate`).expect(201);
+    expect(copy.searchKeywords).toBe('смазка, lubrikant, интим гель');
+    expect((await t.prisma.product.findUniqueOrThrow({ where: { id: copy.id } })).searchText).toContain('smazka lubrikant intim gel');
+
+    // Saytda — na maydon, na so'zlarning o'zi
+    for (const res of [await publicGet(created.slug).expect(200), await publicGet(created.slug).query({ lang: 'ru' }).expect(200), await request(t.server).get(`/catalog/products/${created.slug}/similar`).expect(200)]) {
+      expect(JSON.stringify(res.body)).not.toMatch(/searchKeywords|searchText|смазка|lubrikant/);
+    }
+
+    const { body: cleared } = await agent.patch(`/admin/products/${created.id}`).send({ version: 2, searchKeywords: '   ' }).expect(200);
+    expect(cleared.searchKeywords).toBeNull();
+    const tooLong = await agent.patch(`/admin/products/${created.id}`).send({ version: 3, searchKeywords: 'a'.repeat(501) }).expect(400);
+    expect(tooLong.body.fields).toEqual([{ field: 'searchKeywords', message: 'Koʻpi bilan 500 belgi' }]);
+    await agent.patch(`/admin/products/${created.id}`).send({ version: 3, searchKeywords: 'a'.repeat(500) }).expect(200);
+    await create({ searchKeywords: ['смазка'] }).expect(400);
+  });
+});

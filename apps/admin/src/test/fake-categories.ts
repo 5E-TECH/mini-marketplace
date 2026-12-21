@@ -15,6 +15,12 @@ export interface FakeCategory {
   showOnHome: boolean;
   icon: { id: number; url: string } | null;
   oldSlugs: string[];
+  /** Qidiruv va Google matnlari (bo'sh — `null`) */
+  searchKeywords: string | null;
+  seoTitleUz: string | null;
+  seoTitleRu: string | null;
+  seoDescriptionUz: string | null;
+  seoDescriptionRu: string | null;
   /** Shu kategoriyaga olib boradigan bannerlar — bor bo'lsa o'chirilmaydi (409 `CATEGORY_HAS_BANNERS`) */
   banners: CategoryBanner[];
   own: { all: number; published: number };
@@ -67,6 +73,10 @@ export const apiError = (
     ...(details ? { details } : {}),
   });
 
+/** Qidiruv va Google matnlari: API kabi — bo'shliqlar olinadi, bo'sh — `null` */
+const TEXT_FIELDS = ['searchKeywords', 'seoTitleUz', 'seoTitleRu', 'seoDescriptionUz', 'seoDescriptionRu'] as const;
+const textOf = (value: unknown) => (typeof value === 'string' ? value.trim() || null : null);
+
 type Seed = [
   id: number,
   parentId: number | null,
@@ -111,6 +121,11 @@ export function makeCategories(seed: Seed[] = SEED): FakeCategory[] {
       showOnHome: true,
       icon: null,
       oldSlugs: [],
+      searchKeywords: null,
+      seoTitleUz: null,
+      seoTitleRu: null,
+      seoDescriptionUz: null,
+      seoDescriptionRu: null,
       banners: [],
       own: { all: own, published: own },
       ...extra,
@@ -222,6 +237,11 @@ export function installFakeCategories(api: FakeApiState, rows: FakeCategory[] = 
         showOnHome: (input.showOnHome as boolean | undefined) ?? true,
         icon: iconId ? { id: iconId, url: `http://media.test/${iconId}.png` } : null,
         oldSlugs: [],
+        searchKeywords: textOf(input.searchKeywords),
+        seoTitleUz: textOf(input.seoTitleUz),
+        seoTitleRu: textOf(input.seoTitleRu),
+        seoDescriptionUz: textOf(input.seoDescriptionUz),
+        seoDescriptionRu: textOf(input.seoDescriptionRu),
         banners: [],
         own: { all: 0, published: 0 },
       };
@@ -275,6 +295,9 @@ export function installFakeCategories(api: FakeApiState, rows: FakeCategory[] = 
       if (input.nameRu !== undefined) row.nameRu = (input.nameRu as string | null)?.trim() || null;
       if (input.isVisible !== undefined) row.isVisible = Boolean(input.isVisible);
       if (input.showOnHome !== undefined) row.showOnHome = Boolean(input.showOnHome);
+      for (const field of TEXT_FIELDS) {
+        if (input[field] !== undefined) row[field] = textOf(input[field]);
+      }
       if (input.iconId !== undefined) {
         const iconId = input.iconId as number | null;
         row.icon = iconId ? { id: iconId, url: `http://media.test/${iconId}.png` } : null;

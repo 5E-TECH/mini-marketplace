@@ -77,12 +77,21 @@ export interface LanguagesSettings {
   ruEnabled: boolean;
 }
 
+/** Bosh sahifaning Google'dagi sarlavhasi va tavsifi; `null` — saytdagi standart matn (ru bo'sh — o'zbekchasi) */
+export interface SeoSettings {
+  seoTitleUz: string | null;
+  seoTitleRu: string | null;
+  seoDescriptionUz: string | null;
+  seoDescriptionRu: string | null;
+}
+
 export interface AllSettings {
   shop: ShopSettings;
   delivery: DeliverySettings;
   deliveryTerms: DeliveryTerms;
   meta: MetaSettings;
   languages: LanguagesSettings;
+  seo: SeoSettings;
 }
 
 /** `PATCH /admin/settings/:section` bo'limlari (bu sahifa tahrirlaydiganlari) */
@@ -99,6 +108,7 @@ export interface MetaPatch {
   capiToken?: string | null;
 }
 export type LanguagesPatch = Partial<LanguagesSettings>;
+export type SeoPatch = Partial<SeoSettings>;
 
 export interface SettingsPatches {
   shop: ShopPatch;
@@ -106,6 +116,7 @@ export interface SettingsPatches {
   deliveryTerms: DeliveryTermsPatch;
   meta: MetaPatch;
   languages: LanguagesPatch;
+  seo: SeoPatch;
 }
 
 export function fetchSettings(signal?: AbortSignal): Promise<AllSettings> {

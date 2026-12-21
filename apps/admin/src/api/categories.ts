@@ -24,6 +24,14 @@ export interface AdminCategory {
   icon: { id: number; url: string } | null;
   /** Eski havolalar — saytda 301 bilan yangisiga olib boradi; boshqa kategoriya ularni ololmaydi */
   oldSlugs: string[];
+  /** Qidiruv sinonimlari (vergul bilan): saytda ko'rinmaydi — shu so'zlar bilan qidirilsa kategoriya mahsulotlari chiqadi */
+  searchKeywords: string | null;
+  /** Google sarlavhasi; `null` — kategoriya nomi (oxiriga « — Tarvuz market» saytda qo'shiladi) */
+  seoTitleUz: string | null;
+  seoTitleRu: string | null;
+  /** Google tavsifi; `null` — saytdagi umumiy matn */
+  seoDescriptionUz: string | null;
+  seoDescriptionRu: string | null;
   /** O'zi va bolalaridagi mahsulotlar (hamma holatda) */
   productCount: number;
   /** Saytda ko'rinadiganlari (nashr etilgan) */
@@ -57,6 +65,12 @@ export interface CategoryInput {
   iconId: number | null;
   isVisible: boolean;
   showOnHome: boolean;
+  /** Qidiruv va Google matnlari: yuborilmasa — o'zgarmaydi, bo'sh — `null` */
+  searchKeywords?: string | null;
+  seoTitleUz?: string | null;
+  seoTitleRu?: string | null;
+  seoDescriptionUz?: string | null;
+  seoDescriptionRu?: string | null;
 }
 
 /** API xato kodlari (categories.service.ts `CategoryErrorCode`) */
@@ -71,6 +85,9 @@ export const CategoryErrorCode = {
 /** API bilan bir xil cheklovlar (category.schemas.ts, common/slug.ts) */
 export const CATEGORY_NAME_MAX = 120;
 export const CATEGORY_SLUG_MAX = 120;
+export const CATEGORY_KEYWORDS_MAX = 500;
+export const CATEGORY_SEO_TITLE_MAX = 200;
+export const CATEGORY_SEO_DESCRIPTION_MAX = 500;
 export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** Bir ota ichida tartiblash so'rovi ko'pi bilan shuncha kategoriya qabul qiladi */
 export const REORDER_LIMIT = 200;

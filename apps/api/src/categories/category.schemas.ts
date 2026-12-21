@@ -1,17 +1,19 @@
 import { z } from 'zod';
 import { SLUG_PATTERN } from '../common/slug.js';
 
-const nameRu = z
-  .string()
-  .trim()
-  .max(120, 'Koʻpi bilan 120 belgi')
-  .transform((value) => (value === '' ? null : value))
-  .nullable()
-  .optional();
+/** Bo'sh satr → null («o'chirish» ma'nosida) */
+const text = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Koʻpi bilan ${max} belgi`)
+    .transform((value) => (value === '' ? null : value))
+    .nullable()
+    .optional();
 
 const fields = {
   nameUz: z.string().trim().min(1, 'Nomini kiriting').max(120, 'Koʻpi bilan 120 belgi'),
-  nameRu,
+  nameRu: text(120),
   /** Bo'sh bo'lsa nomdan yasaladi */
   slug: z.string().trim().toLowerCase().max(120).regex(SLUG_PATTERN, 'Havola: kichik lotin harflari, raqamlar va tire').optional(),
   /** null — asosiy (1-daraja) kategoriya */
@@ -22,6 +24,13 @@ const fields = {
   isVisible: z.boolean().optional(),
   /** Bosh sahifadagi kategoriyalar qatorida */
   showOnHome: z.boolean().optional(),
+  /** Qidiruv so'zlari (sinonimlar, vergul bilan): saytda ko'rinmaydi, qidiruvda nomdek ishlaydi */
+  searchKeywords: text(500),
+  /** Google sarlavhasi va tavsifi; null — kategoriya nomi va umumiy matn */
+  seoTitleUz: text(200),
+  seoTitleRu: text(200),
+  seoDescriptionUz: text(500),
+  seoDescriptionRu: text(500),
 };
 
 export const createCategorySchema = z.strictObject(fields);

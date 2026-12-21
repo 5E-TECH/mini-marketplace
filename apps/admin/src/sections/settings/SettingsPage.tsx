@@ -14,6 +14,7 @@ import {
   type MetaCapiOverview,
   type MetaFeedStatus,
   type MetaSettings,
+  type SeoSettings,
   type SettingsPatches,
   type TelegramPatch,
   type TelegramSettings,
@@ -31,6 +32,7 @@ import { sameJson } from './editor-doc';
 import { LanguagesCard } from './LanguagesCard';
 import { MetaCard } from './MetaCard';
 import { SETTINGS_ANCHOR } from './parts';
+import { SeoCard } from './SeoCard';
 import { ShopCard } from './ShopCard';
 import {
   deliveryValues,
@@ -38,6 +40,7 @@ import {
   formValues,
   metaValues,
   SECTION_LABEL,
+  seoValues,
   settingsPatches,
   shopValues,
   telegramValues,
@@ -57,7 +60,7 @@ interface Loaded {
   telegram: TelegramSettings;
 }
 
-/** Sozlamalar (ADM-13): do'kon, to'lov matni, adminlar, yetkazish narxlari, Meta, Telegram, tillar */
+/** Sozlamalar (ADM-13): do'kon, bosh sahifa (Google), to'lov matni, adminlar, yetkazish narxlari, Meta, Telegram, tillar */
 export default function SettingsPage() {
   const [attempt, setAttempt] = useState(0);
   // Natija qaysi urinishga tegishli: «Qayta yuklash» bosilgach eski xato ko'rinmaydi
@@ -383,6 +386,7 @@ function SettingsForm({ initial }: { initial: Loaded }) {
         <div className="adm-st-layout">
           <div className="adm-st-col adm-st-col--main">
             <ShopCard hasAddress={hasAddress} hasPhone={hasPhone} />
+            <SeoCard />
             <DeliveryTermsCard lang={termsLang} onLangChange={setTermsLang} onPendingChange={onEditorPending} />
             <AdminsCard />
             <DeliveryCard />
@@ -427,6 +431,8 @@ function sectionValues(section: FormSection, value: unknown): SettingsFormValues
   switch (section) {
     case 'shop':
       return shopValues(value as AllSettings['shop']);
+    case 'seo':
+      return seoValues(value as SeoSettings);
     case 'delivery':
       return deliveryValues(value as AllSettings['delivery']);
     case 'deliveryTerms': {

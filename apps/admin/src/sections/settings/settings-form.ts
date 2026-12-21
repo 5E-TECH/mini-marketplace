@@ -8,6 +8,8 @@ import type {
   Localized,
   MetaPatch,
   MetaSettings,
+  SeoPatch,
+  SeoSettings,
   ShopPatch,
   ShopSettings,
   TelegramPatch,
@@ -62,8 +64,17 @@ export interface TelegramValues {
   notifyLowStock: boolean;
 }
 
+/** Bosh sahifa: Google sarlavhasi va tavsifi (bo'sh — saytdagi standart matn) */
+export interface SeoValues {
+  seoTitleUz: string;
+  seoTitleRu: string;
+  seoDescriptionUz: string;
+  seoDescriptionRu: string;
+}
+
 export interface SettingsFormValues {
   shop: ShopValues;
+  seo: SeoValues;
   delivery: DeliveryValues;
   deliveryTerms: { uz: EditorDoc | null; ru: EditorDoc | null };
   meta: MetaValues;
@@ -76,6 +87,7 @@ export type FormSection = keyof SettingsFormValues;
 /** Saqlash tartibi va xabarlardagi nomi */
 export const SECTION_LABEL: Record<FormSection, string> = {
   shop: 'Doʻkon maʼlumotlari',
+  seo: 'Bosh sahifa: Googleʼdagi koʻrinishi',
   deliveryTerms: 'Toʻlov va yetkazish matni',
   delivery: 'Yetkazib berish narxlari',
   meta: 'Meta',
@@ -87,6 +99,7 @@ export const FORM_SECTIONS = Object.keys(SECTION_LABEL) as FormSection[];
 
 export interface SettingsPatchSet {
   shop?: ShopPatch;
+  seo?: SeoPatch;
   delivery?: DeliveryPatch;
   deliveryTerms?: DeliveryTermsPatch;
   meta?: MetaPatch;
@@ -120,6 +133,15 @@ export const shopValues = (shop: ShopSettings): ShopValues => ({
   workingHours: localized(shop.workingHours),
 });
 
+const SEO_KEYS = ['seoTitleUz', 'seoTitleRu', 'seoDescriptionUz', 'seoDescriptionRu'] as const;
+
+export const seoValues = (seo: SeoSettings): SeoValues => ({
+  seoTitleUz: text(seo.seoTitleUz),
+  seoTitleRu: text(seo.seoTitleRu),
+  seoDescriptionUz: text(seo.seoDescriptionUz),
+  seoDescriptionRu: text(seo.seoDescriptionRu),
+});
+
 export const deliveryValues = (delivery: DeliverySettings): DeliveryValues => ({
   tashkentCity: delivery.tashkentCity ?? null,
   tashkentRegion: delivery.tashkentRegion ?? null,
@@ -145,6 +167,7 @@ export const telegramValues = (telegram: TelegramSettings): TelegramValues => ({
 export function formValues(settings: AllSettings, telegram: TelegramSettings): SettingsFormValues {
   return {
     shop: shopValues(settings.shop),
+    seo: seoValues(settings.seo),
     delivery: deliveryValues(settings.delivery),
     deliveryTerms: { uz: settings.deliveryTerms.uz ?? null, ru: settings.deliveryTerms.ru ?? null },
     meta: metaValues(settings.meta),
@@ -193,6 +216,15 @@ export function shopPatch(current: ShopValues | undefined, saved: ShopValues): S
   }
   if (localizedChanged(current.workingHours, saved.workingHours)) {
     patch.workingHours = localizedPatch(current.workingHours);
+  }
+  return patch;
+}
+
+export function seoPatch(current: SeoValues | undefined, saved: SeoValues): SeoPatch {
+  if (!current) return {};
+  const patch: SeoPatch = {};
+  for (const key of SEO_KEYS) {
+    if (clean(current[key]) !== clean(saved[key])) patch[key] = orNull(current[key]);
   }
   return patch;
 }
@@ -252,6 +284,7 @@ export function settingsPatches(
   if (!current) return {};
   const all: SettingsPatchSet = {
     shop: shopPatch(current.shop, saved.shop),
+    seo: seoPatch(current.seo, saved.seo),
     deliveryTerms: deliveryTermsPatch(current.deliveryTerms, saved.deliveryTerms),
     delivery: deliveryPatch(current.delivery, saved.delivery),
     meta: metaPatch(current.meta, saved.meta),

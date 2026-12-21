@@ -381,3 +381,82 @@ describe('Rollar va jurnal', () => {
     expect(logs[1].changes).toEqual({ nameRu: { old: null, new: 'Для журнала' }, showOnHome: { old: true, new: false } });
   });
 });
+
+describe('Qidiruv so‘zlari va SEO (kategoriya)', () => {
+  const TEXTS = ['searchKeywords', 'seoTitleUz', 'seoTitleRu', 'seoDescriptionUz', 'seoDescriptionRu'];
+
+  it('admin: qo‘shish va o‘zgartirishda besh maydon (trim, bo‘sh → null), daraxtda ham; uzun → 400; jurnalga yoziladi', async () => {
+    const { body: created } = await createCategory({
+      nameUz: 'Atirlar',
+      nameRu: 'Парфюмерия',
+      searchKeywords: '  духи, aromat  ',
+      seoTitleUz: 'Atirlar — erkak va ayollar uchun',
+      seoTitleRu: '',
+      seoDescriptionUz: 'Asl atirlar Toshkentda',
+      seoDescriptionRu: null,
+    }).expect(201);
+    expect(created).toMatchObject({ searchKeywords: 'духи, aromat', seoTitleUz: 'Atirlar — erkak va ayollar uchun', seoTitleRu: null, seoDescriptionUz: 'Asl atirlar Toshkentda', seoDescriptionRu: null });
+    const child = (await createCategory({ nameUz: 'Erkaklar atiri', parentId: created.id, searchKeywords: 'одеколон' }).expect(201)).body.id;
+
+    const { body: updated } = await admin
+      .patch(`/admin/categories/${created.id}`)
+      .send({ searchKeywords: 'духи, aromat, hid', seoTitleRu: 'Парфюмерия — духи', seoDescriptionUz: '   ' })
+      .expect(200);
+    expect(updated).toMatchObject({ searchKeywords: 'духи, aromat, hid', seoTitleUz: 'Atirlar — erkak va ayollar uchun', seoTitleRu: 'Парфюмерия — духи', seoDescriptionUz: null, seoDescriptionRu: null });
+
+    const node = (await manager.get('/admin/categories').expect(200)).body.items.find((item: { id: number }) => item.id === created.id);
+    expect(node).toMatchObject({ searchKeywords: 'духи, aromat, hid', seoTitleUz: 'Atirlar — erkak va ayollar uchun', seoTitleRu: 'Парфюмерия — духи', seoDescriptionUz: null, seoDescriptionRu: null });
+    expect(node.children).toEqual([expect.objectContaining({ id: child, searchKeywords: 'одеколон', seoTitleUz: null, seoTitleRu: null, seoDescriptionUz: null, seoDescriptionRu: null })]);
+
+    const long = await admin
+      .patch(`/admin/categories/${created.id}`)
+      .send({ searchKeywords: 'a'.repeat(501), seoTitleUz: 'a'.repeat(201), seoTitleRu: 'a'.repeat(201), seoDescriptionUz: 'a'.repeat(501), seoDescriptionRu: 'a'.repeat(501) })
+      .expect(400);
+    expect(new Set(long.body.fields.map((field: { field: string }) => field.field))).toEqual(new Set(TEXTS));
+    expect(long.body.fields.find((field: { field: string }) => field.field === 'seoTitleUz').message).toBe('Koʻpi bilan 200 belgi');
+    expect((await createCategory({ nameUz: 'Uzun', searchKeywords: 'a'.repeat(501) }).expect(400)).body.fields).toEqual([{ field: 'searchKeywords', message: 'Koʻpi bilan 500 belgi' }]);
+    // Chegarada — o'tadi
+    await admin.patch(`/admin/categories/${child}`).send({ searchKeywords: 'a'.repeat(500), seoTitleUz: 'a'.repeat(200) }).expect(200);
+    await admin.patch(`/admin/categories/${child}`).send({ searchKeywords: 1 }).expect(400);
+
+    const logs = await t.prisma.auditLog.findMany({ where: { entityType: 'category', entityId: String(created.id) }, orderBy: { id: 'asc' } });
+    expect(logs.map((log) => log.action)).toEqual(['category.create', 'category.update']);
+    expect(logs[0].changes).toMatchObject({
+      searchKeywords: { old: null, new: 'духи, aromat' },
+      seoTitleUz: { old: null, new: 'Atirlar — erkak va ayollar uchun' },
+      seoDescriptionUz: { old: null, new: 'Asl atirlar Toshkentda' },
+    });
+    expect(Object.keys(logs[0].changes as object)).not.toContain('seoTitleRu');
+    expect(logs[1].changes).toEqual({
+      searchKeywords: { old: 'духи, aromat', new: 'духи, aromat, hid' },
+      seoTitleRu: { old: null, new: 'Парфюмерия — духи' },
+      seoDescriptionUz: { old: 'Asl atirlar Toshkentda', new: null },
+    });
+  });
+
+  it('sayt: seo.title — kiritilgani yoki nomi, seo.description — kiritilgani yoki null (ru bo‘sh → uz); qidiruv so‘zlari ko‘rinmaydi', async () => {
+    const page = async (slug: string, lang: string) => (await request(t.server).get(`/catalog/categories/${slug}`).query({ lang }).expect(200)).body;
+    const intim = (await createCategory({ nameUz: 'Intim mahsulotlar 18+', nameRu: 'Интимные товары 18+', slug: 'intim', searchKeywords: 'смазка, kattalar uchun' }).expect(201)).body.id;
+    await product(intim);
+    expect((await page('intim', 'uz')).seo).toEqual({ title: 'Intim mahsulotlar 18+', description: null });
+    expect((await page('intim', 'ru')).seo).toEqual({ title: 'Интимные товары 18+', description: null });
+
+    const hidlar = (await createCategory({ nameUz: 'Hidlar', nameRu: 'Ароматы', slug: 'hidlar', seoTitleUz: 'Hidlar — sovgʻa uchun', seoDescriptionUz: 'Uy va avtomobil uchun hidlar' }).expect(201)).body.id;
+    expect((await page('hidlar', 'uz')).seo).toEqual({ title: 'Hidlar — sovgʻa uchun', description: 'Uy va avtomobil uchun hidlar' });
+    expect((await page('hidlar', 'ru')).seo).toEqual({ title: 'Hidlar — sovgʻa uchun', description: 'Uy va avtomobil uchun hidlar' });
+    await admin.patch(`/admin/categories/${hidlar}`).send({ seoTitleRu: 'Ароматы в подарок', seoDescriptionRu: 'Ароматы для дома и авто' }).expect(200);
+    expect((await page('hidlar', 'ru')).seo).toEqual({ title: 'Ароматы в подарок', description: 'Ароматы для дома и авто' });
+    expect((await page('hidlar', 'uz')).seo).toEqual({ title: 'Hidlar — sovgʻa uchun', description: 'Uy va avtomobil uchun hidlar' });
+    // Sarlavha o'chirilsa — yana kategoriya nomi
+    await admin.patch(`/admin/categories/${hidlar}`).send({ seoTitleUz: '', seoTitleRu: null }).expect(200);
+    expect((await page('hidlar', 'ru')).seo.title).toBe('Ароматы');
+
+    for (const res of [
+      await request(t.server).get('/catalog/categories/intim').query({ lang: 'ru' }).expect(200),
+      await publicTree({ includeEmpty: true }).expect(200),
+      await request(t.server).get('/catalog/products').query({ category: 'intim' }).expect(200),
+    ]) {
+      expect(JSON.stringify(res.body)).not.toMatch(/searchKeywords|seoTitle|seoDescription|смазка|kattalar/);
+    }
+  });
+});

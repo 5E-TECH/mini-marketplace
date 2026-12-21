@@ -6,23 +6,27 @@ import { SearchForm } from '@/components/layout/SearchForm';
 import { inlineWhenReady } from '@/components/ui/InlineWhenReady';
 import { getT, isLocale } from '@/i18n';
 import { getSiteHome } from '@/lib/api/site';
-import { siteLanguages } from '@/lib/seo/languages';
+import { parseCatalogParams } from '@/lib/catalog/params';
+import { homeConfig, homeSeo } from '@/lib/seo/home';
+import { configLanguages } from '@/lib/seo/languages';
 import { pageMetadata } from '@/lib/seo/metadata';
 
 type Params = Promise<{ locale: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
-  const t = getT(locale);
+  const config = await homeConfig(locale);
+  const seo = homeSeo(locale, config);
   // Sarlavhada sayt nomi bor — shablonsiz
   return pageMetadata({
     locale,
     path: '/',
-    title: t('meta.defaultTitle'),
+    title: seo.title,
     absoluteTitle: true,
-    description: t('meta.description'),
-    languages: await siteLanguages(locale),
+    description: seo.description,
+    languages: configLanguages(config),
   });
 }
 
@@ -35,17 +39,24 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  * (`inlineWhenReady`); har blok o'zi ham shunday (`HomeContent`). `/site/home` xatosi sahifani to'xtatmaydi —
  * `HomeContent` standart tartibni chizadi. `loading.tsx` ataylab yo'q — u (site) guruhidagi boshqa sahifalarga ham
  * tushardi va birinchi ochilishda ham mazmunni yashirardi.
+ * `?page=3` — «Barcha mahsulotlar» da yuklangan sahifalar (ro'yxat o'zi yozadi): sahifa yangilansa, havola ulashilsa
+ * yoki aksiya muddati tugab server qayta chizsa ham ro'yxat o'sha uzunlikda (scroll joyi yo'qolmaydi).
  */
-export default async function HomePage({ params }: { params: Params }) {
+export default async function HomePage({ params, searchParams }: { params: Params; searchParams?: SearchParams }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const t = getT(locale);
+  const { page } = parseCatalogParams((await searchParams) ?? {});
   // Bloklar ro'yxati kelgach (yoki olinmasa ham) — bloklar o'z muddatini o'zi kutadi
-  const blocks = () => <HomeContent locale={locale} />;
-  const content = await inlineWhenReady({
-    content: getSiteHome(locale).then(blocks, blocks),
-    fallback: <HomeSkeleton />,
-  });
+  const blocks = () => <HomeContent locale={locale} page={page} />;
+  // h1 — Google sarlavhasi bilan bir xil; sozlamalar layout bilan bitta so'rov, olinmasa — lug'atdagi
+  const [content, seo] = await Promise.all([
+    inlineWhenReady({
+      content: getSiteHome(locale).then(blocks, blocks),
+      fallback: <HomeSkeleton />,
+    }),
+    homeConfig(locale).then((config) => homeSeo(locale, config)),
+  ]);
 
   return (
     <>
@@ -60,7 +71,7 @@ export default async function HomePage({ params }: { params: Params }) {
       */}
       <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-7 pt-3 md:gap-16 md:px-8 md:pt-6">
         {/* Banner bo'lmasligi mumkin — sahifa sarlavhasi ko'rinmas, bo'lim sarlavhalari h2 */}
-        <h1 className="sr-only">{t('meta.defaultTitle')}</h1>
+        <h1 className="sr-only">{seo.title}</h1>
         {content}
       </main>
     </>

@@ -96,6 +96,21 @@ describe('SettingsService', () => {
     });
   });
 
+  it('bosh sahifa SEO: bo‘sh matn → null, uzunligi cheklangan, faqat yuborilgan maydon o‘zgaradi', async () => {
+    const { service, recordChange } = setup();
+    expect(await service.get('seo')).toEqual({ seoTitleUz: null, seoTitleRu: null, seoDescriptionUz: null, seoDescriptionRu: null });
+    expect(await service.update('seo', { seoTitleUz: '  Tarvuz market — atirlar  ', seoTitleRu: '' })).toEqual({
+      seoTitleUz: 'Tarvuz market — atirlar',
+      seoTitleRu: null,
+      seoDescriptionUz: null,
+      seoDescriptionRu: null,
+    });
+    expect(await service.update('seo', { seoDescriptionRu: 'Духи и интимные товары' })).toMatchObject({ seoTitleUz: 'Tarvuz market — atirlar', seoDescriptionRu: 'Духи и интимные товары' });
+    expect(recordChange.mock.calls[0]![0].entityLabel).toBe('Bosh sahifa: Google sarlavhasi va tavsifi');
+    const error = (await service.update('seo', { seoTitleRu: 'a'.repeat(201), seoDescriptionUz: 'a'.repeat(501), robots: 'noindex' }).catch((e: unknown) => e)) as ValidationException;
+    expect(new Set(error.fields?.map((field) => field.field))).toEqual(new Set(['seoTitleRu', 'seoDescriptionUz', 'robots']));
+  });
+
   it('jurnalda katta matn o‘rniga qisqa belgi (o‘zgargani ko‘rinadi)', async () => {
     const { service, recordChange } = setup();
     const doc = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });

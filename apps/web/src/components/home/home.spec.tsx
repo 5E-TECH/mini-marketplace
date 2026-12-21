@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
   Children,
   cloneElement,
@@ -20,6 +20,7 @@ import type {
   ProductCardData,
   PromotionCard,
   PromotionsList,
+  SiteConfig,
   SiteHome,
   SiteImage,
 } from '@/lib/api/types';
@@ -146,9 +147,12 @@ const api: {
   promotions: PromotionsList | number;
   categories: MenuCategory[] | number;
   products: (params: URLSearchParams) => ProductCardData[] | number;
-} = { home: 0, promotions: 0, categories: 0, products: () => 0 };
+  /** `/site/config` — sahifaga faqat `seo` kerak (header/footer — layout'da) */
+  config: Pick<SiteConfig, 'seo'> | number;
+} = { home: 0, promotions: 0, categories: 0, products: () => 0, config: 0 };
 
 function resetApi() {
+  api.config = { seo: { title: null, description: null } };
   api.home = { blocks: DEFAULT_BLOCKS, banners: [banner(1)] };
   api.promotions = { active: [promotion()], upcoming: [], totals: { active: 1, products: 16 } };
   api.categories = [category('kiyim', 'Kiyim'), category('poyabzal', 'Poyabzal'), category('uy', 'Uy uchun', false)];
@@ -192,10 +196,11 @@ async function resolveTree(node: ReactNode): Promise<ReactNode> {
   return cloneElement(element, undefined, await resolveTree(element.props.children));
 }
 
-const pageElement = (locale: Locale) => HomePage({ params: Promise.resolve({ locale }) });
+const pageElement = (locale: Locale, search?: Record<string, string>) =>
+  HomePage({ params: Promise.resolve({ locale }), searchParams: search && Promise.resolve(search) });
 
-async function renderHome(locale: Locale = 'uz') {
-  const tree = await resolveTree(await pageElement(locale));
+async function renderHome(locale: Locale = 'uz', search?: Record<string, string>) {
+  const tree = await resolveTree(await pageElement(locale, search));
   return render(
     <I18nProvider locale={locale} messages={getMessages(locale)}>
       {tree}
@@ -227,6 +232,8 @@ beforeEach(() => {
   fetchMock.mockImplementation(async (input) => {
     const url = new URL(String(input));
     switch (url.pathname) {
+      case '/site/config':
+        return reply(api.config);
       case '/site/home':
         return reply(api.home);
       case '/catalog/promotions':
@@ -318,9 +325,12 @@ describe('Bosh sahifa: bloklar tartibi', () => {
         { lang: 'uz', isNew: 'true', sort: 'new', page: '1', pageSize: '8' },
         { lang: 'uz', isHit: 'true', inStock: 'true', sort: 'popular', page: '1', pageSize: '8' },
         { lang: 'uz', isHit: 'true', sort: 'popular', page: '1', pageSize: '8' },
+        // «Barcha mahsulotlar»: katalogdagidek — mavjudlarning birinchi 12 tasi va jami son
+        { lang: 'uz', inStock: 'true', sort: 'popular', page: '1', pageSize: '12' },
+        { lang: 'uz', sort: 'popular', page: '1', pageSize: '1' },
       ]),
     );
-    expect(queries).toHaveLength(5);
+    expect(queries).toHaveLength(7);
   });
 
   it('C: API sekin — sahifa tanasi o‘z chegarasida, o‘rnida skeleton (birinchi ochilishda muddatdan keyin, sayt ichida darhol)', async () => {
@@ -337,6 +347,43 @@ describe('Bosh sahifa: bloklar tartibi', () => {
     expect(container.querySelectorAll('.animate-shimmer').length).toBeGreaterThan(10);
     expect(container.textContent).toBe('');
     expect([...container.children].every((child) => child.getAttribute('aria-hidden') === 'true')).toBe(true);
+  });
+});
+
+describe('Sahifa sarlavhasi (ko‘rinmas h1) — Google sarlavhasi bilan bir xil', () => {
+  const h1 = () => screen.getByRole('heading', { level: 1 });
+
+  it('admin «Sozlamalar» da yozgan sarlavha; /site/config sahifa tilida, bitta so‘rov', async () => {
+    api.config = { seo: { title: 'Tarvuz market — atirlar va kosmetika', description: 'Atirlar Toshkentda.' } };
+    await renderHome();
+    expect(h1()).toHaveTextContent('Tarvuz market — atirlar va kosmetika');
+    expect(h1()).toHaveClass('sr-only');
+    // Sahifada React `cache`: layout va metadata bilan bitta so'rov — sahifaning o'zi ham bittadan ortiq so'ramaydi
+    expect(requested('/site/config').map((url) => url.searchParams.get('lang'))).toEqual(['uz']);
+  });
+
+  it('ruscha sarlavha', async () => {
+    api.config = { seo: { title: 'Tarvuz market — парфюмерия и косметика', description: null } };
+    await renderHome('ru');
+    expect(h1()).toHaveTextContent('Tarvuz market — парфюмерия и косметика');
+    expect(requested('/site/config').map((url) => url.searchParams.get('lang'))).toEqual(['ru']);
+  });
+
+  it('kiritilmagan (null) yoki eski API (`seo` yo‘q) — lug‘atdagi sarlavha', async () => {
+    const { unmount } = await renderHome('ru');
+    expect(h1()).toHaveTextContent('Tarvuz market — интернет-магазин');
+    unmount();
+
+    api.config = {};
+    await renderHome();
+    expect(h1()).toHaveTextContent('Tarvuz market — onlayn doʻkon');
+  });
+
+  it('C: /site/config xato bersa — lug‘atdagi sarlavha, bloklar odatdagidek (sahifa yiqilmaydi)', async () => {
+    api.config = 503;
+    await renderHome();
+    expect(h1()).toHaveTextContent('Tarvuz market — onlayn doʻkon');
+    expect(headings()).toEqual(['Banner 1', 'Aksiyalar', 'Kategoriyalar', 'Yangi', 'Xit', 'Afzalliklar']);
   });
 });
 
@@ -786,6 +833,128 @@ describe('Kategoriyalar, yangi va xit bloklari', () => {
   });
 });
 
+describe('«Barcha mahsulotlar» — butun katalog, pastga surilganda davomi o‘zi keladi', () => {
+  const photo = (id: number) => ({ url: `http://media.test/p${id}.jpg`, alt: null, width: 800, height: 1000 });
+
+  /** Katalogda `count` ta mahsulot (bloklar so'rovlari — odatdagidek); API dek ko'rsatilganlar (`exclude`) chiqariladi */
+  function withCatalog(count: number) {
+    const base = api.products;
+    api.products = (params) => {
+      if (params.has('promotion') || params.has('isNew') || params.has('isHit')) return base(params);
+      const excluded = new Set((params.get('exclude') ?? '').split(',').filter(Boolean).map(Number));
+      return Array.from({ length: count }, (_, index) => product(101 + index, { image: photo(101 + index) })).filter(
+        (item) => !excluded.has(item.id),
+      );
+    };
+  }
+  const region = () => screen.getByRole('region', { name: 'Barcha mahsulotlar' });
+  const cards = () => within(region()).getAllByRole('listitem');
+
+  afterEach(() => {
+    // Avval komponentlar olib tashlanadi (kutilayotgan effektlar IntersectionObserver stubi bor paytda ishlaydi),
+    // keyin fayl oxiridagi `unstubAllGlobals`
+    cleanup();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('bloklardan keyin, afzalliklardan oldin: birinchi 12 tasi, son, «Hammasini koʻrish» — katalogga', async () => {
+    withCatalog(15);
+    await renderHome();
+    expect(headings()).toEqual([
+      'Banner 1',
+      'Aksiyalar',
+      'Kategoriyalar',
+      'Yangi',
+      'Xit',
+      'Barcha mahsulotlar',
+      'Afzalliklar',
+    ]);
+    expect(cards()).toHaveLength(12);
+    expect(within(cards()[0]!).getByRole('link')).toHaveAttribute('href', '/uz/product/mahsulot-101');
+    expect(plain(within(region()).getByText(/tadan/).textContent)).toBe('15 tadan 12 tasi koʻrsatildi');
+    const link = screen.getByRole('link', { name: /\(Barcha mahsulotlar\)$/ });
+    expect(link).toHaveAttribute('href', '/uz/catalog');
+    expect(link).toHaveTextContent('BarchasiHammasini koʻrish (Barcha mahsulotlar)');
+  });
+
+  it("pastga surilganda — tugmasiz keyingilari, URL'da `page` (orqaga qaytganda o'sha joy)", async () => {
+    const live = new Set<() => void>();
+    let visible = false;
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        private readonly notify: () => void;
+        constructor(callback: (entries: Partial<IntersectionObserverEntry>[]) => void) {
+          this.notify = () => callback([{ isIntersecting: visible }]);
+        }
+        observe() {
+          live.add(this.notify);
+        }
+        disconnect() {
+          live.delete(this.notify);
+        }
+      },
+    );
+    window.history.replaceState(null, '', '/uz');
+    withCatalog(15);
+    await renderHome();
+    expect(cards()).toHaveLength(12);
+    expect(within(region()).queryByRole('button', { name: 'Yana yuklash' })).toBeNull();
+
+    visible = true;
+    act(() => live.forEach((notify) => notify()));
+    await waitFor(() => expect(cards()).toHaveLength(15));
+    expect(plain(within(region()).getByText(/tadan/).textContent)).toBe('15 tadan 15 tasi koʻrsatildi');
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/uz?page=2');
+  });
+
+  it("`?page=2` (sahifa yangilandi, havola ulashildi, aksiya tugab server qayta chizdi) — ro'yxat qisqarmaydi", async () => {
+    withCatalog(30);
+    await renderHome('uz', { page: '2' });
+    expect(cards()).toHaveLength(24);
+    expect(plain(within(region()).getByText(/tadan/).textContent)).toBe('30 tadan 24 tasi koʻrsatildi');
+    cleanup();
+
+    // Katalog qisqargan (yoki URL'dagi son katta) — bori, son to'g'ri
+    withCatalog(15);
+    await renderHome('uz', { page: '9' });
+    expect(cards()).toHaveLength(15);
+    expect(plain(within(region()).getByText(/tadan/).textContent)).toBe('15 tadan 15 tasi koʻrsatildi');
+  });
+
+  it('ruscha: «Все товары», «Смотреть все»', async () => {
+    withCatalog(3);
+    await renderHome('ru');
+    const link = screen.getByRole('link', { name: /\(Все товары\)$/ });
+    expect(link).toHaveAttribute('href', '/ru/catalog');
+    expect(link).toHaveTextContent('ВсеСмотреть все (Все товары)');
+  });
+
+  it('LCP: yuqorida mahsulotlar bloki bo‘lmasa — birinchi 2 rasm darhol; bo‘lsa — hammasi lazy', async () => {
+    const loading = () =>
+      [...region().querySelectorAll('img')].slice(0, 3).map((img) => img.getAttribute('fetchpriority'));
+    withCatalog(4);
+    api.home = { blocks: [{ type: 'CATEGORIES', title: null }], banners: [] };
+    const view = await renderHome();
+    expect(loading()).toEqual(['high', 'high', null]);
+    view.unmount();
+
+    api.home = { blocks: DEFAULT_BLOCKS, banners: [] };
+    const blocks = await renderHome();
+    expect(loading()).toEqual([null, null, null]);
+    blocks.unmount();
+
+    // Bloklar bor, lekin bo'sh chiqdi (aksiya bosh sahifada emas, yangi/xit belgilanmagan) — yuqorida kartochka yo'q
+    api.promotions = { active: [promotion({ showOnHome: false })], upcoming: [], totals: { active: 1, products: 16 } };
+    const base = api.products;
+    api.products = (params) => (params.has('isNew') || params.has('isHit') ? [] : base(params));
+    await renderHome();
+    expect(screen.queryByRole('region', { name: 'Aksiyalar' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Yangi' })).toBeNull();
+    expect(loading()).toEqual(['high', 'high', null]);
+  });
+});
+
 describe('Afzalliklar va xatolar', () => {
   it('TC7: afzalliklar matni — «Koʻrib, keyin toʻlaysiz» (uz)', async () => {
     await renderHome();
@@ -820,13 +989,15 @@ describe('Afzalliklar va xatolar', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     api.products = (params) => {
       if (params.get('isHit') === 'true') return 500;
-      return params.has('promotion') ? [onSale(1)] : [product(3, { isNew: true })];
+      if (params.has('promotion')) return [onSale(1)];
+      return params.get('isNew') === 'true' ? [product(3, { isNew: true })] : 500;
     };
     api.categories = 503;
     await renderHome();
     expect(headings()).toEqual(['Banner 1', 'Aksiyalar', 'Yangi', 'Afzalliklar']);
     expect(error).toHaveBeenCalledWith('[home] HIT_PRODUCTS:', expect.anything());
     expect(error).toHaveBeenCalledWith('[home] CATEGORIES:', expect.anything());
+    expect(error).toHaveBeenCalledWith('[home] ALL_PRODUCTS:', expect.anything());
   });
 
   it('C: aksiyalar ro‘yxati xato bersa — aksiyalar bloki chiqmaydi', async () => {
@@ -942,6 +1113,14 @@ describe('Rasmlar yuklanishi (LCP)', () => {
     await renderHome();
     expect(images('Aksiyalar')).toEqual([EAGER, EAGER, LAZY]);
     expect(images('Yangi')).toEqual([LAZY, LAZY, LAZY]);
+    expect(images('Xit')).toEqual([LAZY]);
+  });
+
+  it('birinchi mahsulotlar bloki bo‘sh chiqsa (aksiya yo‘q) — kartochkasi chiqqan keyingisi', async () => {
+    api.promotions = { active: [], upcoming: [], totals: { active: 0, products: 0 } };
+    await renderHome();
+    expect(screen.queryByRole('region', { name: 'Aksiyalar' })).toBeNull();
+    expect(images('Yangi')).toEqual([EAGER, EAGER, LAZY]);
     expect(images('Xit')).toEqual([LAZY]);
   });
 

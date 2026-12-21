@@ -292,6 +292,16 @@ describe('Triggerlar: saytdagi narx va qidiruv matni', () => {
     const renamed = await prisma.product.update({ where: { id: product.id }, data: { nameUz: 'Qoʻl kremi, YANGI' } });
     expect(renamed.searchText).toBe('nf 3001 qol kremi yangi krem dlya ruk aroma');
   });
+
+  it('qidiruv so‘zlari search_text oxiriga qo‘shiladi; faqat ular o‘zgarsa ham qayta hisoblanadi (trigger ustunlari)', async () => {
+    const product = await makeProduct({ sku: 'NF-3002', nameUz: 'Silk Touch, 50 ml', searchKeywords: 'Смазка, lubrikant' });
+    expect(product.searchText).toBe('nf 3002 silk touch 50 ml smazka lubrikant');
+    // Faqat search_keywords ustuni (UPDATE OF … ro'yxatida bo'lmasa — eski matn qolardi)
+    await prisma.$executeRaw`UPDATE products SET search_keywords = 'гель, Oʻyinchoq' WHERE id = ${product.id}`;
+    expect((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).searchText).toBe('nf 3002 silk touch 50 ml gel oyinchoq');
+    const cleared = await prisma.product.update({ where: { id: product.id }, data: { searchKeywords: null } });
+    expect(cleared.searchText).toBe('nf 3002 silk touch 50 ml');
+  });
 });
 
 describe('Buyurtma qoidalari', () => {

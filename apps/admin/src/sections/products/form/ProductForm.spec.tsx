@@ -349,6 +349,54 @@ describe('matnlar (TC4, TC5)', () => {
     expect(textbox('1-xususiyat nomi (ruscha)')).toHaveValue('Material');
     expect(textbox('1-xususiyat qiymati (ruscha)')).toHaveValue('100% paxta');
   });
+
+  it('qidiruv soʻzlari: bitta maydon ikkala tilda, nusxalashga kirmaydi; saqlansa — faqat oʻzi PATCH boʻladi', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup([makeFullProduct(5, { nameUz: 'Gel', searchKeywords: 'смазка' })]);
+    renderApp('/products/5');
+    await waitForm();
+    const keywords = textbox('Qidiruv soʻzlari');
+    expect(keywords).toHaveValue('смазка');
+    expect(keywords).toHaveAttribute('placeholder', 'Masalan: смазка, lubrikant, gel');
+    expect(keywords).toHaveAttribute('maxlength', '500');
+
+    // Ruscha tabda ham o'sha maydon (yashirin tab bo'lagida emas)
+    await user.click(screen.getByRole('tab', { name: 'Русский' }));
+    expect(textbox('Qidiruv soʻzlari')).toBe(keywords);
+    expect(keywords.closest('[hidden]')).toBeNull();
+    setValue(keywords, ' смазка, lubrikant ');
+    await user.click(screen.getByRole('button', { name: 'Oʻzbekchadan nusxalash' }));
+    expect(textbox('Название товара')).toHaveValue('Gel');
+    expect(keywords).toHaveValue(' смазка, lubrikant ');
+
+    await user.click(saveButton());
+    await waitFor(() =>
+      expect(patches(fake)).toEqual([{ version: 1, nameRu: 'Gel', searchKeywords: 'смазка, lubrikant' }]),
+    );
+    expect(fake.products[0]).toMatchObject({ searchKeywords: 'смазка, lubrikant', version: 2 });
+  });
+
+  it('qidiruv soʻzlari: yangi mahsulotda yuboriladi; server xatosi tabni almashtirmaydi', async () => {
+    const user = userEvent.setup();
+    const { fake } = setup([]);
+    const { location } = renderApp('/products/new');
+    await user.type(await waitForm(), 'Atir');
+    setValue(textbox('Narx, soʻm'), '150 000');
+    await user.click(screen.getByRole('tab', { name: 'Русский' }));
+    fake.nextFieldErrors = [{ field: 'searchKeywords', message: 'Koʻpi bilan 500 belgi' }];
+    setValue(textbox('Qidiruv soʻzlari'), 'духи, aromat, hid');
+    await user.click(saveButton());
+    const keywords = textbox('Qidiruv soʻzlari');
+    await waitFor(() => expect(keywords).toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.getByRole('tab', { name: 'Русский' })).toHaveAttribute('aria-selected', 'true');
+
+    await user.click(saveButton());
+    await waitFor(() => expect(location()).toMatch(/^\/products\/\d+$/));
+    expect(creates(fake)).toHaveLength(2);
+    const created = fake.bodies.filter((item) => item.method === 'POST').at(-1)!.body as ProductInput;
+    expect(created).toMatchObject({ nameUz: 'Atir', searchKeywords: 'духи, aromat, hid' });
+    expect(fake.products.at(-1)).toMatchObject({ searchKeywords: 'духи, aromat, hid' });
+  });
 });
 
 describe('narx va aksiya (TC6, TC7, TC10)', () => {

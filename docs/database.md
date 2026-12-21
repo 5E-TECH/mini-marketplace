@@ -50,9 +50,9 @@ erDiagram
 
 | Jadval | Nima saqlanadi |
 | --- | --- |
-| `categories` | 2 darajali daraxt: `parent_id`, uz/ru nom, slug, tartib (`position`), ikonka (`icon_id` → `media`), ko'rinish (`is_visible`), bosh sahifadagi qator (`show_on_home`, BE-07) |
+| `categories` | 2 darajali daraxt: `parent_id`, uz/ru nom, slug, tartib (`position`), ikonka (`icon_id` → `media`), ko'rinish (`is_visible`), bosh sahifadagi qator (`show_on_home`, BE-07), qidiruv so'zlari (`search_keywords` — saytda ko'rinmaydi, qidiruvda nomdek ishlaydi), SEO sarlavha va tavsif (uz/ru; bo'sh bo'lsa — nomi va umumiy matn) |
 | `category_slug_redirects` | Kategoriyaning eski sluglari |
-| `products` | uz/ru nom, qisqa va to'liq tavsif (TipTap JSON), alohida to'lov/yetkazish matni (bo'sh bo'lsa — sozlamalardagi umumiy), brend, video havolasi, narx, tannarx, artikul, qoldiq, «Buyurtma asosida», «Yangi»/«Xit», SEO, holat (qoralama / nashr / yashirin), avtosaqlangan qoralama (`draft`), `version` (ikki admin bir vaqtda saqlasa), «qoldiq kam» xabari yuborilgan vaqt (`low_stock_notified_at`, BE-11) |
+| `products` | uz/ru nom, qisqa va to'liq tavsif (TipTap JSON), alohida to'lov/yetkazish matni (bo'sh bo'lsa — sozlamalardagi umumiy), brend, video havolasi, narx, tannarx, artikul, qoldiq, «Buyurtma asosida», «Yangi»/«Xit», SEO, qidiruv so'zlari (`search_keywords` — saytda ko'rinmaydi), holat (qoralama / nashr / yashirin), avtosaqlangan qoralama (`draft`), `version` (ikki admin bir vaqtda saqlasa), «qoldiq kam» xabari yuborilgan vaqt (`low_stock_notified_at`, BE-11) |
 | `product_slug_redirects` | Mahsulotning eski sluglari — ishlayotgan reklama havolalari buzilmaydi |
 | `product_images` | Mahsulot rasmlari, `position` 0–9 (0 — asosiy), uz/ru alt-matn |
 | `product_attributes` | Xususiyatlar jadvali: «Material — Paxta», uz/ru |
@@ -62,7 +62,7 @@ Mahsulotdagi hisoblangan ustunlar (trigger to'ldiradi, qo'lda yozilmaydi):
 
 - `effective_price` = `COALESCE(sale_price, price)` — saytdagi narx; katalog filtri va saralashi shu ustun bo'yicha.
 - `discount_percent` — chegirma foizi (0 — chegirma yo'q); «Eng katta chegirma» saralashi uchun (BE-08).
-- `search_text` — artikul + uz/ru nom + brend, kichik harfda, `oʻ`/`o‘`/`o’` bitta apostrofga keltirilgan. Qidiruv shu ustun bo'yicha (`pg_trgm`).
+- `search_text` = `search_key(artikul + uz/ru nom + brend + qidiruv so'zlari)` — kichik lotin (kirill o'giriladi), apostroflarsiz ([search.md](search.md)). Qidiruv shu ustun bo'yicha (`pg_trgm`).
 
 `sale_price`, `active_promotion_id`, `sale_ends_at` — faol aksiya natijasi; ularni faqat aksiyalar dvigateli yozadi (BE-08, `src/promotions/promotion-engine.ts`). Tannarx (`cost_price`) ochiq API javobiga chiqmaydi (BE-05).
 
@@ -112,7 +112,7 @@ Qoidalar va hisob-kitob — [analytics.md](analytics.md), qidiruv — [search.md
 
 | Jadval | Nima saqlanadi |
 | --- | --- |
-| `settings` | Kalit → JSON: `shop` (kontaktlar), `delivery` (narxlar), `deliveryTerms` (umumiy to'lov/yetkazish matni), `announcement` (yuqori e'lon satri), `meta` (Pixel ID, CAPI tokeni — shifrlangan, domen tasdiqlash kodi), `languages` (rus tili yoqilganmi), `telegram` (bot tokeni — shifrlangan, guruh chat ID, qaysi xabarlar yuboriladi), `telegramStatus` (guruhga oxirgi yuborish natijasi — ilova yozadi), `inventory` (kam qoldiq chegarasi), `orderPage` (buyurtma sahifasidagi afzalliklar va savol-javob) |
+| `settings` | Kalit → JSON: `shop` (kontaktlar), `delivery` (narxlar), `deliveryTerms` (umumiy to'lov/yetkazish matni), `announcement` (yuqori e'lon satri), `seo` (bosh sahifaning Google sarlavhasi va tavsifi, uz/ru), `meta` (Pixel ID, CAPI tokeni — shifrlangan, domen tasdiqlash kodi), `languages` (rus tili yoqilganmi), `telegram` (bot tokeni — shifrlangan, guruh chat ID, qaysi xabarlar yuboriladi), `telegramStatus` (guruhga oxirgi yuborish natijasi — ilova yozadi), `inventory` (kam qoldiq chegarasi), `orderPage` (buyurtma sahifasidagi afzalliklar va savol-javob) |
 | `admin_users` | Login (kichik harf), parol hash'i (Argon2id), ism, rol, faol/o'chirilgan, parol tiklash uchun Telegram chat ID |
 | `admin_sessions` | Admin sessiyalari (BE-03): cookie tokenining SHA-256 hash'i, «eslab qolish», IP, brauzer, harakatsizlik va mutlaq muddat. Chiqish — qatorni o'chirish |
 | `audit_logs` | Kim (admin / tizim / kirmagan), qachon, nima (`action`), bo'lim (`entity_type`) va obyekt, eski va yangi qiymat (`changes`), IP, brauzer. Yozish — `AuditService` (BE-04); maxfiy qiymatlar yozilmaydi |
@@ -128,7 +128,7 @@ Login bloki, parol tiklash kodlari va statistika takror tekshiruvi (sessiya + ku
 | `products (status, category_id, effective_price)` | Katalog: kategoriya + narx oralig'i, arzon/qimmat saralash |
 | `products (status, published_at DESC)` | «Yangi» saralash, bosh sahifa, Meta feed |
 | `products (status, order_count DESC, view_count DESC)` | «Ommabop» saralash |
-| `products USING gin (search_text gin_trgm_ops)` | Nom va artikul bo'yicha qisman qidiruv; xato yozilgan so'z (`word_similarity`). `search_text = search_key(artikul, nomlar, brend)` — kirill → lotin, apostroflarsiz (BE-15) |
+| `products USING gin (search_text gin_trgm_ops)` | Nom va artikul bo'yicha qisman qidiruv; xato yozilgan so'z (`word_similarity`). `search_text = search_key(artikul, nomlar, brend, qidiruv so'zlari)` — kirill → lotin, apostroflarsiz (BE-15) |
 | `products (sku)`, `products (slug)` unikal | Artikul va havola bo'yicha topish |
 | `promotions (status, starts_at)`, `(status, ends_at)` | Aksiyalarni vaqtida yoqish va o'chirish |
 | `orders (status, created_at DESC)`, `(created_at)`, `(utm_source, created_at)` | Admin ro'yxati, dashboard, eksport |
@@ -146,7 +146,7 @@ Tezlik (TC3, 5,000 mahsulot, `test/database/catalog-performance.e2e-spec.ts`): k
 Ular migratsiya SQL'ida (`20261128010000_data_model`, oxirgi bo'lim) — Prisma ularni o'chirmaydi va yangi migratsiyada o'zgartirmaydi:
 
 - `CHECK` cheklovlari (nomlari `<jadval>_<qoida>`, masalan `products_price_non_negative`) — xato matnida shu nom chiqadi.
-- `products_before_write` trigger — `effective_price` va `search_text`.
+- `products_before_write` trigger — `effective_price`, `discount_percent` va `search_text` (oxirgi ko'rinishi — `20261221090000_search_keywords_seo`; `search_keywords` o'zgarganda ham ishlaydi).
 - `categories_check_depth` trigger — 3-daraja va «bolasi bor kategoriyani bola qilish» rad etiladi.
 - `audit_logs_append_only` trigger — jurnalni o'zgartirib/o'chirib bo'lmaydi.
 - `pg_trgm` kengaytmasi, buyurtma raqami 1001 dan.

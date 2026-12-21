@@ -23,6 +23,7 @@ export const SETTING_DEFAULTS: Record<SettingSection, Json> = {
   languages: { ruEnabled: true },
   inventory: { lowStockThreshold: 3 },
   orderPage: { benefits: [], faq: [] },
+  seo: { seoTitleUz: null, seoTitleRu: null, seoDescriptionUz: null, seoDescriptionRu: null },
 };
 
 const marker = (value: unknown) => (value === null || value === undefined ? null : `#${createHash('sha1').update(JSON.stringify(value)).digest('hex').slice(0, 8)}`);

@@ -36,6 +36,7 @@ const allExample = {
   languages: { ruEnabled: true },
   inventory: { lowStockThreshold: 3 },
   orderPage: { benefits: [{ titleUz: 'Koʻrib, keyin toʻlaysiz', textUz: 'Toʻlov qoʻlingizga yetganda' }], faq: [] },
+  seo: { seoTitleUz: 'Tarvuz market — atirlar va intim mahsulotlar', seoTitleRu: null, seoDescriptionUz: null, seoDescriptionRu: null },
 };
 
 /** Sozlamalar. `@Roles` yo'q — faqat Administrator (Menejerga 403). Telegram — `/admin/settings/telegram`. */
@@ -59,7 +60,7 @@ export class AdminSettingsController {
   @ApiParam({ name: 'section', enum: Object.keys(SETTING_SECTIONS) })
   @ApiOkResponse({ example: allExample.delivery })
   @ApiBadRequestResponse({
-    example: errorExample(HttpStatus.BAD_REQUEST, `${PATH}/yoq`, [{ field: 'section', message: 'Boʻlim: shop, delivery, deliveryTerms, announcement, meta, languages, inventory, orderPage (Telegram — /admin/settings/telegram)' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan'),
+    example: errorExample(HttpStatus.BAD_REQUEST, `${PATH}/yoq`, [{ field: 'section', message: 'Boʻlim: shop, delivery, deliveryTerms, announcement, meta, languages, inventory, orderPage, seo (Telegram — /admin/settings/telegram)' }], ErrorCode.Validation, 'Maʼlumotlar notoʻgʻri toʻldirilgan'),
   })
   get(@Param('section', { schema: sectionParamSchema }) section: SettingSection) {
     return this.settings.get(section);
@@ -79,6 +80,7 @@ export class AdminSettingsController {
       delivery: { summary: 'Yetkazish narxi', value: { tashkentCity: 35_000, freeFrom: 600_000 } },
       meta: { summary: 'Meta', value: { pixelId: '123456789012345', capiToken: 'EAAG…' } },
       announcement: { summary: 'Eʼlon satri', value: { enabled: true, textUz: 'Qora juma: −25%', path: '/promotions' } },
+      seo: { summary: 'Bosh sahifa: Google sarlavhasi', value: { seoTitleUz: 'Tarvuz market — atirlar va intim mahsulotlar', seoTitleRu: '' } },
     },
   })
   @ApiOkResponse({ example: allExample.delivery })

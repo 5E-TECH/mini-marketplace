@@ -47,7 +47,6 @@ export const uz = {
     decrease: 'Kamaytirish',
     increase: 'Koʻpaytirish',
     addToCart: 'Savatga qoʻshish',
-    orderMadeToOrder: 'Buyurtma berish',
     notOnSale: 'Hozircha sotuvda yoʻq',
     askTelegram: 'Telegramda soʻrash',
     call: 'Qoʻngʻiroq qilish',
@@ -205,6 +204,8 @@ export const uz = {
     categories: 'Kategoriyalar',
     newProducts: 'Yangi mahsulotlar',
     hitProducts: 'Xit mahsulotlar',
+    /** Bosh sahifa oxiridagi butun katalog (cheksiz ro'yxat) */
+    allProducts: 'Barcha mahsulotlar',
     /** «Barchasi» havolalari: mobil (qisqa) va desktop matni */
     all: 'Barchasi',
     allPromotionsShort: 'Barchasi',
@@ -320,7 +321,7 @@ export const uz = {
     skeleton: 'Yuklanish (skeleton)',
     prices: 'Narxlar',
     primary: 'Savatga qoʻshish',
-    outline: 'Bir klikda buyurtma',
+    outline: 'Buyurtma berish',
     secondary: 'Ikkinchi darajali',
     disabled: 'Faol emas',
     fieldDefault: 'Oddiy holat',
@@ -678,8 +679,8 @@ export const uz = {
   },
   /** «Bir klikda buyurtma» oynasi (FE-09). Maydonlar, xatolar va savollar — `orderPage.*`, tasdiq — `thankYou.*` */
   quickOrder: {
-    open: 'Bir klikda buyurtma',
-    title: 'Bir klikda buyurtma',
+    open: 'Buyurtma berish',
+    title: 'Buyurtma berish',
     subtitle: 'Ism va telefoningizni qoldiring — menejer qoʻngʻiroq qilib, buyurtmani tasdiqlaydi.',
     noPayment: 'Saytda toʻlov olinmaydi — menejer bogʻlanib, toʻlov va yetkazishni kelishadi.',
     submit: 'Buyurtma berish · {total}',
