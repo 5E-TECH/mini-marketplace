@@ -649,6 +649,112 @@ describe("ProductGrid — cheksiz ro'yxat (tugmasiz)", () => {
     expect(cards()).toHaveLength(12);
   });
 
+  it("javob kelguncha mahsulot bosilsa — o'tish buzilmaydi: javob tashlanadi, o'zi qayta so'ramaydi, «Yana yuklash» bilan davom etadi", async () => {
+    const page = stubObserver();
+    const replaceState = vi.spyOn(window.history, 'replaceState');
+    const pageParam = () => replaceState.mock.calls.filter(([, , url]) => String(url).includes('page='));
+    await renderGrid();
+    let release = () => {};
+    productGate = new Promise((resolve) => {
+      release = resolve;
+    });
+    fetchMock.mockClear();
+    page.scroll(true);
+    expect(await screen.findByText('Yuklanmoqda…')).toBeInTheDocument();
+    const sent = productRequests().length;
+
+    // Next o'tishi server javobini kutyapti (sekin internet): kech kelgan javob URL'ni almashtirsa
+    // (`replaceState`) — o'tish bekor bo'lardi; kuzatuvchi yana so'rasa — xuddi shu
+    const stop = (event: Event) => event.preventDefault();
+    document.addEventListener('click', stop);
+    fireEvent.click(within(card(0)).getByRole('link'));
+    document.removeEventListener('click', stop);
+    await act(async () => release());
+    expect(await screen.findByRole('button', { name: 'Yana yuklash' })).toBeInTheDocument();
+    page.scroll(false);
+    page.scroll(true);
+    await act(async () => {});
+    expect(productRequests()).toHaveLength(sent);
+    expect(pageParam()).toHaveLength(0);
+    expect(cards()).toHaveLength(12);
+    expect(screen.queryByText('Yuklanmoqda…')).not.toBeInTheDocument();
+
+    // Qo'lda davom ettirilsa — yuklaydi, avtomatik yuklash ham qaytadi (oxiri ko'rinib turibdi — keyingisi o'zi)
+    productGate = null;
+    fireEvent.click(screen.getByRole('button', { name: 'Yana yuklash' }));
+    await waitFor(() => expect(cards()).toHaveLength(28));
+    // (bosilgan kartochka uchun yozilgan scroll joyi tarix yozuvida qoladi)
+    expect(replaceState.mock.lastCall?.[2]).toBe(`${PATH}?page=3`);
+    expect(screen.queryByRole('button', { name: 'Yana yuklash' })).not.toBeInTheDocument();
+    replaceState.mockRestore();
+  });
+
+  it("sahifa ichidagi havola (`#`, boshqa sayt) va yangi oynadagi havola avtomatik yuklashni to'xtatmaydi", async () => {
+    const page = stubObserver();
+    await renderGrid();
+    const links = ['#top', 'https://t.me/tarvuz', '/uz/catalog'].map((href, index) => {
+      const link = document.body.appendChild(document.createElement('a'));
+      link.href = href;
+      if (index === 2) link.target = '_blank';
+      return link;
+    });
+    const stop = (event: Event) => event.preventDefault();
+    document.addEventListener('click', stop);
+    links.forEach((link) => fireEvent.click(link));
+    document.removeEventListener('click', stop);
+    page.scroll(true);
+    await waitFor(() => expect(cards()).toHaveLength(28));
+    expect(screen.queryByRole('button', { name: 'Yana yuklash' })).not.toBeInTheDocument();
+    links.forEach((link) => link.remove());
+  });
+
+  it("saralash o'zgargach (yangi ro'yxat hali kelmagan) yoki qidiruv yuborilgach — o'zi so'ramaydi, «Yana yuklash» chiqadi", async () => {
+    const page = stubObserver();
+    const query = catalogApiQuery({ sort: 'popular' }, 'kiyim');
+    const slice = await serverSlice(query, 0, 12);
+    const grid = (
+      <ProductGrid
+        query={query}
+        path={PATH}
+        filters={{ sort: 'popular' }}
+        initialItems={slice.items}
+        total={slice.total}
+        initialPages={1}
+        renderedAt={Date.now()}
+      />
+    );
+    const { unmount } = renderWith(
+      <>
+        <SortSelect variant="inline" />
+        {grid}
+      </>,
+    );
+    fetchMock.mockClear();
+    fireEvent.change(screen.getByLabelText('Saralash'), { target: { value: 'new' } });
+    expect(navigation.push).toHaveBeenLastCalledWith(`${PATH}?sort=new`, { scroll: false });
+    page.scroll(true);
+    expect(await screen.findByRole('button', { name: 'Yana yuklash' })).toBeInTheDocument();
+    await act(async () => {});
+    expect(productRequests()).toHaveLength(0);
+    unmount();
+
+    // Qidiruv formasi yuborildi (Next o'tishi boshlandi)
+    const search = stubObserver();
+    renderWith(
+      <>
+        <form role="search" onSubmit={(event) => event.preventDefault()}>
+          <button type="submit">Izlash</button>
+        </form>
+        {grid}
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Izlash' }));
+    search.scroll(true);
+    expect(await screen.findByRole('button', { name: 'Yana yuklash' })).toBeInTheDocument();
+    await act(async () => {});
+    expect(productRequests()).toHaveLength(0);
+  });
+
   it("C: xato bo'lsa o'zi qayta-qayta so'ramaydi — xabar va «Qayta urinish», bosilsa davom etadi", async () => {
     const page = stubObserver();
     await renderGrid();

@@ -196,10 +196,11 @@ async function resolveTree(node: ReactNode): Promise<ReactNode> {
   return cloneElement(element, undefined, await resolveTree(element.props.children));
 }
 
-const pageElement = (locale: Locale) => HomePage({ params: Promise.resolve({ locale }) });
+const pageElement = (locale: Locale, search?: Record<string, string>) =>
+  HomePage({ params: Promise.resolve({ locale }), searchParams: search && Promise.resolve(search) });
 
-async function renderHome(locale: Locale = 'uz') {
-  const tree = await resolveTree(await pageElement(locale));
+async function renderHome(locale: Locale = 'uz', search?: Record<string, string>) {
+  const tree = await resolveTree(await pageElement(locale, search));
   return render(
     <I18nProvider locale={locale} messages={getMessages(locale)}>
       {tree}
@@ -907,6 +908,20 @@ describe('«Barcha mahsulotlar» — butun katalog, pastga surilganda davomi o�
     expect(`${window.location.pathname}${window.location.search}`).toBe('/uz?page=2');
   });
 
+  it("`?page=2` (sahifa yangilandi, havola ulashildi, aksiya tugab server qayta chizdi) — ro'yxat qisqarmaydi", async () => {
+    withCatalog(30);
+    await renderHome('uz', { page: '2' });
+    expect(cards()).toHaveLength(24);
+    expect(plain(within(region()).getByText(/tadan/).textContent)).toBe('30 tadan 24 tasi koʻrsatildi');
+    cleanup();
+
+    // Katalog qisqargan (yoki URL'dagi son katta) — bori, son to'g'ri
+    withCatalog(15);
+    await renderHome('uz', { page: '9' });
+    expect(cards()).toHaveLength(15);
+    expect(plain(within(region()).getByText(/tadan/).textContent)).toBe('15 tadan 15 tasi koʻrsatildi');
+  });
+
   it('ruscha: «Все товары», «Смотреть все»', async () => {
     withCatalog(3);
     await renderHome('ru');
@@ -925,8 +940,18 @@ describe('«Barcha mahsulotlar» — butun katalog, pastga surilganda davomi o�
     view.unmount();
 
     api.home = { blocks: DEFAULT_BLOCKS, banners: [] };
-    await renderHome();
+    const blocks = await renderHome();
     expect(loading()).toEqual([null, null, null]);
+    blocks.unmount();
+
+    // Bloklar bor, lekin bo'sh chiqdi (aksiya bosh sahifada emas, yangi/xit belgilanmagan) — yuqorida kartochka yo'q
+    api.promotions = { active: [promotion({ showOnHome: false })], upcoming: [], totals: { active: 1, products: 16 } };
+    const base = api.products;
+    api.products = (params) => (params.has('isNew') || params.has('isHit') ? [] : base(params));
+    await renderHome();
+    expect(screen.queryByRole('region', { name: 'Aksiyalar' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Yangi' })).toBeNull();
+    expect(loading()).toEqual(['high', 'high', null]);
   });
 });
 
@@ -1088,6 +1113,14 @@ describe('Rasmlar yuklanishi (LCP)', () => {
     await renderHome();
     expect(images('Aksiyalar')).toEqual([EAGER, EAGER, LAZY]);
     expect(images('Yangi')).toEqual([LAZY, LAZY, LAZY]);
+    expect(images('Xit')).toEqual([LAZY]);
+  });
+
+  it('birinchi mahsulotlar bloki bo‘sh chiqsa (aksiya yo‘q) — kartochkasi chiqqan keyingisi', async () => {
+    api.promotions = { active: [], upcoming: [], totals: { active: 0, products: 0 } };
+    await renderHome();
+    expect(screen.queryByRole('region', { name: 'Aksiyalar' })).toBeNull();
+    expect(images('Yangi')).toEqual([EAGER, EAGER, LAZY]);
     expect(images('Xit')).toEqual([LAZY]);
   });
 

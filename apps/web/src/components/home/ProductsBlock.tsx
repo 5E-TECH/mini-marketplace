@@ -9,6 +9,7 @@ import { cn } from '@/lib/cn';
 import { nextExpiry } from '@/lib/sale';
 import { RefreshOnExpiry } from './RefreshOnExpiry';
 import { SectionHeader } from './SectionHeader';
+import { resolveEager, type EagerFlag } from './eager';
 
 export type ProductsBlockType = 'NEW_PRODUCTS' | 'HIT_PRODUCTS';
 
@@ -44,7 +45,8 @@ const EAGER_CARDS = 2;
  * «Yangi mahsulotlar» / «Xit mahsulotlar» bloki: 8 ta kartochka — katalogdagi «Barchasi» ro'yxatining boshidagidek,
  * tugaganlar oxirida (mavjudlar yetarli bo'lsa — umuman chiqmaydi). Mobil — barmoq bilan suriladigan qator,
  * desktop — bitta qator (md — 3, lg — 4). Mahsulot yo'q yoki olinmasa — blok chiqmaydi.
- * `eager` — sahifadagi birinchi mahsulotlar bloki: birinchi kartochkalar rasmi mobilda LCP, darhol yuklanadi.
+ * `eager` — sahifadagi birinchi mahsulotlar bloki: birinchi kartochkalar rasmi mobilda LCP, darhol yuklanadi (funksiya —
+ * yuqoridagi bloklar bo'sh-bo'shmasligi aniqlangach, `eagerChain`; so'rov baribir darhol ketadi).
  */
 export async function ProductsBlock({
   locale,
@@ -55,7 +57,7 @@ export async function ProductsBlock({
   locale: Locale;
   type: ProductsBlockType;
   title: string;
-  eager?: boolean;
+  eager?: EagerFlag;
 }) {
   const { id, query, all } = BLOCKS[type];
   const items = await loadShowcase((q) => getProducts(locale, q), query, PRODUCT_LIMIT).catch((error: unknown) => {
@@ -63,6 +65,7 @@ export async function ProductsBlock({
     return null;
   });
   if (!items?.length) return null;
+  const first = await resolveEager(eager);
   const t = getT(locale);
   const now = Date.now();
 
@@ -88,7 +91,7 @@ export async function ProductsBlock({
               index >= 4 && 'md:hidden',
             )}
           >
-            <ProductCard product={product} locale={locale} sizes={SIZES} priority={eager && index < EAGER_CARDS} />
+            <ProductCard product={product} locale={locale} sizes={SIZES} priority={first && index < EAGER_CARDS} />
           </li>
         ))}
       </ul>

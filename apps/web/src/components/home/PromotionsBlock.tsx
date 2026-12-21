@@ -8,6 +8,7 @@ import { isSaleActive, nextExpiry } from '@/lib/sale';
 import { PromoTimer } from './PromoTimer';
 import { RefreshOnExpiry } from './RefreshOnExpiry';
 import { SectionHeader } from './SectionHeader';
+import { resolveEager, type EagerFlag } from './eager';
 
 /** Mahsulotlari olinadigan aksiyalar soni (eng tez tugaydiganlari) va blokdagi kartochkalar soni */
 const PROMOTION_LIMIT = 3;
@@ -60,9 +61,10 @@ function pickProducts(items: ProductCardData[], now: number): ProductCardData[] 
  * «Aksiyalar» bloki: bitta taymer (eng tez tugaydigan, taymeri yoqilgan aksiya) va 4 ta kartochka
  * (mobil 2×2, desktop bitta qator). Faol aksiya yoki mahsulot yo'q bo'lsa — blok chiqmaydi.
  * Muddat tugagach blok serverdan yangilanadi (`RefreshOnExpiry`): tugagan aksiya yo'qoladi, narx oddiy bo'ladi.
- * `eager` — sahifadagi birinchi mahsulotlar bloki: birinchi qator rasmlari mobilda LCP, darhol yuklanadi.
+ * `eager` — sahifadagi birinchi mahsulotlar bloki: birinchi qator rasmlari mobilda LCP, darhol yuklanadi (funksiya —
+ * yuqoridagi bloklar bo'sh-bo'shmasligi aniqlangach, `eagerChain`; so'rov baribir darhol ketadi).
  */
-export async function PromotionsBlock({ locale, title, eager }: { locale: Locale; title: string; eager?: boolean }) {
+export async function PromotionsBlock({ locale, title, eager }: { locale: Locale; title: string; eager?: EagerFlag }) {
   const data = await loadPromotions(locale).catch((error: unknown) => {
     console.error('[home] PROMOTIONS:', error);
     return null;
@@ -71,6 +73,7 @@ export async function PromotionsBlock({ locale, title, eager }: { locale: Locale
   const { promotions, items, now } = data;
   const products = pickProducts(items, now);
   if (!products.length) return null;
+  const first = await resolveEager(eager);
 
   const t = getT(locale);
   const timer = promotions.find((promotion) => promotion.showTimer);
@@ -91,7 +94,7 @@ export async function PromotionsBlock({ locale, title, eager }: { locale: Locale
         {products.map((product, index) => (
           // Desktopda bitta qator: md — 3 ta, lg — 4 ta
           <li key={product.id} className={cn('min-w-0', index === 3 && 'md:max-lg:hidden')}>
-            <ProductCard product={product} locale={locale} sizes={SIZES} priority={eager && index < EAGER_CARDS} />
+            <ProductCard product={product} locale={locale} sizes={SIZES} priority={first && index < EAGER_CARDS} />
           </li>
         ))}
       </ul>

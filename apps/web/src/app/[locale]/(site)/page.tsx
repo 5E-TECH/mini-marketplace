@@ -6,11 +6,13 @@ import { SearchForm } from '@/components/layout/SearchForm';
 import { inlineWhenReady } from '@/components/ui/InlineWhenReady';
 import { getT, isLocale } from '@/i18n';
 import { getSiteHome } from '@/lib/api/site';
+import { parseCatalogParams } from '@/lib/catalog/params';
 import { homeConfig, homeSeo } from '@/lib/seo/home';
 import { configLanguages } from '@/lib/seo/languages';
 import { pageMetadata } from '@/lib/seo/metadata';
 
 type Params = Promise<{ locale: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale } = await params;
@@ -37,13 +39,16 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  * (`inlineWhenReady`); har blok o'zi ham shunday (`HomeContent`). `/site/home` xatosi sahifani to'xtatmaydi —
  * `HomeContent` standart tartibni chizadi. `loading.tsx` ataylab yo'q — u (site) guruhidagi boshqa sahifalarga ham
  * tushardi va birinchi ochilishda ham mazmunni yashirardi.
+ * `?page=3` — «Barcha mahsulotlar» da yuklangan sahifalar (ro'yxat o'zi yozadi): sahifa yangilansa, havola ulashilsa
+ * yoki aksiya muddati tugab server qayta chizsa ham ro'yxat o'sha uzunlikda (scroll joyi yo'qolmaydi).
  */
-export default async function HomePage({ params }: { params: Params }) {
+export default async function HomePage({ params, searchParams }: { params: Params; searchParams?: SearchParams }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const t = getT(locale);
+  const { page } = parseCatalogParams((await searchParams) ?? {});
   // Bloklar ro'yxati kelgach (yoki olinmasa ham) — bloklar o'z muddatini o'zi kutadi
-  const blocks = () => <HomeContent locale={locale} />;
+  const blocks = () => <HomeContent locale={locale} page={page} />;
   // h1 — Google sarlavhasi bilan bir xil; sozlamalar layout bilan bitta so'rov, olinmasa — lug'atdagi
   const [content, seo] = await Promise.all([
     inlineWhenReady({

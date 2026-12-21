@@ -12,6 +12,7 @@ import {
   type CatalogFilters,
 } from '@/lib/catalog/params';
 import { SectionHeader } from './SectionHeader';
+import { resolveEager, type EagerFlag } from './eager';
 
 const ID = 'home-all';
 /** Katalogdagi standart tartib (ommabop, tugaganlar oxirida) — «Hammasini koʻrish» o'sha ro'yxatni ochadi */
@@ -22,19 +23,33 @@ const FILTERS: CatalogFilters = { sort: DEFAULT_SORT };
  * cheksiz ro'yxat: birinchi 12 tasi serverda (JavaScript'siz ham ko'rinadi), qolganlari pastga surilganda o'zi
  * keladi (`ProductGrid`, katalogdagi bilan bir xil: «N tadan M tasi», `?page=` va «Orqaga» qaytganda o'sha joy).
  * Mahsulot yo'q yoki olinmasa — blok chiqmaydi.
- * `eager` — yuqorida boshqa mahsulotlar bloki yo'q: birinchi kartochkalar rasmi mobilda LCP, darhol yuklanadi.
+ * `page` — URL'dagi `?page=` (katalogdagidek): yangilanganda serverda shuncha sahifa chiziladi.
+ * `eager` — yuqorida kartochkali blok yo'q: birinchi kartochkalar rasmi mobilda LCP, darhol yuklanadi (funksiya —
+ * yuqoridagi bloklar bo'sh-bo'shmasligi aniqlangach, `eagerChain`; so'rov baribir darhol ketadi).
  */
-export async function AllProductsBlock({ locale, title, eager }: { locale: Locale; title: string; eager?: boolean }) {
+export async function AllProductsBlock({
+  locale,
+  title,
+  page = 1,
+  eager,
+}: {
+  locale: Locale;
+  title: string;
+  page?: number;
+  eager?: EagerFlag;
+}) {
   const query = catalogApiQuery(FILTERS);
   const fetchList: FetchProductList = (q) => getProducts(locale, pickCatalogQuery(q));
-  const slice = await loadCatalogSlice(fetchList, query, 0, CATALOG_PAGE_SIZE).catch((error: unknown) => {
+  const slice = await loadCatalogSlice(fetchList, query, 0, page * CATALOG_PAGE_SIZE).catch((error: unknown) => {
     console.error('[home] ALL_PRODUCTS:', error);
     return null;
   });
   if (!slice?.items.length) return null;
+  const first = await resolveEager(eager);
   const t = getT(locale);
   const path = localePath(locale);
   const renderedAt = Date.now();
+  const initialPages = Math.max(1, Math.min(page, Math.ceil(slice.total / CATALOG_PAGE_SIZE)));
 
   return (
     <section aria-labelledby={ID}>
@@ -55,9 +70,9 @@ export async function AllProductsBlock({ locale, title, eager }: { locale: Local
             filters={FILTERS}
             initialItems={slice.items}
             total={slice.total}
-            initialPages={1}
+            initialPages={initialPages}
             renderedAt={renderedAt}
-            eager={Boolean(eager)}
+            eager={first}
           />
         </CatalogProvider>
       </div>
