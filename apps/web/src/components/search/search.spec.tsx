@@ -16,6 +16,7 @@ import { getMessages } from '@/i18n';
 import type { Locale } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
 import type { MenuCategory, ProductCardData, PromotionsList, SiteConfig } from '@/lib/api/types';
+import { LEAVING_EVENT } from '@/lib/navigation/leaving';
 import type { SearchResults, SearchSuggestions, SuggestProduct } from '@/lib/search/api';
 import { isShortQuery, searchKey, searchTokens } from '@/lib/search/key';
 import { SearchBox } from './SearchBox';
@@ -493,6 +494,34 @@ describe('qidiruv maydoni — takliflar', () => {
     fireEvent.submit(input().form!);
     expect(nav.push).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(input());
+  });
+
+  it("qidiruvga o'tishdan oldin sahifaga aytiladi (cheksiz ro'yxat kech javobni URL'ga yozmasin); bo'sh joy — yo'q", async () => {
+    const leaving = vi.fn();
+    window.addEventListener(LEAVING_EVENT, leaving);
+    try {
+      renderBox();
+      input().focus();
+      type('   ');
+      fireEvent.submit(input().form!);
+      expect(leaving).not.toHaveBeenCalled();
+
+      type('futbolka');
+      fireEvent.submit(input().form!);
+      expect(leaving).toHaveBeenCalledTimes(1);
+      expect(nav.push).toHaveBeenCalledTimes(1);
+
+      // Klaviaturada tanlangan taklif (Enter) — havola bosilmaydi, o'tish `router.push` bilan
+      input().focus();
+      type('fut');
+      await wait(SUGGEST_DEBOUNCE_MS);
+      key('ArrowDown');
+      key('Enter');
+      expect(nav.push).toHaveBeenCalledTimes(2);
+      expect(leaving).toHaveBeenCalledTimes(2);
+    } finally {
+      window.removeEventListener(LEAVING_EVENT, leaving);
+    }
   });
 
   it("C: tez yozib o'chirsa eski takliflar miltillamaydi", async () => {
