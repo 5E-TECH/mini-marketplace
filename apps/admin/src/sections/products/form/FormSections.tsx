@@ -241,6 +241,7 @@ export function DescriptionSection({ lang, onPendingChange }: { lang: Lang; onPe
 export function ImagesSection({ onUploadsChange }: { onUploadsChange(summary: UploadsSummary): void }) {
   const form = Form.useFormInstance<ProductFormValues>();
   const images = (Form.useWatch('images', form) as ProductFormValues['images'] | undefined) ?? [];
+  const nameUz = (Form.useWatch('nameUz', form) as string | undefined) ?? '';
   // Sensorli ekranda sudrab bo'lmaydi — tartib rasmdagi «⋯» menyusida
   const touch = useMediaQuery(TOUCH_QUERY);
   return (
@@ -275,7 +276,7 @@ export function ImagesSection({ onUploadsChange }: { onUploadsChange(summary: Up
           }),
         ]}
       >
-        <ImagesField onUploadsChange={onUploadsChange} />
+        <ImagesField onUploadsChange={onUploadsChange} productName={nameUz} />
       </Form.Item>
       <Form.Item
         name="videoUrl"

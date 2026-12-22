@@ -3,7 +3,17 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent, ty
 import { ApiError, errorMessage, isAbortError } from '@/api/client';
 import { IMAGE_TYPES_TEXT, imageFileProblem, MEDIA_LIMITS, formatFileSize, uploadMedia } from '@/api/media';
 import { useMediaQuery, TOUCH_QUERY } from '@/hooks/useMediaQuery';
-import { ArrowLeftIcon, ArrowRightIcon, DotsIcon, RetryIcon, StarIcon, TrashIcon, UploadIcon } from './icons';
+import { BannerMaker, BannerOffer, type BannerSource } from './banner/BannerMaker';
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  DotsIcon,
+  RetryIcon,
+  SparkIcon,
+  StarIcon,
+  TrashIcon,
+  UploadIcon,
+} from './icons';
 import { LIMITS, type FormImage } from './values';
 
 /** Bir vaqtda yuklanadigan fayllar (mobil internetni bo'g'masin) */
@@ -36,6 +46,8 @@ interface ImagesFieldProps {
   onChange?(value: FormImage[]): void;
   id?: string;
   onUploadsChange?(summary: UploadsSummary): void;
+  /** Banner sarlavhasi shundan olinadi (admin oynada o'zgartiradi) */
+  productName?: string;
   /** Form.Item beradi: maydon xatosi (`…_help`) va holati — guruhga ulanadi */
   'aria-describedby'?: string;
   'aria-invalid'?: boolean | 'true' | 'false';
@@ -75,6 +87,7 @@ export function ImagesField({
   onChange,
   id,
   onUploadsChange,
+  productName = '',
   'aria-describedby': describedBy,
 }: ImagesFieldProps) {
   const { message } = App.useApp();
@@ -94,9 +107,24 @@ export function ImagesField({
   // bosib ketmasin). Ro'yxat faqat `apply` orqali o'zgaradi.
   const uploadsRef = useRef<Upload[]>([]);
   const valueRef = useRef(value);
+  // Banner: shu sahifada yuklangan fayllar (banner ularni internetsiz chizadi), shu yerda yasalgan bannerlar
+  // (keyingi bannerga surat sifatida taklif qilinmaydi) va yuklangandan keyingi taklif — bir marta
+  const [localFiles, setLocalFiles] = useState<ReadonlyMap<number, File>>(() => new Map());
+  const bannerIds = useRef(new Set<number>());
+  const offered = useRef(false);
+  const [offerId, setOfferId] = useState<number | null>(null);
+  const [maker, setMaker] = useState<{
+    key: number;
+    open: boolean;
+    sourceId: number | null;
+    designId: string | null;
+  } | null>(null);
+  const [bannerBusy, setBannerBusy] = useState(false);
   useLayoutEffect(() => {
     valueRef.current = value;
   }, [value]);
+
+  const rememberFile = (mediaId: number, file: File) => setLocalFiles((current) => new Map(current).set(mediaId, file));
 
   const commit = (next: FormImage[]) => {
     valueRef.current = next;
@@ -137,6 +165,12 @@ export function ImagesField({
         } else overflow.add(upload.key);
       }
       if (added.length) commit([...valueRef.current, ...added]);
+      // Birinchi yuklangan suratdan bannerlar taklif qilinadi (sahifada bir marta; yopilsa — «Banner yasash» tugmasi)
+      const first = added[0];
+      if (first && !offered.current) {
+        offered.current = true;
+        setOfferId(first.mediaId);
+      }
       const keys = new Set(ready.filter((upload) => !overflow.has(upload.key)).map((upload) => upload.key));
       for (const upload of ready) if (keys.has(upload.key)) revoke(upload);
       next = next
@@ -183,6 +217,7 @@ export function ImagesField({
     }).then(
       ([media]) => {
         controllers.current.delete(upload.key);
+        if (media) rememberFile(media.id, upload.file);
         if (!media) {
           update(upload.key, { state: 'error', error: 'Server javob bermadi', retryable: true });
           return;
@@ -204,11 +239,53 @@ export function ImagesField({
 
   const pending = uploads.filter((upload) => upload.state !== 'error').length;
   const failed = uploads.length - pending;
+  // Banner yuklanayotganda ham forma kutadi
+  const waiting = pending + (bannerBusy ? 1 : 0);
   useEffect(() => {
-    onUploadsChange?.({ pending, failed });
-  }, [pending, failed, onUploadsChange]);
+    onUploadsChange?.({ pending: waiting, failed });
+  }, [waiting, failed, onUploadsChange]);
 
   const room = LIMITS.images - value.length - pending;
+
+  // --- banner --------------------------------------------------------------------
+
+  const bannerSources: BannerSource[] = value.map((image) => ({
+    mediaId: image.mediaId,
+    url: image.url,
+    thumbnailUrl: image.thumbnailUrl ?? image.url,
+    file: localFiles.get(image.mediaId),
+  }));
+  const offerSource = offerId === null ? undefined : bannerSources.find((source) => source.mediaId === offerId);
+
+  const openMaker = (sourceId: number | null, designId: string | null = null) => {
+    setOfferId(null);
+    setMaker({ key: Date.now(), open: true, sourceId, designId });
+  };
+
+  /** «Banner yasash»: surat — galereyadagi birinchi oddiy rasm (shu yerda yasalgan banner emas) */
+  const defaultSourceId = () =>
+    (value.find((image) => !bannerIds.current.has(image.mediaId)) ?? value[0])?.mediaId ?? null;
+
+  /** Tayyor banner: yuklanadi va galereyaning boshiga (asosiy rasm) qo'yiladi, surat o'z o'rnida qoladi */
+  const addBanner = async (file: File, signal: AbortSignal) => {
+    setBannerBusy(true);
+    try {
+      const [media] = await uploadMedia([file], { signal });
+      if (!media) throw new Error('Server javob bermadi');
+      if (valueRef.current.length >= LIMITS.images) {
+        throw new Error(`Koʻpi bilan ${LIMITS.images} ta rasm — avval bittasini olib tashlang`);
+      }
+      rememberFile(media.id, file);
+      bannerIds.current.add(media.id);
+      commit([
+        { mediaId: media.id, url: media.url, thumbnailUrl: null, altUz: null, altRu: null },
+        ...valueRef.current,
+      ]);
+      setAnnouncement('Banner qoʻshildi va asosiy rasm qilindi');
+    } finally {
+      setBannerBusy(false);
+    }
+  };
 
   const addFiles = (files: File[]) => {
     if (!files.length) return;
@@ -369,226 +446,261 @@ export function ImagesField({
   };
 
   return (
-    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- sudrab tashlash sichqoncha uchun qo'shimcha; klaviatura va ekran o'quvchida xuddi shu ish «Rasm qoʻshish» tugmasi bilan
-    <div
-      ref={boxRef}
-      id={id}
-      tabIndex={-1}
-      role="group"
-      aria-label="Rasmlar"
-      className={`adm-pf-images${dragOver ? ' adm-pf-images--over' : ''}${touch ? ' adm-pf-images--touch' : ''}`}
-      onDragOver={onZoneDragOver}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragOver(false);
-      }}
-      onDrop={onZoneDrop}
-      aria-describedby={describedBy ? `${describedBy} ${hintId}` : hintId}
-    >
-      <ul ref={gridRef} className="adm-pf-images__grid" aria-label="Rasmlar tartibi">
-        {value.map((image, index) => (
-          <li key={image.mediaId} className="adm-pf-cell" data-media-id={image.mediaId}>
-            <div
-              className={[
-                'adm-pf-tile',
-                index === 0 ? 'adm-pf-tile--main' : '',
-                dragFrom === index ? 'adm-pf-tile--dragging' : '',
-                dropAt === index && dragFrom !== index ? 'adm-pf-tile--drop' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              draggable={!touch}
-              onDragStart={(event) => {
-                event.dataTransfer.setData(DRAG_TYPE, String(index));
-                event.dataTransfer.effectAllowed = 'move';
-                setDragFrom(index);
-              }}
-              onDragEnd={() => {
-                setDragFrom(null);
-                setDropAt(null);
-              }}
-              onDragOver={(event) => onTileDragOver(event, index)}
-              onDrop={(event) => onTileDrop(event, index)}
-            >
-              <img
-                className="adm-pf-tile__img"
-                src={image.thumbnailUrl ?? image.url}
-                alt={index === 0 ? 'Asosiy rasm' : `${index + 1}-rasm`}
-                draggable={false}
-                loading="lazy"
-                decoding="async"
-              />
-              {index === 0 ? <span className="adm-pf-tile__badge">Asosiy</span> : null}
-              {touch ? (
-                // Sensorli ekran: 4 ta kichik tugma o'rniga bitta 44 px tugma va menyu (barmoq bilan adashmasin)
-                <span className="adm-pf-tile__actions">
-                  <Dropdown
-                    trigger={['click']}
-                    placement="bottomRight"
-                    menu={{
-                      items: tileMenu(index),
-                      onClick: ({ key }) => {
-                        if (key === 'remove') remove(index);
-                        else if (key === 'main') move(index, 0, 'more');
-                        else move(index, key === 'left' ? index - 1 : index + 1, 'more');
-                      },
-                    }}
-                  >
-                    <button type="button" data-action="more" aria-label={`${index + 1}-rasm amallari`}>
-                      <DotsIcon size={20} />
-                    </button>
-                  </Dropdown>
-                </span>
-              ) : (
-                <span className="adm-pf-tile__actions" role="group" aria-label={`${index + 1}-rasm`}>
-                  {index > 0 ? (
+    <>
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- sudrab tashlash sichqoncha uchun qo'shimcha; klaviatura va ekran o'quvchida xuddi shu ish «Rasm qoʻshish» tugmasi bilan */}
+      <div
+        ref={boxRef}
+        id={id}
+        tabIndex={-1}
+        role="group"
+        aria-label="Rasmlar"
+        className={`adm-pf-images${dragOver ? ' adm-pf-images--over' : ''}${touch ? ' adm-pf-images--touch' : ''}`}
+        onDragOver={onZoneDragOver}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragOver(false);
+        }}
+        onDrop={onZoneDrop}
+        aria-describedby={describedBy ? `${describedBy} ${hintId}` : hintId}
+      >
+        <ul ref={gridRef} className="adm-pf-images__grid" aria-label="Rasmlar tartibi">
+          {value.map((image, index) => (
+            <li key={image.mediaId} className="adm-pf-cell" data-media-id={image.mediaId}>
+              <div
+                className={[
+                  'adm-pf-tile',
+                  index === 0 ? 'adm-pf-tile--main' : '',
+                  dragFrom === index ? 'adm-pf-tile--dragging' : '',
+                  dropAt === index && dragFrom !== index ? 'adm-pf-tile--drop' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                draggable={!touch}
+                onDragStart={(event) => {
+                  event.dataTransfer.setData(DRAG_TYPE, String(index));
+                  event.dataTransfer.effectAllowed = 'move';
+                  setDragFrom(index);
+                }}
+                onDragEnd={() => {
+                  setDragFrom(null);
+                  setDropAt(null);
+                }}
+                onDragOver={(event) => onTileDragOver(event, index)}
+                onDrop={(event) => onTileDrop(event, index)}
+              >
+                <img
+                  className="adm-pf-tile__img"
+                  src={image.thumbnailUrl ?? image.url}
+                  alt={index === 0 ? 'Asosiy rasm' : `${index + 1}-rasm`}
+                  draggable={false}
+                  loading="lazy"
+                  decoding="async"
+                />
+                {index === 0 ? <span className="adm-pf-tile__badge">Asosiy</span> : null}
+                {touch ? (
+                  // Sensorli ekran: 4 ta kichik tugma o'rniga bitta 44 px tugma va menyu (barmoq bilan adashmasin)
+                  <span className="adm-pf-tile__actions">
+                    <Dropdown
+                      trigger={['click']}
+                      placement="bottomRight"
+                      menu={{
+                        items: tileMenu(index),
+                        onClick: ({ key }) => {
+                          if (key === 'remove') remove(index);
+                          else if (key === 'main') move(index, 0, 'more');
+                          else move(index, key === 'left' ? index - 1 : index + 1, 'more');
+                        },
+                      }}
+                    >
+                      <button type="button" data-action="more" aria-label={`${index + 1}-rasm amallari`}>
+                        <DotsIcon size={20} />
+                      </button>
+                    </Dropdown>
+                  </span>
+                ) : (
+                  <span className="adm-pf-tile__actions" role="group" aria-label={`${index + 1}-rasm`}>
+                    {index > 0 ? (
+                      <button
+                        type="button"
+                        data-action="main"
+                        title="Asosiy qilish"
+                        aria-label={`${index + 1}-rasmni asosiy qilish`}
+                        onClick={() => move(index, 0, 'left')}
+                        onKeyDown={(event) => onTileKeyDown(event, index)}
+                      >
+                        <StarIcon size={16} />
+                      </button>
+                    ) : null}
                     <button
                       type="button"
-                      data-action="main"
-                      title="Asosiy qilish"
-                      aria-label={`${index + 1}-rasmni asosiy qilish`}
-                      onClick={() => move(index, 0, 'left')}
+                      data-action="left"
+                      title="Chapga"
+                      aria-label={`${index + 1}-rasmni chapga surish`}
+                      disabled={index === 0}
+                      onClick={() => move(index, index - 1, 'left')}
                       onKeyDown={(event) => onTileKeyDown(event, index)}
                     >
-                      <StarIcon size={16} />
+                      <ArrowLeftIcon size={16} />
                     </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    data-action="left"
-                    title="Chapga"
-                    aria-label={`${index + 1}-rasmni chapga surish`}
-                    disabled={index === 0}
-                    onClick={() => move(index, index - 1, 'left')}
-                    onKeyDown={(event) => onTileKeyDown(event, index)}
-                  >
-                    <ArrowLeftIcon size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    data-action="right"
-                    title="Oʻngga"
-                    aria-label={`${index + 1}-rasmni oʻngga surish`}
-                    disabled={index === value.length - 1}
-                    onClick={() => move(index, index + 1, 'right')}
-                    onKeyDown={(event) => onTileKeyDown(event, index)}
-                  >
-                    <ArrowRightIcon size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    data-action="remove"
-                    title="Olib tashlash"
-                    aria-label={`${index + 1}-rasmni olib tashlash`}
-                    onClick={() => remove(index)}
-                    onKeyDown={(event) => onTileKeyDown(event, index)}
-                  >
-                    <TrashIcon size={16} />
-                  </button>
-                </span>
-              )}
-            </div>
-          </li>
-        ))}
-
-        {uploads.map((upload) => (
-          <li key={upload.key} className="adm-pf-cell" data-upload-key={upload.key}>
-            <div className={`adm-pf-tile adm-pf-tile--upload${upload.state === 'error' ? ' adm-pf-tile--error' : ''}`}>
-              {upload.preview ? <img className="adm-pf-tile__img" src={upload.preview} alt="" /> : null}
-              {upload.state === 'error' ? (
-                <span className="adm-pf-tile__problem" role="alert">
-                  <span className="adm-pf-tile__name">{upload.file.name}</span>
-                  <span className="adm-pf-tile__message" title={upload.error}>
-                    {upload.error}
+                    <button
+                      type="button"
+                      data-action="right"
+                      title="Oʻngga"
+                      aria-label={`${index + 1}-rasmni oʻngga surish`}
+                      disabled={index === value.length - 1}
+                      onClick={() => move(index, index + 1, 'right')}
+                      onKeyDown={(event) => onTileKeyDown(event, index)}
+                    >
+                      <ArrowRightIcon size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      data-action="remove"
+                      title="Olib tashlash"
+                      aria-label={`${index + 1}-rasmni olib tashlash`}
+                      onClick={() => remove(index)}
+                      onKeyDown={(event) => onTileKeyDown(event, index)}
+                    >
+                      <TrashIcon size={16} />
+                    </button>
                   </span>
-                  {/* Ikonka tugmalar yonma-yon — 150 px katakka sig'adi (matnli ikki tugma ichki aylantirishni talab qilardi) */}
-                  <span className="adm-pf-tile__buttons">
-                    {upload.retryable ? (
+                )}
+              </div>
+            </li>
+          ))}
+
+          {uploads.map((upload) => (
+            <li key={upload.key} className="adm-pf-cell" data-upload-key={upload.key}>
+              <div
+                className={`adm-pf-tile adm-pf-tile--upload${upload.state === 'error' ? ' adm-pf-tile--error' : ''}`}
+              >
+                {upload.preview ? <img className="adm-pf-tile__img" src={upload.preview} alt="" /> : null}
+                {upload.state === 'error' ? (
+                  <span className="adm-pf-tile__problem" role="alert">
+                    <span className="adm-pf-tile__name">{upload.file.name}</span>
+                    <span className="adm-pf-tile__message" title={upload.error}>
+                      {upload.error}
+                    </span>
+                    {/* Ikonka tugmalar yonma-yon — 150 px katakka sig'adi (matnli ikki tugma ichki aylantirishni talab qilardi) */}
+                    <span className="adm-pf-tile__buttons">
+                      {upload.retryable ? (
+                        <Button
+                          size="small"
+                          icon={<RetryIcon size={16} />}
+                          title="Qayta urinish"
+                          aria-label={`${upload.file.name} — qayta urinish`}
+                          onClick={() => retry(upload)}
+                        />
+                      ) : null}
                       <Button
                         size="small"
-                        icon={<RetryIcon size={16} />}
-                        title="Qayta urinish"
-                        aria-label={`${upload.file.name} — qayta urinish`}
-                        onClick={() => retry(upload)}
+                        type="text"
+                        icon={<TrashIcon size={16} />}
+                        title="Olib tashlash"
+                        aria-label={`${upload.file.name} — olib tashlash`}
+                        onClick={() => dismiss(upload)}
                       />
-                    ) : null}
-                    <Button
-                      size="small"
-                      type="text"
-                      icon={<TrashIcon size={16} />}
-                      title="Olib tashlash"
-                      aria-label={`${upload.file.name} — olib tashlash`}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="adm-pf-tile__progress">
+                    <span className="adm-pf-tile__name">{upload.file.name}</span>
+                    <span
+                      className="adm-pf-tile__bar"
+                      role="progressbar"
+                      aria-label={`${upload.file.name} yuklanmoqda`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.round(upload.progress * 100)}
+                    >
+                      <span style={{ width: `${Math.round(upload.progress * 100)}%` }} />
+                    </span>
+                    <span className="adm-pf-tile__percent">
+                      {upload.state === 'queued' ? 'Navbatda' : `${Math.round(upload.progress * 100)}%`}
+                    </span>
+                    <button
+                      type="button"
+                      className="adm-pf-tile__cancel"
+                      aria-label={`${upload.file.name} — yuklashni bekor qilish`}
+                      title="Bekor qilish"
                       onClick={() => dismiss(upload)}
-                    />
+                    >
+                      <TrashIcon size={14} />
+                    </button>
                   </span>
-                </span>
-              ) : (
-                <span className="adm-pf-tile__progress">
-                  <span className="adm-pf-tile__name">{upload.file.name}</span>
-                  <span
-                    className="adm-pf-tile__bar"
-                    role="progressbar"
-                    aria-label={`${upload.file.name} yuklanmoqda`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round(upload.progress * 100)}
-                  >
-                    <span style={{ width: `${Math.round(upload.progress * 100)}%` }} />
-                  </span>
-                  <span className="adm-pf-tile__percent">
-                    {upload.state === 'queued' ? 'Navbatda' : `${Math.round(upload.progress * 100)}%`}
-                  </span>
-                  <button
-                    type="button"
-                    className="adm-pf-tile__cancel"
-                    aria-label={`${upload.file.name} — yuklashni bekor qilish`}
-                    title="Bekor qilish"
-                    onClick={() => dismiss(upload)}
-                  >
-                    <TrashIcon size={14} />
-                  </button>
-                </span>
-              )}
-            </div>
-          </li>
-        ))}
+                )}
+              </div>
+            </li>
+          ))}
 
-        {room > 0 ? (
-          <li className="adm-pf-cell">
-            <button
-              ref={addRef}
-              type="button"
-              className="adm-pf-tile adm-pf-tile--add"
-              onClick={() => inputRef.current?.click()}
-            >
-              <UploadIcon size={20} />
-              <span>Rasm qoʻshish</span>
-            </button>
-          </li>
+          {room > 0 ? (
+            <li className="adm-pf-cell">
+              <button
+                ref={addRef}
+                type="button"
+                className="adm-pf-tile adm-pf-tile--add"
+                onClick={() => inputRef.current?.click()}
+              >
+                <UploadIcon size={20} />
+                <span>Rasm qoʻshish</span>
+              </button>
+            </li>
+          ) : null}
+        </ul>
+
+        <p id={hintId} className="adm-pf-hint">
+          {touch
+            ? `Kamera yoki galereyadan. ${IMAGE_TYPES_TEXT}, ${formatFileSize(MEDIA_LIMITS.imageBytes)} gacha. Tartib va asosiy rasm — rasmdagi «⋯» tugmasida.`
+            : `Fayllarni shu yerga sudrab tashlang. ${IMAGE_TYPES_TEXT}, ${formatFileSize(MEDIA_LIMITS.imageBytes)} gacha. Tartib: rasmni sudrang yoki Alt + ← / →.`}
+        </p>
+
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(event) => {
+            addFiles([...(event.target.files ?? [])]);
+            event.target.value = '';
+          }}
+        />
+        {value.length && !offerSource ? (
+          <div className="adm-pf-images__tools">
+            <Button size="small" icon={<SparkIcon size={16} />} onClick={() => openMaker(defaultSourceId())}>
+              Banner yasash
+            </Button>
+          </div>
         ) : null}
-      </ul>
+        <span className="sr-only" role="status" aria-live="polite">
+          {announcement}
+        </span>
+      </div>
 
-      <p id={hintId} className="adm-pf-hint">
-        {touch
-          ? `Kamera yoki galereyadan. ${IMAGE_TYPES_TEXT}, ${formatFileSize(MEDIA_LIMITS.imageBytes)} gacha. Tartib va asosiy rasm — rasmdagi «⋯» tugmasida.`
-          : `Fayllarni shu yerga sudrab tashlang. ${IMAGE_TYPES_TEXT}, ${formatFileSize(MEDIA_LIMITS.imageBytes)} gacha. Tartib: rasmni sudrang yoki Alt + ← / →.`}
-      </p>
+      {offerSource ? (
+        <BannerOffer
+          source={offerSource}
+          productName={productName}
+          onPick={(designId) => openMaker(offerSource.mediaId, designId)}
+          onDismiss={() => setOfferId(null)}
+        />
+      ) : null}
 
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        multiple
-        hidden
-        tabIndex={-1}
-        aria-hidden="true"
-        onChange={(event) => {
-          addFiles([...(event.target.files ?? [])]);
-          event.target.value = '';
-        }}
-      />
-      <span className="sr-only" role="status" aria-live="polite">
-        {announcement}
-      </span>
-    </div>
+      {maker ? (
+        <BannerMaker
+          key={maker.key}
+          open={maker.open}
+          sources={bannerSources}
+          initialSourceId={maker.sourceId}
+          initialDesignId={maker.designId}
+          productName={productName}
+          full={room <= 0}
+          onAdd={addBanner}
+          onClose={() => setMaker((current) => (current ? { ...current, open: false } : current))}
+          afterClose={() => setMaker((current) => (current && !current.open ? null : current))}
+        />
+      ) : null}
+    </>
   );
 }

@@ -1,0 +1,304 @@
+/* Mahsulot banneri: yuklangandan keyingi taklif va «Banner yasash» oynasi */
+
+.adm-pf-images__tools {
+  display: flex;
+  justify-content: flex-start;
+}
+
+/* --- taklif (rasmlar tagida) ------------------------------------------------------- */
+
+.adm-pf-offer {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--adm-border);
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fbfaf7, var(--adm-surface));
+}
+
+.adm-pf-offer__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.adm-pf-offer__head .adm-pf-hint {
+  margin: 2px 0 0;
+}
+
+.adm-pf-offer__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--adm-ink);
+  font-family: var(--adm-font-display);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.adm-pf-offer__title svg {
+  color: var(--adm-accent);
+}
+
+.adm-pf-offer__problem {
+  margin: 0;
+  color: var(--adm-danger-ink);
+  font-size: 13px;
+}
+
+.adm-pf-offer__grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.adm-pf-offer__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--adm-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.adm-pf-offer__item img,
+.adm-pf-offer__wait {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: 10px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--adm-border);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.adm-pf-offer__wait {
+  background: linear-gradient(100deg, #eeebe4 30%, #f7f5f0 50%, #eeebe4 70%);
+  background-size: 300% 100%;
+  animation: adm-pf-offer-wait 1.4s ease-in-out infinite;
+}
+
+@keyframes adm-pf-offer-wait {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+.adm-pf-offer__item:hover img {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 2px var(--adm-primary),
+    0 8px 18px rgba(22, 24, 29, 0.14);
+}
+
+.adm-pf-offer__item:focus-visible {
+  outline: none;
+}
+
+.adm-pf-offer__item:focus-visible img,
+.adm-pf-offer__item:focus-visible .adm-pf-offer__wait {
+  box-shadow: 0 0 0 3px var(--adm-primary);
+}
+
+/* --- oyna --------------------------------------------------------------------------- */
+
+.adm-pf-maker {
+  display: grid;
+  grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.adm-pf-maker__preview {
+  position: sticky;
+  top: 0;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 5;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #eeebe4;
+}
+
+.adm-pf-maker__preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.adm-pf-maker__wait {
+  color: var(--adm-muted);
+  font-size: 13px;
+}
+
+.adm-pf-maker__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.adm-pf-maker__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.adm-pf-maker__group legend,
+.adm-pf-maker__label {
+  margin: 0 0 8px;
+  padding: 0;
+  color: var(--adm-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-pf-maker__label {
+  margin-bottom: 0;
+}
+
+.adm-pf-maker__group .adm-pf-hint {
+  margin: -4px 0 0;
+}
+
+.adm-pf-maker__designs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.adm-pf-maker__choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--adm-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.adm-pf-maker__choice img,
+.adm-pf-maker__choice .adm-pf-offer__wait {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: 8px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--adm-border);
+}
+
+.adm-pf-maker__choice--on {
+  color: var(--adm-primary);
+}
+
+.adm-pf-maker__choice--on img,
+.adm-pf-maker__choice--on .adm-pf-offer__wait {
+  box-shadow: 0 0 0 3px var(--adm-primary);
+}
+
+.adm-pf-maker__choice:has(input:focus-visible) img,
+.adm-pf-maker__photo:has(input:focus-visible) img {
+  outline: 2px solid var(--adm-accent);
+  outline-offset: 3px;
+}
+
+.adm-pf-maker__photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adm-pf-maker__photo {
+  cursor: pointer;
+}
+
+.adm-pf-maker__photo img {
+  display: block;
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--adm-border);
+}
+
+.adm-pf-maker__photo--on img {
+  box-shadow: 0 0 0 3px var(--adm-primary);
+}
+
+.adm-pf-maker__feature {
+  display: flex;
+  gap: 8px;
+}
+
+.adm-pf-maker__icon {
+  flex: none;
+  width: 72px;
+}
+
+.adm-pf-maker__glyph {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  vertical-align: middle;
+}
+
+@media (max-width: 899px) {
+  .adm-pf-maker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adm-pf-maker__preview {
+    position: static;
+    width: min(100%, 300px);
+    margin: 0 auto;
+  }
+}
+
+/* telefon: 6 ta kichik banner — 2 qatorda */
+@media (max-width: 599px) {
+  .adm-pf-offer__grid,
+  .adm-pf-maker__designs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* barmoq bilan bosiladigan joylar ≥ 44 px */
+@media (pointer: coarse) {
+  .adm-pf-maker__photo img {
+    width: 64px;
+    height: 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-pf-offer__wait {
+    animation: none;
+  }
+
+  .adm-pf-offer__item img {
+    transition: none;
+  }
+}

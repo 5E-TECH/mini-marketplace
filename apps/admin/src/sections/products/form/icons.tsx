@@ -76,3 +76,4 @@ export const TranslateIcon = icon(
     <path d="M13 21l4-9 4 9M14.4 18h5.2" />
   </>,
 );
+export const SparkIcon = icon(<path d="M12 3l2.1 5.9L20 11l-5.9 2.1L12 19l-2.1-5.9L4 11l5.9-2.1z" />);
