@@ -5,10 +5,16 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent } from 'react';
 import { ChevronDownIcon } from '@/components/icons';
 import { cn } from '@/lib/cn';
+import { navCurrent } from './nav-current';
 
 export interface HeaderNavLink {
   href: string;
   label: string;
+  /**
+   * Shu bo'limga kiradigan boshqa kategoriyalar (bolalari) — ularning sahifasida ham shu havola belgilanadi. Mahsulotsiz
+   * bola kategoriyani menyu API'si bermaydi: eski havoladan ochilgan bo'sh sahifada bo'lim belgilanmaydi.
+   */
+  slugs?: string[];
 }
 
 /** Desktop sarlavha qatorining o'lchamlari, px */
@@ -84,6 +90,11 @@ function readMetrics(nav: HTMLElement, list: HTMLElement, more: HTMLElement, pro
 }
 
 const itemClass = 'inline-flex min-h-11 shrink-0 items-center whitespace-nowrap no-underline';
+/**
+ * Hozir ochiq bo'lim: matn tagida o'z rangidagi chiziq. Matn qalinligi o'zgarmaydi va chiziq joy olmaydi — havola eni
+ * bir xil qoladi (sig'ish hisobi va qo'shni havolalar siljimaydi). `border` — yuqori kontrast rejimida ham ko'rinadi.
+ */
+const currentClass = 'relative after:absolute after:inset-x-0 after:bottom-1.5 after:border-b-2 after:border-current';
 
 interface Props {
   /** «Kategoriyalar» */
@@ -124,6 +135,10 @@ export function HeaderNav({ label, links, promo, more }: Props) {
   const shown = Math.min(count ?? links.length, links.length);
   const overflow = links.slice(shown);
   const open = openAt === pathname && overflow.length > 0;
+  const currentOf = (link: HeaderNavLink) => navCurrent(pathname, link.href, link.slugs);
+  // Ochiq bo'lim qatorga sig'magan — «Yana» belgilanadi (ro'yxat ichida bo'limning o'zi ham)
+  const overflowCurrent = overflow.some(currentOf);
+  const promoCurrent = promo ? currentOf(promo) : undefined;
   const linksKey = links.map((link) => `${link.href} ${link.label}`).join('\n');
 
   useLayoutEffect(() => {
@@ -195,12 +210,14 @@ export function HeaderNav({ label, links, promo, more }: Props) {
             <Link
               key={link.href}
               href={link.href}
+              aria-current={currentOf(link)}
               className={cn(
                 itemClass,
                 // JS'siz: qatordagilar bo'sh joyga yoyiladi — kesilgan kategoriya o'rnida teshik qolmaydi
                 'text-ink hover:text-brand noscript:grow noscript:justify-center',
                 // JS'siz birinchisi sig'masa — qisqaradi («Kiy…»); JS bilan sig'magani «Yana» da, qisqarmaydi
                 index === 0 && 'noscript:min-w-0 noscript:shrink',
+                index < shown && currentOf(link) && `${currentClass} text-brand`,
                 index >= shown && 'invisible absolute',
               )}
             >
@@ -216,10 +233,16 @@ export function HeaderNav({ label, links, promo, more }: Props) {
           type="button"
           aria-expanded={open}
           aria-controls={overflow.length ? panelId : undefined}
+          aria-current={overflowCurrent ? 'true' : undefined}
           aria-hidden={overflow.length ? undefined : true}
           tabIndex={overflow.length ? undefined : -1}
           onClick={() => setOpenAt(open ? null : pathname)}
-          className={cn(itemClass, 'gap-1 text-ink hover:text-brand', open && 'text-brand')}
+          className={cn(
+            itemClass,
+            'gap-1 text-ink hover:text-brand',
+            open && 'text-brand',
+            overflowCurrent && `${currentClass} text-brand`,
+          )}
         >
           {more.label}
           <ChevronDownIcon
@@ -240,7 +263,12 @@ export function HeaderNav({ label, links, promo, more }: Props) {
                   <Link
                     href={link.href}
                     onClick={() => setOpenAt(null)}
-                    className="flex min-h-11 items-center rounded-btn-sm px-3 text-[15px] font-medium text-ink no-underline hover:bg-surface hover:text-brand"
+                    aria-current={currentOf(link)}
+                    className={cn(
+                      'flex min-h-11 items-center rounded-btn-sm px-3 text-[15px] font-medium text-ink no-underline hover:bg-surface hover:text-brand',
+                      currentOf(link) &&
+                        'bg-surface font-semibold text-brand shadow-[inset_3px_0_0_var(--color-brand)]',
+                    )}
                   >
                     {link.label}
                   </Link>
@@ -262,7 +290,12 @@ export function HeaderNav({ label, links, promo, more }: Props) {
         </noscript>
       )}
       {promo && (
-        <Link ref={promoRef} href={promo.href} className={cn(itemClass, 'font-semibold text-sale hover:text-sale-ink')}>
+        <Link
+          ref={promoRef}
+          href={promo.href}
+          aria-current={promoCurrent}
+          className={cn(itemClass, 'font-semibold text-sale hover:text-sale-ink', promoCurrent && currentClass)}
+        >
           {promo.label}
         </Link>
       )}

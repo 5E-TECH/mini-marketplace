@@ -22,6 +22,7 @@ import type { MenuCategory, ShopInfo } from '@/lib/api/types';
 import { cn } from '@/lib/cn';
 import { formatPhone, instagramUrl, telegramUrl, telHref } from '@/lib/contacts';
 import { ContactLink } from './ContactLink';
+import { navCurrent } from './nav-current';
 
 export interface MenuPromo {
   /** Faol aksiyalar nomlari: «Kuzgi aksiya · Sumkalar haftaligi» */
@@ -39,6 +40,11 @@ interface Props {
 
 const DESKTOP_QUERY = '(min-width: 900px)';
 const contactCols = ['', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3'];
+/**
+ * Hozir ochiq bo'lim: chapda chiziq (desktopdagi tagidagi chiziqcha o'rnida). Chiziq — soya: yuqori kontrast rejimida
+ * chizilmaydi, o'rniga chegara.
+ */
+const currentClass = 'text-brand shadow-[inset_3px_0_0_var(--color-brand)] forced-colors:border-l-4';
 
 /** Hozir ochiq katalog sahifasi qaysi bo'limda — menyu o'sha bo'lim ochiq holda ochiladi */
 function sectionOf(pathname: string, categories: MenuCategory[]): string | null {
@@ -116,6 +122,7 @@ export function MobileMenu({ categories, promo, pages, shop }: Props) {
   const details = [shop.workingHours, shop.address].filter(Boolean).join(' · ');
   const dialogId = `${id}-menu`;
   const langLabelId = `${id}-lang`;
+  const currentOf = (path: string) => navCurrent(pathname, localePath(locale, path));
   const sectionTitle = 'px-4 pb-1.5 text-xs font-semibold tracking-[0.08em] text-muted uppercase';
 
   return (
@@ -171,7 +178,12 @@ export function MobileMenu({ categories, promo, pages, shop }: Props) {
                     <Link
                       onClick={close}
                       href={localePath(locale, '/promotions')}
-                      className="flex min-h-15 items-center gap-3 rounded-card bg-sale-soft py-2.5 pr-3 pl-3.5 text-ink no-underline hover:text-ink"
+                      aria-current={currentOf('/promotions')}
+                      className={cn(
+                        'flex min-h-15 items-center gap-3 rounded-card bg-sale-soft py-2.5 pr-3 pl-3.5 text-ink no-underline hover:text-ink',
+                        // `ring` — soya: yuqori kontrast rejimida chizilmaydi, o'rniga chegara
+                        currentOf('/promotions') && 'ring-2 ring-sale ring-inset forced-colors:border-2',
+                      )}
                     >
                       <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-sale text-white">
                         <PercentIcon size={18} />
@@ -197,6 +209,10 @@ export function MobileMenu({ categories, promo, pages, shop }: Props) {
                       {categories.map((category) => {
                         const isOpen = expanded === category.slug;
                         const panelId = `${id}-${category.slug}`;
+                        const current = currentOf(`/catalog/${category.slug}`);
+                        // Yig'ilgan bo'limda ham belgi qoladi: ichidagi ochiq kategoriya ko'rinmay turganda bo'limning o'zi aytadi
+                        const sectionCurrent =
+                          Boolean(current) || category.children.some((child) => currentOf(`/catalog/${child.slug}`));
                         const count = (
                           <span className="shrink-0 text-caption font-medium text-muted">{category.count}</span>
                         );
@@ -208,10 +224,12 @@ export function MobileMenu({ categories, promo, pages, shop }: Props) {
                                   type="button"
                                   aria-expanded={isOpen}
                                   aria-controls={panelId}
+                                  aria-current={sectionCurrent ? 'true' : undefined}
                                   onClick={() => setExpanded(isOpen ? null : category.slug)}
                                   className={cn(
                                     'flex h-[52px] w-full items-center gap-2.5 px-4 text-left text-base text-ink',
-                                    isOpen ? 'font-bold' : 'font-medium',
+                                    isOpen || sectionCurrent ? 'font-bold' : 'font-medium',
+                                    sectionCurrent && currentClass,
                                   )}
                                 >
                                   <span className="min-w-0 flex-1 truncate">{category.name}</span>
@@ -226,7 +244,12 @@ export function MobileMenu({ categories, promo, pages, shop }: Props) {
                                     <Link
                                       onClick={close}
                                       href={localePath(locale, `/catalog/${category.slug}`)}
-                                      className="flex h-11 items-center justify-between gap-3 border-l-2 border-brand pr-4 pl-3.5 text-[15px] font-semibold text-brand no-underline hover:text-ink"
+                                      aria-current={current}
+                                      className={cn(
+                                        'flex h-11 items-center justify-between gap-3 border-l-2 border-line-soft pr-4 pl-3.5 text-[15px] font-semibold text-ink no-underline hover:text-brand',
+                                        // Yuqori kontrast rejimida rang farqi yo'qoladi — chiziq qalinroq
+                                        current && 'border-brand text-brand forced-colors:border-l-4',
+                                      )}
                                     >
                                       {t('menu.all')}
                                       {count}
@@ -237,7 +260,12 @@ export function MobileMenu({ categories, promo, pages, shop }: Props) {
                                       <Link
                                         onClick={close}
                                         href={localePath(locale, `/catalog/${child.slug}`)}
-                                        className="flex h-11 items-center justify-between gap-3 border-l-2 border-line-soft pr-4 pl-3.5 text-[15px] text-ink no-underline hover:text-brand"
+                                        aria-current={currentOf(`/catalog/${child.slug}`)}
+                                        className={cn(
+                                          'flex h-11 items-center justify-between gap-3 border-l-2 border-line-soft pr-4 pl-3.5 text-[15px] text-ink no-underline hover:text-brand',
+                                          currentOf(`/catalog/${child.slug}`) &&
+                                            'border-brand font-semibold text-brand',
+                                        )}
                                       >
                                         <span className="min-w-0 truncate">{child.name}</span>
                                         <span className="shrink-0 text-caption text-muted">{child.count}</span>
@@ -250,7 +278,11 @@ export function MobileMenu({ categories, promo, pages, shop }: Props) {
                               <Link
                                 onClick={close}
                                 href={localePath(locale, `/catalog/${category.slug}`)}
-                                className="flex h-[52px] items-center gap-2.5 px-4 text-base font-medium text-ink no-underline hover:text-brand"
+                                aria-current={current}
+                                className={cn(
+                                  'flex h-[52px] items-center gap-2.5 px-4 text-base font-medium text-ink no-underline hover:text-brand',
+                                  current && `font-bold ${currentClass}`,
+                                )}
                               >
                                 <span className="min-w-0 flex-1 truncate">{category.name}</span>
                                 {count}
@@ -273,7 +305,11 @@ export function MobileMenu({ categories, promo, pages, shop }: Props) {
                           <Link
                             onClick={close}
                             href={localePath(locale, `/page/${page.slug}`)}
-                            className="flex min-h-11 items-center py-2 text-[15px] text-ink no-underline hover:text-brand"
+                            aria-current={currentOf(`/page/${page.slug}`)}
+                            className={cn(
+                              'flex min-h-11 items-center py-2 text-[15px] text-ink no-underline hover:text-brand',
+                              currentOf(`/page/${page.slug}`) && 'font-semibold text-brand',
+                            )}
                           >
                             {page.title}
                           </Link>
