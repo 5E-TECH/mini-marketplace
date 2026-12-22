@@ -114,7 +114,8 @@
 
 .adm-pf-offer__item:focus-visible img,
 .adm-pf-offer__item:focus-visible .adm-pf-offer__wait {
-  box-shadow: 0 0 0 3px var(--adm-primary);
+  outline: 3px solid var(--adm-ink);
+  outline-offset: 3px;
 }
 
 /* --- oyna --------------------------------------------------------------------------- */
@@ -214,14 +215,19 @@
   color: var(--adm-primary);
 }
 
+/* Tanlangani: soya va shaffof chiziq — yuqori kontrast rejimida (forced-colors) soya yo'qoladi, chiziq ko'rinadi */
 .adm-pf-maker__choice--on img,
-.adm-pf-maker__choice--on .adm-pf-offer__wait {
+.adm-pf-maker__choice--on .adm-pf-offer__wait,
+.adm-pf-maker__photo--on img {
   box-shadow: 0 0 0 3px var(--adm-primary);
+  outline: 3px solid transparent;
 }
 
+/* Klaviatura fokusi: tanlanganidan farqli, fonga nisbatan aniq (≥ 3:1) */
 .adm-pf-maker__choice:has(input:focus-visible) img,
+.adm-pf-maker__choice:has(input:focus-visible) .adm-pf-offer__wait,
 .adm-pf-maker__photo:has(input:focus-visible) img {
-  outline: 2px solid var(--adm-accent);
+  outline: 3px solid var(--adm-ink);
   outline-offset: 3px;
 }
 
@@ -242,10 +248,6 @@
   border-radius: 8px;
   object-fit: cover;
   box-shadow: 0 0 0 1px var(--adm-border);
-}
-
-.adm-pf-maker__photo--on img {
-  box-shadow: 0 0 0 3px var(--adm-primary);
 }
 
 .adm-pf-maker__feature {

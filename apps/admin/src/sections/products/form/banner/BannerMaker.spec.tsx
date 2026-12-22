@@ -167,12 +167,42 @@ describe('banner: yuklangan suratdan', () => {
     const box = await dialog();
     fireEvent.click(within(box).getByRole('radio', { name: 'Pushti' }));
     fireEvent.click(within(box).getByText('Butunligicha'));
+    // Belgi: «Quti» → «Qalqon»
+    fireEvent.mouseDown(within(box).getByRole('combobox', { name: '1-afzallik belgisi' }));
+    const options = await screen.findAllByTitle('Qalqon');
+    fireEvent.click(options.find((element) => element.classList.contains('ant-select-item-option'))!);
+    fireEvent.change(within(box).getByLabelText('1-afzallik'), { target: { value: '18+ mahsulot' } });
     await waitFor(() => expect(within(box).getByRole('img', { name: '«Pushti» banneri' })).toBeInTheDocument());
     fireEvent.click(addButton(box));
     await waitFor(() => expect(draw.bannerFile).toHaveBeenCalled());
-    const [design, , , fit] = draw.bannerFile.mock.calls[0]!;
+    const [design, , texts, fit] = draw.bannerFile.mock.calls[0]!;
     expect(design.id).toBe('rose');
     expect(fit).toBe('contain');
+    expect(texts.features[0]).toEqual({ icon: 'shield', text: '18+ mahsulot' });
+  });
+
+  it('taklif yopilsa — fokus «Banner yasash» tugmasiga oʻtadi (yoʻqolmaydi)', async () => {
+    render(<Harness />);
+    addFiles([imageFile('surat.jpg')]);
+    const close = within(await offer()).getByRole('button', { name: 'Banner taklifini yopish' });
+    close.focus();
+    fireEvent.click(close);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Banner yasash' })).toHaveFocus());
+  });
+
+  it('galereyani toʻldirgan yuklashdan keyin taklif chiqmaydi; oynada sababi yoziladi', async () => {
+    render(<Harness initial={Array.from({ length: 8 }, (_, index) => image(100 + index))} />);
+    // Ikkinchi fayl yuklanib turibdi: 8 + 1 + 1 (navbatda) — joy yo'q
+    media.uploadMedia
+      .mockImplementationOnce(async (files: File[]) => files.map(mediaFor))
+      .mockImplementationOnce(() => new Promise(() => {}));
+    addFiles([imageFile('birinchi.jpg'), imageFile('ikkinchi.jpg')]);
+    await waitFor(() => expect(tiles()).toHaveLength(9));
+    expect(screen.queryByRole('group', { name: 'Banner tanlang' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Banner yasash' }));
+    const box = await dialog();
+    expect(within(box).getByText('Yuklanayotgan rasmlar bilan galereya toʻladi')).toBeInTheDocument();
+    expect(addButton(box)).toBeDisabled();
   });
 
   it('taklif yopilsa — keyingi yuklashda qayta chiqmaydi; «Banner yasash» birinchi suratni oladi, boshqasini tanlasa boʻladi', async () => {
@@ -211,9 +241,10 @@ describe('banner: avvaldan bor rasmlar', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('banner yuklanmasa — xato oynada, galereya oʻzgarmaydi', async () => {
+  it('banner yuklanmasa — xato oynada, galereya oʻzgarmaydi; forma uni yuklanmagan rasm deb biladi', async () => {
     const onChange = vi.fn();
-    render(<Harness initial={[image(7)]} onChange={onChange} />);
+    const onUploadsChange = vi.fn();
+    render(<Harness initial={[image(7)]} onChange={onChange} onUploadsChange={onUploadsChange} />);
     media.uploadMedia.mockRejectedValueOnce(new NetworkError());
     fireEvent.click(screen.getByRole('button', { name: 'Banner yasash' }));
     const box = await dialog();
@@ -223,6 +254,10 @@ describe('banner: avvaldan bor rasmlar', () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(tiles()).toEqual([7]);
     expect(addButton(box)).toBeEnabled();
+    // Navbatdagi saqlash «Ularsiz saqlaysizmi?» deb so'raydi; oyna yopilsa — hisobdan chiqadi
+    expect(onUploadsChange).toHaveBeenLastCalledWith({ pending: 0, failed: 1 });
+    fireEvent.click(within(box).getByRole('button', { name: 'Bekor qilish' }));
+    await waitFor(() => expect(onUploadsChange).toHaveBeenLastCalledWith({ pending: 0, failed: 0 }));
   });
 
   it('yuklanayotganda forma kutadi; «Bekor qilish» — yuklash toʻxtaydi, xato chiqmaydi', async () => {
@@ -256,9 +291,8 @@ describe('banner: avvaldan bor rasmlar', () => {
     render(<Harness initial={[image(9)]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Banner yasash' }));
     const box = await dialog();
-    await waitFor(() =>
-      expect(within(box).getByRole('alert')).toHaveTextContent('Rasmni ochib boʻlmadi: Rasmni ochib boʻlmadi'),
-    );
+    await waitFor(() => expect(within(box).getByRole('alert')).toHaveTextContent('Rasmni ochib boʻlmadi'));
+    expect(within(box).getByRole('alert').textContent).not.toMatch(/boʻlmadi.*boʻlmadi/);
     expect(addButton(box)).toBeDisabled();
   });
 });

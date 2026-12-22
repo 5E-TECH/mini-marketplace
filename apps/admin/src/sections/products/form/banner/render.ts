@@ -1,3 +1,5 @@
+import cyrillicExtItalic from '@fontsource-variable/montserrat/files/montserrat-cyrillic-ext-wght-italic.woff2?url';
+import cyrillicExtNormal from '@fontsource-variable/montserrat/files/montserrat-cyrillic-ext-wght-normal.woff2?url';
 import cyrillicItalic from '@fontsource-variable/montserrat/files/montserrat-cyrillic-wght-italic.woff2?url';
 import cyrillicNormal from '@fontsource-variable/montserrat/files/montserrat-cyrillic-wght-normal.woff2?url';
 import latinExtItalic from '@fontsource-variable/montserrat/files/montserrat-latin-ext-wght-italic.woff2?url';
@@ -19,6 +21,7 @@ import {
   BOKEH,
   containTarget,
   coverSource,
+  dropLastChar,
   fitParagraph,
   fitTitle,
   resolveFit,
@@ -42,6 +45,8 @@ const RANGES = {
   latinExt:
     'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF',
   cyrillic: 'U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116',
+  // Oʻzbekcha kirill: Қ, Ғ, Ҳ
+  cyrillicExt: 'U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F',
 };
 
 const FONT_FILES = [
@@ -51,9 +56,12 @@ const FONT_FILES = [
   { url: latinExtItalic, style: 'italic', range: RANGES.latinExt },
   { url: cyrillicNormal, style: 'normal', range: RANGES.cyrillic },
   { url: cyrillicItalic, style: 'italic', range: RANGES.cyrillic },
+  { url: cyrillicExtNormal, style: 'normal', range: RANGES.cyrillicExt },
+  { url: cyrillicExtItalic, style: 'italic', range: RANGES.cyrillicExt },
 ] as const;
 
-let facesAdded = false;
+/** Qo'shilgan shriftlar; yuklanmagani (internet uzilgan edi) keyingi chizishda qaytadan qo'shiladi */
+const faces = new Map<string, FontFace>();
 
 /**
  * Shriftni yuklash: faqat matnda uchragan harflar to'plami (lotin, kirill) tortiladi. Internet bo'lmasa — xato
@@ -61,18 +69,18 @@ let facesAdded = false;
  */
 export async function loadBannerFonts(text: string): Promise<void> {
   if (typeof FontFace === 'undefined' || !document.fonts) return;
-  if (!facesAdded) {
-    for (const file of FONT_FILES) {
-      document.fonts.add(
-        new FontFace(FAMILY, `url(${file.url}) format('woff2')`, {
-          style: file.style,
-          weight: '100 900',
-          unicodeRange: file.range,
-          display: 'block',
-        }),
-      );
-    }
-    facesAdded = true;
+  for (const file of FONT_FILES) {
+    const current = faces.get(file.url);
+    if (current && current.status !== 'error') continue;
+    if (current) document.fonts.delete(current);
+    const face = new FontFace(FAMILY, `url(${file.url}) format('woff2')`, {
+      style: file.style,
+      weight: '100 900',
+      unicodeRange: file.range,
+      display: 'block',
+    });
+    document.fonts.add(face);
+    faces.set(file.url, face);
   }
   const sample = `${text} TARVUZMARKET.UZ tarvuzmarket.uz`;
   try {
@@ -85,13 +93,19 @@ export async function loadBannerFonts(text: string): Promise<void> {
   }
 }
 
-/** Bannerga qo'yiladigan surat va uning chetidagi rang (butunligicha joylashganda bo'sh joy shu rangda) */
+/**
+ * Bannerga qo'yiladigan surat (o'lchami aniq canvas'ga bir marta chizilgan) va uning chetidagi rang (butunligicha
+ * joylashganda bo'sh joy pardasi shu rangda)
+ */
 export interface BannerPhoto {
-  image: HTMLImageElement;
+  image: HTMLCanvasElement;
   width: number;
   height: number;
   edge: string;
 }
+
+/** Suratning eng uzun tomoni: bannerda surat joyi ≤ 1080 px, kattarog'i faqat xotirani band qiladi */
+const PHOTO_MAX_SIDE = 1600;
 
 function imageFrom(src: string, crossOrigin: boolean): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -99,13 +113,13 @@ function imageFrom(src: string, crossOrigin: boolean): Promise<HTMLImageElement>
     if (crossOrigin) image.crossOrigin = 'anonymous';
     image.decoding = 'async';
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('Rasmni ochib boʻlmadi'));
+    image.onerror = () => reject(new Error('Rasmni ochib boʻlmadi. Uni qayta yuklab koʻring'));
     image.src = src;
   });
 }
 
 /** Rasm chetlarining o'rtacha rangi (shaffof joylar — oq) */
-function edgeColor(image: HTMLImageElement, width: number, height: number): string {
+function edgeColor(image: CanvasImageSource, width: number, height: number): string {
   const size = 24;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -138,18 +152,39 @@ function edgeColor(image: HTMLImageElement, width: number, height: number): stri
 }
 
 /**
+ * Rasmni o'lchami aniq canvas'ga chizish. SVG: o'lchamsiz (faqat viewBox) faylga brauzer 150 × 150 ga o'xshash
+ * shartli o'lcham beradi — 9 argumentli `drawImage` undan faqat burchakni kesib olardi; shuning uchun nisbatini
+ * saqlab kattalashtiriladi. Katta surat — kichraytiriladi.
+ */
+function rasterize(image: HTMLImageElement, svg: boolean) {
+  const naturalWidth = image.naturalWidth || 1000;
+  const naturalHeight = image.naturalHeight || 1000;
+  const longest = Math.max(naturalWidth, naturalHeight);
+  const scale = svg ? PHOTO_MAX_SIDE / longest : Math.min(1, PHOTO_MAX_SIDE / longest);
+  const width = Math.max(1, Math.round(naturalWidth * scale));
+  const height = Math.max(1, Math.round(naturalHeight * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Brauzer rasm chiza olmayapti');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(image, 0, 0, width, height);
+  return { canvas, width, height };
+}
+
+/**
  * Suratni ochish: yangi yuklangan fayl — to'g'ridan-to'g'ri (internetsiz), avval yuklangani — havoladan (media
  * serveri CORS bilan beradi; aks holda canvas «iflos» bo'lib, banner saqlanmasdi).
  */
 export async function loadBannerPhoto(source: Blob | string): Promise<BannerPhoto> {
   const local = typeof source !== 'string';
   const src = local ? URL.createObjectURL(source) : source;
+  const svg = local ? source.type === 'image/svg+xml' : /\.svg(?:[?#]|$)/i.test(source);
   try {
     const image = await imageFrom(src, !local);
-    // SVG o'lchamsiz bo'lishi mumkin
-    const width = image.naturalWidth || 1000;
-    const height = image.naturalHeight || 1000;
-    return { image, width, height, edge: edgeColor(image, width, height) };
+    const { canvas, width, height } = rasterize(image, svg);
+    return { image: canvas, width, height, edge: edgeColor(canvas, width, height) };
   } finally {
     if (local) URL.revokeObjectURL(src);
   }
@@ -303,8 +338,11 @@ export function drawBanner(
   if (tag) {
     const tagMeasure = measureAt(tagFont);
     while (tagSize > 26 && tagMeasure(tag, tagSize) > 1000) tagSize -= 1;
-    while (tagText.length > 1 && tagMeasure(`${tagText}…`, tagSize) > 1000) tagText = tagText.slice(0, -1).trimEnd();
-    if (tagText !== tag) tagText = `${tagText}…`;
+    // Eng kichik shriftda ham sig'masa — oxiri «…» bilan (harf bo'yicha: emoji yarmi qolmasin)
+    if (tagMeasure(tag, tagSize) > 1000) {
+      while ([...tagText].length > 1 && tagMeasure(`${tagText}…`, tagSize) > 1000) tagText = dropLastChar(tagText);
+      tagText = `${tagText}…`;
+    }
   }
   const tagHeight = tag ? tagSize + 28 : 0;
   const tagGap = tag ? 28 : 0;

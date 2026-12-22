@@ -2,7 +2,6 @@ import { Alert, App, Button, Input, Modal, Segmented, Select } from 'antd';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ApiError, errorMessage, isAbortError, NetworkError } from '@/api/client';
 import { CloseIcon, SparkIcon } from '../icons';
-import { LIMITS } from '../values';
 import {
   BANNER_DESIGNS,
   BANNER_ICON_LABELS,
@@ -197,7 +196,7 @@ export function BannerOffer({ source, productName, onPick, onDismiss }: BannerOf
       </div>
       {problem ? (
         <p className="adm-pf-offer__problem" role="alert">
-          Bu rasmdan banner chizib boʻlmadi: {problem}
+          {problem}
         </p>
       ) : (
         <ul className="adm-pf-offer__grid">
@@ -231,8 +230,8 @@ export interface BannerMakerProps {
   initialSourceId: number | null;
   initialDesignId?: string | null;
   productName: string;
-  /** Galereyada joy yo'q (ko'pi bilan LIMITS.images) */
-  full: boolean;
+  /** Galereyada joy yo'q — sababi («Galereyada 10 ta rasm bor»); joy bo'lsa — `null` */
+  full: string | null;
   /** Tayyor banner faylini yuklab, galereyaning boshiga qo'yish; xato bo'lsa — oynada ko'rsatiladi */
   onAdd(file: File, signal: AbortSignal): Promise<void>;
   onClose(): void;
@@ -281,7 +280,7 @@ export function BannerMaker({
   const photo = useBannerPhoto(source?.file, source?.url);
   const ready = photo.status === 'ready' ? photo.photo : null;
   const { urls, failure } = useBannerPreviews(ready, texts, fit);
-  const photoProblem = photo.status === 'error' ? `Rasmni ochib boʻlmadi: ${photo.message}` : null;
+  const photoProblem = photo.status === 'error' ? photo.message : null;
 
   // Oyna yopilsa yoki sahifadan chiqilsa — yuklanayotgan banner to'xtaydi
   useEffect(() => () => controller.current?.abort(), []);
@@ -336,7 +335,7 @@ export function BannerMaker({
           key="add"
           type="primary"
           loading={busy}
-          disabled={!ready || full}
+          disabled={!ready || Boolean(full)}
           icon={<SparkIcon size={16} />}
           onClick={() => void submit()}
         >
@@ -358,7 +357,7 @@ export function BannerMaker({
             <Alert
               type="warning"
               showIcon
-              title={`Galereyada ${LIMITS.images} ta rasm bor`}
+              title={full}
               description="Banner qoʻshish uchun avval bitta rasmni olib tashlang."
             />
           ) : null}

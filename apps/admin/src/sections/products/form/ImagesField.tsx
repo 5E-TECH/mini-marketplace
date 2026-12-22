@@ -120,6 +120,10 @@ export function ImagesField({
     designId: string | null;
   } | null>(null);
   const [bannerBusy, setBannerBusy] = useState(false);
+  // Banner yuklanmadi (oyna ochiq, xato ko'rsatilgan): forma uni yuklanmagan rasm deb biladi — navbatdagi saqlash
+  // «Ularsiz saqlaysizmi?» deb so'raydi
+  const [bannerFailed, setBannerFailed] = useState(false);
+  const bannerButtonRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     valueRef.current = value;
   }, [value]);
@@ -241,9 +245,10 @@ export function ImagesField({
   const failed = uploads.length - pending;
   // Banner yuklanayotganda ham forma kutadi
   const waiting = pending + (bannerBusy ? 1 : 0);
+  const notUploaded = failed + (bannerFailed ? 1 : 0);
   useEffect(() => {
-    onUploadsChange?.({ pending: waiting, failed });
-  }, [waiting, failed, onUploadsChange]);
+    onUploadsChange?.({ pending: waiting, failed: notUploaded });
+  }, [waiting, notUploaded, onUploadsChange]);
 
   const room = LIMITS.images - value.length - pending;
 
@@ -255,7 +260,27 @@ export function ImagesField({
     thumbnailUrl: image.thumbnailUrl ?? image.url,
     file: localFiles.get(image.mediaId),
   }));
-  const offerSource = offerId === null ? undefined : bannerSources.find((source) => source.mediaId === offerId);
+  // Galereyada joy bo'lmasa taklif ko'rinmaydi (bosilsa — qo'shib bo'lmaydigan oyna); rasm o'chirilsa — qaytadi
+  const offerSource =
+    offerId === null || room <= 0 ? undefined : bannerSources.find((source) => source.mediaId === offerId);
+  /** Banner qo'shib bo'lmaydi: sababi (oynada yoziladi) */
+  const bannerFull =
+    room > 0
+      ? null
+      : value.length >= LIMITS.images
+        ? `Galereyada ${LIMITS.images} ta rasm bor`
+        : 'Yuklanayotgan rasmlar bilan galereya toʻladi';
+
+  /**
+   * Taklif yopilsa yoki oyna taklifdan ochilgan bo'lsa — bosilgan tugma DOM'dan ketgan: fokus «Banner yasash»ga
+   * (u ham bo'lmasa — rasmlar guruhiga), yo'qolib qolmasin
+   */
+  const refocusBanner = () =>
+    window.requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body && active.isConnected) return;
+      (bannerButtonRef.current ?? boxRef.current)?.focus();
+    });
 
   const openMaker = (sourceId: number | null, designId: string | null = null) => {
     setOfferId(null);
@@ -269,6 +294,7 @@ export function ImagesField({
   /** Tayyor banner: yuklanadi va galereyaning boshiga (asosiy rasm) qo'yiladi, surat o'z o'rnida qoladi */
   const addBanner = async (file: File, signal: AbortSignal) => {
     setBannerBusy(true);
+    setBannerFailed(false);
     try {
       const [media] = await uploadMedia([file], { signal });
       if (!media) throw new Error('Server javob bermadi');
@@ -282,6 +308,9 @@ export function ImagesField({
         ...valueRef.current,
       ]);
       setAnnouncement('Banner qoʻshildi va asosiy rasm qilindi');
+    } catch (error) {
+      if (!isAbortError(error)) setBannerFailed(true);
+      throw error;
     } finally {
       setBannerBusy(false);
     }
@@ -668,7 +697,12 @@ export function ImagesField({
         />
         {value.length && !offerSource ? (
           <div className="adm-pf-images__tools">
-            <Button size="small" icon={<SparkIcon size={16} />} onClick={() => openMaker(defaultSourceId())}>
+            <Button
+              ref={bannerButtonRef}
+              size="small"
+              icon={<SparkIcon size={16} />}
+              onClick={() => openMaker(defaultSourceId())}
+            >
               Banner yasash
             </Button>
           </div>
@@ -683,7 +717,10 @@ export function ImagesField({
           source={offerSource}
           productName={productName}
           onPick={(designId) => openMaker(offerSource.mediaId, designId)}
-          onDismiss={() => setOfferId(null)}
+          onDismiss={() => {
+            setOfferId(null);
+            refocusBanner();
+          }}
         />
       ) : null}
 
@@ -695,10 +732,16 @@ export function ImagesField({
           initialSourceId={maker.sourceId}
           initialDesignId={maker.designId}
           productName={productName}
-          full={room <= 0}
+          full={bannerFull}
           onAdd={addBanner}
-          onClose={() => setMaker((current) => (current ? { ...current, open: false } : current))}
-          afterClose={() => setMaker((current) => (current && !current.open ? null : current))}
+          onClose={() => {
+            setBannerFailed(false);
+            setMaker((current) => (current ? { ...current, open: false } : current));
+          }}
+          afterClose={() => {
+            setMaker((current) => (current && !current.open ? null : current));
+            refocusBanner();
+          }}
         />
       ) : null}
     </>

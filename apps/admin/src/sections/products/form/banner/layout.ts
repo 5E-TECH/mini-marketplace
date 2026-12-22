@@ -160,6 +160,9 @@ function splitLongWord(word: string, measure: (text: string) => number, maxWidth
   return parts;
 }
 
+/** Oxirgi harfni olib tashlash (emoji kabi ikki qismli belgi butunligicha) va oxiridagi bo'shliqni */
+export const dropLastChar = (text: string) => [...text].slice(0, -1).join('').trimEnd();
+
 /** Qatorlarga bo'lish, ko'pi bilan `maxLines`; sig'maganining oxiri «…» bilan */
 export function clampLines(
   list: readonly string[],
@@ -186,7 +189,7 @@ export function clampLines(
   }
   // Sig'madi: oxirgi qatorga «…»
   let last = lines[maxLines - 1] ?? '';
-  while (last && measure(`${last}…`) > maxWidth) last = last.slice(0, -1).trimEnd();
+  while (last && measure(`${last}…`) > maxWidth) last = dropLastChar(last);
   lines[maxLines - 1] = `${last}…`;
   return lines;
 }

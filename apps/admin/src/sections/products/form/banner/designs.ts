@@ -192,13 +192,29 @@ export const DEFAULT_FEATURES: readonly BannerFeature[] = [
 
 const capitalize = (text: string) => (text ? text.charAt(0).toLocaleUpperCase('uz') + text.slice(1) : text);
 
+/** Matn chetidagi bo'shliq, tire va vergul */
+const trimSeparators = (text: string) => text.replace(/^[\s—–,-]+|[\s—–,-]+$/g, '');
+
+/** Uzun sarlavha — so'z o'rtasidan emas, oxirgi to'liq so'zdan keyin «…» */
+function cutAtWord(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${trimSeparators(space > 0 ? cut.slice(0, space) : cut)}…`;
+}
+
 /**
  * Mahsulot nomidan sarlavha va yorliq: «Spanish Gold Fly — ayollar uchun tomchilar» → «Spanish Gold Fly» va
- * «Ayollar uchun tomchilar»; «Atir, 50 ml, ayollar uchun» → «Atir» va «50 ml, ayollar uchun»; qavs ichidagisi —
- * tashlanadi. Admin oynada o'zgartiradi.
+ * «Ayollar uchun tomchilar»; «Atir, 50 ml, ayollar uchun» → «Atir» va «50 ml, ayollar uchun». Qavs ichidagisi
+ * avval tashlanadi (undagi vergul yoki tire nomni bo'lmasin). Admin oynada o'zgartiradi.
  */
 export function textsFromName(name: string): Pick<BannerTexts, 'title' | 'tag'> {
-  const clean = name.replace(/\s+/g, ' ').trim();
+  const original = name.replace(/\s+/g, ' ').trim();
+  const clean =
+    original
+      .replace(/\s*\([^)]*\)\s*/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim() || original.replace(/[()]/g, '').trim();
   const dash = /\s[—–-]\s/.exec(clean);
   const comma = clean.indexOf(', ');
   let title = clean;
@@ -210,14 +226,13 @@ export function textsFromName(name: string): Pick<BannerTexts, 'title' | 'tag'> 
     title = clean.slice(0, comma);
     tag = clean.slice(comma + 2);
   }
-  const strip = (text: string) => text.replace(/\s*\([^)]*\)\s*/g, ' ').trim();
-  title = strip(title) || strip(clean) || clean;
-  tag = capitalize(strip(tag));
+  title = trimSeparators(title) || trimSeparators(clean);
+  tag = capitalize(trimSeparators(tag));
   if (tag.length > 32) tag = '';
-  return { title: title.slice(0, BANNER_LIMITS.title), tag };
+  return { title: cutAtWord(title, BANNER_LIMITS.title), tag };
 }
 
-/** Yuklanadigan fayl nomi: «banner-spanish-gold-fly-oltin.jpg» */
+/** Yuklanadigan fayl nomi: «banner-spanish-gold-fly-gold.jpg» */
 export function bannerFileName(title: string, design: BannerDesign): string {
   const slug = title
     .normalize('NFKD')

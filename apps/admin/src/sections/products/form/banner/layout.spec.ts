@@ -188,8 +188,21 @@ describe('textsFromName — nomdan sarlavha va yorliq', () => {
     ['Erkaklar uchun vakuum nasos', 'Erkaklar uchun vakuum nasos', ''],
     ['  Klassik   soat - kumush rang ', 'Klassik soat', 'Kumush rang'],
     ['', '', ''],
+    // Qavs ichidagi vergul yoki tire nomni bo'lmaydi
+    ['Krem (50 ml, SPF 30)', 'Krem', ''],
+    ['Atir (erkaklar - ayollar) 100 ml', 'Atir 100 ml', ''],
+    ['(Sovgʻa) — toʻplam', 'toʻplam', ''],
+    ['(Sovgʻa)', 'Sovgʻa', ''],
   ])('%s', (name, title, tag) => {
     expect(textsFromName(name)).toEqual({ title, tag });
+  });
+
+  it('uzun sarlavha — soʻz oʻrtasidan emas, «…» bilan (60 belgigacha)', () => {
+    const { title } = textsFromName(
+      'Bolalar uchun rivojlantiruvchi oʻyinchoq toʻplami yogʻoch kubiklar va raqamlar 50 dona',
+    );
+    expect(title).toBe('Bolalar uchun rivojlantiruvchi oʻyinchoq toʻplami yogʻoch…');
+    expect(title.length).toBeLessThanOrEqual(60);
   });
 
   it('uzun yorliq — tashlanadi (sarlavha qoladi)', () => {
