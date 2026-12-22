@@ -583,8 +583,11 @@ describe('Ochiq bo‘lim menyuda belgilanadi (tagida chiziq, aria-current)', () 
     expect(more).toHaveAttribute('aria-current', 'true');
     fireEvent.click(more);
     const panel = within(document.getElementById(more.getAttribute('aria-controls')!)!);
+    const bar = 'shadow-[inset_3px_0_0_var(--color-brand)]';
     expect(panel.getByRole('link', { name: 'Bolalar uchun' })).toHaveAttribute('aria-current', 'page');
+    expect(panel.getByRole('link', { name: 'Bolalar uchun' })).toHaveClass(bar, 'font-semibold');
     expect(panel.getByRole('link', { name: 'Goʻzallik' })).not.toHaveAttribute('aria-current');
+    expect(panel.getByRole('link', { name: 'Goʻzallik' })).not.toHaveClass(bar);
     // Qatordan chiqarilgan havola joy olmaydi: `relative` uni qatorga qaytarmasin
     const hidden = Array.from(categoriesNav().firstElementChild!.querySelectorAll('a.invisible'));
     expect(hidden.map((link) => link.textContent)).toEqual(['Goʻzallik', 'Bolalar uchun']);
@@ -774,8 +777,9 @@ describe('MobileMenu — aloqa tugmalari', () => {
 
     it('ota kategoriyaning o‘zi — «Hammasi» belgilanadi', () => {
       openMenu('/uz/catalog/kiyim');
-      expect(all()).toHaveClass('border-brand', 'text-brand');
-      expect(section()).toHaveClass(BAR);
+      // Yuqori kontrast rejimida rang va soya yo'qoladi — ikkalasida ham qalin chegara qoladi
+      expect(all()).toHaveClass('border-brand', 'text-brand', 'forced-colors:border-l-4');
+      expect(section()).toHaveClass(BAR, 'forced-colors:border-l-4');
     });
 
     it('bosh sahifada hech biri belgilanmaydi — bo‘lim ochilsa ham «Hammasi» belgilangandek ko‘rinmaydi', () => {

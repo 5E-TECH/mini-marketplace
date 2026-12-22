@@ -40,8 +40,11 @@ interface Props {
 
 const DESKTOP_QUERY = '(min-width: 900px)';
 const contactCols = ['', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3'];
-/** Hozir ochiq bo'lim: chapda chiziq (desktopdagi tagidagi chiziqcha o'rnida) */
-const currentClass = 'text-brand shadow-[inset_3px_0_0_var(--color-brand)]';
+/**
+ * Hozir ochiq bo'lim: chapda chiziq (desktopdagi tagidagi chiziqcha o'rnida). Chiziq — soya: yuqori kontrast rejimida
+ * chizilmaydi, o'rniga chegara.
+ */
+const currentClass = 'text-brand shadow-[inset_3px_0_0_var(--color-brand)] forced-colors:border-l-4';
 
 /** Hozir ochiq katalog sahifasi qaysi bo'limda — menyu o'sha bo'lim ochiq holda ochiladi */
 function sectionOf(pathname: string, categories: MenuCategory[]): string | null {
@@ -244,7 +247,8 @@ export function MobileMenu({ categories, promo, pages, shop }: Props) {
                                       aria-current={current}
                                       className={cn(
                                         'flex h-11 items-center justify-between gap-3 border-l-2 border-line-soft pr-4 pl-3.5 text-[15px] font-semibold text-ink no-underline hover:text-brand',
-                                        current && 'border-brand text-brand',
+                                        // Yuqori kontrast rejimida rang farqi yo'qoladi — chiziq qalinroq
+                                        current && 'border-brand text-brand forced-colors:border-l-4',
                                       )}
                                     >
                                       {t('menu.all')}
