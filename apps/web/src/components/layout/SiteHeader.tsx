@@ -35,9 +35,17 @@ export function SiteHeader({ locale, t, categories, promo, pages, shop }: Props)
   const links: HeaderNavLink[] = categories.slice(0, HEADER_CATEGORY_LIMIT).map((category) => ({
     href: localePath(locale, `/catalog/${category.slug}`),
     label: category.name,
+    slugs: category.children.map((child) => child.slug),
   }));
   if (categories.length > links.length) {
-    links.push({ href: localePath(locale, '/catalog'), label: t('header.allCategories') });
+    links.push({
+      href: localePath(locale, '/catalog'),
+      label: t('header.allCategories'),
+      // Menyuga kirmagan kategoriyalar — «Barcha kategoriyalar» bo'limida
+      slugs: categories
+        .slice(HEADER_CATEGORY_LIMIT)
+        .flatMap((category) => [category.slug, ...category.children.map((child) => child.slug)]),
+    });
   }
 
   return (

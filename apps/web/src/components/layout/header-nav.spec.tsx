@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 import { getMessages, getT } from '@/i18n';
@@ -520,6 +520,100 @@ describe('SiteHeader — bitta qator', () => {
   });
 });
 
+describe('Ochiq bo‘lim menyuda belgilanadi (tagida chiziq, aria-current)', () => {
+  const child = (slug: string, name: string) => ({ slug, name, icon: null, count: 1 });
+  const TREE = SEED.map((item) =>
+    item.slug === 'kiyim'
+      ? { ...item, children: [child('shimlar', 'Shimlar'), child('koylaklar', 'Koʻylaklar')] }
+      : item,
+  );
+  /** Belgilanganlar: [matn, aria-current] — qatordagi havolalar, «Yana» va uning ro'yxati */
+  const marked = () =>
+    Array.from(categoriesNav().querySelectorAll('[aria-current]')).map((item) => [
+      item.textContent,
+      item.getAttribute('aria-current'),
+    ]);
+  const underlined = () =>
+    Array.from(categoriesNav().querySelectorAll('a, button'))
+      .filter((item) => item.classList.contains('after:border-b-2'))
+      .map((item) => item.textContent);
+
+  afterEach(() => {
+    navigation.pathname = '/uz';
+  });
+
+  it.each([
+    ['/uz/catalog/kiyim', 'Kiyim', 'page'],
+    ['/uz/catalog/poyabzal', 'Poyabzal', 'page'],
+    // Bola kategoriya sahifasi — otasi belgilanadi
+    ['/uz/catalog/shimlar', 'Kiyim', 'true'],
+    ['/uz/promotions', 'Aksiyalar', 'page'],
+  ])('%s → «%s»', (pathname, name, value) => {
+    navigation.pathname = pathname;
+    stubLayout({ viewport: 1440, actions: 190 });
+    renderHeader(TREE);
+    expect(marked()).toEqual([[name, value]]);
+    expect(underlined()).toEqual([name]);
+  });
+
+  it.each([
+    '/uz',
+    '/uz/cart',
+    '/uz/search',
+    '/uz/product/kiyim',
+    // Boshqa kategoriya nomining boshi yoki 404 manzil — belgilanmaydi (server va brauzer HTML'i bir xil)
+    '/uz/catalog/kiyimlar',
+    '/uz/catalog/kiyim/x',
+    '/ru/catalog/kiyim-2',
+  ])('%s — hech biri belgilanmaydi', (pathname) => {
+    navigation.pathname = pathname;
+    stubLayout({ viewport: 1440, actions: 190 });
+    renderHeader(TREE);
+    expect(marked()).toEqual([]);
+    expect(underlined()).toEqual([]);
+  });
+
+  it('ochiq bo‘lim qatorga sig‘masa — «Yana» va ro‘yxatdagi havola; sig‘ish hisobi o‘zgarmaydi', () => {
+    navigation.pathname = '/uz/catalog/bolalar';
+    stubLayout({ viewport: 1440, actions: 190 });
+    renderHeader(SIX);
+    expect(visibleLinks()).toEqual(['Kiyim', 'Poyabzal', 'Aksessuarlar', 'Uy uchun', 'Aksiyalar']);
+    expect(underlined()).toEqual(['Yana']);
+    const more = within(categoriesNav()).getByRole('button', { name: 'Yana' });
+    expect(more).toHaveAttribute('aria-current', 'true');
+    fireEvent.click(more);
+    const panel = within(document.getElementById(more.getAttribute('aria-controls')!)!);
+    expect(panel.getByRole('link', { name: 'Bolalar uchun' })).toHaveAttribute('aria-current', 'page');
+    expect(panel.getByRole('link', { name: 'Goʻzallik' })).not.toHaveAttribute('aria-current');
+    // Qatordan chiqarilgan havola joy olmaydi: `relative` uni qatorga qaytarmasin
+    const hidden = Array.from(categoriesNav().firstElementChild!.querySelectorAll('a.invisible'));
+    expect(hidden.map((link) => link.textContent)).toEqual(['Goʻzallik', 'Bolalar uchun']);
+    for (const link of hidden) {
+      expect(link).toHaveClass('absolute');
+      expect(link).not.toHaveClass('relative');
+    }
+  });
+
+  it('menyuga kirmagan (7-dan keyingi) kategoriya — «Barcha kategoriyalar» bo‘limi', () => {
+    stubLayout({ viewport: 1440, actions: 190 });
+    const many = Array.from({ length: 8 }, (_, i) => category(`k-${i}`, `K${i}`));
+    navigation.pathname = '/uz/catalog/k-7';
+    renderHeader(many);
+    const nav = categoriesNav();
+    const all = nav.querySelector('a[href="/uz/catalog"]:not(.invisible)')!;
+    expect(all).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('chiziq havolani kengaytirmaydi: matn qalinligi o‘zgarmaydi', () => {
+    navigation.pathname = '/uz/catalog/kiyim';
+    stubLayout({ viewport: 1440, actions: 190 });
+    renderHeader(SEED);
+    const link = within(categoriesNav()).getByRole('link', { name: 'Kiyim' });
+    expect(link).toHaveClass('text-brand', 'relative', 'after:absolute');
+    expect(link.className).not.toMatch(/(^|\s)(font-|p[xlr]?-|m[xlr]?-|border)/);
+  });
+});
+
 describe('SiteHeader — JavaScript o‘chiq (server HTML)', () => {
   const serverHtml = (categories: MenuCategory[], locale: Locale = 'uz') => {
     const html = renderToString(
@@ -604,6 +698,95 @@ describe('MobileMenu — aloqa tugmalari', () => {
         this.dispatchEvent(new Event('close'));
       };
     }
+  });
+
+  describe('ochiq bo‘lim mobil menyuda ham belgilanadi', () => {
+    const CATEGORIES: MenuCategory[] = [
+      { ...category('kiyim', 'Kiyim'), children: [{ slug: 'shimlar', name: 'Shimlar', icon: null, count: 1 }] },
+      category('atirlar', 'Atirlar'),
+    ];
+    const openMenu = (pathname: string) => {
+      navigation.pathname = pathname;
+      vi.stubGlobal('scrollTo', vi.fn());
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      wrap(
+        <MobileMenu
+          categories={CATEGORIES}
+          promo={{ names: 'Kuzgi aksiya', badge: null }}
+          pages={[{ slug: 'yetkazish', title: 'Yetkazish' }]}
+          shop={shop}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Menyu' }));
+      return Array.from(
+        screen.getByRole('navigation', { name: 'Asosiy menyu' }).querySelectorAll('a[aria-current]'),
+        (link) => link.getAttribute('href'),
+      );
+    };
+    afterEach(() => {
+      navigation.pathname = '/uz';
+      vi.unstubAllGlobals();
+    });
+
+    it.each([
+      ['/uz/catalog/atirlar'],
+      ['/uz/catalog/kiyim'],
+      ['/uz/catalog/shimlar'],
+      ['/uz/promotions'],
+      ['/uz/page/yetkazish'],
+    ])('%s — faqat shu havola', (pathname) => {
+      expect(openMenu(pathname)).toEqual([pathname]);
+    });
+
+    const BAR = 'shadow-[inset_3px_0_0_var(--color-brand)]';
+    const promoCard = () => screen.getByRole('link', { name: /^Aksiyalar/ });
+    const section = () => screen.getByRole('button', { name: /^Kiyim/ });
+    const all = () => screen.getByRole('link', { name: /^Hammasini koʻrish/ });
+
+    it('belgi ko‘zga ham ko‘rinadi: kategoriya — chap chiziq, «Aksiyalar» — hoshiya, sahifa — qalin', () => {
+      openMenu('/uz/catalog/atirlar');
+      expect(screen.getByRole('link', { name: /^Atirlar/ })).toHaveClass(BAR, 'font-bold');
+      expect(section()).not.toHaveClass(BAR);
+      cleanup();
+      openMenu('/uz/promotions');
+      // Yuqori kontrast rejimida `ring` (soya) chizilmaydi — o'rniga chegara
+      expect(promoCard()).toHaveClass('ring-2', 'forced-colors:border-2');
+      cleanup();
+      openMenu('/uz/page/yetkazish');
+      expect(screen.getByRole('link', { name: 'Yetkazish' })).toHaveClass('font-semibold');
+    });
+
+    it('bola kategoriya — otasi ham belgilanadi, bo‘lim yig‘ilsa ham qoladi; «Hammasi» esa yo‘q', () => {
+      openMenu('/uz/catalog/shimlar');
+      expect(screen.getByRole('link', { name: /^Shimlar/ })).toHaveClass('border-brand', 'font-semibold');
+      expect(all()).not.toHaveClass('border-brand');
+      expect(all()).not.toHaveClass('text-brand');
+      fireEvent.click(section());
+      expect(section()).toHaveAttribute('aria-expanded', 'false');
+      expect(section()).toHaveAttribute('aria-current', 'true');
+      expect(section()).toHaveClass(BAR, 'font-bold');
+    });
+
+    it('ota kategoriyaning o‘zi — «Hammasi» belgilanadi', () => {
+      openMenu('/uz/catalog/kiyim');
+      expect(all()).toHaveClass('border-brand', 'text-brand');
+      expect(section()).toHaveClass(BAR);
+    });
+
+    it('bosh sahifada hech biri belgilanmaydi — bo‘lim ochilsa ham «Hammasi» belgilangandek ko‘rinmaydi', () => {
+      expect(openMenu('/uz')).toEqual([]);
+      fireEvent.click(section());
+      expect(section()).not.toHaveAttribute('aria-current');
+      expect(section()).not.toHaveClass(BAR);
+      expect(all()).not.toHaveClass('border-brand');
+      expect(promoCard()).not.toHaveClass('ring-2');
+      expect(screen.getByRole('link', { name: /^Atirlar/ })).not.toHaveClass(BAR);
+    });
   });
 
   it('s1-home-nav-05: uchta tugma — ichki chet 4 px (390 px da «Позвонить» ikonka bilan sig‘adi), 390 dan tor — ikonkasiz', () => {
